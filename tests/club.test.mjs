@@ -216,6 +216,29 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
       );
     },
   );
+  await t.test("Cota de mídia mantém consistência com uploads concorrentes", async () => {
+    const jpeg = await readFile("tests/fixtures/photo.jpg");
+    const owner = (await call("/me", "GET", undefined, admin)).data.id;
+    const quota = 8 * 1024 * 1024;
+    const remaining = quota - jpeg.length;
+    const count = Math.floor(remaining / 98304);
+    await db.batch([
+      ...Array.from({length: count}, () => db.prepare(
+        "INSERT INTO images(owner,bytes,data) VALUES(?,98304,zeroblob(98304))",
+      ).bind(owner)),
+      db.prepare("INSERT INTO images(owner,bytes,data) VALUES(?,?,zeroblob(?))")
+        .bind(owner, remaining % 98304, remaining % 98304),
+    ]);
+    const send = () => mf.dispatchFetch(origin + "/api/images", {
+      method: "POST", headers: { Origin: origin, Cookie: admin, "Content-Type": "image/jpeg" }, body: jpeg,
+    });
+    const uploads = await Promise.all([send(), send()]);
+    assert.deepEqual(uploads.map((response) => response.status).sort(), [201, 409]);
+    const usage = (await call("/admin/image-usage", "GET", undefined, admin)).data;
+    assert.equal(usage.members.find((item) => item.owner === owner).bytes, quota);
+    await call("/admin/image-usage", "GET", undefined, member, 403);
+    await db.prepare("DELETE FROM images WHERE owner=?").bind(owner).run();
+  });
   await t.test(
     "jogos, votação única, troca, encerramento e acervo",
     async () => {
