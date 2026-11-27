@@ -7,6 +7,7 @@ const origin = "http://club.test";
 test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
   let recoveryLink;
   let tokenRequests = 0;
+  const igdbRequests = [];
   const mf = new Miniflare(
     convertV4MiniflareOptions({
       modules: true,
@@ -26,9 +27,29 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
         if (url.hostname === "api.igdb.com") {
           assert.equal(request.headers.get("Authorization"), "Bearer fixture");
           const query = await request.text();
-          assert.match(query, /first_release_date < 1167609600/);
+          igdbRequests.push({ path: url.pathname, query });
+          if (url.pathname.endsWith("/games")) assert.match(query, /first_release_date < 1167609600/);
+          if (url.pathname.endsWith("/multiquery")) return Response.json([
+            { name: "platforms", result: [{ id: 19, name: "Super Nintendo Entertainment System" }] },
+            { name: "genres", result: [{ id: 12, name: "Role-playing (RPG)" }] },
+            { name: "themes", result: [{ id: 19, name: "Horror" }] },
+          ]);
+          if (url.pathname.endsWith("/popularity_primitives")) return Response.json([
+            { id: 501, game_id: 1970, value: 0.92 },
+            { id: 502, game_id: 1971, value: 0.81 },
+          ]);
           return Response.json([{ id: 1970, name: "Jogo fictício de catálogo",
             first_release_date: 789000000, platforms: [{ id: 19, name: "SNES" }],
+            genres: [{ id: 12, name: "Role-playing (RPG)" }],
+            themes: [{ id: 19, name: "Horror" }],
+            alternative_names: [{ name: "Título alternativo" }],
+            involved_companies: [{ company: { name: "Estúdio" }, developer: true, publisher: false }],
+            game_modes: [{ name: "Single player" }],
+            screenshots: [{ image_id: "shot123" }], artworks: [{ image_id: "art123" }],
+            similar_games: [{ id: 1971, name: "Outro jogo", first_release_date: 789000000,
+              platforms: [{ id: 19, name: "SNES" }], cover: { image_id: "co124" } }],
+            rating: 84, rating_count: 100, aggregated_rating: 78, aggregated_rating_count: 15,
+            total_rating: 83, total_rating_count: 115,
             cover: { image_id: "co123" }, url: "https://www.igdb.com/games/fixture" }]);
         }
         if (url.hostname === "api.resend.com") {
@@ -57,6 +78,7 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     const statements = sql.trim().split(/;\r?\n(?=(?:CREATE|INSERT|ALTER|DROP) )/);
     await db.batch(statements.map((s) => db.prepare(s)));
   }
+  let requestSequence = 0;
   async function call(
     path,
     method = "GET",
@@ -71,6 +93,7 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
       headers: {
         Origin: origin,
         Cookie: cookie,
+        "CF-Connecting-IP": "192.0.2." + ((requestSequence++ % 253) + 1),
         "Content-Type": binary ? "image/jpeg" : "application/json",
         ...headers,
       },
@@ -365,6 +388,91 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     assert.equal(first.id, again.id);
     assert.equal(tokenRequests, 1);
     assert.equal((await call("/games/" + first.id, "GET", undefined, member)).data.title, found.title);
+  });
+  await t.test("Exploração combinada, ficha e registros pessoais ficam privados e persistem", async () => {
+    await new Promise((resolve) => setTimeout(resolve, 1050));
+    await call("/catalog/filters", "GET", undefined, "", 401);
+    const filters = (await call("/catalog/filters", "GET", undefined, member)).data;
+    assert.equal(filters.platforms.find((platform) => platform.id === 19).name, "Super Nintendo");
+    assert.equal(filters.genres.find((genre) => genre.id === 12).name, "RPG");
+    assert.equal(filters.themes.find((theme) => theme.id === 19).name, "Terror");
+    const filterQuery = igdbRequests.findLast((entry) => entry.path.endsWith("/multiquery"));
+    assert.match(filterQuery.query, /query platforms/);
+    assert.match(filterQuery.query, /query genres/);
+    assert.match(filterQuery.query, /query themes/);
+    await new Promise((resolve) => setTimeout(resolve, 1050));
+    const page = (await call("/catalog/explore?platforms=19&genres=12&themes=19&decade=1990&sort=rating", "GET", undefined, member)).data;
+    assert.equal(page.items[0].id, 1970);
+    assert.equal(page.items[0].personal.favorite, false);
+    assert.equal(page.items[0].personal.rating, null);
+    const exploreQuery = igdbRequests.findLast((entry) => entry.path.endsWith("/games")).query;
+    assert.match(exploreQuery, /platforms = \(19\)/);
+    assert.match(exploreQuery, /genres = \(12\)/);
+    assert.match(exploreQuery, /themes = \(19\)/);
+    assert.match(exploreQuery, /first_release_date >= 631152000/);
+    assert.match(exploreQuery, /rating != null/);
+    await new Promise((resolve) => setTimeout(resolve, 1050));
+    const popular = (await call("/catalog/explore?sort=popular", "GET", undefined, member)).data;
+    assert.equal(popular.metric, "igdb_visits");
+    assert.equal(popular.items[0].id, 1970);
+    assert.match(igdbRequests.findLast((entry) => entry.path.endsWith("/popularity_primitives")).query, /popularity_type = 1/);
+
+    const before = await db.prepare("SELECT count(*) total FROM games").first();
+    const detail = (await call("/catalog/games/1970", "GET", undefined, member)).data;
+    assert.equal(detail.personal.status, null);
+    assert.equal(detail.externalRating, 84);
+    assert.equal(detail.similar[0].title, "Outro jogo");
+    assert.deepEqual(detail.themes, ["Terror"]);
+    assert.equal((await db.prepare("SELECT count(*) total FROM games").first()).total, before.total);
+
+    await call("/catalog/games/1970/state", "PUT", {
+      status: "finished", wishlist: true, favorite: true, experience: "finished",
+    }, member);
+    await call("/catalog/games/1970/state", "PUT", {
+      status: "playing", wishlist: true, favorite: true,
+    }, member);
+    await call("/catalog/games/1970/state", "PUT", {
+      status: "playing", wishlist: true, favorite: true, experience: "played",
+    }, member);
+    await call("/catalog/games/1970/state", "PUT", {
+      status: "unknown", wishlist: true, favorite: true,
+    }, member, 400);
+    const saved = (await call("/catalog/games/1970", "GET", undefined, member)).data;
+    assert.deepEqual(saved.personal, { status: "playing", wishlist: true, favorite: true, rating: null });
+    assert.equal(saved.experiences.length, 2);
+    const otherMember = (await call("/catalog/games/1970", "GET", undefined, admin)).data;
+    assert.equal(otherMember.personal.status, null);
+    assert.equal(otherMember.personal.wishlist, false);
+    assert.equal(otherMember.experiences.length, 0);
+    await call("/catalog/games/1970/experiences/" + saved.experiences[0].id, "DELETE", undefined, admin, 404);
+
+    await call("/catalog/games/1970/rating", "PUT", { score: 5 }, member);
+    const rated = (await call("/catalog/games/1970", "GET", undefined, member)).data;
+    assert.equal(rated.personal.rating, 5);
+    assert.equal(rated.ratingAverage, 5);
+    assert.equal(rated.ratingCount, 1);
+    await call("/catalog/games/1970/rating", "DELETE", undefined, member);
+    await call("/catalog/games/1970/rating", "DELETE", undefined, admin, 404);
+
+    const created = (await call("/catalog/games/1970/reviews", "POST", {
+      body: "Uma jornada marcante.", spoiler: true, score: 4,
+    }, member, 201)).data;
+    const reviewFeed = (await call("/posts?provider=igdb&externalGame=1970&reviewsOnly=1", "GET", undefined, member)).data;
+    assert.equal(reviewFeed.items[0].id, created.post);
+    assert.equal(reviewFeed.items[0].isReview, true);
+    assert.equal(reviewFeed.items[0].reviewScore, 4);
+    await call("/posts/" + created.post + "/like", "PUT", undefined, admin);
+    await call("/posts/" + created.post + "/comments", "POST", { body: "Gostei." }, admin);
+    await call("/catalog/reviews/" + created.post, "PATCH", { body: "Edição indevida", spoiler: false, score: 1 }, admin, 404);
+    await call("/catalog/reviews/" + created.post, "PATCH", { body: "Uma jornada inesquecível.", spoiler: false, score: 5 }, member);
+    const updated = (await call("/posts?externalGame=1970&reviewsOnly=1", "GET", undefined, member)).data.items[0];
+    assert.equal(updated.body, "Uma jornada inesquecível.");
+    assert.equal(updated.reviewScore, 5);
+    await call("/catalog/reviews/" + created.post, "DELETE", undefined, admin, 404);
+    await call("/catalog/reviews/" + created.post, "DELETE", undefined, member);
+    assert.equal((await call("/posts?externalGame=1970&reviewsOnly=1", "GET", undefined, member)).data.items.length, 0);
+    await call("/catalog/games/1970/state", "DELETE", undefined, admin, 404);
+    await call("/catalog/games/1970/state", "DELETE", undefined, member);
   });
   await t.test("Recuperação por token de uso único, expiração e revogação", async () => {
     assert.equal((await call("/providers")).data.recovery, true);

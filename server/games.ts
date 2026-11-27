@@ -10,7 +10,8 @@ games.get("/games", (c) =>
   ),
 );
 games.get("/games/:id", (c) =>
-  one(c, "SELECT * FROM games WHERE id=?", c.req.param("id")),
+  one(c, `SELECT g.*,s.external_id externalId FROM games g
+    LEFT JOIN game_sources s ON s.game=g.id WHERE g.id=?`, c.req.param("id")),
 );
 games.post("/games", async (c) => {
   admin(c);

@@ -14,6 +14,9 @@ import {
 } from "./core";
 export const feed = router();
 const projection = `SELECT p.id,p.author,p.body,p.link,p.game,p.meeting,p.spoiler,p.pinned,p.created,
+ p.game_provider gameProvider,p.external_game_id externalGameId,
+ (SELECT score FROM game_reviews WHERE post=p.id) reviewScore,
+ EXISTS(SELECT 1 FROM game_reviews WHERE post=p.id) isReview,
  (SELECT count(*) FROM likes WHERE post=p.id) likes,
  EXISTS(SELECT 1 FROM likes WHERE post=p.id AND member=?) likedByMe,(SELECT count(*) FROM comments WHERE post=p.id) comments,
  (SELECT json_group_array(id) FROM images WHERE post=p.id) images,
@@ -32,6 +35,12 @@ feed.get("/posts", async (c) => {
       filters.push("p." + key + "=?");
       args.push(q[key]);
     }
+  if (q.externalGame) {
+    filters.push("p.game_provider='igdb' AND p.external_game_id=?");
+    args.push(z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER).parse(q.externalGame));
+  }
+  if (q.reviewsOnly === "1")
+    filters.push("EXISTS(SELECT 1 FROM game_reviews gr WHERE gr.post=p.id)");
   const { results } = await stmt(
     c,
     projection +
@@ -46,6 +55,7 @@ feed.get("/posts", async (c) => {
     .map((p) => ({
       ...p,
       likedByMe: Boolean(p.likedByMe),
+      isReview: Boolean(p.isReview),
       images: JSON.parse(String(p.images)),
       mentions: JSON.parse(String(p.mentions)),
     }));
@@ -64,12 +74,14 @@ feed.post("/posts", async (c) => {
     "owner=? AND post IS NULL AND NOT EXISTS(SELECT 1 FROM members WHERE avatar=images.id OR cover=images.id) AND id IN (SELECT value FROM json_each(?))";
   const insert = stmt(
     c,
-    `INSERT INTO posts(author,body,link,game,meeting,spoiler,operation)
- SELECT ?,?,?,?,?,?,? WHERE (SELECT count(*) FROM images WHERE ${available})=? RETURNING id`,
+    `INSERT INTO posts(author,body,link,game,game_provider,external_game_id,meeting,spoiler,operation)
+ SELECT ?,?,?,?,?,?,?,?,? WHERE (SELECT count(*) FROM images WHERE ${available})=? RETURNING id`,
     owner,
     p.body,
     p.link ?? null,
     p.game ?? null,
+    p.externalGame?.provider ?? null,
+    p.externalGame?.id ?? null,
     p.meeting ?? null,
     +p.spoiler,
     key,

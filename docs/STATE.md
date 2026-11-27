@@ -36,6 +36,14 @@ Para reverter, mantenha as migrations e restaure a versão anterior do Worker `6
 
 A Cloudflare publicou a versão `1c6f7c05-32e7-492b-ab99-1a85787a1e3a` e confirmou a aplicação das migrations 0003, 0004 e 0005. Após publicar, o banco reportou 356.352 bytes. As contagens de integrantes, publicações, jogos, imagens e convites coincidiram com o estado anterior. A sessão existente abriu a busca publicada e a ficha de Chrono Trigger pela IGDB. Nenhum jogo foi importado na homologação. Feed, catálogo, imagem e administração responderam 401 sem sessão. O endpoint público confirmou Google habilitado e recuperação por e-mail indisponível.
 
+## Evolução 03.1 — exploração e experiência pessoal
+
+A alteração adiciona exploração IGDB sem importação automática, filtros combináveis, ordenação e paginação, fichas com informações externas, acervo privado por integrante, histórico, notas pessoais e resenhas ligadas ao feed. A migration 0006, aditiva, foi aplicada ao banco de produção exclusivo em 27/11/2026 (14 comandos DDL). A atualização do Worker ainda está pendente. Não adiciona Worker, banco, fila, cron, dependência ou serviço pago. Os segredos IGDB já estão cadastrados no Worker de produção; os valores não foram lidos nem registrados.
+
+Validação local: `pnpm typecheck`, `pnpm test`, Playwright Chromium e Playwright WebKit móvel passaram. Os testes da nova exploração usam respostas IGDB fictícias, D1/Worker efêmeros e não alteram conteúdo de produção. As capturas permanecem em `.local/screenshots/`, ignorado pelo Git. A emulação WebKit não substitui teste em iPhone físico.
+
+Conferência de custo: `wrangler d1 info` confirmou que `clube-dos-gamers-prod` é o banco dedicado configurado pelo Worker. Antes da migration, no recorte de 24 horas, o banco registrou 356.352 bytes, 7.694 consultas, 38.601 linhas lidas e 482 linhas escritas. Após a migration, reportou 421.888 bytes, 36 tabelas, 39.100 linhas lidas e 482 linhas escritas. As cotas gratuitas documentadas são 5 milhões de linhas lidas e 100 mil escritas por dia, 500 MB por banco e 5 GB por conta; o uso agregado de outros bancos da conta precisa ser acompanhado no painel. A alteração não troca de plano nem cria recursos adicionais. Exceder cotas gratuitas pode interromper consultas até a renovação diária, sem gerar cobrança automática por upgrade.
+
 ## Fechamento da Evolução 02 · 27/11/2026
 
 Versão Cloudflare `aa6bf0dc-1a70-4636-b850-5e0f7f4f7b0b`. Rollback de código para `c5db9f57-8a50-4fd1-9aaa-b1e623e92c22`. Nenhuma nova migration. O D1 registrou 356.352 bytes e as contagens de integrantes, publicações, jogos e imagens coincidiram antes e depois.

@@ -21,6 +21,7 @@ export const post = z
     body: note,
     link: url.nullish(),
     game: id.nullish(),
+    externalGame: z.object({ provider: z.literal("igdb"), id }).optional(),
     meeting: id.nullish(),
     spoiler: z.boolean().default(false),
     images: z.array(id).max(4).default([]),
@@ -28,6 +29,9 @@ export const post = z
   })
   .refine((v) => v.body || v.link || v.images.length, {
     message: "Publicação vazia",
+  })
+  .refine((v) => !(v.game && v.externalGame), {
+    message: "Escolha um catálogo de jogo",
   });
 export const meeting = z.object({
   title: short,
@@ -64,6 +68,14 @@ export const progressStatus = z.enum([
   "finished",
   "skip",
 ]);
+export const personalGameStatus = z.enum([
+  "want",
+  "playing",
+  "played",
+  "finished",
+  "paused",
+  "abandoned",
+]);
 export const attendanceStatus = z.enum(["yes", "maybe", "no"]);
 export type GameInput = z.input<typeof game>;
 export type PostInput = z.input<typeof post>;
@@ -83,6 +95,10 @@ export interface FeedPost {
   pinned: 0 | 1;
   created: number;
   game: number | null;
+  gameProvider?: "igdb" | null;
+  externalGameId?: number | null;
+  reviewScore?: number | null;
+  isReview?: boolean;
   meeting: number | null;
   images: number[];
   mentions: string[];

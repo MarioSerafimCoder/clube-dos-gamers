@@ -105,3 +105,16 @@ const { id } = await response.json();
 - `GET /admin/image-usage` retorna consumo agregado, por membro e limites em bytes.
 - `POST /auth/request-password-reset` recebe `{email}` e confirma a solicitação genericamente. `POST /auth/reset-password` recebe `{token,newPassword}`. Ambas dependem de remetente e credencial configurados.
 - O ciclo retorna `participants`, `activeMembers` e `participation` como objeto JSON serializado de contagens por estado. Avaliação sem progresso é contabilizada como `tried`.
+
+### Evolução 03.1 — explorar jogos e fichas IGDB
+
+Todas as rotas de catálogo abaixo exigem membro ativo. A busca e a exploração usam o recorte de jogos retrô definido por `IGDB_MAX_YEAR` (padrão 2006). Nenhuma ficha é importada automaticamente.
+
+- `GET /catalog/filters` retorna plataformas, gêneros e temas da IGDB com IDs originais e rótulos em português quando há tradução conhecida.
+- `GET /catalog/explore` aceita `q`, listas CSV `platforms`, `genres`, `themes`, `decade`, `year`, `from`, `to`, `sort` e `offset`. A resposta contém até 24 fichas, `next` e `metric`. Ordenações: `popular` (visitas IGDB), `rating`, `rated`, `newest`, `oldest`, `az` e `za`. `year` é exato; `from`/`to` são limites inclusivos de ano.
+- `GET /catalog/games/:id` retorna a ficha IGDB, avaliações públicas dos integrantes e resenhas do clube. `personal`, `myReview` e `experiences` pertencem apenas ao integrante autenticado.
+- `PUT /catalog/games/:id/state` recebe `{status,wishlist,favorite,experience?}`. `status` aceita `want`, `playing`, `played`, `finished`, `paused`, `abandoned` ou `null`; `experience` pode ser `played`, `finished` ou `null`. Estado atual e novo registro de experiência são gravados em D1 batch. `DELETE /catalog/games/:id/state` remove o estado atual, sem apagar o histórico de experiências.
+- `PUT /catalog/games/:id/rating` recebe `{score}` de 1 a 5; `DELETE /catalog/games/:id/rating` remove a avaliação pessoal. A média comunitária não altera as avaliações do ciclo mensal.
+- `DELETE /catalog/games/:id/experiences/:experience` remove apenas o registro pertencente ao integrante autenticado.
+- `POST /catalog/games/:id/reviews` recebe `{body,spoiler,score?}` e cria, em lote atômico, um post vinculado à ficha e uma resenha. `PATCH /catalog/reviews/:postId` edita a própria resenha; `DELETE /catalog/reviews/:postId` apaga o post e os dados associados. Curtidas e comentários usam as rotas existentes do feed.
+- `GET /posts?externalGame=:id&reviewsOnly=1` lista resenhas de uma ficha da IGDB. `GET /posts` também expõe `gameProvider`, `externalGameId`, `reviewScore` e `isReview`. `POST /posts` aceita `externalGame:{provider:"igdb",id}` no lugar de `game` local.

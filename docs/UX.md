@@ -4,7 +4,7 @@ O mobile mostra o jogo do mês e o encontro antes do feed. Início, Jogos, Publi
 
 O compositor comprime fotos antes do envio e exibe prévias removíveis. Publicações podem associar jogo, encontro, link, spoiler e menções. A galeria amplia fotos em dialog e permite deslizar para trocar. Spoilers ocultam texto, links e fotos. Comentários, edição, exclusão e fixação usam as permissões do backend. Compartilhamento usa um link privado. Links para publicações antigas percorrem a paginação até localizar o item.
 
-Jogos reúne catálogo, acervo filtrado e votações. A participação aceita os cinco estados previstos e a avaliação é de 1 a 5. Votações mostram o prazo, as justificativas e o resultado. A administração confirma um líder após o encerramento. Encontros oferecem presença em um toque, disponibilidade, contribuições, mapa, arquivo de calendário e álbum via feed relacionado.
+Jogos oferece as abas Explorar, Acervo do clube e Votações. Explorar combina filtros de plataforma, gênero, tema, década e intervalo/ano, busca e ordenação com paginação; detalhes IGDB mostram informações, arte, semelhantes, notas externas e resenhas. A ficha mantém separado o acervo pessoal, estado, favorito, lista Quero jogar, histórico e nota do integrante. Resenhas usam o feed do clube e não alteram a votação do jogo do mês. Votações mostram o prazo, as justificativas e o resultado. A administração confirma um líder após o encerramento. Encontros oferecem presença em um toque, disponibilidade, contribuições, mapa, arquivo de calendário e álbum via feed relacionado.
 
 Perfil permite fotos privadas, preferências e histórico. Administração oferece convites, aprovação/bloqueio, jogos, ciclos, votações, encontros e avisos. As mensagens de sucesso são anunciadas por role=status. Erros ficam próximos da ação e permitem tentar novamente.
 
@@ -20,9 +20,9 @@ Recuperação por e-mail, conquistas e retrospectivas exibem sua disponibilidade
 
 ## Verificação
 
-A suíte Playwright usa Worker e D1 locais isolados do desenvolvimento. Verifica cadastro e login, upload, curtida, comentário, galeria, participação, voto, presença, contribuição, perfil, convite administrativo, logout e fallback offline. Capturas são geradas em .local/screenshots/ nas larguras 320, 360, 390, 430, 768, 1024 e 1440. Também há capturas de login e encontro em 390 px.
+A suíte Playwright usa Worker e D1 locais isolados do desenvolvimento. Chromium verifica cadastro e login, upload, curtida, comentário, galeria, participação, voto, presença, contribuição, perfil, convite administrativo, logout, fallback offline e a exploração IGDB simulada. Emulação iPhone com WebKit verifica o fluxo da exploração, filtros, ficha, acervo, nota, imagens e resenhas. Capturas são geradas em .local/screenshots/ nas larguras 320, 360, 390, 430, 768, 1024 e 1440. Também há capturas de login e encontro em 390 px. Emulação WebKit não equivale a homologação em iPhone físico.
 
-Os testes automatizados usam Chromium. Testes físicos em Safari iOS e Chrome Android continuam pendentes. Screenshots usam dados fictícios em um banco efêmero.
+Os testes automatizados usam Chromium e WebKit em emulação móvel. Testes físicos em Safari iOS e Chrome Android continuam pendentes. Screenshots usam dados fictícios em um banco efêmero.
 
 Na Evolução 02, a busca IGDB aparece no catálogo, no compositor e na indicação. A publicação mostra o progresso do envio de imagens. A lista de votação recupera o voto e sinaliza empate após o prazo. O coração responde de imediato e retorna ao estado anterior se a API falhar.
 

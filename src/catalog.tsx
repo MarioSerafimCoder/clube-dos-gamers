@@ -1,8 +1,218 @@
-import { useEffect, useState } from "react";
-import { api, invalidateQueries, useQuery, type Game } from "./api";
-import { ActionForm, ErrorBox, GameCover, Loading } from "./ui";
+import { useEffect, useRef, useState } from "react";
+import { api, date, invalidateQueries, useQuery, type CatalogFilters, type CatalogGame, type CatalogPage, type Game, type Poll } from "./api";
+import { useClub } from "./context";
+import { ActionForm, Empty, ErrorBox, GameCover, Icon, Loading, Modal, TextArea } from "./ui";
+import { Feed } from "./feed";
 
-interface CatalogGame {
+type ExplorerState = {
+  search: string;
+  platforms: number[];
+  genres: number[];
+  themes: number[];
+  decade: string;
+  year: string;
+  from: string;
+  to: string;
+  sort: string;
+};
+const explorerKey = "club-games-explorer";
+const defaultExplorerState: ExplorerState = {
+  search: "", platforms: [], genres: [], themes: [], decade: "", year: "", from: "", to: "", sort: "popular",
+};
+function readExplorerState(): ExplorerState {
+  try {
+    const saved = sessionStorage.getItem(explorerKey);
+    return saved ? { ...defaultExplorerState, ...JSON.parse(saved) } : defaultExplorerState;
+  } catch {
+    return defaultExplorerState;
+  }
+}
+const toggleId = (values: number[], id: number) =>
+  values.includes(id) ? values.filter((value) => value !== id) : [...values, id];
+
+export function CatalogExplorer() {
+  const { version } = useClub();
+  const [saved] = useState(readExplorerState);
+  const [search, setSearch] = useState(saved.search);
+  const [term, setTerm] = useState(saved.search.trim().length >= 2 ? saved.search.trim() : "");
+  const [platforms, setPlatforms] = useState(saved.platforms);
+  const [genres, setGenres] = useState(saved.genres);
+  const [themes, setThemes] = useState(saved.themes);
+  const [decade, setDecade] = useState(saved.decade);
+  const [year, setYear] = useState(saved.year);
+  const [from, setFrom] = useState(saved.from);
+  const [to, setTo] = useState(saved.to);
+  const [sort, setSort] = useState(saved.sort);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [older, setOlder] = useState<CatalogGame[]>([]);
+  const [next, setNext] = useState<string | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [pageError, setPageError] = useState("");
+  const sentinel = useRef<HTMLDivElement>(null);
+  const request = useRef<AbortController | null>(null);
+  const restoreScroll = useRef(0);
+  const config = useQuery<{ enabled: boolean; maxYear: number }>("/catalog", version);
+  const filterQuery = useQuery<CatalogFilters>(config.data?.enabled ? "/catalog/filters" : null, version);
+  useEffect(() => {
+    const timer = setTimeout(() => setTerm(search.trim().length >= 2 ? search.trim() : ""), 400);
+    return () => clearTimeout(timer);
+  }, [search]);
+  const params = new URLSearchParams();
+  if (term) params.set("q", term);
+  if (platforms.length) params.set("platforms", platforms.join(","));
+  if (genres.length) params.set("genres", genres.join(","));
+  if (themes.length) params.set("themes", themes.join(","));
+  if (decade) params.set("decade", decade);
+  if (year) params.set("year", year);
+  if (from) params.set("from", from);
+  if (to) params.set("to", to);
+  params.set("sort", sort);
+  const path = config.data?.enabled ? "/catalog/explore?" + params.toString() + "&offset=0" : null;
+  const results = useQuery<CatalogPage>(path, version);
+  useEffect(() => {
+    sessionStorage.setItem(explorerKey, JSON.stringify({ search, platforms, genres, themes, decade, year, from, to, sort }));
+  }, [search, platforms, genres, themes, decade, year, from, to, sort]);
+  useEffect(() => {
+    restoreScroll.current = Number(sessionStorage.getItem(explorerKey + "-scroll")) || 0;
+  }, []);
+  useEffect(() => {
+    request.current?.abort();
+    setOlder([]);
+    setNext(null);
+    setLoadingMore(false);
+    setPageError("");
+    return () => request.current?.abort();
+  }, [path]);
+  useEffect(() => {
+    setOlder([]);
+    setNext(results.data?.next ?? null);
+    if (results.data && restoreScroll.current) {
+      const y = restoreScroll.current;
+      restoreScroll.current = 0;
+      requestAnimationFrame(() => requestAnimationFrame(() => window.scrollTo(0, y)));
+    }
+  }, [results.data]);
+  const loadMore = async () => {
+    if (!path || !next || loadingMore) return;
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
+    setLoadingMore(true);
+    setPageError("");
+    try {
+      const page = await api<CatalogPage>(path.replace("offset=0", "offset=" + next), "GET", undefined, controller.signal);
+      if (controller.signal.aborted) return;
+      setOlder((current) => {
+        const seen = new Set([...(results.data?.items ?? []), ...current].map((game) => game.id));
+        return [...current, ...page.items.filter((game) => !seen.has(game.id))];
+      });
+      setNext(page.next);
+    } catch (error) {
+      if ((error as Error).name !== "AbortError") setPageError((error as Error).message);
+    } finally {
+      if (request.current === controller) setLoadingMore(false);
+    }
+  };
+  useEffect(() => {
+    if (!next || !sentinel.current || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) void loadMore();
+    }, { rootMargin: "700px" });
+    observer.observe(sentinel.current);
+    return () => observer.disconnect();
+  }, [next, loadingMore, path, results.data]);
+  const unique = new Map<number, CatalogGame>();
+  for (const game of [...(results.data?.items ?? []), ...older]) unique.set(game.id, game);
+  const items = [...unique.values()];
+  const activeCount = platforms.length + genres.length + themes.length + Number(!!(decade || year || from || to));
+  const clear = () => {
+    setPlatforms([]); setGenres([]); setThemes([]); setDecade(""); setYear(""); setFrom(""); setTo(""); setSearch(""); setSort("popular");
+  };
+  const maxYear = config.data?.maxYear ?? 2006;
+  if (config.loading) return <Loading />;
+  if (config.error) return <ErrorBox error={config.error} retry={config.retry} />;
+  if (!config.data?.enabled) return <p className="muted">A exploração da IGDB ainda não está configurada.</p>;
+  const options = filterQuery.data;
+  return (
+    <section className="game-explorer" aria-label="Explorar jogos">
+      <div className="explorer-heading">
+        <div>
+          <small className="eyebrow">CATÁLOGO IGDB</small>
+          <h2>Descubra um próximo jogo</h2>
+        </div>
+        <button className="secondary filter-toggle" onClick={() => setFiltersOpen(true)}>
+          Filtros{activeCount ? ` · ${activeCount}` : ""}
+        </button>
+      </div>
+      <div className="explorer-search">
+        <label>
+          Buscar jogos
+          <input type="search" value={search} maxLength={70} placeholder="Título original ou alternativo" onChange={(event) => setSearch(event.target.value)} />
+        </label>
+        {search && <button className="text-button" type="button" onClick={() => setSearch("")}>Limpar busca</button>}
+      </div>
+      <div className="explorer-sort">
+        <label>Ordenar
+          <select value={sort} onChange={(event) => setSort(event.target.value)}>
+            <option value="popular">Popularidade · visitas IGDB</option>
+            <option value="rating">Melhores avaliações IGDB</option>
+            <option value="rated">Mais avaliados na IGDB</option>
+            <option value="newest">Lançamentos mais recentes</option>
+            <option value="oldest">Lançamentos mais antigos</option>
+            <option value="az">Ordem alfabética A–Z</option>
+            <option value="za">Ordem alfabética Z–A</option>
+          </select>
+        </label>
+      </div>
+      {(platforms.length > 0 || genres.length > 0 || themes.length > 0 || decade || year || from || to) && (
+        <div className="filter-chips" aria-label="Filtros ativos">
+          {[...platforms.map((id) => ({ id, kind: "platform", label: options?.platforms.find((value) => value.id === id)?.name ?? "Console" })),
+            ...genres.map((id) => ({ id, kind: "genre", label: options?.genres.find((value) => value.id === id)?.name ?? "Gênero" })),
+            ...themes.map((id) => ({ id, kind: "theme", label: options?.themes.find((value) => value.id === id)?.name ?? "Tema" }))]
+            .map((filter) => <button key={filter.kind + filter.id} onClick={() => {
+              if (filter.kind === "platform") setPlatforms((items) => items.filter((id) => id !== filter.id));
+              else if (filter.kind === "genre") setGenres((items) => items.filter((id) => id !== filter.id));
+              else setThemes((items) => items.filter((id) => id !== filter.id));
+            }}>{filter.label} ×</button>)}
+          {(decade || year || from || to) && <button onClick={() => { setDecade(""); setYear(""); setFrom(""); setTo(""); }}>{year || (from || to ? `${from || "1970"}–${to || maxYear}` : decade + "s")} ×</button>}
+          <button className="text-button" onClick={clear}>Limpar filtros</button>
+        </div>
+      )}
+      {filterQuery.error && <ErrorBox error={filterQuery.error} retry={filterQuery.retry} />}
+      <ErrorBox error={results.error} retry={results.retry} />
+      <p className="muted small">Lançamentos até {maxYear} · Metadados e imagens da IGDB</p>
+      {results.loading && !results.data ? <div className="game-grid explore-grid" aria-label="Carregando jogos">
+        {Array.from({ length: 12 }, (_, index) => <div className="game-skeleton" key={index}><div className="skeleton" /><div className="skeleton title" /></div>)}
+      </div> : items.length ? <div className="game-grid explore-grid">
+        {items.map((game) => <a className="explore-game" href={"#/jogo/igdb-" + game.id} key={game.id} onClick={() => sessionStorage.setItem(explorerKey + "-scroll", String(window.scrollY))}>
+          <div className="explore-cover"><GameCover cover={game.cover} title={game.title} />
+            <span className="game-markers">{game.personal.favorite && <span className="favorite-mark" aria-label="Favorito">♥</span>}{game.personal.status && <span className="status-mark">{game.personal.status === "finished" ? "Zerado" : game.personal.status === "playing" ? "Jogando" : game.personal.status === "want" ? "Quero jogar" : game.personal.status === "played" ? "Já joguei" : game.personal.status === "paused" ? "Em pausa" : "Abandonei"}</span>}</span>
+          </div>
+          <strong>{game.title}</strong>
+          <small>{game.year ?? "Ano indisponível"}{game.platforms[0] ? " · " + (options?.platforms.find((platform) => game.platformIds.includes(platform.id))?.name ?? game.platforms[0]) : ""}</small>
+        </a>)}
+      </div> : !results.loading ? <Empty>{term ? "Nenhum jogo encontrado com esta busca e estes filtros." : "Não encontramos jogos para estes filtros."}</Empty> : null}
+      <div ref={sentinel} aria-hidden="true" />
+      <ErrorBox error={pageError} />
+      {next && <button className="secondary wide" onClick={() => void loadMore()} disabled={loadingMore}>{loadingMore ? "Carregando…" : "Carregar mais jogos"}</button>}
+      {!next && items.length > 0 && <p className="muted small end-of-catalog">Fim destes resultados.</p>}
+      {filtersOpen && <Modal title="Filtrar jogos" close={() => setFiltersOpen(false)}>
+        {!options && <Loading />}
+        <div className="filter-sheet">
+          <details open><summary>Consoles</summary><div className="filter-options">{options?.platforms.map((item) => <label className="check" key={item.id}><input type="checkbox" checked={platforms.includes(item.id)} onChange={() => setPlatforms((values) => toggleId(values, item.id))} />{item.name}</label>)}</div></details>
+          <details><summary>Gêneros</summary><div className="filter-options">{options?.genres.map((item) => <label className="check" key={item.id}><input type="checkbox" checked={genres.includes(item.id)} onChange={() => setGenres((values) => toggleId(values, item.id))} />{item.name}</label>)}</div></details>
+          <details><summary>Temas</summary><div className="filter-options">{options?.themes.map((item) => <label className="check" key={item.id}><input type="checkbox" checked={themes.includes(item.id)} onChange={() => setThemes((values) => toggleId(values, item.id))} />{item.name}</label>)}</div></details>
+          <label>Década<select value={decade} onChange={(event) => { setDecade(event.target.value); setYear(""); setFrom(""); setTo(""); }}><option value="">Todas</option>{[1970, 1980, 1990, 2000].map((value) => <option value={value} key={value}>{value}s</option>)}</select></label>
+          <label>Ano específico<select value={year} onChange={(event) => { setYear(event.target.value); setDecade(""); setFrom(""); setTo(""); }}><option value="">Qualquer ano</option>{Array.from({ length: Math.max(0, maxYear - 1969) }, (_, index) => 1970 + index).map((value) => <option value={value} key={value}>{value}</option>)}</select></label>
+          <fieldset className="year-range"><legend>Intervalo personalizado</legend><label>De<input type="number" min={1970} max={maxYear} value={from} onChange={(event) => { setFrom(event.target.value); setDecade(""); setYear(""); }} /></label><label>Até<input type="number" min={1970} max={maxYear} value={to} onChange={(event) => { setTo(event.target.value); setDecade(""); setYear(""); }} /></label></fieldset>
+          <div className="row between"><button className="text-button" onClick={clear}>Limpar tudo</button><button className="primary" onClick={() => setFiltersOpen(false)}>Ver jogos</button></div>
+        </div>
+      </Modal>}
+    </section>
+  );
+}
+
+interface CatalogEntry {
   id: number;
   title: string;
   year?: number;
@@ -30,10 +240,10 @@ export function CatalogSearch({ onImport }: { onImport?: (game: Game) => void })
   const platforms = useQuery<{ id: number; name: string }[]>(
     config.data?.enabled && term.length >= 2 ? "/catalog/platforms" : null,
   );
-  const results = useQuery<CatalogGame[]>(config.data?.enabled && term.length >= 2
+  const results = useQuery<CatalogEntry[]>(config.data?.enabled && term.length >= 2
     ? "/catalog/search?q=" + encodeURIComponent(term) + (platform ? "&platform=" + platform : "")
     : null);
-  const details = useQuery<CatalogGame>(selected ? "/catalog/games/" + selected : null);
+  const details = useQuery<CatalogEntry>(selected ? "/catalog/games/" + selected : null);
   const game = details.data?.id === selected ? details.data : undefined;
   if (config.loading) return <Loading />;
   if (config.error) return <ErrorBox error={config.error} retry={config.retry} />;
@@ -88,5 +298,178 @@ export function CatalogSearch({ onImport }: { onImport?: (game: Game) => void })
         )}
       </article>}
     </section>
+  );
+}
+
+const personalStatusNames: Record<string, string> = {
+  want: "Quero jogar",
+  playing: "Estou jogando",
+  played: "Já joguei",
+  finished: "Zerei",
+  paused: "Em pausa",
+  abandoned: "Abandonei",
+};
+const personalStatuses = ["want", "playing", "played", "finished", "paused", "abandoned"];
+const experienceDates = (value: number) => new Date(value * 1000).toLocaleDateString("pt-BR");
+
+export function ExternalGamePage({ id }: { id: string }) {
+  const { version, notify, compose } = useClub();
+  const externalId = Number(id);
+  const path = Number.isSafeInteger(externalId) && externalId > 0 ? "/catalog/games/" + externalId : null;
+  const query = useQuery<CatalogGame>(path, version);
+  const polls = useQuery<Poll[]>("/polls", version);
+  const [personal, setPersonal] = useState<CatalogGame["personal"] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const [reviewDelete, setReviewDelete] = useState(false);
+  const [nominateOpen, setNominateOpen] = useState(false);
+  const [galleryIndex, setGalleryIndex] = useState<number | null>(null);
+  const game = query.data;
+  useEffect(() => setPersonal(game?.personal ?? null), [game?.id, game?.personal]);
+  const activePersonal = personal ?? game?.personal ?? { status: null, wishlist: false, favorite: false, rating: null };
+  const review = game?.myReview ?? null;
+  const possiblePolls = (polls.data ?? []).filter((poll) => poll.closes > Date.now() / 1000);
+  const gallery = game?.screenshots ?? [];
+  useEffect(() => {
+    if (galleryIndex === null) return;
+    const keyboard = (event: KeyboardEvent) => {
+      if (event.key === "ArrowRight") setGalleryIndex((index) => index === null ? null : (index + 1) % gallery.length);
+      if (event.key === "ArrowLeft") setGalleryIndex((index) => index === null ? null : (index - 1 + gallery.length) % gallery.length);
+    };
+    window.addEventListener("keydown", keyboard);
+    return () => window.removeEventListener("keydown", keyboard);
+  }, [galleryIndex, gallery.length]);
+  if (!path) return <ErrorBox error="Identificador de jogo inválido." />;
+  if (query.loading && !game) return <Loading />;
+  if (query.error) return <ErrorBox error={query.error} retry={query.retry} />;
+  if (!game) return <Loading />;
+
+  const refreshGame = () => invalidateQueries("/catalog/games/" + externalId, "/catalog/explore", "/posts");
+  const savePersonal = async (patch: Partial<CatalogGame["personal"]>, experience?: "played" | "finished") => {
+    const next = { ...activePersonal, ...patch };
+    setPersonal(next);
+    setBusy(true); setError("");
+    try {
+      await api("/catalog/games/" + externalId + "/state", "PUT", {
+        status: next.status, wishlist: next.wishlist, favorite: next.favorite,
+        ...(experience ? { experience } : {}),
+      });
+      refreshGame();
+    } catch (exception) {
+      setPersonal(game.personal);
+      setError((exception as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const rate = async (score: number) => {
+    setBusy(true); setError("");
+    const previous = activePersonal.rating;
+    setPersonal({ ...activePersonal, rating: previous === score ? null : score });
+    try {
+      await api("/catalog/games/" + externalId + "/rating", previous === score ? "DELETE" : "PUT", previous === score ? undefined : { score });
+      refreshGame();
+    } catch (exception) {
+      setPersonal(game.personal);
+      setError((exception as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const share = async () => {
+    const url = location.origin + "/#/jogo/igdb-" + externalId;
+    try {
+      if (navigator.share) await navigator.share({ title: game.title + " · Clube dos Gamers", url });
+      else { await navigator.clipboard.writeText(url); notify("Link privado copiado"); }
+    } catch (exception) {
+      if ((exception as Error).name !== "AbortError") setError("Não foi possível compartilhar. Você ainda pode copiar o endereço da ficha.");
+    }
+  };
+  const nominate = async (form: FormData) => {
+    const local = await api<{ id: number }>("/catalog/import", "POST", { externalId });
+    await api("/polls/" + Number(form.get("poll")) + "/nominations", "POST", {
+      game: local.id, reason: form.get("reason"),
+    });
+    invalidateQueries("/polls", "/nominations", "/games");
+  };
+
+  return (
+    <>
+      <a className="back" href="#/jogos">← Explorar jogos</a>
+      <article className="external-game-detail">
+        <section className="external-game-hero">
+          {game.artworks[0] ? <img src={game.artworks[0]} alt={"Arte promocional de " + game.title} fetchPriority="high" referrerPolicy="no-referrer" /> : <div className="hero-placeholder"><Icon name="game" width="52" height="52" /><span>Clube dos Gamers</span></div>}
+          <div className="hero-shade" />
+          <div className="hero-info">
+            <div className="external-cover"><GameCover cover={game.cover} title={game.title} /></div>
+            <div><small className="eyebrow">FICHA DA IGDB</small><h1>{game.title}</h1><p>{game.year ?? "Ano indisponível"}{game.category ? " · " + game.category : ""}</p>
+              {!!game.platforms.length && <p>{game.platforms.slice(0, 5).join(" · ")}</p>}
+            </div>
+          </div>
+        </section>
+        <div className="game-detail-actions">
+          <button className="secondary" onClick={() => compose(undefined, { provider: "igdb", id: externalId, title: game.title })}>Compartilhar no feed</button>
+          <button className="secondary" onClick={() => void share()}>Compartilhar link</button>
+          <button className="secondary" onClick={() => {
+            if (!possiblePolls.length) { setError(polls.error ? "Não foi possível consultar as votações." : "Não há votação aberta para receber indicações neste momento."); return; }
+            setNominateOpen(true);
+          }}>Indicar para votação</button>
+        </div>
+        <ErrorBox error={error} />
+        {polls.error && <ErrorBox error={polls.error} retry={polls.retry} />}
+        <section className="card personal-game-card">
+          <small className="eyebrow">SUA JORNADA</small>
+          <div className="personal-state-actions" aria-label="Status pessoal do jogo">
+            {personalStatuses.map((status) => <button type="button" className={activePersonal.status === status ? "selected" : "secondary"} key={status} aria-pressed={activePersonal.status === status} disabled={busy} onClick={() => void savePersonal({ status }, status === "played" || status === "finished" ? status : undefined)}>{personalStatusNames[status]}</button>)}
+          </div>
+          <div className="row personal-toggle-actions">
+            <button type="button" className={activePersonal.wishlist ? "selected" : "secondary"} aria-pressed={activePersonal.wishlist} disabled={busy} onClick={() => void savePersonal({ wishlist: !activePersonal.wishlist })}>{activePersonal.wishlist ? "✓ Na lista Quero jogar" : "+ Lista Quero jogar"}</button>
+            <button type="button" className={activePersonal.favorite ? "selected favorite-toggle" : "secondary"} aria-pressed={activePersonal.favorite} disabled={busy} onClick={() => void savePersonal({ favorite: !activePersonal.favorite })}>{activePersonal.favorite ? "♥ Favorito" : "♡ Favoritar"}</button>
+            {(activePersonal.status || activePersonal.wishlist || activePersonal.favorite) && <button type="button" className="text-button" disabled={busy} onClick={() => void savePersonal({ status: null, wishlist: false, favorite: false })}>Remover registros atuais</button>}
+          </div>
+          <div className="personal-rating">
+            <div><strong>Sua avaliação</strong><small className="muted">Pessoal · não altera a avaliação do jogo do mês</small></div>
+            <div className="star-picker" role="group" aria-label="Sua avaliação pessoal de uma a cinco estrelas">
+              {[1,2,3,4,5].map((score) => <button key={score} type="button" aria-label={"Avaliar com " + score + (score === 1 ? " estrela" : " estrelas")} aria-pressed={activePersonal.rating === score} className={activePersonal.rating !== null && score <= activePersonal.rating ? "star active" : "star"} disabled={busy} onClick={() => void rate(score)}>★</button>)}
+              {activePersonal.rating !== null && <button className="text-button" type="button" onClick={() => void rate(activePersonal.rating!)}>Remover nota</button>}
+            </div>
+          </div>
+          {!!game.experiences?.length && <div className="experience-history"><strong>Histórico de experiências</strong>{game.experiences.map((experience) => <div className="list-row" key={experience.id}><span>{experience.status === "finished" ? "Zerei" : "Já joguei"} · {experienceDates(experience.occurred)}</span><button className="text-button" aria-label="Remover registro de experiência" onClick={async () => { await api("/catalog/games/" + externalId + "/experiences/" + experience.id, "DELETE"); refreshGame(); }}>Remover</button></div>)}</div>}
+        </section>
+        <section className="card game-quick-info">
+          {game.release && <p><strong>Lançamento</strong><span>{new Date(game.release + "T00:00:00Z").toLocaleDateString("pt-BR", { dateStyle: "long", timeZone: "UTC" })}</span></p>}
+          {game.platforms.length > 0 && <p><strong>Plataformas</strong><span>{game.platforms.join(" · ")}</span></p>}
+          {game.genres.length > 0 && <p><strong>Gêneros</strong><span>{game.genres.join(" · ")}</span></p>}
+          {game.themes.length > 0 && <p><strong>Temas</strong><span>{game.themes.join(" · ")}</span></p>}
+          {game.developers.length > 0 && <p><strong>Desenvolvedora</strong><span>{game.developers.join(", ")}</span></p>}
+          {game.publishers.length > 0 && <p><strong>Distribuidora</strong><span>{game.publishers.join(", ")}</span></p>}
+          {game.franchises.length > 0 && <p><strong>Franquia</strong><span>{game.franchises.join(", ")}</span></p>}
+          {game.modes.length > 0 && <p><strong>Modos de jogo</strong><span>{game.modes.join(" · ")}</span></p>}
+          {game.parent && <p><strong>Versão relacionada</strong><a href={"#/jogo/igdb-" + game.parent.id}>{game.parent.name}</a></p>}
+          {game.source && <p><strong>Fonte</strong><a href={game.source} target="_blank" rel="noreferrer">Ver ficha na IGDB ↗</a></p>}
+        </section>
+        <section className="card club-rating-summary">
+          <div><strong>Avaliações dos integrantes</strong><span>{game.ratingAverage == null ? "—" : Number(game.ratingAverage).toFixed(1) + " / 5"}</span><small>{game.ratingCount ?? 0} avaliações</small></div>
+          <div><strong>Nota de usuários IGDB</strong><span>{game.externalRating == null ? "—" : Math.round(game.externalRating) + " / 100"}</span><small>{game.externalRatingCount} avaliações externas</small></div>
+          <div><strong>Nota da crítica IGDB</strong><span>{game.criticRating == null ? "—" : Math.round(game.criticRating) + " / 100"}</span><small>{game.criticRatingCount} avaliações externas</small></div>
+        </section>
+        {game.synopsis && <section className="card prose"><h2>Sinopse</h2><p>{game.synopsis}</p>{game.storyline && <><h3>História</h3><p>{game.storyline}</p></>}</section>}
+        {game.alternatives.length > 0 && <section className="card"><h2>Títulos alternativos</h2><p>{game.alternatives.join(" · ")}</p></section>}
+        {gallery.length > 0 && <section className="card game-gallery-section"><div className="row between"><h2>Capturas de tela</h2><span className="muted">{gallery.length}</span></div><div className="game-gallery-strip">{gallery.map((src, index) => <button key={src} aria-label={"Ampliar captura " + (index + 1)} onClick={() => setGalleryIndex(index)}><img src={src} loading="lazy" alt={"Captura de tela de " + game.title + " · " + (index + 1)} referrerPolicy="no-referrer" /></button>)}</div></section>}
+        <section className="card game-review-section"><div className="row between"><div><small className="eyebrow">COMUNIDADE</small><h2>Resenhas dos integrantes</h2><p className="muted">{game.reviewCount ?? 0} resenhas</p></div><button className="secondary" onClick={() => setReviewOpen(true)}>{review ? "Editar sua resenha" : "Escrever resenha"}</button></div>
+          {review && <div className="review-owner-actions"><span>Sua resenha{review.score ? " · " + "★".repeat(review.score) : ""}</span><button className="text-button" onClick={() => setReviewDelete(true)}>Excluir</button></div>}
+          <Feed filter={"provider=igdb&externalGame=" + externalId + "&reviewsOnly=1"} />
+        </section>
+        {game.similar.length > 0 && <section className="card related-games"><h2>Jogos semelhantes na IGDB</h2><div className="related-game-grid">{game.similar.map((related) => <a className="explore-game" href={"#/jogo/igdb-" + related.id} key={related.id}><div className="explore-cover"><GameCover cover={related.cover} title={related.title} /></div><strong>{related.title}</strong><small>{related.year} · {related.platforms.slice(0, 2).join(" · ")}</small></a>)}</div></section>}
+      </article>
+      {reviewOpen && <Modal title={review ? "Editar sua resenha" : "Escrever resenha"} close={() => setReviewOpen(false)}><ActionForm label={review ? "Salvar resenha" : "Publicar resenha"} done={() => { setReviewOpen(false); refreshGame(); notify("Resenha salva para o clube"); }} submit={(form) => {
+        const input = { body: form.get("body"), spoiler: form.has("spoiler"), score: form.get("score") ? Number(form.get("score")) : null };
+        return review ? api("/catalog/reviews/" + review.post, "PATCH", input) : api("/catalog/games/" + externalId + "/reviews", "POST", input);
+      }}><TextArea label="Sua resenha" name="body" required defaultValue={review?.body ?? ""} placeholder="Conte como foi sua experiência com o jogo…" /><label>Avaliação opcional<select name="score" defaultValue={review?.score ?? ""}><option value="">Sem avaliação</option>{[5,4,3,2,1].map((score) => <option key={score} value={score}>{"★".repeat(score)} · {score} de 5</option>)}</select></label><label className="check"><input type="checkbox" name="spoiler" defaultChecked={!!review?.spoiler} />Contém spoilers</label></ActionForm></Modal>}
+      {review && reviewDelete && <Modal title="Excluir sua resenha?" close={() => setReviewDelete(false)}><p>A resenha, as curtidas e os comentários associados serão removidos.</p><ActionForm label="Excluir resenha" done={() => { setReviewDelete(false); refreshGame(); notify("Resenha excluída"); }} submit={() => api("/catalog/reviews/" + review.post, "DELETE")} /></Modal>}
+      {nominateOpen && <Modal title="Indicar para votação" close={() => setNominateOpen(false)}><p>Esta ação adicionará o jogo ao acervo do clube para manter o histórico da votação.</p><ActionForm label="Enviar indicação" done={() => { setNominateOpen(false); notify("Jogo indicado para votação"); }} submit={nominate}><label>Votação<select name="poll" required defaultValue=""><option value="" disabled>Escolha uma votação</option>{possiblePolls.map((poll) => <option value={poll.id} key={poll.id}>{poll.title} · encerra {date(poll.closes)}</option>)}</select></label><TextArea label="Por que você recomenda este jogo?" name="reason" required /></ActionForm></Modal>}
+      {galleryIndex !== null && <Modal title={"Captura " + (galleryIndex + 1) + " de " + gallery.length} close={() => setGalleryIndex(null)}><div className="game-lightbox"><img src={gallery[galleryIndex].replace("t_screenshot_med/", "t_screenshot_huge/")} alt={"Captura de tela de " + game.title} referrerPolicy="no-referrer" /></div><div className="row between"><button className="secondary" onClick={() => setGalleryIndex((galleryIndex - 1 + gallery.length) % gallery.length)}>Anterior</button><button className="secondary" onClick={() => setGalleryIndex((galleryIndex + 1) % gallery.length)}>Próxima</button></div></Modal>}
+    </>
   );
 }

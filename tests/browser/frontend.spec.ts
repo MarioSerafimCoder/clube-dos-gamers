@@ -18,6 +18,92 @@ test("Fluxos do clube, APIs reais e sete larguras", async ({
   };
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
+  await page.addInitScript(() => {
+    const serviceWorkers = navigator.serviceWorker;
+    const register = serviceWorkers.register.bind(serviceWorkers);
+    Object.defineProperty(window, "__enableServiceWorker", {
+      value: () => Object.defineProperty(serviceWorkers, "register", { configurable: true, value: register }),
+    });
+    Object.defineProperty(serviceWorkers, "register", {
+      configurable: true,
+      value: () => Promise.resolve(undefined),
+    });
+  });
+  let personal = { status: null as string | null, wishlist: false, favorite: false, rating: null as number | null };
+  let experiences: { id: number; status: "played" | "finished"; occurred: number }[] = [];
+  let myReview: { id: number; post: number; score: number | null; created: number; updated: number; body: string; spoiler: number } | null = null;
+  const browseRequests: string[] = [];
+  const catalogGame = (id: number, title: string) => ({
+    id, title, year: 1995, release: "1995-01-01", alternatives: ["Título alternativo"],
+    platforms: ["Super Nintendo"], platformOptions: [{ id: 19, name: "Super Nintendo" }], platformIds: [19],
+    genres: ["RPG"], genreOptions: [{ id: 12, name: "RPG" }], genreIds: [12],
+    themes: ["Terror"], themeOptions: [{ id: 19, name: "Terror" }], themeIds: [19],
+    franchises: ["Franquia"], publishers: ["Distribuidora"], developers: ["Desenvolvedora"],
+    modes: ["Um jogador"], category: "Jogo principal", synopsis: "Uma aventura retrô para explorar.",
+    storyline: "Uma história de amizade.", source: "https://www.igdb.com/games/fixture", cover: undefined,
+    screenshots: ["/icon.svg", "/icon.svg"], artworks: ["/icon.svg"],
+    similar: [{ id: 1971, title: "Outro jogo", year: 1996, platforms: ["Super Nintendo"], cover: "/icon.svg" }],
+    externalRating: 84, externalRatingCount: 100, criticRating: 78, criticRatingCount: 15,
+    combinedRating: 83, combinedRatingCount: 115,
+  });
+  const detailGame = (id: number) => ({ ...catalogGame(id, id === 1970 ? "Jogo retrô fictício" : "Outro jogo"),
+    personal: { ...personal }, ratingAverage: personal.rating, ratingCount: personal.rating ? 1 : 0,
+    reviewCount: myReview ? 1 : 0, myReview, experiences: [...experiences],
+  });
+  await page.route("**/api/**", async (route) => {
+    const url = new URL(route.request().url()), path = url.pathname, method = route.request().method();
+    if (path === "/api/catalog" && method === "GET") return route.fulfill({ json: { enabled: true, maxYear: 2006 } });
+    if (path === "/api/catalog/filters" && method === "GET") return route.fulfill({ json: {
+      platforms: [{ id: 19, name: "Super Nintendo" }, { id: 7, name: "PlayStation" }],
+      genres: [{ id: 12, name: "RPG" }, { id: 4, name: "Ação" }],
+      themes: [{ id: 19, name: "Terror" }, { id: 17, name: "Fantasia" }],
+    } });
+    if (path === "/api/catalog/explore" && method === "GET") {
+      browseRequests.push(url.href);
+      const noResults = url.searchParams.get("q")?.toLowerCase().includes("nada");
+      const next = url.searchParams.get("offset") === "24";
+      const items = noResults ? [] : [detailGame(next ? 1971 : 1970)];
+      return route.fulfill({ json: { items, next: noResults || next ? null : "24", metric: "igdb_visits" } });
+    }
+    if (path === "/api/catalog/games/1970" && method === "GET") return route.fulfill({ json: detailGame(1970) });
+    if (path === "/api/catalog/games/1971" && method === "GET") return route.fulfill({ json: detailGame(1971) });
+    if (path === "/api/catalog/games/1970/state" && method === "PUT") {
+      const input = route.request().postDataJSON();
+      const response = await route.fetch();
+      if (response.ok) {
+        personal = { ...personal, status: input.status, wishlist: input.wishlist, favorite: input.favorite };
+        if (input.experience) experiences = [{ id: experiences.length + 1, status: input.experience, occurred: Math.floor(Date.now() / 1000) }, ...experiences];
+      }
+      return route.fulfill({ response });
+    }
+    if (path === "/api/catalog/games/1970/rating" && (method === "PUT" || method === "DELETE")) {
+      const response = await route.fetch();
+      if (response.ok) personal.rating = method === "DELETE" ? null : route.request().postDataJSON().score;
+      return route.fulfill({ response });
+    }
+    if (path === "/api/catalog/games/1970/reviews" && method === "POST") {
+      const input = route.request().postDataJSON();
+      const response = await route.fetch();
+      if (response.ok) {
+        const result = await response.json();
+        const now = Math.floor(Date.now() / 1000);
+        myReview = { id: result.id, post: result.post, score: input.score, created: now, updated: now, body: input.body, spoiler: +input.spoiler };
+        return route.fulfill({ response, json: result });
+      }
+      return route.fulfill({ response });
+    }
+    if (path.startsWith("/api/catalog/reviews/") && (method === "PATCH" || method === "DELETE")) {
+      const response = await route.fetch();
+      if (response.ok && method === "PATCH") {
+        const input = route.request().postDataJSON();
+        if (myReview) myReview = { ...myReview, body: input.body, score: input.score, spoiler: +input.spoiler };
+      }
+      if (response.ok && method === "DELETE") myReview = null;
+      return route.fulfill({ response });
+    }
+    if (path === "/api/catalog/import" && method === "POST") return route.fulfill({ json: { id: 1 } });
+    return route.continue();
+  });
   await page.goto("/");
   await page.getByRole("button", { name: "Criar conta", exact: true }).click();
   await page.getByLabel("Seu nome", { exact: true }).fill("Alex do Clube");
@@ -157,6 +243,78 @@ test("Fluxos do clube, APIs reais e sete larguras", async ({
   await sample("votar");
   await page.reload();
   await expect(page.getByRole("button", { name: "Voto enviado" })).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => Object.defineProperty(window, "IntersectionObserver", { configurable: true, value: undefined }));
+  await page.goto("/#/jogos");
+  await expect(page.getByRole("heading", { name: "Descubra um próximo jogo" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Jogo retrô fictício/ })).toBeVisible();
+  await page.screenshot({ path: screenshots + "/explore-390.png", fullPage: true });
+  await page.getByRole("button", { name: /Filtros/ }).click();
+  await page.screenshot({ path: screenshots + "/filters-390.png", fullPage: true });
+  const filterDialog = page.getByRole("dialog").filter({ has: page.getByRole("heading", { name: "Filtrar jogos" }) });
+  await filterDialog.getByLabel("Super Nintendo", { exact: true }).check();
+  await filterDialog.getByText("Gêneros", { exact: true }).click();
+  await filterDialog.getByLabel("RPG", { exact: true }).check();
+  await filterDialog.getByText("Temas", { exact: true }).click();
+  await filterDialog.getByLabel("Terror", { exact: true }).check();
+  await filterDialog.getByLabel("Década").selectOption("1990");
+  await filterDialog.getByRole("button", { name: "Ver jogos" }).click();
+  await expect.poll(() => browseRequests.some((value) => {
+    const url = new URL(value);
+    return url.searchParams.get("platforms") === "19" && url.searchParams.get("genres") === "12" && url.searchParams.get("themes") === "19" && url.searchParams.get("decade") === "1990";
+  })).toBeTruthy();
+  await page.screenshot({ path: screenshots + "/explore-filtered-390.png", fullPage: true });
+  const searchInput = page.getByLabel("Buscar jogos");
+  await searchInput.fill("Jogo retrô");
+  await expect.poll(() => browseRequests.some((value) => new URL(value).searchParams.get("q") === "Jogo retrô")).toBeTruthy();
+  await expect(page.getByRole("link", { name: /Jogo retrô fictício/ })).toBeVisible();
+  await page.screenshot({ path: screenshots + "/explore-search-390.png", fullPage: true });
+  await searchInput.fill("nada encontrado");
+  await expect(page.getByText("Nenhum jogo encontrado com esta busca e estes filtros.")).toBeVisible();
+  await page.screenshot({ path: screenshots + "/explore-empty-390.png", fullPage: true });
+  await searchInput.fill("");
+  await expect(page.getByRole("link", { name: /Jogo retrô fictício/ })).toBeVisible();
+  await page.getByRole("button", { name: "Carregar mais jogos" }).click();
+  await expect(page.getByRole("link", { name: /Outro jogo/ })).toBeVisible();
+  await expect.poll(() => browseRequests.some((value) => new URL(value).searchParams.get("offset") === "24")).toBeTruthy();
+  await page.getByRole("link", { name: /Jogo retrô fictício/ }).click();
+  await expect(page.getByRole("heading", { name: "Jogo retrô fictício", exact: true })).toBeVisible();
+  await page.screenshot({ path: screenshots + "/game-detail-390.png", fullPage: true });
+  await page.getByRole("button", { name: "Zerei", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Zerei", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "+ Lista Quero jogar" }).click();
+  await expect(page.getByRole("button", { name: "✓ Na lista Quero jogar" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "♡ Favoritar" }).click();
+  await expect(page.getByRole("button", { name: "♥ Favorito" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Avaliar com 4 estrelas" }).click();
+  await expect(page.getByRole("button", { name: "Avaliar com 4 estrelas" })).toHaveAttribute("aria-pressed", "true");
+  await page.screenshot({ path: screenshots + "/game-rating-390.png", fullPage: true });
+  await page.getByRole("button", { name: "Ampliar captura 1" }).click();
+  await expect(page.getByRole("dialog").getByRole("heading", { name: "Captura 1 de 2" })).toBeVisible();
+  await page.screenshot({ path: screenshots + "/game-gallery-390.png", fullPage: true });
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("dialog").getByRole("heading", { name: "Captura 2 de 2" })).toBeVisible();
+  await page.getByRole("button", { name: "Fechar", exact: true }).click();
+  await page.getByRole("button", { name: "Compartilhar no feed" }).click();
+  await expect(page.getByText("Associada a").getByText("Jogo retrô fictício")).toBeVisible();
+  await page.getByRole("button", { name: "Fechar", exact: true }).last().click();
+  await page.getByRole("button", { name: "Escrever resenha" }).click();
+  await page.getByLabel("Sua resenha").fill("Uma aventura que vale a viagem.");
+  await page.getByLabel("Avaliação opcional").selectOption("5");
+  await page.getByRole("button", { name: "Publicar resenha" }).click();
+  await expect(page.getByText("Uma aventura que vale a viagem.", { exact: true })).toBeVisible();
+  await page.screenshot({ path: screenshots + "/game-reviews-390.png", fullPage: true });
+  await page.goto("/#/jogos/explorar");
+  await expect(page.getByRole("heading", { name: "Descubra um próximo jogo" })).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+  await page.screenshot({ path: screenshots + "/explore-320.png", fullPage: true });
+  for (const width of [360, 430, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: width >= 768 ? 1000 : 844 });
+    await expect(page.getByRole("link", { name: /Jogo retrô fictício/ })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+    await page.screenshot({ path: screenshots + "/explore-" + width + ".png", fullPage: true });
+  }
   await page.goto("/#/encontro/" + meeting.id);
   await page.getByRole("button", { name: "Vou", exact: true }).click();
   await expect(
@@ -262,6 +420,7 @@ test("Fluxos do clube, APIs reais e sete larguras", async ({
   });
   // O worker fica registrado durante o teste. A resposta offline deve ser pública e sem dados do feed.
   await page.evaluate(async () => {
+    (window as unknown as { __enableServiceWorker: () => void }).__enableServiceWorker();
     await navigator.serviceWorker.register("/sw.js");
     await navigator.serviceWorker.ready;
   });

@@ -31,9 +31,11 @@ export async function upload(file: FormDataEntryValue | null, progress?: (amount
 export function Composer({
   close,
   meeting,
+  externalGame,
 }: {
   close: () => void;
   meeting?: number;
+  externalGame?: { provider: "igdb"; id: number; title: string };
 }) {
   const { games, people, member, notify } = useClub();
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
@@ -63,6 +65,7 @@ export function Composer({
             body: String(d.get("body") ?? ""),
             link: d.get("link") || null,
             game: Number(d.get("game")) || null,
+            externalGame: externalGame ? { provider: externalGame.provider, id: externalGame.id } : undefined,
             meeting,
             spoiler: d.has("spoiler"),
             mentions: d.getAll("mentions").map(String),
@@ -127,7 +130,7 @@ export function Composer({
         />
         <label>
           Jogo relacionado
-          <select name="game" value={selectedGame?.id ?? ""} onChange={(e) => selectGame(games.find((g) => g.id === Number(e.target.value)) ?? null)}>
+          <select name="game" disabled={!!externalGame} value={selectedGame?.id ?? ""} onChange={(e) => selectGame(games.find((g) => g.id === Number(e.target.value)) ?? null)}>
             {selectedGame && !games.some((g) => g.id === selectedGame.id) && <option value={selectedGame.id}>{selectedGame.title}</option>}
             <option value="">Sem jogo relacionado</option>
             {games.map((g) => (
@@ -137,6 +140,7 @@ export function Composer({
             ))}
           </select>
         </label>
+        {externalGame && <p className="muted small">Associada a <strong>{externalGame.title}</strong> · IGDB</p>}
         <details>
           <summary>Mencionar integrantes</summary>
           {people
@@ -408,11 +412,11 @@ function PostCard({ post: p }: { post: FeedPost }) {
           </summary>
           <div className="action-menu">
             {p.author === member.id && (
-              <button onClick={() => setEdit(true)}>Editar publicação</button>
+              <button onClick={() => setEdit(true)}>{p.isReview ? "Editar resenha" : "Editar publicação"}</button>
             )}
             {(p.author === member.id || member.role === "admin") && (
               <button onClick={() => setRemove(true)}>
-                Excluir publicação
+                {p.isReview ? "Excluir resenha" : "Excluir publicação"}
               </button>
             )}
             {member.role === "admin" && (
@@ -444,6 +448,14 @@ function PostCard({ post: p }: { post: FeedPost }) {
           </div>
         </details>
       </header>
+      {p.isReview && p.reviewScore != null && (
+        <p className="badge review-score" aria-label={"Avaliação da resenha: " + p.reviewScore + " de 5"}>
+          {"★".repeat(p.reviewScore)} {p.reviewScore}/5
+        </p>
+      )}
+      {p.externalGameId != null && (
+        <p className="small"><a href={"#/jogo/igdb-" + p.externalGameId}>Ficha do jogo relacionado →</a></p>
+      )}
       {p.spoiler ? (
         <details className="spoiler">
           <summary>
@@ -509,27 +521,23 @@ function PostCard({ post: p }: { post: FeedPost }) {
       <ErrorBox error={error} />
       {comments && <Comments postId={p.id} />}
       {edit && (
-        <Modal title="Editar publicação" close={() => setEdit(false)}>
+        <Modal title={p.isReview ? "Editar resenha" : "Editar publicação"} close={() => setEdit(false)}>
           <ActionForm
             done={() => {
               setEdit(false);
-              invalidateQueries("/posts");
+              invalidateQueries("/posts", "/catalog/games/" + p.externalGameId);
             }}
-            submit={(d) =>
-              api("/posts/" + p.id, "PATCH", {
-                body: d.get("body"),
-                link: d.get("link") || null,
-                spoiler: d.has("spoiler"),
-              })
-            }
+            submit={(d) => p.isReview
+              ? api("/catalog/reviews/" + p.id, "PATCH", {
+                  body: d.get("body"), spoiler: d.has("spoiler"),
+                  score: d.get("score") ? Number(d.get("score")) : null,
+                })
+              : api("/posts/" + p.id, "PATCH", {
+                  body: d.get("body"), link: d.get("link") || null, spoiler: d.has("spoiler"),
+                })}
           >
-            <TextArea label="Publicação" name="body" defaultValue={p.body} />
-            <Field
-              label="Link"
-              name="link"
-              type="url"
-              defaultValue={p.link ?? ""}
-            />
+            <TextArea label={p.isReview ? "Resenha" : "Publicação"} name="body" defaultValue={p.body} />
+            {p.isReview ? <label>Avaliação opcional<select name="score" defaultValue={p.reviewScore ?? ""}><option value="">Sem avaliação</option>{[5,4,3,2,1].map((score) => <option key={score} value={score}>{"★".repeat(score)} · {score} de 5</option>)}</select></label> : <Field label="Link" name="link" type="url" defaultValue={p.link ?? ""} />}
             <label className="check">
               <input
                 type="checkbox"
@@ -542,16 +550,16 @@ function PostCard({ post: p }: { post: FeedPost }) {
         </Modal>
       )}
       {remove && (
-        <Modal title="Excluir publicação?" close={() => setRemove(false)}>
+        <Modal title={p.isReview ? "Excluir resenha?" : "Excluir publicação?"} close={() => setRemove(false)}>
           <p>A publicação, as fotos e os comentários serão removidos.</p>
           <ActionForm
             label="Excluir publicação"
             done={() => {
               setRemove(false);
               invalidateQueries("/posts");
-              notify("Publicação excluída");
+              notify(p.isReview ? "Resenha excluída" : "Publicação excluída");
             }}
-            submit={() => api("/posts/" + p.id, "DELETE")}
+            submit={() => p.isReview ? api("/catalog/reviews/" + p.id, "DELETE") : api("/posts/" + p.id, "DELETE")}
           />
         </Modal>
       )}

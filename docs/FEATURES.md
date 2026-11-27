@@ -4,7 +4,7 @@
 |---|---|
 | Autenticação | Convites de uso único por e-mail, senha, Google opcional, sessão persistente, aprovação e bloqueio |
 | Feed | Texto, link, até quatro JPEGs, jogo e encontro associados, menções por ID, spoiler, curtidas, comentários, edição, exclusão, fixação, paginação por cursor |
-| Jogos | Cadastro manual e edição pelo administrador, ficha e capa por URL, ciclo mensal, cinco estados de progresso, notas de 1 a 5 e média no acervo |
+| Jogos | Exploração IGDB com filtros combináveis, busca, ordenação e paginação; fichas detalhadas, imagens e notas IGDB; acervo pessoal, Quero jogar, favoritos, histórico, notas e resenhas; importação manual confirmada, cadastro e edição pelo administrador, ciclo mensal |
 | Votação | Indicação justificada, janela temporal, substituição de voto, contagem, histórico e escolha administrativa entre líderes após o encerramento |
 | Encontros | Data, local e endereço privados, mapa, horários possíveis, disponibilidade, presença, contribuição e álbum via publicações do encontro |
 | Perfis | Nome, nickname, biografia, aniversário, preferências, avatar e capa privados, publicações, participação em ciclos e encontros |
@@ -14,4 +14,4 @@
 
 O feed ordena por fixação e depois pela criação mais recente. O usuário registra “Experimentei” sem precisar marcar “Zerei”. Sem rankings.
 
-O catálogo IGDB busca jogos sob demanda e permite importar uma ficha para apoiar indicações e publicações. Curtidas e votos recuperam a seleção de cada integrante no D1. A participação efetiva soma os estados jogando, experimentou e finalizou. Avaliações sem progresso aparecem como experimentou.
+O catálogo IGDB consulta jogos sob demanda e permite importar uma ficha manualmente para apoiar indicações e publicações. A exploração não cria registros locais automaticamente. Cada integrante controla seu acervo pessoal; avaliações e resenhas da comunidade não alteram a votação do jogo do mês. Curtidas e votos recuperam a seleção de cada integrante no D1. A participação efetiva soma os estados jogando, experimentou e finalizou. Avaliações sem progresso aparecem como experimentou.

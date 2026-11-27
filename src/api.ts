@@ -153,6 +153,7 @@ export interface Person {
 }
 export interface Game {
   id: number;
+  externalId?: number | null;
   title: string;
   platform: string;
   genre: string;
@@ -173,6 +174,73 @@ export interface GameDetails {
   trivia?: string;
   legal?: string;
   cover?: string;
+  syncSource?: string;
+  alternatives?: string[];
+  release?: string;
+  platforms?: string[];
+  genres?: string[];
+  themes?: string[];
+  franchises?: string[];
+  publishers?: string[];
+  modes?: string[];
+  category?: string;
+  parent?: { id: number; name: string };
+  screenshots?: string[];
+  artworks?: string[];
+  similar?: { id: number; title: string; year: number; platforms: string[]; cover?: string }[];
+  externalRating?: number;
+  externalRatingCount?: number;
+  criticRating?: number;
+  criticRatingCount?: number;
+  combinedRating?: number;
+  combinedRatingCount?: number;
+}
+export interface CatalogGame {
+  id: number;
+  title: string;
+  year?: number;
+  release?: string;
+  alternatives: string[];
+  platforms: string[];
+  platformOptions: { id: number; name: string }[];
+  platformIds: number[];
+  genres: string[];
+  genreOptions: { id: number; name: string }[];
+  genreIds: number[];
+  themes: string[];
+  themeOptions: { id: number; name: string }[];
+  themeIds: number[];
+  franchises: string[];
+  publishers: string[];
+  developers: string[];
+  modes: string[];
+  category?: string;
+  parent?: { id: number; name: string; first_release_date?: number };
+  synopsis?: string;
+  storyline?: string;
+  source?: string;
+  cover?: string;
+  screenshots: string[];
+  artworks: string[];
+  similar: { id: number; title: string; year: number; platforms: string[]; cover?: string }[];
+  externalRating?: number;
+  externalRatingCount: number;
+  criticRating?: number;
+  criticRatingCount: number;
+  combinedRating?: number;
+  combinedRatingCount: number;
+  personal: { status: string | null; wishlist: boolean; favorite: boolean; rating: number | null };
+  ratingAverage?: number | null;
+  ratingCount?: number;
+  reviewCount?: number;
+  experiences?: { id: number; status: "played" | "finished"; occurred: number }[];
+  myReview?: { id: number; post: number; score: number | null; created: number; updated: number; body: string; spoiler: number } | null;
+}
+export interface CatalogPage { items: CatalogGame[]; next: string | null; metric: string }
+export interface CatalogFilters {
+  platforms: { id: number; name: string }[];
+  genres: { id: number; name: string }[];
+  themes: { id: number; name: string }[];
 }
 export interface Meeting {
   id: number;

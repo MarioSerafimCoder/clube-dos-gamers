@@ -1,30 +1,52 @@
 import { z } from "zod";
-import { id } from "../shared/contracts";
-import { admin, body, fail, router, stmt, type C } from "./core";
+import { id, note, personalGameStatus, short } from "../shared/contracts";
+import { admin, body, fail, me, one, router, stmt, type C } from "./core";
 
 export const catalog = router();
 const name = z.object({ name: z.string() });
+const namedId = name.extend({ id });
 const image = z.object({ image_id: z.string().regex(/^[a-z0-9]+$/) });
+const relatedRecord = z.object({
+  id,
+  name: z.string(),
+  first_release_date: z.number().int().optional(),
+  platforms: z.array(namedId).optional(),
+  cover: image.optional(),
+});
 const record = z.object({
-  id, name: z.string().min(1),
+  id,
+  name: z.string().min(1),
   first_release_date: z.number().int().optional(),
   summary: z.string().optional(),
+  storyline: z.string().optional(),
   alternative_names: z.array(name).optional(),
-  platforms: z.array(name.extend({ id })).optional(),
-  genres: z.array(name).optional(),
+  platforms: z.array(namedId).optional(),
+  genres: z.array(namedId).optional(),
+  themes: z.array(namedId).optional(),
   franchises: z.array(name).optional(),
+  involved_companies: z.array(z.object({
+    company: name,
+    developer: z.boolean().optional(),
+    publisher: z.boolean().optional(),
+  })).optional(),
+  game_modes: z.array(name).optional(),
+  game_type: name.extend({ id }).optional(),
+  parent_game: z.object({ id, name: z.string(), first_release_date: z.number().optional() }).optional(),
+  version_parent: z.object({ id, name: z.string() }).optional(),
   cover: image.optional(),
   screenshots: z.array(image).optional(),
   artworks: z.array(image).optional(),
-  involved_companies: z.array(z.object({
-    company: name, developer: z.boolean().optional(), publisher: z.boolean().optional(),
-  })).optional(),
-  game_type: z.object({ type: z.string() }).optional(),
-  parent_game: z.object({ id, name: z.string(), first_release_date: z.number().optional() }).optional(),
-  version_parent: z.object({ id, name: z.string() }).optional(),
+  similar_games: z.array(relatedRecord).optional(),
+  rating: z.number().optional(),
+  rating_count: z.number().int().optional(),
+  aggregated_rating: z.number().optional(),
+  aggregated_rating_count: z.number().int().optional(),
+  total_rating: z.number().optional(),
+  total_rating_count: z.number().int().optional(),
   url: z.string().url().refine((url) => new URL(url).origin === "https://www.igdb.com").optional(),
 });
-const fields = "id,name,first_release_date,summary,alternative_names.name,platforms.id,platforms.name,genres.name,franchises.name,cover.image_id,screenshots.image_id,artworks.image_id,involved_companies.company.name,involved_companies.developer,involved_companies.publisher,game_type.type,parent_game.id,parent_game.name,parent_game.first_release_date,version_parent.id,version_parent.name,url";
+const gameFields = "id,name,first_release_date,platforms.id,platforms.name,genres.id,genres.name,themes.id,themes.name,cover.image_id,rating,rating_count,total_rating,total_rating_count";
+const detailFields = "id,name,first_release_date,summary,storyline,alternative_names.name,platforms.id,platforms.name,genres.id,genres.name,themes.id,themes.name,franchises.name,involved_companies.company.name,involved_companies.developer,involved_companies.publisher,game_modes.name,game_type.id,game_type.name,parent_game.id,parent_game.name,parent_game.first_release_date,version_parent.id,version_parent.name,cover.image_id,screenshots.image_id,artworks.image_id,similar_games.id,similar_games.name,similar_games.first_release_date,similar_games.platforms.id,similar_games.platforms.name,similar_games.cover.image_id,rating,rating_count,aggregated_rating,aggregated_rating_count,total_rating,total_rating_count,url";
 const enabled = (c: C) => Boolean(c.env.IGDB_CLIENT_ID && c.env.IGDB_CLIENT_SECRET);
 const yearLimit = (c: C) => {
   const year = Number(c.env.IGDB_MAX_YEAR);
@@ -32,13 +54,16 @@ const yearLimit = (c: C) => {
 };
 let token: { value: string; client: string; until: number } | undefined;
 const queries = new Map<string, { data: unknown; until: number }>();
+const pending = new Map<string, Promise<unknown>>();
 
 async function authenticate(c: C, client: string) {
   if (token?.client === client && token.until > Date.now()) return token.value;
   const response = await upstream("https://id.twitch.tv/oauth2/token", {
     method: "POST",
     body: new URLSearchParams({
-      client_id: client, client_secret: c.env.IGDB_CLIENT_SECRET!, grant_type: "client_credentials",
+      client_id: client,
+      client_secret: c.env.IGDB_CLIENT_SECRET!,
+      grant_type: "client_credentials",
     }),
   });
   if (!response.ok) fail(503, "Autenticação IGDB indisponível");
@@ -55,83 +80,368 @@ async function upstream(url: string, options: RequestInit) {
     fail(503, "IGDB temporariamente indisponível");
   }
 }
-async function query<T>(c: C, endpoint: "games" | "platforms", request: string, schema: z.ZodType<T>, fresh = false) {
+type Endpoint = "games" | "platforms" | "genres" | "themes" | "multiquery" | "popularity_primitives";
+async function query<T>(c: C, endpoint: Endpoint, request: string, schema: z.ZodType<T>, fresh = false): Promise<T> {
   if (!enabled(c)) fail(503, "IGDB ainda não configurada");
   const client = c.env.IGDB_CLIENT_ID!;
   const key = client + ":" + endpoint + ":" + request;
   const hit = queries.get(key);
   if (!fresh && hit && hit.until > Date.now()) return hit.data as T;
-  const permit = () => stmt(c, `INSERT INTO provider_limits VALUES('igdb',?,1)
-    ON CONFLICT(provider) DO UPDATE SET window=excluded.window,hits=CASE
-    WHEN provider_limits.window=excluded.window THEN hits+1 ELSE 1 END
-    WHERE provider_limits.window<>excluded.window OR hits<3 RETURNING hits`, Math.floor(Date.now() / 1000)).first();
-  const fetchData = async (value: string) => {
-    if (!(await permit())) fail(429, "Muitas consultas ao catálogo. Tente novamente em instantes.");
-    return upstream("https://api.igdb.com/v4/" + endpoint, {
-      method: "POST", body: request,
-      headers: { "Client-ID": client, Authorization: "Bearer " + value },
-    });
-  };
-  let value = await authenticate(c, client);
-  let response = await fetchData(value);
-  if (response.status === 401) {
-    if (token?.value === value) token = undefined;
-    value = await authenticate(c, client);
-    response = await fetchData(value);
+  const running = pending.get(key);
+  if (!fresh && running) return running as Promise<T>;
+  const work = (async () => {
+    const permit = () => stmt(c, `INSERT INTO provider_limits VALUES('igdb',?,1)
+      ON CONFLICT(provider) DO UPDATE SET window=excluded.window,hits=CASE
+      WHEN provider_limits.window=excluded.window THEN hits+1 ELSE 1 END
+      WHERE provider_limits.window<>excluded.window OR hits<3 RETURNING hits`, Math.floor(Date.now() / 1000)).first();
+    const fetchData = async (value: string) => {
+      if (!(await permit())) fail(429, "Muitas consultas ao catálogo. Tente novamente em instantes.");
+      return upstream("https://api.igdb.com/v4/" + endpoint, {
+        method: "POST",
+        body: request,
+        headers: { "Client-ID": client, Authorization: "Bearer " + value },
+      });
+    };
+    let value = await authenticate(c, client);
+    let response = await fetchData(value);
+    if (response.status === 401) {
+      if (token?.value === value) token = undefined;
+      value = await authenticate(c, client);
+      response = await fetchData(value);
+    }
+    if (response.status === 429) fail(429, "IGDB está limitando as buscas. Tente novamente em instantes.");
+    if (!response.ok) fail(503, "IGDB temporariamente indisponível");
+    const parsed = schema.safeParse(await response.json().catch(() => null));
+    if (!parsed.success) fail(503, "Resposta inesperada do catálogo");
+    if (queries.size >= 96) queries.delete(queries.keys().next().value!);
+    queries.set(key, { data: parsed.data, until: Date.now() + 300000 });
+    return parsed.data;
+  })();
+  if (!fresh) pending.set(key, work);
+  try {
+    return await work;
+  } finally {
+    if (pending.get(key) === work) pending.delete(key);
   }
-  if (response.status === 429) fail(429, "IGDB está limitando as buscas. Tente novamente em instantes.");
-  if (!response.ok) fail(503, "IGDB temporariamente indisponível");
-  const parsed = schema.safeParse(await response.json().catch(() => null));
-  if (!parsed.success) fail(503, "Resposta inesperada do catálogo");
-  if (queries.size >= 96) queries.delete(queries.keys().next().value!);
-  queries.set(key, { data: parsed.data, until: Date.now() + 300000 });
-  return parsed.data;
 }
-const retro = (c: C) => "first_release_date < " + Date.UTC(yearLimit(c) + 1, 0, 1) / 1000;
+
 const imageURL = (id?: string, size = "cover_big") =>
   id ? `https://images.igdb.com/igdb/image/upload/t_${size}/${id}.jpg` : undefined;
+const platformLabels: Record<number, string> = {
+  4: "Nintendo 64", 6: "PC", 7: "PlayStation", 8: "PlayStation 2",
+  11: "Xbox", 18: "NES", 19: "Super Nintendo", 21: "GameCube",
+  22: "Game Boy Color", 23: "Dreamcast", 24: "Game Boy Advance",
+  29: "Mega Drive", 32: "Sega Saturn", 33: "Game Boy", 52: "Arcade",
+  59: "Atari 2600", 61: "Atari Lynx", 62: "Atari 7800", 64: "Master System",
+  80: "Neo Geo AES",
+};
+const genreLabels: Record<string, string> = {
+  action: "Ação", adventure: "Aventura", "role-playing (rpg)": "RPG",
+  platform: "Plataforma", fighting: "Luta", racing: "Corrida",
+  strategy: "Estratégia", sport: "Esporte", sports: "Esporte",
+  puzzle: "Puzzle", simulation: "Simulação", shooter: "Tiro",
+  "hack and slash/beat 'em up": "Hack and slash", "real time strategy (rts)": "Estratégia em tempo real",
+  "turn-based strategy (tbs)": "Estratégia por turnos", "quiz/trivia": "Quiz",
+  pinball: "Pinball", other: "Outros",
+};
+const themeLabels: Record<string, string> = {
+  horror: "Terror", fantasy: "Fantasia", science_fiction: "Ficção científica",
+  "science fiction": "Ficção científica", historical: "Histórico", survival: "Sobrevivência",
+  stealth: "Furtividade", comedy: "Comédia", drama: "Drama", sandbox: "Sandbox",
+  "open world": "Mundo aberto", warfare: "Guerra", mystery: "Mistério",
+};
+const portuguese = (value: string, labels: Record<string, string>) => labels[value.toLowerCase()] ?? value;
 function item(row: z.infer<typeof record>) {
   const release = row.first_release_date === undefined ? undefined : new Date(row.first_release_date * 1000);
+  const related = (row.similar_games ?? []).filter((game) => game.id !== row.id && game.first_release_date !== undefined);
   return {
-    id: row.id, title: row.name,
-    year: release?.getUTCFullYear(), release: release?.toISOString().slice(0, 10),
+    id: row.id,
+    title: row.name,
+    year: release?.getUTCFullYear(),
+    release: release?.toISOString().slice(0, 10),
     alternatives: row.alternative_names?.map((n) => n.name) ?? [],
     platforms: row.platforms?.map((n) => n.name) ?? [],
-    genres: row.genres?.map((n) => n.name) ?? [],
+    platformOptions: row.platforms?.map((n) => ({ id: n.id, name: platformLabels[n.id] ?? n.name })) ?? [],
+    platformIds: row.platforms?.map((n) => n.id) ?? [],
+    genres: row.genres?.map((n) => portuguese(n.name, genreLabels)) ?? [],
+    genreOptions: row.genres?.map((n) => ({ id: n.id, name: portuguese(n.name, genreLabels) })) ?? [],
+    genreIds: row.genres?.map((n) => n.id) ?? [],
+    themes: row.themes?.map((n) => portuguese(n.name, themeLabels)) ?? [],
+    themeOptions: row.themes?.map((n) => ({ id: n.id, name: portuguese(n.name, themeLabels) })) ?? [],
+    themeIds: row.themes?.map((n) => n.id) ?? [],
     franchises: row.franchises?.map((n) => n.name) ?? [],
     publishers: row.involved_companies?.filter((n) => n.publisher).map((n) => n.company.name) ?? [],
     developers: row.involved_companies?.filter((n) => n.developer).map((n) => n.company.name) ?? [],
-    category: row.game_type?.type,
+    modes: row.game_modes?.map((n) => n.name) ?? [],
+    category: row.game_type?.name,
     parent: row.parent_game ?? row.version_parent,
-    synopsis: row.summary, source: row.url,
+    synopsis: row.summary,
+    storyline: row.storyline,
+    source: row.url,
     cover: imageURL(row.cover?.image_id),
     screenshots: row.screenshots?.slice(0, 8).map((n) => imageURL(n.image_id, "screenshot_med")) ?? [],
-    artworks: row.artworks?.slice(0, 8).map((n) => imageURL(n.image_id, "screenshot_med")) ?? [],
+    artworks: row.artworks?.slice(0, 8).map((n) => imageURL(n.image_id, "screenshot_huge")) ?? [],
+    similar: related.slice(0, 8).map((game) => ({
+      id: game.id,
+      title: game.name,
+      year: new Date(game.first_release_date! * 1000).getUTCFullYear(),
+      platforms: game.platforms?.map((platform) => platform.name) ?? [],
+      cover: imageURL(game.cover?.image_id),
+    })),
+    externalRating: row.rating,
+    externalRatingCount: row.rating_count ?? 0,
+    criticRating: row.aggregated_rating,
+    criticRatingCount: row.aggregated_rating_count ?? 0,
+    combinedRating: row.total_rating,
+    combinedRatingCount: row.total_rating_count ?? 0,
   };
 }
 async function detail(c: C, game: number, fresh = false) {
-  const [row] = await query(c, "games", `fields ${fields}; where id = ${game} & ${retro(c)}; limit 1;`, z.array(record), fresh);
+  const [row] = await query(c, "games", `fields ${detailFields}; where id = ${game} & ${retro(c)}; limit 1;`, z.array(record), fresh);
   if (!row) fail(404, "Jogo fora do recorte ou indisponível");
   return item(row);
 }
+const retro = (c: C) => "first_release_date < " + Date.UTC(yearLimit(c) + 1, 0, 1) / 1000;
+
+const retroPlatformIds = [4, 6, 7, 8, 11, 18, 19, 21, 22, 23, 24, 29, 32, 33, 52, 59, 61, 62, 64, 80];
 catalog.get("/catalog", (c) => c.json({ enabled: enabled(c), maxYear: yearLimit(c) }));
+catalog.get("/catalog/filters", async (c) => {
+  const multiquery = `query platforms "platforms" { fields id,name; where id = (${retroPlatformIds.join(",")}); sort id asc; limit 100; };
+    query genres "genres" { fields id,name; sort name asc; limit 100; };
+    query themes "themes" { fields id,name; sort name asc; limit 100; };`;
+  const result = await query(c, "multiquery", multiquery,
+    z.array(z.object({ name: z.string(), result: z.array(z.unknown()) })),
+  );
+  const rows = (label: string) => result.find((entry) => entry.name === label)?.result ?? [];
+  const platforms = z.array(namedId).parse(rows("platforms"))
+    .map((entry) => ({ id: entry.id, name: platformLabels[entry.id] ?? entry.name }));
+  const genres = z.array(namedId).parse(rows("genres"))
+    .map((entry) => ({ id: entry.id, name: portuguese(entry.name, genreLabels) }));
+  const themes = z.array(namedId).parse(rows("themes"))
+    .map((entry) => ({ id: entry.id, name: portuguese(entry.name, themeLabels) }));
+  return c.json({ platforms, genres, themes });
+});
+catalog.get("/catalog/platforms", async (c) => c.json(
+  await query(c, "platforms", "fields id,name; sort name asc; limit 500;", z.array(namedId)),
+));
+
+function safeIds(value: string | undefined, label: string) {
+  if (!value) return [];
+  return [...new Set(value.split(",").map((part) => id.parse(Number(part))))]
+    .slice(0, 10);
+}
+const orderSchema = z.enum(["popular", "rating", "rated", "newest", "oldest", "az", "za"]);
+catalog.get("/catalog/explore", async (c) => {
+  const q = c.req.query("q")?.trim() ?? "";
+  if (q.length === 1 || q.length > 70) fail(400, "A busca deve ter entre 2 e 70 caracteres");
+  const term = q.replace(/[\p{C}"\\;]/gu, " ").replace(/\s+/g, " ").trim();
+  const platforms = safeIds(c.req.query("platforms"), "plataformas");
+  const genres = safeIds(c.req.query("genres"), "gêneros");
+  const themes = safeIds(c.req.query("themes"), "temas");
+  const decade = c.req.query("decade");
+  if (decade && !["1970", "1980", "1990", "2000"].includes(decade)) fail(400, "Década inválida");
+  const year = c.req.query("year") ? z.coerce.number().int().min(1970).max(yearLimit(c)).parse(c.req.query("year")) : undefined;
+  const from = c.req.query("from") ? z.coerce.number().int().min(1970).max(yearLimit(c)).parse(c.req.query("from")) : undefined;
+  const to = c.req.query("to") ? z.coerce.number().int().min(1970).max(yearLimit(c)).parse(c.req.query("to")) : undefined;
+  if (from && to && from > to) fail(400, "Intervalo de anos inválido");
+  const order = orderSchema.parse(c.req.query("sort") ?? "popular");
+  const offset = z.coerce.number().int().min(0).max(10000).parse(c.req.query("offset") ?? 0);
+  const filters = [retro(c), "first_release_date != null"];
+  if (platforms.length) filters.push("platforms = (" + platforms.join(",") + ")");
+  if (genres.length) filters.push("genres = (" + genres.join(",") + ")");
+  if (themes.length) filters.push("themes = (" + themes.join(",") + ")");
+  const decadeStart = decade ? Number(decade) : undefined;
+  const startYear = year ?? from ?? decadeStart;
+  const endYear = year ?? to ?? (decadeStart === undefined ? undefined : Math.min(decadeStart + 9, yearLimit(c)));
+  if (startYear !== undefined) filters.push("first_release_date >= " + Date.UTC(startYear, 0, 1) / 1000);
+  if (endYear !== undefined) filters.push("first_release_date < " + Date.UTC(endYear + 1, 0, 1) / 1000);
+  if (order === "rating") filters.push("rating != null");
+  if (order === "rated") filters.push("rating_count > 0");
+  const searchClause = term ? `search "${term}";` : "";
+  if (order === "popular") {
+    const popularity = await query(c, "popularity_primitives",
+      `fields game_id,value; where popularity_type = 1; sort value desc; limit 25; offset ${offset};`,
+      z.array(z.object({ id, game_id: id, value: z.number() })),
+    );
+    const ids = popularity.map((entry) => entry.game_id);
+    if (!ids.length) return c.json({ items: [], next: null, metric: "igdb_visits" });
+    const rows = await query(c, "games",
+      `${searchClause} fields ${gameFields}; where id = (${ids.join(",")}) & ${filters.join(" & ")}; limit 25;`,
+      z.array(record),
+    );
+    const rank = new Map(popularity.map((entry, index) => [entry.game_id, index]));
+    const ordered = rows.sort((a, b) => (rank.get(a.id) ?? 999) - (rank.get(b.id) ?? 999));
+    const entries = ordered.slice(0, 24).map(item);
+    const personal = await decorate(c, entries);
+    const consumed = ordered.length >= 24 ? (rank.get(ordered[23].id) ?? 23) + 1 : popularity.length;
+    const next = popularity.length === 25 ? String(offset + consumed) : null;
+    return c.json({ items: personal, next, metric: "igdb_visits" });
+  }
+  if (term) {
+    const sorts: Record<Exclude<typeof order, "popular">, string> = {
+      rating: "sort rating desc; sort rating_count desc; sort id asc;",
+      rated: "sort rating_count desc; sort rating desc; sort id asc;",
+      newest: "sort first_release_date desc; sort id desc;",
+      oldest: "sort first_release_date asc; sort id asc;",
+      az: "sort name asc; sort id asc;",
+      za: "sort name desc; sort id desc;",
+    };
+    const rows = await query(c, "games", `${searchClause} fields ${gameFields}; where ${filters.join(" & ")}; ${sorts[order]} limit 25; offset ${offset};`, z.array(record));
+    const entries = rows.map(item);
+    const personal = await decorate(c, entries);
+    return c.json({ items: personal, next: rows.length === 25 ? String(offset + 24) : null, metric: order === "rating" ? "rating" : "rating_count" });
+  }
+  if (order === "rating") filters.push("rating != null");
+  if (order === "rated") filters.push("rating_count > 0");
+  const sorts: Record<typeof order, string> = {
+    rating: "sort rating desc; sort rating_count desc; sort id asc;",
+    rated: "sort rating_count desc; sort rating desc; sort id asc;",
+    newest: "sort first_release_date desc; sort id desc;",
+    oldest: "sort first_release_date asc; sort id asc;",
+    az: "sort name asc; sort id asc;",
+    za: "sort name desc; sort id desc;",
+  };
+  const rows = await query(c, "games",
+    `fields ${gameFields}; where ${filters.join(" & ")}; ${sorts[order]} limit 25; offset ${offset};`,
+    z.array(record),
+  );
+  const entries = rows.map(item);
+  const personal = await decorate(c, entries);
+  return c.json({ items: personal, next: rows.length === 25 ? String(offset + 24) : null, metric: order === "rating" ? "rating" : order === "rated" ? "rating_count" : order });
+});
+
+async function decorate(c: C, entries: ReturnType<typeof item>[]) {
+  if (!entries.length) return entries.map((entry) => ({ ...entry, personal: { status: null, wishlist: false, favorite: false, rating: null } }));
+  const ids = JSON.stringify(entries.map((entry) => entry.id));
+  const [states, ratings] = await c.env.DB.batch([
+    stmt(c, "SELECT external_id,status,wishlist,favorite FROM personal_games WHERE member=? AND provider='igdb' AND external_id IN (SELECT value FROM json_each(?))", me(c), ids),
+    stmt(c, "SELECT external_id,score FROM game_ratings WHERE member=? AND provider='igdb' AND external_id IN (SELECT value FROM json_each(?))", me(c), ids),
+  ]);
+  const stateById = new Map<number, Record<string, unknown>>((states.results as Record<string, unknown>[]).map((row) => [Number(row.external_id), row]));
+  const ratingById = new Map<number, number>((ratings.results as Record<string, unknown>[]).map((row) => [Number(row.external_id), Number(row.score)]));
+  return entries.map((entry) => {
+    const state = stateById.get(entry.id);
+    return {
+      ...entry,
+      personal: {
+        status: state?.status ?? null,
+        wishlist: Boolean(state?.wishlist),
+        favorite: Boolean(state?.favorite),
+        rating: ratingById.get(entry.id) ?? null,
+      },
+    };
+  });
+}
+
 catalog.get("/catalog/search", async (c) => {
   const search = z.string().trim().min(2).max(70).parse(c.req.query("q"));
   const term = search.replace(/[\p{C}"\\;]/gu, " ").replace(/\s+/g, " ").trim();
   if (term.length < 2) fail(400, "Informe pelo menos dois caracteres");
   const filter = z.coerce.number().int().positive().max(100000).optional().parse(c.req.query("platform"));
   const platform = filter ? " & platforms = (" + filter + ")" : "";
-  const rows = await query(c, "games", `search "${term}"; fields ${fields}; where ${retro(c)}${platform}; limit 12;`, z.array(record));
+  const rows = await query(c, "games", `search "${term}"; fields ${detailFields}; where ${retro(c)}${platform}; limit 12;`, z.array(record));
   return c.json(rows.map(item));
 });
-catalog.get("/catalog/platforms", async (c) => c.json(
-  await query(c, "platforms", "fields id,name; sort name asc; limit 500;", z.array(name.extend({ id }))),
-));
-catalog.get("/catalog/games/:id", async (c) => c.json(await detail(c, id.parse(Number(c.req.param("id"))))));
+catalog.get("/catalog/games/:id", async (c) => {
+  const idValue = id.parse(Number(c.req.param("id")));
+  const entry = await detail(c, idValue);
+  const [stateRows, ratings, aggregates, reviews, myReview, experiences] = await c.env.DB.batch<Record<string, unknown>>([
+    stmt(c, "SELECT status,wishlist,favorite,updated FROM personal_games WHERE member=? AND provider='igdb' AND external_id=?", me(c), idValue),
+    stmt(c, "SELECT score FROM game_ratings WHERE member=? AND provider='igdb' AND external_id=?", me(c), idValue),
+    stmt(c, "SELECT avg(score) average,count(*) count FROM game_ratings WHERE provider='igdb' AND external_id=?", idValue),
+    stmt(c, "SELECT count(*) count FROM game_reviews WHERE provider='igdb' AND external_id=?", idValue),
+    stmt(c, `SELECT gr.id,gr.post,gr.score,gr.created,gr.updated,p.body,p.spoiler
+      FROM game_reviews gr JOIN posts p ON p.id=gr.post
+      WHERE gr.member=? AND gr.provider='igdb' AND gr.external_id=?`, me(c), idValue),
+    stmt(c, "SELECT id,status,occurred FROM game_experiences WHERE member=? AND provider='igdb' AND external_id=? ORDER BY occurred DESC,id DESC LIMIT 20", me(c), idValue),
+  ]);
+  const state = stateRows.results[0], stats = aggregates.results[0];
+  return c.json({
+    ...entry,
+    personal: { status: state?.status ?? null, wishlist: Boolean(state?.wishlist), favorite: Boolean(state?.favorite), rating: ratings.results[0]?.score ?? null },
+    ratingAverage: stats?.average ?? null,
+    ratingCount: Number(stats?.count ?? 0),
+    reviewCount: Number(reviews.results[0]?.count ?? 0),
+    myReview: myReview.results[0] ?? null,
+    experiences: experiences.results,
+  });
+});
 catalog.get("/catalog/games/:id/refresh", async (c) => {
   admin(c);
   return c.json(await detail(c, id.parse(Number(c.req.param("id"))), true));
 });
+catalog.put("/catalog/games/:id/state", async (c) => {
+  const externalId = id.parse(Number(c.req.param("id")));
+  const state = await body(c, z.object({
+    status: personalGameStatus.nullable(),
+    wishlist: z.boolean(),
+    favorite: z.boolean(),
+    experience: z.enum(["played", "finished"]).nullable().optional(),
+  }));
+  const statements: D1PreparedStatement[] = [
+    stmt(c, `INSERT INTO personal_games(member,provider,external_id,status,wishlist,favorite)
+      VALUES(?,'igdb',?,?,?,?) ON CONFLICT(member,provider,external_id) DO UPDATE SET
+      status=excluded.status,wishlist=excluded.wishlist,favorite=excluded.favorite,updated=unixepoch()
+      RETURNING status,wishlist,favorite,updated`, me(c), externalId, state.status, +state.wishlist, +state.favorite),
+  ];
+  if (state.experience) statements.push(stmt(c,
+    "INSERT INTO game_experiences(member,provider,external_id,status) VALUES(?,'igdb',?,?)",
+    me(c), externalId, state.experience,
+  ));
+  const result = await c.env.DB.batch<Record<string, unknown>>(statements);
+  return c.json({ ...result[0].results[0], wishlist: Boolean(result[0].results[0].wishlist), favorite: Boolean(result[0].results[0].favorite) });
+});
+catalog.delete("/catalog/games/:id/state", (c) => one(
+  c,
+  "DELETE FROM personal_games WHERE member=? AND provider='igdb' AND external_id=? RETURNING external_id id",
+  me(c), id.parse(Number(c.req.param("id"))),
+));
+catalog.put("/catalog/games/:id/rating", async (c) => {
+  const externalId = id.parse(Number(c.req.param("id")));
+  const { score } = await body(c, z.object({ score: z.number().int().min(1).max(5) }));
+  return one(c, `INSERT INTO game_ratings(member,provider,external_id,score) VALUES(?,'igdb',?,?)
+    ON CONFLICT(member,provider,external_id) DO UPDATE SET score=excluded.score,updated=unixepoch()
+    RETURNING score,updated`, me(c), externalId, score);
+});
+catalog.delete("/catalog/games/:id/rating", (c) => one(
+  c,
+  "DELETE FROM game_ratings WHERE member=? AND provider='igdb' AND external_id=? RETURNING score",
+  me(c), id.parse(Number(c.req.param("id"))),
+));
+catalog.delete("/catalog/games/:id/experiences/:experience", (c) => one(
+  c,
+  "DELETE FROM game_experiences WHERE id=? AND member=? AND provider='igdb' AND external_id=? RETURNING id",
+  id.parse(Number(c.req.param("experience"))), me(c), id.parse(Number(c.req.param("id"))),
+));
+catalog.post("/catalog/games/:id/reviews", async (c) => {
+  const externalId = id.parse(Number(c.req.param("id")));
+  const input = await body(c, z.object({ body: note.min(1), spoiler: z.boolean().default(false), score: z.number().int().min(1).max(5).nullable().optional() }));
+  const operation = crypto.randomUUID();
+  const results = await c.env.DB.batch([
+    stmt(c, `INSERT INTO posts(author,body,game_provider,external_game_id,spoiler,operation)
+      VALUES(?,?,'igdb',?,?,?) RETURNING id`, me(c), input.body, externalId, +input.spoiler, operation),
+    stmt(c, `INSERT INTO game_reviews(member,provider,external_id,post,score)
+      SELECT ?,'igdb',?,id,? FROM posts WHERE operation=? RETURNING id,post,score`,
+      me(c), externalId, input.score ?? null, operation),
+  ]);
+  if (!results[0].results.length || !results[1].results.length) fail(409, "A resenha não pôde ser salva");
+  return c.json(results[1].results[0], 201);
+});
+catalog.patch("/catalog/reviews/:id", async (c) => {
+  const postId = id.parse(Number(c.req.param("id")));
+  const input = await body(c, z.object({ body: note.min(1), spoiler: z.boolean(), score: z.number().int().min(1).max(5).nullable().optional() }));
+  const statements = [stmt(c, `UPDATE posts SET body=?,spoiler=? WHERE id=? AND author=?
+    AND EXISTS(SELECT 1 FROM game_reviews WHERE post=posts.id) RETURNING id`, input.body, +input.spoiler, postId, me(c))];
+  if (input.score !== undefined) statements.push(stmt(c, "UPDATE game_reviews SET score=?,updated=unixepoch() WHERE post=? AND member=?", input.score, postId, me(c)));
+  const results = await c.env.DB.batch(statements);
+  if (!results[0].results.length) fail(404, "Resenha ausente");
+  return c.json(results[0].results[0]);
+});
+catalog.delete("/catalog/reviews/:id", (c) => one(
+  c,
+  "DELETE FROM posts WHERE id=? AND author=? AND EXISTS(SELECT 1 FROM game_reviews WHERE post=posts.id) RETURNING id",
+  id.parse(Number(c.req.param("id"))), me(c),
+));
 catalog.post("/catalog/import", async (c) => {
   const { externalId } = await body(c, z.object({ externalId: id }));
   const lookup = "SELECT game AS id FROM game_sources WHERE provider='igdb' AND external_id=?";

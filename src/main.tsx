@@ -39,7 +39,10 @@ function App() {
     [sessionError, setSessionError] = useState(""),
     [route, setRoute] = useState(location.hash.slice(1) || "/"),
     [version, setVersion] = useState(0),
-    [composer, setComposer] = useState<{ meeting?: number } | null>(null),
+    [composer, setComposer] = useState<{
+      meeting?: number;
+      externalGame?: { provider: "igdb"; id: number; title: string };
+    } | null>(null),
     [toast, setToast] = useState(""),
     [loggingOut, setLoggingOut] = useState(false);
   const refresh = useCallback(() => {
@@ -54,27 +57,6 @@ function App() {
       member?.status === "active" ? "/games" : null,
       version,
     );
-  const [allGames, setAllGames] = useState<Game[]>([]),
-    [catalogError, setCatalogError] = useState("");
-  useEffect(() => {
-    if (!games.data) return;
-    let current = true;
-    setCatalogError("");
-    (async () => {
-      let rows = [...games.data!],
-        page = games.data!;
-      while (page.length === 30) {
-        page = await api<Game[]>("/games?before=" + page.at(-1)!.id);
-        rows.push(...page);
-      }
-      if (current) setAllGames(rows);
-    })().catch((e) => {
-      if (current) setCatalogError(e.message);
-    });
-    return () => {
-      current = false;
-    };
-  }, [games.data]);
   const notices = useQuery<Notice[]>(
     member?.status === "active" ? "/notifications" : null,
     version,
@@ -116,7 +98,6 @@ function App() {
       await api("/auth/sign-out", "POST", {});
       clearRequests();
       setMember(null);
-      setAllGames([]);
       setComposer(null);
       location.hash = "/";
       if ("serviceWorker" in navigator)
@@ -224,11 +205,11 @@ function App() {
       value={{
         member,
         people: directory.data ?? [],
-        games: allGames,
+        games: games.data ?? [],
         version,
         refresh,
         notify,
-        compose: (meeting) => setComposer({ meeting }),
+        compose: (meeting, externalGame) => setComposer({ meeting, externalGame }),
       }}
     >
       <a
@@ -320,7 +301,7 @@ function App() {
             <main id="main-content" tabIndex={-1}>
               <ErrorBox error={directory.error} retry={directory.retry} />
               <ErrorBox
-                error={games.error ?? catalogError}
+                error={games.error}
                 retry={games.retry}
               />
               {section === "" ? (
@@ -345,7 +326,7 @@ function App() {
                   <Feed focus={focus} />
                 </>
               ) : section === "jogos" ? (
-                <GamesPage tab={parts[1] ?? "acervo"} />
+                <GamesPage tab={parts[1] ?? "explorar"} />
               ) : section === "jogo" || section === "ciclo" ? (
                 <GamePage
                   key={route}
@@ -386,7 +367,7 @@ function App() {
       </div>
       {navigation(true)}
       {composer && (
-        <Composer meeting={composer.meeting} close={() => setComposer(null)} />
+        <Composer meeting={composer.meeting} externalGame={composer.externalGame} close={() => setComposer(null)} />
       )}
       {toast && (
         <div className="toast" role="status">

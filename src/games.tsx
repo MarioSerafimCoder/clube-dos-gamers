@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { CatalogSearch } from "./catalog";
+import { CatalogExplorer, CatalogSearch, ExternalGamePage } from "./catalog";
 import {
   api,
   date,
@@ -102,11 +102,10 @@ export function CurrentGame({ compact = false }: { compact?: boolean }) {
     </section>
   );
 }
-export function GamesPage({ tab = "acervo" }: { tab?: string }) {
+export function GamesPage({ tab = "explorar" }: { tab?: string }) {
   const { version } = useClub(),
     [filters, setFilters] = useState(""),
-    archive = usePaged<Cycle>(tab === "acervo" ? "/archive" + filters : null, version),
-    catalog = usePaged<Game>(tab === "catalogo" ? "/games" : null, version);
+    archive = usePaged<Cycle>(tab === "acervo" ? "/archive" + filters : null, version);
   return (
     <>
       <h1>
@@ -115,8 +114,11 @@ export function GamesPage({ tab = "acervo" }: { tab?: string }) {
         <span className="muted">As histórias ficam.</span>
       </h1>
       <div className="tabs">
-        <a href="#/jogos" aria-current={tab === "acervo" ? "page" : undefined}>
-          Acervo
+        <a href="#/jogos/explorar" aria-current={tab === "explorar" || tab === "catalogo" ? "page" : undefined}>
+          Explorar
+        </a>
+        <a href="#/jogos/acervo" aria-current={tab === "acervo" ? "page" : undefined}>
+          Acervo do clube
         </a>
         <a
           href="#/jogos/votacoes"
@@ -124,47 +126,10 @@ export function GamesPage({ tab = "acervo" }: { tab?: string }) {
         >
           Votações
         </a>
-        <a
-          href="#/jogos/catalogo"
-          aria-current={tab === "catalogo" ? "page" : undefined}
-        >
-          Catálogo
-        </a>
       </div>
       {tab === "votacoes" ? (
         <Polls />
-      ) : tab === "catalogo" ? (
-        <>
-          <p className="muted">
-            Jogos cadastrados para as próximas escolhas do clube.
-          </p>
-          <CatalogSearch />
-          <ErrorBox error={catalog.error} retry={catalog.retry} />
-          {catalog.loading ? (
-            <Loading />
-          ) : (
-            <div className="game-grid">
-              {catalog.data.map((g) => (
-                <GameTile key={g.id} game={g} />
-              ))}
-            </div>
-          )}
-          {!catalog.loading && !catalog.data.length && (
-            <Empty>
-              O catálogo está esperando nossas primeiras indicações.
-            </Empty>
-          )}
-          {catalog.more && (
-            <button
-              className="secondary"
-              disabled={catalog.busy}
-              onClick={catalog.next}
-            >
-              Mais jogos
-            </button>
-          )}
-        </>
-      ) : (
+      ) : tab === "acervo" ? (
         <>
           <CurrentGame />
           <section className="card">
@@ -214,6 +179,8 @@ export function GamesPage({ tab = "acervo" }: { tab?: string }) {
             </button>
           )}
         </>
+      ) : (
+        <CatalogExplorer />
       )}
     </>
   );
@@ -252,6 +219,17 @@ export function GamePage({
   id: string;
   cycle?: boolean;
 }) {
+  if (!cycle && id.startsWith("igdb-"))
+    return <ExternalGamePage id={id.slice("igdb-".length)} />;
+  return <LocalGamePage id={id} cycle={cycle} />;
+}
+function LocalGamePage({
+  id,
+  cycle = false,
+}: {
+  id: string;
+  cycle?: boolean;
+}) {
   const { version, member, people, notify } = useClub(),
     query = useQuery<Cycle>("/" + (cycle ? "cycles/" : "games/") + id, version);
   const participants = useQuery<
@@ -264,6 +242,7 @@ export function GamePage({
   if (query.loading && !query.data) return <Loading />;
   if (query.error) return <ErrorBox error={query.error} retry={query.retry} />;
   const g = query.data!;
+  if (!cycle && g.externalId) return <ExternalGamePage id={String(g.externalId)} />;
   const d = json<GameDetails>(g.details, {}),
     my = participants.data?.find((p) => p.member === member.id);
   return (
@@ -286,6 +265,7 @@ export function GamePage({
           </p>
         </div>
       </section>
+      {!cycle && g.externalId && <a className="secondary" href={"#/jogo/igdb-" + g.externalId}>Abrir ficha completa da IGDB</a>}
       {cycle && (
         <section className="card">
           <h2>Cada um no seu ritmo</h2>
