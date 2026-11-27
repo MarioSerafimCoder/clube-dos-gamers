@@ -25,3 +25,5 @@ A suíte Playwright usa Worker e D1 locais isolados do desenvolvimento. Verifica
 Os testes automatizados usam Chromium. Testes físicos em Safari iOS e Chrome Android continuam pendentes. Screenshots usam dados fictícios em um banco efêmero.
 
 Na Evolução 02, a busca IGDB aparece no catálogo, no compositor e na indicação. A publicação mostra o progresso do envio de imagens. A lista de votação recupera o voto e sinaliza empate após o prazo. O coração responde de imediato e retorna ao estado anterior se a API falhar.
+
+No próprio perfil, em iPhone ou iPad, o botão **Salvar app** explica como adicionar o Clube dos Gamers à Tela de Início pelo Safari. O botão aparece quando a pessoa está usando o navegador e desaparece ao abrir o app instalado.

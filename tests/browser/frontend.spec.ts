@@ -171,6 +171,16 @@ test("Fluxos do clube, APIs reais e sete larguras", async ({
     async () => await (await fetch("/api/me")).json(),
   );
   await page.goto("/#/perfil/" + me.id);
+  await expect(page.getByRole("heading", { name: "Alex do Clube" })).toBeVisible();
+  const saveApp = page.getByRole("button", { name: "Salvar app", exact: true });
+  if (testInfo.project.name === "mobile-webkit") {
+    await saveApp.click();
+    const instructions = page.getByRole("dialog").filter({ has: page.getByRole("heading", { name: "Salvar app" }) });
+    await expect(instructions.getByText("Adicionar à Tela de Início")).toBeVisible();
+    await instructions.getByRole("button", { name: "Fechar", exact: true }).click();
+  } else {
+    await expect(saveApp).toHaveCount(0);
+  }
   await page
     .getByRole("button", { name: "Editar perfil", exact: true })
     .click();

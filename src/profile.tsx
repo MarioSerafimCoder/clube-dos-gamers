@@ -36,7 +36,12 @@ export function ProfilePage({ id }: { id: string }) {
       { meeting: number; status: string; title: string; starts: number }[]
     >("/members/" + id + "/meetings", version);
   const [edit, setEdit] = useState(false),
-    [tab, setTab] = useState("posts");
+    [tab, setTab] = useState("posts"),
+    [install, setInstall] = useState(false);
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const standalone = matchMedia("(display-mode: standalone)").matches ||
+    (navigator as Navigator & { standalone?: boolean }).standalone;
   if (query.loading && !query.data) return <Loading />;
   if (query.error) return <ErrorBox error={query.error} retry={query.retry} />;
   const person = query.data!,
@@ -69,6 +74,11 @@ export function ProfilePage({ id }: { id: string }) {
           <p className="prose">
             {p.bio || "Um integrante, muitas histórias para compartilhar."}
           </p>
+          {id === member.id && ios && !standalone && (
+            <button type="button" className="secondary" onClick={() => setInstall(true)}>
+              Salvar app
+            </button>
+          )}
           <div className="profile-facts">
             {p.favoriteGame && (
               <span>
@@ -149,6 +159,17 @@ export function ProfilePage({ id }: { id: string }) {
             )}
           </section>
         </>
+      )}
+      {install && (
+        <Modal title="Salvar app" close={() => setInstall(false)}>
+          <p>Abra o Clube dos Gamers no Safari e siga estes passos.</p>
+          <ol>
+            <li>Toque em <strong>Compartilhar</strong> no Safari.</li>
+            <li>Toque em <strong>Adicionar à Tela de Início</strong>.</li>
+            <li>Se aparecer, ative <strong>Abrir como App Web</strong>.</li>
+            <li>Toque em <strong>Adicionar</strong>.</li>
+          </ol>
+        </Modal>
       )}
       {edit && (
         <Modal title="Seu espaço no clube" close={() => setEdit(false)}>
