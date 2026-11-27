@@ -1,0 +1,245 @@
+import { useState } from "react";
+import {
+  profile as profileSchema,
+  type ProfileInput,
+} from "../shared/contracts";
+import {
+  api,
+  date,
+  imageUrl,
+  json,
+  progressNames,
+  useQuery,
+  type Person,
+} from "./api";
+import { useClub } from "./context";
+import {
+  ActionForm,
+  Avatar,
+  Empty,
+  ErrorBox,
+  Field,
+  Loading,
+  Modal,
+  TextArea,
+} from "./ui";
+import { Feed, upload } from "./feed";
+export function ProfilePage({ id }: { id: string }) {
+  const { version, member, refresh, notify } = useClub(),
+    query = useQuery<Person>("/members/" + id, version),
+    history = useQuery<{ cycle: number; status: keyof typeof progressNames }[]>(
+      "/members/" + id + "/history",
+      version,
+    ),
+    meetings = useQuery<
+      { meeting: number; status: string; title: string; starts: number }[]
+    >("/members/" + id + "/meetings", version);
+  const [edit, setEdit] = useState(false),
+    [tab, setTab] = useState("posts");
+  if (query.loading && !query.data) return <Loading />;
+  if (query.error) return <ErrorBox error={query.error} retry={query.retry} />;
+  const person = query.data!,
+    p = json<Partial<ProfileInput>>(person.profile, {});
+  return (
+    <>
+      <section className="card profile-card">
+        {person.cover ? (
+          <img
+            className="profile-cover"
+            src={imageUrl(person.cover)}
+            alt={"Capa de " + person.name}
+          />
+        ) : (
+          <div className="profile-cover default-cover">
+            <img src="/design/retro-crt.svg" alt="" />
+          </div>
+        )}
+        <div className="profile-body">
+          <div className="row between">
+            <Avatar person={person} size="large" />
+            {id === member.id && (
+              <button className="secondary" onClick={() => setEdit(true)}>
+                Editar perfil
+              </button>
+            )}
+          </div>
+          <h1>{person.name}</h1>
+          {person.nickname && <p className="muted">@{person.nickname}</p>}
+          <p className="prose">
+            {p.bio || "Um integrante, muitas histórias para compartilhar."}
+          </p>
+          <div className="profile-facts">
+            {p.favoriteGame && (
+              <span>
+                Jogo favorito <strong>{p.favoriteGame}</strong>
+              </span>
+            )}
+            {p.favoriteConsole && (
+              <span>
+                Console favorito <strong>{p.favoriteConsole}</strong>
+              </span>
+            )}
+            {p.firstConsole && (
+              <span>
+                Primeiro videogame <strong>{p.firstConsole}</strong>
+              </span>
+            )}
+            {p.birthday && (
+              <span>
+                Aniversário{" "}
+                <strong>
+                  {p.birthday.slice(8, 10)}/{p.birthday.slice(5, 7)}
+                </strong>
+              </span>
+            )}
+          </div>
+          {!!p.genres?.length && (
+            <p className="muted">Gêneros · {p.genres.join(", ")}</p>
+          )}
+          {!!p.games?.length && (
+            <p className="muted">Jogos favoritos · {p.games.join(", ")}</p>
+          )}
+        </div>
+      </section>
+      <div className="tabs">
+        <button aria-pressed={tab === "posts"} onClick={() => setTab("posts")}>
+          Publicações
+        </button>
+        <button
+          aria-pressed={tab === "history"}
+          onClick={() => setTab("history")}
+        >
+          Participação
+        </button>
+      </div>
+      {tab === "posts" ? (
+        <Feed filter={"author=" + id} />
+      ) : (
+        <>
+          <section className="card">
+            <h2>Jogos experimentados</h2>
+            <ErrorBox error={history.error} retry={history.retry} />
+            {history.loading && <Loading />}
+            {history.data?.map((h) => (
+              <div className="list-row" key={h.cycle}>
+                <a href={"#/ciclo/" + h.cycle}>Ver jogo do ciclo</a>
+                <span className="badge">{progressNames[h.status]}</span>
+              </div>
+            ))}
+            {!history.loading && !history.data?.length && (
+              <Empty>A jornada nos jogos do clube está começando.</Empty>
+            )}
+          </section>
+          <section className="card">
+            <h2>Encontros</h2>
+            <ErrorBox error={meetings.error} retry={meetings.retry} />
+            {meetings.data?.map((m) => (
+              <a
+                className="list-row"
+                key={m.meeting}
+                href={"#/encontro/" + m.meeting}
+              >
+                {m.title}
+                <small>{date(m.starts)}</small>
+              </a>
+            ))}
+            {!meetings.loading && !meetings.data?.length && (
+              <p className="muted">Os encontros aparecerão aqui.</p>
+            )}
+          </section>
+        </>
+      )}
+      {edit && (
+        <Modal title="Seu espaço no clube" close={() => setEdit(false)}>
+          <ActionForm
+            done={() => {
+              setEdit(false);
+              refresh();
+              notify("Perfil atualizado");
+            }}
+            submit={async (d) => {
+              const value = {
+                ...p,
+                name: String(d.get("name")),
+                nickname: String(d.get("nickname")),
+                bio: String(d.get("bio")),
+                avatar: person.avatar ?? undefined,
+                cover: person.cover ?? undefined,
+              };
+              for (const k of [
+                "birthday",
+                "favoriteGame",
+                "favoriteConsole",
+                "firstConsole",
+              ] as const)
+                value[k] = String(d.get(k) || "") || undefined;
+              for (const k of ["genres", "games"] as const)
+                value[k] = String(d.get(k) || "")
+                  .split(",")
+                  .map((s) => s.trim())
+                  .filter(Boolean);
+              value.avatar = (await upload(d.get("avatar"))) ?? value.avatar;
+              value.cover = (await upload(d.get("cover"))) ?? value.cover;
+              await api("/profile", "PUT", profileSchema.parse(value));
+            }}
+          >
+            <Field
+              label="Nome"
+              name="name"
+              required
+              defaultValue={person.name}
+              maxLength={120}
+            />
+            <Field
+              label="Nickname"
+              name="nickname"
+              required
+              pattern={"[A-Za-z0-9_\\\\-]{2,32}"}
+              defaultValue={person.nickname ?? ""}
+              title="De 2 a 32 letras sem acento, números, hífen ou sublinhado"
+            />
+            <TextArea label="Biografia" name="bio" defaultValue={p.bio ?? ""} />
+            <Field label="Avatar" name="avatar" type="file" accept="image/*" />
+            <Field
+              label="Foto de capa"
+              name="cover"
+              type="file"
+              accept="image/*"
+            />
+            <Field
+              label="Aniversário"
+              name="birthday"
+              type="date"
+              defaultValue={p.birthday}
+            />
+            <Field
+              label="Jogo favorito"
+              name="favoriteGame"
+              defaultValue={p.favoriteGame}
+            />
+            <Field
+              label="Console favorito"
+              name="favoriteConsole"
+              defaultValue={p.favoriteConsole}
+            />
+            <Field
+              label="Primeiro videogame"
+              name="firstConsole"
+              defaultValue={p.firstConsole}
+            />
+            <Field
+              label="Gêneros favoritos (separados por vírgula)"
+              name="genres"
+              defaultValue={p.genres?.join(", ")}
+            />
+            <Field
+              label="Jogos favoritos (separados por vírgula)"
+              name="games"
+              defaultValue={p.games?.join(", ")}
+            />
+          </ActionForm>
+        </Modal>
+      )}
+    </>
+  );
+}

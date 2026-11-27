@@ -22,12 +22,14 @@ O build empacota a interface e o Worker em modo dry-run. O endereço oficial est
 
 ## Entrega ao Sol
 
-Comece pelos [contratos de API](docs/API.md), [tipos e validadores compartilhados](shared/contracts.ts) e [estado verificado](docs/STATE.md). A interface atual permite cadastro, login, feed, spoilers, imagens e curtidas. Os demais módulos estão expostos pela API.
+Comece pelos [contratos de API](docs/API.md), [tipos e validadores compartilhados](shared/contracts.ts) e [estado verificado](docs/STATE.md). A interface responsiva integra feed, jogos, votações, encontros, perfis, notificações e administração. O design segue o kit retrô fornecido, com Pixelify Sans e Inter auto-hospedadas.
 
 ```sh
 pnpm typecheck
 pnpm test
 pnpm audit --prod
+pnpm exec playwright install chromium
+pnpm test:ui
 ```
 
 A suíte executa o build e cria um D1 temporário separado do ambiente de desenvolvimento. O guia de [arquitetura](docs/ARCHITECTURE.md) cobre OAuth, infraestrutura e limites de custo.

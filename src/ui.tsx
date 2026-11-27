@@ -1,0 +1,295 @@
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type FormEvent,
+} from "react";
+import type { Person } from "./api";
+import { imageUrl } from "./api";
+export const paths = {
+  home: "M3 10 12 3l9 7v11h-6v-7H9v7H3z",
+  game: "M6 8h12l3 11h-4l-3-3h-4l-3 3H3z M6 11h5m-2.5-2.5v5M16 11h.01m2 2h.01",
+  plus: "M12 4v16M4 12h16",
+  calendar: "M4 6h16v15H4zM8 3v6m8-6v6M4 11h16",
+  user: "M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21v-3c0-5 16-5 16 0v3",
+  bell: "M5 17h14l-2-3V9a5 5 0 0 0-10 0v5zM10 21h4",
+  heart: "M12 20 3 11C-1 3 9 0 12 7c3-7 13-4 9 4z",
+  comment: "M3 4h18v13H9l-6 4z",
+  share: "M8 12 18 6M8 12l10 6M7 12h.01M19 5h.01M19 19h.01",
+  close: "m5 5 14 14M5 19 19 5",
+  arrow: "m9 5 7 7-7 7",
+  check: "m4 12 5 5L20 6",
+  photo: "M3 4h18v16H3zM3 16l6-6 6 7 3-4 3 4M15 8h.01",
+  gear: "M12 3v4m0 10v4M3 12h4m10 0h4M6 6l3 3m6 6 3 3M6 18l3-3m6-6 3-3M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z",
+  logout: "M9 4H3v16h6m5-13 5 5-5 5M8 12h13",
+  more: "M5 12h.01M12 12h.01M19 12h.01",
+  pin: "m9 3 12 0-5 5 0 6 3 3H5l3-3V8zM12 17v5",
+  clock: "M12 7v5l4 2M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0Z",
+  people:
+    "M8 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM2 22v-4c0-4 12-4 12 0v4m2-17c6 0 6 8 0 8m1 3c5 0 5 2 5 6",
+  shield: "M12 2 3 6v7c0 6 9 9 9 9s9-3 9-9V6zM8 12l3 3 5-6",
+  link: "m10 14 4-4M8 16l-2 2c-5 3-8-2-5-5l5-5c2-2 5-2 7 0m-2 8c2 2 5 2 7 0l5-5c3-3 0-8-5-5l-2 2",
+};
+export function Icon({
+  name,
+  ...props
+}: { name: keyof typeof paths } & React.SVGProps<SVGSVGElement>) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="square"
+      strokeLinejoin="miter"
+      width="22"
+      height="22"
+      aria-hidden="true"
+      {...props}
+    >
+      {[
+        "home",
+        "game",
+        "plus",
+        "calendar",
+        "user",
+        "heart",
+        "comment",
+        "bell",
+        "pin",
+        "clock",
+        "share",
+        "check",
+      ].includes(name) ? (
+        <use
+          href={"/design/icons.svg#" + name}
+          stroke="none"
+          fill="currentColor"
+        />
+      ) : (
+        <path d={paths[name]} />
+      )}
+    </svg>
+  );
+}
+export function Avatar({
+  person,
+  size = "",
+}: {
+  person?: Person;
+  size?: string;
+}) {
+  return (
+    <span className={"avatar " + size}>
+      {person?.avatar ? (
+        <img src={imageUrl(person.avatar)} alt="" loading="lazy" />
+      ) : (
+        (person?.name?.slice(0, 2) ?? "CG").toUpperCase()
+      )}
+    </span>
+  );
+}
+export function Brand() {
+  return (
+    <a className="brand" href="#/">
+      <span className="brand-symbol">
+        <Icon name="game" />
+      </span>
+      <span>
+        CLUBE DOS
+        <br />
+        <strong>GAMERS</strong>
+      </span>
+    </a>
+  );
+}
+export function Empty({
+  children,
+  icon = "game",
+}: {
+  children: ReactNode;
+  icon?: keyof typeof paths;
+}) {
+  return (
+    <div className="empty">
+      <Icon name={icon} />
+      <p>{children}</p>
+    </div>
+  );
+}
+export function Loading() {
+  return (
+    <div className="skeleton" role="status" aria-label="Carregando">
+      <span />
+      <span />
+      <span />
+    </div>
+  );
+}
+export function ErrorBox({
+  error,
+  retry,
+}: {
+  error?: string;
+  retry?: () => void;
+}) {
+  return error ? (
+    <div className="error" role="alert">
+      <p>{error}</p>
+      {retry && (
+        <button className="secondary" onClick={retry}>
+          Tentar novamente
+        </button>
+      )}
+    </div>
+  ) : null;
+}
+export function Modal({
+  title,
+  children,
+  close,
+}: {
+  title: string;
+  children: ReactNode;
+  close: () => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = ref.current!,
+      previous = document.activeElement as HTMLElement;
+    dialog.showModal();
+    return () => {
+      dialog.close();
+      previous?.focus();
+    };
+  }, []);
+  return (
+    <dialog
+      ref={ref}
+      onCancel={close}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) close();
+      }}
+    >
+      <div className="modal-inner">
+        <header className="row between">
+          <h2>{title}</h2>
+          <button
+            type="button"
+            className="icon-button"
+            aria-label="Fechar"
+            onClick={close}
+          >
+            <Icon name="close" />
+          </button>
+        </header>
+        {children}
+      </div>
+    </dialog>
+  );
+}
+export function ActionForm({
+  children,
+  submit,
+  label = "Salvar",
+  done,
+}: {
+  children?: ReactNode;
+  submit: (data: FormData) => Promise<unknown>;
+  label?: string;
+  done?: () => void;
+}) {
+  const [busy, setBusy] = useState(false),
+    [error, setError] = useState("");
+  async function save(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (busy) return;
+    const form = e.currentTarget,
+      data = new FormData(form);
+    setBusy(true);
+    setError("");
+    try {
+      await submit(data);
+      form.reset();
+      done?.();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Falha ao salvar");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <form onSubmit={save}>
+      {children}
+      <ErrorBox error={error} />
+      <button className="primary" disabled={busy}>
+        {busy ? "Salvando…" : label}
+      </button>
+    </form>
+  );
+}
+export function Field({
+  label,
+  ...props
+}: { label: string } & React.InputHTMLAttributes<HTMLInputElement>) {
+  return (
+    <label>
+      {label}
+      <input {...props} />
+    </label>
+  );
+}
+export function TextArea({
+  label,
+  ...props
+}: { label: string } & React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  return (
+    <label>
+      {label}
+      <textarea maxLength={3000} rows={4} {...props} />
+    </label>
+  );
+}
+export function GameCover({ cover, title }: { cover?: string; title: string }) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <div className="game-cover">
+      {cover && !failed ? (
+        <img
+          src={cover}
+          loading="lazy"
+          referrerPolicy="no-referrer"
+          alt={"Capa de " + title}
+          onError={() => setFailed(true)}
+        />
+      ) : (
+        <>
+          <Icon name="game" width="42" height="42" />
+          <span>{title}</span>
+        </>
+      )}
+    </div>
+  );
+}
+export function AchievementCard() {
+  return (
+    <section className="card">
+      <h3>Conquistas do clube</h3>
+      <p className="muted">
+        As conquistas de participação estarão disponíveis em uma próxima
+        atualização.
+      </p>
+    </section>
+  );
+}
+export function RetrospectiveCard() {
+  return (
+    <section className="card">
+      <h3>Nossas memórias</h3>
+      <p className="muted">
+        As retrospectivas vão reunir os jogos e encontros que vivemos juntos.
+      </p>
+    </section>
+  );
+}

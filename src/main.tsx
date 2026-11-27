@@ -1,262 +1,767 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import type { Member, FeedPost } from "../shared/contracts";
-import { compressImage } from "./images";
+import type { Member } from "../shared/contracts";
+import {
+  api,
+  ApiError,
+  clearRequests,
+  date,
+  useQuery,
+  type Game,
+  type Meeting,
+  type Notice,
+  type Person,
+  type Poll,
+} from "./api";
+import { Club } from "./context";
+import {
+  ActionForm,
+  Avatar,
+  Brand,
+  Empty,
+  ErrorBox,
+  Field,
+  Icon,
+  Loading,
+  Modal,
+} from "./ui";
+import { Composer, Feed } from "./feed";
+import { CurrentGame, GamePage, GamesPage, PollCard, usePaged } from "./games";
+import { MeetingCard, MeetingPage, MeetingsPage } from "./meetings";
+import { ProfilePage } from "./profile";
+
 import "./style.css";
-type Page = { items: FeedPost[]; next: string | null };
-async function api<T = unknown>(path: string, method = "GET", data?: unknown) {
-  const isImage = data instanceof Blob;
-  const response = await fetch("/api" + path, {
-    method,
-    headers: data
-      ? { "Content-Type": isImage ? "image/jpeg" : "application/json" }
-      : {},
-    body: isImage ? data : data ? JSON.stringify(data) : undefined,
-  });
-  const result = await response.json();
-  if (!response.ok) {
-    const e = result as { error?: string; message?: string };
-    throw Error(e.error ?? e.message ?? "Falha no pedido");
-  }
-  return result as T;
-}
+const Admin = lazy(() => import("./admin"));
 function App() {
   const [member, setMember] = useState<Member | null>(null),
-    [register, setRegister] = useState(false),
-    [google, setGoogle] = useState(false),
-    [posts, setPosts] = useState<FeedPost[]>([]),
-    [error, setError] = useState(""),
-    [busy, setBusy] = useState(false),
-    [cursor, setCursor] = useState<string | null>(null);
-  async function refresh() {
-    const data = await api<Page>("/posts");
-    setPosts(data.items);
-    setCursor(data.next);
-  }
-  async function session() {
-    const m = await api<Member>("/me");
-    setMember(m);
-    if (m.status === "active") await refresh();
-  }
-  useEffect(() => {
-    api<{ google: boolean }>("/providers")
-      .then((p) => setGoogle(p.google))
-      .catch((e) => setError(e.message));
-    session().catch(() => {});
+    [checking, setChecking] = useState(true),
+    [sessionError, setSessionError] = useState(""),
+    [route, setRoute] = useState(location.hash.slice(1) || "/"),
+    [version, setVersion] = useState(0),
+    [composer, setComposer] = useState<{ meeting?: number } | null>(null),
+    [toast, setToast] = useState(""),
+    [loggingOut, setLoggingOut] = useState(false);
+  const refresh = useCallback(() => {
+    clearRequests();
+    setVersion((v) => v + 1);
   }, []);
-  async function act(fn: () => Promise<void>) {
-    setBusy(true);
-    setError("");
+  const directory = useQuery<Person[]>(
+      member?.status === "active" ? "/members" : null,
+      version,
+    ),
+    games = useQuery<Game[]>(
+      member?.status === "active" ? "/games" : null,
+      version,
+    );
+  const [allGames, setAllGames] = useState<Game[]>([]),
+    [catalogError, setCatalogError] = useState("");
+  useEffect(() => {
+    if (!games.data) return;
+    let current = true;
+    setCatalogError("");
+    (async () => {
+      let rows = [...games.data!],
+        page = games.data!;
+      while (page.length === 30) {
+        page = await api<Game[]>("/games?before=" + page.at(-1)!.id);
+        rows.push(...page);
+      }
+      if (current) setAllGames(rows);
+    })().catch((e) => {
+      if (current) setCatalogError(e.message);
+    });
+    return () => {
+      current = false;
+    };
+  }, [games.data]);
+  const notices = useQuery<Notice[]>(
+    member?.status === "active" ? "/notifications" : null,
+    version,
+  );
+  async function check() {
+    setChecking(true);
+    setSessionError("");
     try {
-      await fn();
+      setMember(await api<Member>("/me"));
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Falha");
+      if (!(e instanceof ApiError && e.status === 401))
+        setSessionError((e as Error).message);
     } finally {
-      setBusy(false);
+      setChecking(false);
     }
   }
-  function login(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const data = Object.fromEntries(new FormData(e.currentTarget));
-    void act(async () => {
-      await api(register ? "/register" : "/auth/sign-in/email", "POST", data);
-      await session();
-    });
+  useEffect(() => {
+    void check();
+    const change = () => {
+      setRoute(location.hash.slice(1) || "/");
+      window.scrollTo(0, 0);
+    };
+    window.addEventListener("hashchange", change);
+    return () => window.removeEventListener("hashchange", change);
+  }, []);
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(""), 4500);
+    return () => clearTimeout(timer);
+  }, [toast]);
+  useEffect(() => {
+    document.title = "Clube dos Gamers";
+  }, [route]);
+  const notify = (message: string) => setToast(message);
+  async function logout() {
+    setLoggingOut(true);
+    try {
+      await api("/auth/sign-out", "POST", {});
+      clearRequests();
+      setMember(null);
+      setAllGames([]);
+      setComposer(null);
+      location.hash = "/";
+      if ("serviceWorker" in navigator)
+        navigator.serviceWorker.controller?.postMessage({ type: "LOGOUT" });
+      refresh();
+    } catch (e) {
+      notify((e as Error).message);
+    } finally {
+      setLoggingOut(false);
+    }
   }
-  function publish(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const form = e.currentTarget,
-      values = new FormData(form);
-    void act(async () => {
-      const files = values
-        .getAll("images")
-        .filter((f): f is File => f instanceof File && f.size > 0);
-      if (files.length > 4) throw Error("Escolha até quatro fotos");
-      const images = [];
-      for (const f of files)
-        images.push(
-          (await api<{ id: number }>("/images", "POST", await compressImage(f)))
-            .id,
-        );
-      await api<Page>("/posts", "POST", {
-        body: values.get("body"),
-        spoiler: values.has("spoiler"),
-        images,
-      });
-      form.reset();
-      await refresh();
-    });
-  }
+  if (checking)
+    return (
+      <main className="auth">
+        <Brand />
+        <Loading />
+      </main>
+    );
+  if (sessionError)
+    return (
+      <main className="auth">
+        <Brand />
+        <ErrorBox error={sessionError} retry={check} />
+      </main>
+    );
+  if (!member) return <Auth onLogin={check} />;
+  if (member.status !== "active")
+    return (
+      <main className="auth">
+        <Brand />
+        <section className="card">
+          <h1>
+            {member.status === "pending"
+              ? "Você está quase em casa."
+              : "Acesso indisponível"}
+          </h1>
+          <p>
+            {member.status === "pending"
+              ? "Seu cadastro foi recebido. A administração vai aprovar sua entrada no clube."
+              : "Converse com a administração do clube para verificar seu acesso."}
+          </p>
+          <button className="primary" onClick={check}>
+            Verificar acesso
+          </button>
+          <button className="secondary" disabled={loggingOut} onClick={logout}>
+            Sair
+          </button>
+        </section>
+      </main>
+    );
+  const person = directory.data?.find((p) => p.id === member.id),
+    parts = route.split("?")[0].split("/").filter(Boolean),
+    section = parts[0] ?? "",
+    focus =
+      Number(new URLSearchParams(route.split("?")[1]).get("post")) || undefined;
+  const nav = [
+    ["", "Início", "home"],
+    ["jogos", "Jogos", "game"],
+    ["publicar", "Publicar", "plus"],
+    ["encontros", "Encontros", "calendar"],
+    ["perfil/" + member.id, "Perfil", "user"],
+  ] as const;
+  const navigation = (mobile = false) => (
+    <nav
+      className={mobile ? "bottom-nav" : "side-nav"}
+      aria-label={mobile ? "Navegação principal móvel" : "Navegação principal"}
+    >
+      {nav.map(([href, label, icon]) =>
+        href === "publicar" ? (
+          <button
+            key={href}
+            className="nav-publish"
+            onClick={() => setComposer({})}
+          >
+            <Icon name={icon} />
+            <span>{label}</span>
+          </button>
+        ) : (
+          <a
+            key={href}
+            href={"#/" + href}
+            aria-current={
+              (
+                href === ""
+                  ? section === ""
+                  : section === href.split("/")[0] ||
+                    (section === "ciclo" && href === "jogos") ||
+                    (section === "jogo" && href === "jogos") ||
+                    (section === "encontro" && href === "encontros")
+              )
+                ? "page"
+                : undefined
+            }
+          >
+            <Icon name={icon} />
+            <span>{label}</span>
+          </a>
+        ),
+      )}
+    </nav>
+  );
   return (
-    <main>
-      <header>
-        <img src="/icon.svg" width="44" height="44" alt="" />
-        <h1>Clube dos Gamers</h1>
-      </header>
-      {error && <p role="alert">{error}</p>}
-      {!member ? (
-        <section>
-          <h2>{register ? "Usar convite" : "Entrar no clube"}</h2>
-          <form onSubmit={login}>
-            {register && (
+    <Club.Provider
+      value={{
+        member,
+        people: directory.data ?? [],
+        games: allGames,
+        version,
+        refresh,
+        notify,
+        compose: (meeting) => setComposer({ meeting }),
+      }}
+    >
+      <a
+        className="skip-link"
+        href="#main-content"
+        onClick={(event) => {
+          event.preventDefault();
+          document.getElementById("main-content")?.focus();
+        }}
+      >
+        Pular para o conteúdo
+      </a>
+      <div className="layout">
+        <aside className="left-sidebar">
+          <Brand />
+          {navigation()}
+          <div className="sidebar-bottom">
+            <a className="row" href={"#/perfil/" + member.id}>
+              <Avatar person={person} />
+              <span>
+                <strong>{person?.name ?? "Meu perfil"}</strong>
+                <small>Nosso ponto de encontro</small>
+              </span>
+            </a>
+            <a className="row" href="#/configuracoes">
+              <Icon name="gear" />
+              Configurações
+            </a>
+            {member.role === "admin" && (
+              <a className="row" href="#/admin">
+                <Icon name="shield" />
+                Administração
+              </a>
+            )}
+            <button
+              className="text-button"
+              disabled={loggingOut}
+              onClick={logout}
+            >
+              <Icon name="logout" />
+              Sair do clube
+            </button>
+          </div>
+        </aside>
+        <div className="workspace">
+          <header className="topbar">
+            <div className="mobile-brand">
+              <Brand />
+            </div>
+            <div className="desktop-greeting">
+              <a href="#/">Clube dos Gamers</a>
+              <span>
+                {" "}
+                /{" "}
+                {section
+                  ? ((
+                      {
+                        jogos: "Jogos",
+                        ciclo: "Jogo do mês",
+                        jogo: "Catálogo",
+                        encontros: "Encontros",
+                        encontro: "Encontro",
+                        perfil: "Perfil",
+                        notificacoes: "Notificações",
+                        configuracoes: "Configurações",
+                        admin: "Administração",
+                      } as Record<string, string>
+                    )[section] ?? "Clube")
+                  : "Início"}
+              </span>
+            </div>
+            <div className="row">
+              <a
+                className="icon-button notification-button"
+                href="#/notificacoes"
+                aria-label="Notificações"
+              >
+                <Icon name="bell" />
+                {notices.data?.some((n) => !n.seen) && (
+                  <span className="notification-dot" />
+                )}
+              </a>
+              <a href={"#/perfil/" + member.id} aria-label="Meu perfil">
+                <Avatar person={person} />
+              </a>
+            </div>
+          </header>
+          <div className={"content-grid " + (section ? "single-page" : "")}>
+            <main id="main-content" tabIndex={-1}>
+              <ErrorBox error={directory.error} retry={directory.retry} />
+              <ErrorBox
+                error={games.error ?? catalogError}
+                retry={games.retry}
+              />
+              {section === "" ? (
+                <>
+                  <h1 className="sr-only">Início do Clube dos Gamers</h1>
+                  <CurrentGame />
+                  <div className="mobile-meeting">
+                    <NextMeeting />
+                  </div>
+                  <div className="row between feed-heading">
+                    <h2>FEED DO CLUBE</h2>
+                    <span className="muted small">Mais recentes</span>
+                  </div>
+                  <button
+                    className="composer-prompt"
+                    onClick={() => setComposer({})}
+                  >
+                    <Avatar person={person} />
+                    <span>Compartilhe sua gameplay…</span>
+                    <Icon name="plus" />
+                  </button>
+                  <Feed focus={focus} />
+                </>
+              ) : section === "jogos" ? (
+                <GamesPage tab={parts[1] ?? "acervo"} />
+              ) : section === "jogo" || section === "ciclo" ? (
+                <GamePage
+                  key={route}
+                  id={parts[1]}
+                  cycle={section === "ciclo"}
+                />
+              ) : section === "encontros" ? (
+                <MeetingsPage />
+              ) : section === "encontro" ? (
+                <MeetingPage key={route} id={parts[1]} />
+              ) : section === "perfil" ? (
+                <ProfilePage key={parts[1]} id={parts[1] ?? member.id} />
+              ) : section === "notificacoes" ? (
+                <Notifications />
+              ) : section === "configuracoes" ? (
+                <Settings logout={logout} busy={loggingOut} />
+              ) : section === "admin" ? (
+                <Suspense fallback={<Loading />}>
+                  <Admin />
+                </Suspense>
+              ) : (
+                <Empty>
+                  Esta página não foi encontrada.{" "}
+                  <a href="#/">Voltar ao início</a>
+                </Empty>
+              )}
+            </main>
+            {!section && (
+              <aside className="right-sidebar">
+                <NextMeeting />
+                <MemberPanel />
+                <ActivePoll />
+                <Welcome />
+              </aside>
+            )}
+          </div>
+        </div>
+      </div>
+      {navigation(true)}
+      {composer && (
+        <Composer meeting={composer.meeting} close={() => setComposer(null)} />
+      )}
+      {toast && (
+        <div className="toast" role="status">
+          <Icon name="check" />
+          {toast}
+          <button
+            className="icon-button"
+            aria-label="Fechar mensagem"
+            onClick={() => setToast("")}
+          >
+            <Icon name="close" />
+          </button>
+        </div>
+      )}
+    </Club.Provider>
+  );
+}
+function Auth({ onLogin }: { onLogin: () => Promise<void> }) {
+  const [mode, setMode] = useState("login"),
+    providers = useQuery<{ google: boolean }>("/providers"),
+    [error, setError] = useState(""),
+    [googleBusy, setGoogleBusy] = useState(false);
+  return (
+    <main className="auth-layout">
+      <section className="auth-story">
+        <Brand />
+        <div>
+          <small className="eyebrow">BONS JOGOS. MELHORES COMPANHIAS.</small>
+          <h1>
+            A próxima fase
+            <br />é com os amigos.
+          </h1>
+          <p>
+            Um jogo por mês. Conversas sem pressa.
+            <br />E muitas histórias para compartilhar.
+          </p>
+        </div>
+        <img src="/design/retro-crt.svg" alt="" className="auth-crt" />
+        <small>Nosso clube de jogos retrô.</small>
+      </section>
+      <section className="auth-form">
+        <div className="mobile-brand">
+          <Brand />
+        </div>
+        <small className="eyebrow">CLUBE DOS GAMERS</small>
+        <h1>
+          {mode === "register"
+            ? "Seu lugar no clube."
+            : mode === "recover"
+              ? "Vamos recuperar seu acesso."
+              : "Bom te ver de novo."}
+        </h1>
+        <p className="muted">
+          {mode === "register"
+            ? "Recebeu um convite? A jornada começa aqui."
+            : mode === "recover"
+              ? "Converse com a administração para verificar seu cadastro."
+              : "Entre para acompanhar as conversas do clube."}
+        </p>
+        {mode === "recover" ? (
+          <div className="card">
+            <p>
+              A recuperação automática por e-mail ainda está indisponível. Se
+              você criou sua conta com Google, pode usar o botão de entrada com
+              Google quando ele estiver disponível.
+            </p>
+            <button className="secondary" onClick={() => setMode("login")}>
+              Voltar para entrar
+            </button>
+          </div>
+        ) : (
+          <>
+            <ActionForm
+              key={mode}
+              label={
+                mode === "register" ? "Criar minha conta" : "Entrar no clube"
+              }
+              done={() => {
+                void onLogin();
+              }}
+              submit={async (d) => {
+                await api(
+                  mode === "register" ? "/register" : "/auth/sign-in/email",
+                  "POST",
+                  Object.fromEntries(d),
+                );
+              }}
+            >
+              {mode === "register" && (
+                <>
+                  <Field
+                    label="Seu nome"
+                    name="name"
+                    required
+                    autoComplete="name"
+                    maxLength={100}
+                  />
+                  <Field
+                    label="Código do convite"
+                    name="invite"
+                    required
+                    autoComplete="off"
+                  />
+                </>
+              )}
+              <Field
+                label="E-mail"
+                name="email"
+                type="email"
+                required
+                autoComplete="email"
+                placeholder="voce@exemplo.com"
+              />
+              <Field
+                label="Senha"
+                name="password"
+                type="password"
+                required
+                autoComplete={
+                  mode === "register" ? "new-password" : "current-password"
+                }
+                minLength={mode === "register" ? 12 : 1}
+                maxLength={128}
+                placeholder={
+                  mode === "register" ? "Pelo menos 12 caracteres" : "Sua senha"
+                }
+              />
+            </ActionForm>
+            {mode === "login" && (
+              <button
+                className="text-button muted"
+                onClick={() => setMode("recover")}
+              >
+                Esqueci minha senha
+              </button>
+            )}
+            <ErrorBox
+              error={providers.error ?? error}
+              retry={providers.error ? providers.retry : undefined}
+            />
+            {providers.data?.google && (
               <>
-                <label>
-                  Nome
-                  <input name="name" required maxLength={100} />
-                </label>
-                <label>
-                  Convite
-                  <input name="invite" required />
-                </label>
+                <div className="or">
+                  <span>ou</span>
+                </div>
+                <button
+                  className="secondary wide"
+                  disabled={googleBusy}
+                  onClick={async () => {
+                    setGoogleBusy(true);
+                    try {
+                      const r = await api<{ url: string }>(
+                        "/google",
+                        "POST",
+                        {},
+                      );
+                      location.assign(r.url);
+                    } catch (e) {
+                      setError((e as Error).message);
+                      setGoogleBusy(false);
+                    }
+                  }}
+                >
+                  Entrar com Google
+                </button>
               </>
             )}
-            <label>
-              E-mail
-              <input type="email" name="email" autoComplete="email" required />
-            </label>
-            <label>
-              Senha
-              <input
-                type="password"
-                name="password"
-                autoComplete={register ? "new-password" : "current-password"}
-                minLength={register ? 12 : 1}
-                maxLength={128}
-                required
-              />
-            </label>
-            <button disabled={busy}>{register ? "Cadastrar" : "Entrar"}</button>
-          </form>
-          <button className="secondary" onClick={() => setRegister(!register)}>
-            {register ? "Já tenho conta" : "Tenho um convite"}
-          </button>
-          {google && (
-            <button
-              onClick={() =>
-                act(async () => {
-                  const { url } = await api<{ url: string }>(
-                    "/google",
-                    "POST",
-                    {},
-                  );
-                  location.assign(url);
-                })
-              }
-            >
-              Entrar com Google
-            </button>
-          )}
-        </section>
-      ) : (
-        <>
-          <nav>
-            <button
-              className="secondary"
-              onClick={() =>
-                act(async () => {
-                  await api("/auth/sign-out", "POST", {});
-                  setMember(null);
-                  setPosts([]);
-                })
-              }
-            >
-              Sair
-            </button>
-          </nav>
-          {member.status !== "active" ? (
-            <p>
-              {member.status === "pending"
-                ? "Cadastro recebido. Aguarde a aprovação do clube."
-                : "Acesso bloqueado."}
+            <p className="auth-switch">
+              {mode === "register"
+                ? "Já faz parte do clube?"
+                : "Recebeu um convite?"}{" "}
+              <button
+                className="text-button"
+                onClick={() =>
+                  setMode(mode === "register" ? "login" : "register")
+                }
+              >
+                {mode === "register" ? "Entrar" : "Criar conta"}
+              </button>
             </p>
-          ) : (
-            <>
-              <section>
-                <h2>Feed do clube</h2>
-                <form onSubmit={publish}>
-                  <label>
-                    Compartilhe sua experiência
-                    <textarea name="body" maxLength={3000} />
-                  </label>
-                  <input
-                    aria-label="Fotos"
-                    type="file"
-                    accept="image/*"
-                    multiple
-                    name="images"
-                  />
-                  <label>
-                    <input type="checkbox" name="spoiler" /> Contém spoiler
-                  </label>
-                  <button disabled={busy}>Publicar</button>
-                </form>
-              </section>
-              {!posts.length && <p>Ainda não há publicações.</p>}
-              {posts.map((p) => {
-                const content = (
-                  <>
-                    <p>{p.body}</p>
-                    {p.link && (
-                      <a href={p.link} rel="noreferrer">
-                        Abrir link
-                      </a>
-                    )}
-                    {p.images.map((i) => (
-                      <img
-                        key={i}
-                        className="photo"
-                        src={"/api/images/" + i}
-                        alt="Foto da publicação"
-                      />
-                    ))}
-                  </>
-                );
-                return (
-                  <article key={p.id}>
-                    <small>
-                      {p.pinned ? "Fixada · " : ""}
-                      {new Date(p.created * 1000).toLocaleDateString("pt-BR")}
-                    </small>
-                    {p.spoiler ? (
-                      <details>
-                        <summary>Revelar spoiler</summary>
-                        {content}
-                      </details>
-                    ) : (
-                      content
-                    )}
-                    <button
-                      className="secondary"
-                      onClick={() =>
-                        act(async () => {
-                          await api("/posts/" + p.id + "/like", "PUT");
-                          await refresh();
-                        })
-                      }
-                    >
-                      Curtir · {p.likes}
-                    </button>
-                  </article>
-                );
-              })}
-              {cursor && (
-                <button
-                  onClick={() =>
-                    act(async () => {
-                      const page = await api<Page>("/posts?cursor=" + cursor);
-                      setPosts((current) => [...current, ...page.items]);
-                      setCursor(page.next);
-                    })
-                  }
-                >
-                  Mais publicações
-                </button>
-              )}
-            </>
-          )}
-        </>
-      )}
+          </>
+        )}
+        <small className="muted">
+          Um espaço privado para os integrantes do clube.
+        </small>
+      </section>
     </main>
+  );
+}
+function NextMeeting() {
+  const { version } = useContextClub();
+  const query = useQuery<Meeting[]>("/meetings", version);
+  if (query.loading) return <Loading />;
+  if (query.error) return <ErrorBox error={query.error} retry={query.retry} />;
+  const next = query.data
+    ?.filter((m) => m.starts >= Date.now() / 1000)
+    .sort((a, b) => a.starts - b.starts)[0];
+  return next ? (
+    <MeetingCard meeting={next} />
+  ) : (
+    <section className="card">
+      <small className="eyebrow">PRÓXIMO ENCONTRO</small>
+      <p>Em breve, mais uma noite entre amigos.</p>
+      <a href="#/encontros">Ver encontros →</a>
+    </section>
+  );
+}
+function MemberPanel() {
+  const { people } = useContextClub();
+  return (
+    <section className="card">
+      <div className="row between">
+        <h3>Gente do clube</h3>
+        <span className="badge">{people.length}</span>
+      </div>
+      {people.slice(0, 5).map((p) => (
+        <a className="member-link row" href={"#/perfil/" + p.id} key={p.id}>
+          <Avatar person={p} />
+          <div>
+            <strong>{p.name}</strong>
+            <small>
+              {p.nickname ? "@" + p.nickname : "Integrante do clube"}
+            </small>
+          </div>
+        </a>
+      ))}
+      {people.length > 5 && (
+        <details>
+          <summary>Ver todos os integrantes</summary>
+          {people.slice(5).map((p) => (
+            <a className="member-link row" key={p.id} href={"#/perfil/" + p.id}>
+              <Avatar person={p} />
+              {p.name}
+            </a>
+          ))}
+        </details>
+      )}
+    </section>
+  );
+}
+function ActivePoll() {
+  const { version } = useContextClub(),
+    polls = useQuery<Poll[]>("/polls", version);
+  const p = polls.data?.find((p) => p.closes > Date.now() / 1000);
+  return p ? <PollCard poll={p} compact /> : null;
+}
+function Welcome() {
+  const { version } = useContextClub(),
+    settings = useQuery<{ key: string; value: string }[]>("/settings", version);
+  const welcome = settings.data?.find((s) => s.key === "welcome")?.value;
+  return welcome ? (
+    <section className="card">
+      <small className="eyebrow">RECADO DO CLUBE</small>
+      <p className="prose">{welcome}</p>
+    </section>
+  ) : null;
+}
+import { useClub as useContextClub } from "./context";
+function Notifications() {
+  const { version, refresh } = useContextClub(),
+    query = usePaged<Notice>("/notifications", version),
+    [error, setError] = useState("");
+  const labels: Record<string, string> = {
+    like: "Sua publicação recebeu uma curtida.",
+    comment: "Tem comentário novo na sua publicação.",
+    mention: "Você foi mencionado em uma conversa.",
+    cycles: "O jogo do mês foi escolhido.",
+    polls: "Uma nova votação está aberta.",
+    meetings: "Tem um novo encontro no clube.",
+    admin: "Recado da administração",
+  };
+  return (
+    <>
+      <h1>Novidades do clube</h1>
+      <ErrorBox error={query.error ?? error} retry={query.retry} />
+      {query.loading && <Loading />}
+      {query.data.map((n) => (
+        <article
+          className={"card notice " + (!n.seen ? "unread" : "")}
+          key={n.id}
+        >
+          <small>{date(n.created)}</small>
+          <p>{n.message || labels[n.kind] || "Novidade no clube"}</p>
+          <div className="row between">
+            <a
+              href={
+                ["like", "comment", "mention"].includes(n.kind)
+                  ? "#/?post=" + n.ref
+                  : n.kind === "cycles"
+                    ? "#/ciclo/" + n.ref
+                    : n.kind === "meetings"
+                      ? "#/encontro/" + n.ref
+                      : n.kind === "polls"
+                        ? "#/jogos/votacoes"
+                        : "#/"
+              }
+            >
+              Ver no clube →
+            </a>
+            {!n.seen && (
+              <button
+                className="text-button"
+                onClick={async () => {
+                  try {
+                    await api("/notifications/" + n.id + "/read", "PUT");
+                    refresh();
+                  } catch (e) {
+                    setError((e as Error).message);
+                  }
+                }}
+              >
+                Marcar como lida
+              </button>
+            )}
+          </div>
+        </article>
+      ))}
+      {!query.loading && !query.data.length && (
+        <Empty icon="bell">
+          Tudo tranquilo por aqui. As novidades aparecerão neste espaço.
+        </Empty>
+      )}
+      {query.more && (
+        <button
+          onClick={query.next}
+          disabled={query.busy}
+          className="secondary"
+        >
+          Mais notificações
+        </button>
+      )}
+    </>
+  );
+}
+function Settings({
+  logout,
+  busy,
+}: {
+  logout: () => Promise<void>;
+  busy: boolean;
+}) {
+  const { member } = useContextClub();
+  return (
+    <>
+      <h1>Seu espaço, suas escolhas</h1>
+      <section className="card">
+        <h2>Conta e privacidade</h2>
+        <p>
+          As publicações e os dados dos encontros são acessíveis aos integrantes
+          aprovados do clube.
+        </p>
+        <a className="button secondary" href={"#/perfil/" + member.id}>
+          Editar meu perfil
+        </a>
+        <button
+          className="text-button danger-text"
+          disabled={busy}
+          onClick={logout}
+        >
+          Encerrar sessão neste dispositivo
+        </button>
+      </section>
+      <section className="card">
+        <h2>Leve o clube com você</h2>
+        <p>
+          No menu do navegador, escolha “Adicionar à tela de início” ou
+          “Instalar aplicativo”, quando disponível.
+        </p>
+        <p className="muted">
+          Uma conexão é necessária para acessar os dados privados.
+        </p>
+      </section>
+      {member.role === "admin" && (
+        <a className="button secondary" href="#/admin">
+          Administração do clube
+        </a>
+      )}
+    </>
   );
 }
 createRoot(document.getElementById("root")!).render(<App />);

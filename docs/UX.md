@@ -1,0 +1,25 @@
+# Experiência do Clube dos Gamers
+
+O mobile mostra o jogo do mês e o encontro antes do feed. Início, Jogos, Publicar, Encontros e Perfil ficam na navegação inferior. Desktop com espaço usa navegação à esquerda, feed central e encontro, integrantes, votação e recado à direita. Abaixo de 1200 px, o encontro volta para a coluna principal.
+
+O compositor comprime fotos antes do envio e exibe prévias removíveis. Publicações podem associar jogo, encontro, link, spoiler e menções. A galeria amplia fotos em dialog e permite deslizar para trocar. Spoilers ocultam texto, links e fotos. Comentários, edição, exclusão e fixação usam as permissões do backend. Compartilhamento usa um link privado. Links para publicações antigas percorrem a paginação até localizar o item.
+
+Jogos reúne catálogo, acervo filtrado e votações. A participação aceita os cinco estados previstos e a avaliação é de 1 a 5. Votações mostram o prazo, as justificativas e o resultado. A administração confirma um líder após o encerramento. Encontros oferecem presença em um toque, disponibilidade, contribuições, mapa, arquivo de calendário e álbum via feed relacionado.
+
+Perfil permite fotos privadas, preferências e histórico. Administração oferece convites, aprovação/bloqueio, jogos, ciclos, votações, encontros e avisos. As mensagens de sucesso são anunciadas por role=status. Erros ficam próximos da ação e permitem tentar novamente.
+
+## Limitações do contrato atual
+
+GET /posts fornece o total de curtidas e GET /polls/:id/results fornece os totais de votos. Ambos precisam incluir o estado atual do usuário para restaurar a seleção após navegar ou recarregar. Até a correção, o botão indica a seleção somente após uma ação confirmada nesta tela. O menu da publicação oferece retirar a curtida mesmo após recarregar. Nenhuma seleção é persistida no dispositivo.
+
+GET /cycles/:id/participants inclui a nota somente quando existe progresso. O frontend permite participar antes de avaliar. A tela de histórico de perfil usa os limites atuais do backend, de 50 ciclos e 30 encontros.
+
+As capas de jogos são URLs públicas configuradas pela administração. Elas exigem permissão HTTPS na CSP e usam referrerPolicy=no-referrer. Fotografias do clube continuam na rota privada autenticada. A prévia de link mostra domínio e endereço. Metadados Open Graph dependem de uma futura rota do backend que valide destinos.
+
+Recuperação por e-mail, conquistas e retrospectivas exibem sua disponibilidade real. Google aparece somente com provedor configurado. A publicação em produção e o teste completo OAuth ainda dependem da configuração externa.
+
+## Verificação
+
+A suíte Playwright usa Worker e D1 locais isolados do desenvolvimento. Verifica cadastro e login, upload, curtida, comentário, galeria, participação, voto, presença, contribuição, perfil, convite administrativo, logout e fallback offline. Capturas são geradas em .local/screenshots/ nas larguras 320, 360, 390, 430, 768, 1024 e 1440. Também há capturas de login e encontro em 390 px.
+
+Os testes automatizados usam Chromium. Testes físicos em Safari iOS e Chrome Android continuam pendentes. Screenshots usam dados fictícios em um banco efêmero.
