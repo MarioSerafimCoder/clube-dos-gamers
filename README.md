@@ -18,7 +18,7 @@ pnpm dev
 
 Abra `http://127.0.0.1:8787` e escolha **Tenho um convite**. Use o e-mail fictício e o código de `.local/convite.json`, informe seu nome e escolha uma senha de pelo menos 12 caracteres. O primeiro cadastro cria o administrador local. Convites posteriores geram integrantes pendentes. Repetir o setup antes do primeiro cadastro renova o convite. Depois do cadastro, use **Entrar**. O setup também cria um jogo fictício e um ciclo do mês.
 
-O build empacota a interface e o Worker em modo dry-run. O endereço oficial está reservado na configuração de exemplo. Sua publicação depende de recursos exclusivos de produção.
+O build empacota a interface e o Worker em modo dry-run. O endereço oficial está reservado na configuração de exemplo. A aplicação está publicada no domínio oficial com Worker e D1 exclusivos.
 
 ## Entrega ao Sol
 

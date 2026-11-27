@@ -16,7 +16,7 @@ GET /cycles/:id/participants inclui a nota somente quando existe progresso. O fr
 
 As capas de jogos são URLs públicas configuradas pela administração. Elas exigem permissão HTTPS na CSP e usam referrerPolicy=no-referrer. Fotografias do clube continuam na rota privada autenticada. A prévia de link mostra domínio e endereço. Metadados Open Graph dependem de uma futura rota do backend que valide destinos.
 
-Recuperação por e-mail, conquistas e retrospectivas exibem sua disponibilidade real. Google aparece somente com provedor configurado. A publicação em produção e o teste completo OAuth ainda dependem da configuração externa.
+Recuperação por e-mail, conquistas e retrospectivas exibem sua disponibilidade real. Google aparece somente com provedor configurado. A aplicação está publicada no domínio oficial. O teste completo OAuth ainda depende das credenciais Google.
 
 ## Verificação
 
