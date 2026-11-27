@@ -1,0 +1,91 @@
+import { z } from "zod";
+export const short = z.string().trim().min(1).max(120);
+export const note = z.string().trim().max(3000);
+export const id = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
+export const url = z.url({ protocol: /^https?$/ }).max(1500);
+export const game = z.object({
+  title: short,
+  platform: short,
+  genre: short,
+  year: z.number().int().min(1950).max(2100),
+  details: z.object({
+    synopsis: note,
+    developer: short,
+    trivia: note,
+    legal: note,
+    cover: url.optional(),
+  }),
+});
+export const post = z
+  .object({
+    body: note,
+    link: url.nullish(),
+    game: id.nullish(),
+    meeting: id.nullish(),
+    spoiler: z.boolean().default(false),
+    images: z.array(id).max(4).default([]),
+    mentions: z.array(z.string().max(80)).max(10).default([]),
+  })
+  .refine((v) => v.body || v.link || v.images.length, {
+    message: "Publicação vazia",
+  });
+export const meeting = z.object({
+  title: short,
+  starts: id,
+  location: short,
+  address: short,
+  maps: url
+    .refine((v) =>
+      ["maps.google.com", "www.google.com", "maps.app.goo.gl"].includes(
+        new URL(v).hostname,
+      ),
+    )
+    .nullish(),
+  description: note,
+  slots: z.array(id).max(12).default([]),
+});
+export const profile = z.object({
+  nickname: z.string().regex(/^[\w-]{2,32}$/),
+  name: short,
+  bio: note,
+  birthday: z.iso.date().optional(),
+  favoriteGame: short.optional(),
+  favoriteConsole: short.optional(),
+  firstConsole: short.optional(),
+  genres: z.array(short).max(10).optional(),
+  games: z.array(short).max(20).optional(),
+  avatar: id.optional(),
+  cover: id.optional(),
+});
+export const progressStatus = z.enum([
+  "new",
+  "playing",
+  "tried",
+  "finished",
+  "skip",
+]);
+export const attendanceStatus = z.enum(["yes", "maybe", "no"]);
+export type GameInput = z.input<typeof game>;
+export type PostInput = z.input<typeof post>;
+export type MeetingInput = z.input<typeof meeting>;
+export type ProfileInput = z.input<typeof profile>;
+export interface Member {
+  id: string;
+  role: "admin" | "member";
+  status: "active" | "pending" | "blocked";
+}
+export interface FeedPost {
+  id: number;
+  author: string;
+  body: string;
+  link: string | null;
+  spoiler: 0 | 1;
+  pinned: 0 | 1;
+  created: number;
+  game: number | null;
+  meeting: number | null;
+  images: number[];
+  mentions: string[];
+  likes: number;
+  comments: number;
+}

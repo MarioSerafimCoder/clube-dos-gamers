@@ -1,0 +1,15 @@
+# Funcionalidades do Clube dos Gamers
+
+| Módulo | Comportamento disponível |
+|---|---|
+| Autenticação | Convites de uso único por e-mail, senha, Google opcional, sessão persistente, aprovação e bloqueio |
+| Feed | Texto, link, até quatro JPEGs, jogo e encontro associados, menções por ID, spoiler, curtidas, comentários, edição, exclusão, fixação, paginação por cursor |
+| Jogos | Cadastro manual e edição pelo administrador, ficha e capa por URL, ciclo mensal, cinco estados de progresso, notas de 1 a 5 e média no acervo |
+| Votação | Indicação justificada, janela temporal, substituição de voto, contagem, histórico e escolha administrativa entre líderes após o encerramento |
+| Encontros | Data, local e endereço privados, mapa, horários possíveis, disponibilidade, presença, contribuição e álbum via publicações do encontro |
+| Perfis | Nome, nickname, biografia, aniversário, preferências, avatar e capa privados, publicações, participação em ciclos e encontros |
+| Administração | Criar e revogar convites, aprovar e bloquear membros, gerir jogos e encontros, fixar e moderar conteúdo, aviso coletivo e mensagem de boas-vindas |
+| Notificações | Curtida, comentário, menção, ciclo, votação, encontro e comunicado. Leitura restrita ao destinatário |
+| Evolução | Catálogo de conquistas e atribuições modelado. Retrospectivas poderão consultar ciclos, avaliações, encontros e participações por período |
+
+O feed ordena por fixação e depois pela criação mais recente. O usuário registra “Experimentei” sem precisar marcar “Zerei”. Sem rankings.

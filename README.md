@@ -1,0 +1,33 @@
+# Clube dos Gamers
+
+Aplicação privada para um clube de amigos que experimenta um jogo retrô por mês. O repositório é público. O feed, as imagens, os perfis e os endereços dos encontros exigem uma conta aprovada.
+
+**Domínio oficial** `clubedosgamers.marioserafim.com.br`
+**Repositório** [MarioSerafimCoder/clube-dos-gamers](https://github.com/MarioSerafimCoder/clube-dos-gamers)
+
+## Executar localmente
+
+Use Node 24 e pnpm 11. Na pasta do repositório, execute:
+
+```sh
+pnpm install --frozen-lockfile
+pnpm run setup
+pnpm build
+pnpm dev
+```
+
+Abra `http://127.0.0.1:8787` e escolha **Tenho um convite**. Use o e-mail fictício e o código de `.local/convite.json`, informe seu nome e escolha uma senha de pelo menos 12 caracteres. O primeiro cadastro cria o administrador local. Convites posteriores geram integrantes pendentes. Repetir o setup antes do primeiro cadastro renova o convite. Depois do cadastro, use **Entrar**. O setup também cria um jogo fictício e um ciclo do mês.
+
+O build empacota a interface e o Worker em modo dry-run. O endereço oficial está reservado na configuração de exemplo. Sua publicação depende de recursos exclusivos de produção.
+
+## Entrega ao Sol
+
+Comece pelos [contratos de API](docs/API.md), [tipos e validadores compartilhados](shared/contracts.ts) e [estado verificado](docs/STATE.md). A interface atual permite cadastro, login, feed, spoilers, imagens e curtidas. Os demais módulos estão expostos pela API.
+
+```sh
+pnpm typecheck
+pnpm test
+pnpm audit --prod
+```
+
+A suíte executa o build e cria um D1 temporário separado do ambiente de desenvolvimento. O guia de [arquitetura](docs/ARCHITECTURE.md) cobre OAuth, infraestrutura e limites de custo.

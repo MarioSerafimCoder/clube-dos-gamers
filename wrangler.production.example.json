@@ -1,0 +1,39 @@
+{
+  "name": "clube-dos-gamers",
+  "main": "server/index.ts",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [
+    {
+      "pattern": "clubedosgamers.marioserafim.com.br",
+      "custom_domain": true
+    }
+  ],
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": [
+      "/api/*"
+    ]
+  },
+  "vars": {
+    "ORIGIN": "https://clubedosgamers.marioserafim.com.br"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "clube-dos-gamers-prod",
+      "database_id": "SUBSTITUIR_PELO_UUID_EXCLUSIVO_DE_PRODUCAO"
+    }
+  ],
+  "triggers": {
+    "crons": [
+      "45 4 * * *"
+    ]
+  }
+}

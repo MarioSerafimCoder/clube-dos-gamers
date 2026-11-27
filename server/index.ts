@@ -1,0 +1,90 @@
+import { HTTPException } from "hono/http-exception";
+import { bodyLimit } from "hono/body-limit";
+import { ZodError } from "zod";
+import { access, identity } from "./auth";
+import { digest, fail, router, stmt } from "./core";
+import { feed } from "./feed";
+import { games } from "./games";
+import { meetings } from "./meetings";
+import { members } from "./members";
+import { media, purge } from "./images";
+const app = router().basePath("/api");
+app.use("*", async (c, next) => {
+  c.header("Cache-Control", "private, no-store");
+  c.header("X-Content-Type-Options", "nosniff");
+  const write = !["GET", "HEAD"].includes(c.req.method);
+  if (write && c.req.header("Origin") !== c.env.ORIGIN)
+    fail(403, "Origem inválida");
+  const authPath = /^\/api\/(register|google|auth\/)/.test(c.req.path);
+  const limit = authPath ? 30 : write ? 80 : 240;
+  const bucket = Math.floor(Date.now() / 60000);
+  const key = await digest(
+    c.env.BETTER_AUTH_SECRET +
+      ":" +
+      (c.req.header("CF-Connecting-IP") ?? "local") +
+      ":" +
+      (authPath ? "auth" : write ? "write" : "read"),
+  );
+  const result = await stmt(
+    c,
+    `INSERT INTO limits VALUES(?,?,1) ON CONFLICT(key) DO UPDATE SET hits=CASE WHEN bucket=excluded.bucket THEN hits+1 ELSE 1 END,bucket=excluded.bucket WHERE bucket<>excluded.bucket OR hits<? RETURNING hits`,
+    key,
+    bucket,
+    limit,
+  ).first();
+  if (!result) fail(429, "Tente novamente em um minuto");
+  if (Math.random() < 0.01)
+    await stmt(c, "DELETE FROM limits WHERE bucket<?", bucket - 2).run();
+  await next();
+});
+app.use(
+  "*",
+  bodyLimit({
+    maxSize: 98304,
+    onError: (c) => c.json({ error: "Corpo muito grande" }, 413),
+  }),
+);
+app.route("/", access);
+app.use("*", async (c, next) => {
+  const member = await identity(c);
+  c.set("member", member);
+  if (c.req.path !== "/api/me" && member.status !== "active")
+    fail(403, "Acesso depende da aprovação");
+  await next();
+});
+app.get("/me", (c) => c.json(c.get("member")));
+for (const module of [feed, games, meetings, members, media])
+  app.route("/", module);
+app.notFound((c) => c.json({ error: "Rota ausente" }, 404));
+app.onError((err, c) => {
+  c.header("Cache-Control", "private, no-store");
+  if (err instanceof HTTPException)
+    return c.json({ error: err.message }, err.status);
+  if (err instanceof ZodError)
+    return c.json(
+      {
+        error: "Dados inválidos",
+        fields: err.issues.map((i) => i.path.join(".")),
+      },
+      400,
+    );
+  if (/constraint|image quota/i.test(err.message))
+    return c.json({ error: "Registro em conflito ou cota alcançada" }, 409);
+  console.error("Erro interno", err.name, c.req.method, c.req.routePath);
+  return c.json({ error: "Erro interno" }, 500);
+});
+export default {
+  fetch: app.fetch,
+  async scheduled(
+    _event: ScheduledController,
+    env: import("./core").Env["Bindings"],
+  ) {
+    await env.DB.batch(
+      [
+        purge,
+        "DELETE FROM invites WHERE expires<=unixepoch()",
+        "DELETE FROM limits WHERE bucket < unixepoch()/60-2",
+      ].map((sql) => env.DB.prepare(sql)),
+    );
+  },
+};

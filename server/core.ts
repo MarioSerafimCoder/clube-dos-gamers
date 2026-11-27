@@ -1,0 +1,62 @@
+import { Hono, type Context } from "hono";
+import { HTTPException } from "hono/http-exception";
+import { z } from "zod";
+import type { Member } from "../shared/contracts";
+export type Env = {
+  Bindings: {
+    DB: D1Database;
+    ASSETS: Fetcher;
+    ORIGIN: string;
+    BETTER_AUTH_SECRET: string;
+    GOOGLE_CLIENT_ID?: string;
+    GOOGLE_CLIENT_SECRET?: string;
+  };
+  Variables: { member: Member };
+};
+export type C = Context<Env>;
+export const router = () => new Hono<Env>();
+export function fail(
+  status: 400 | 401 | 403 | 404 | 409 | 413 | 415 | 429,
+  message: string,
+): never {
+  throw new HTTPException(status, { message });
+}
+export const me = (c: C) => c.get("member").id;
+export const admin = (c: C) => {
+  if (c.get("member").role !== "admin") fail(403, "Apenas administradores");
+};
+export const stmt = (c: C, sql: string, ...args: unknown[]) =>
+  c.env.DB.prepare(sql).bind(...args);
+export const list = async (c: C, sql: string, ...args: unknown[]) =>
+  c.json((await stmt(c, sql, ...args).all()).results);
+export const one = async (c: C, sql: string, ...args: unknown[]) => {
+  const row = await stmt(c, sql, ...args).first();
+  if (!row) fail(404, "Registro ausente");
+  return c.json(row);
+};
+export const run = async (c: C, sql: string, ...args: unknown[]) => {
+  const r = await stmt(c, sql, ...args).run();
+  return c.json({ changes: r.meta.changes, id: r.meta.last_row_id });
+};
+export const body = async <T extends z.ZodType>(
+  c: C,
+  s: T,
+): Promise<z.output<T>> => {
+  if (!c.req.header("Content-Type")?.startsWith("application/json"))
+    fail(415, "Envie JSON");
+  return s.parse(await c.req.json().catch(() => fail(400, "JSON inválido")));
+};
+export const digest = async (value: string) =>
+  Array.from(
+    new Uint8Array(
+      await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)),
+    ),
+    (n) => n.toString(16).padStart(2, "0"),
+  ).join("");
+export const before = (c: C) =>
+  z.coerce
+    .number()
+    .int()
+    .positive()
+    .safeParse(c.req.query("before") ?? Number.MAX_SAFE_INTEGER).data ??
+  fail(400, "Cursor inválido");

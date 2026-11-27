@@ -1,0 +1,184 @@
+import { z } from "zod";
+import { post, note, url } from "../shared/contracts";
+import {
+  admin,
+  before,
+  body,
+  fail,
+  list,
+  me,
+  one,
+  router,
+  run,
+  stmt,
+} from "./core";
+export const feed = router();
+const projection = `SELECT p.id,p.author,p.body,p.link,p.game,p.meeting,p.spoiler,p.pinned,p.created,
+ (SELECT count(*) FROM likes WHERE post=p.id) likes,(SELECT count(*) FROM comments WHERE post=p.id) comments,
+ (SELECT json_group_array(id) FROM images WHERE post=p.id) images,
+ (SELECT json_group_array(member) FROM mentions WHERE post=p.id) mentions FROM posts p`;
+feed.get("/posts", async (c) => {
+  const q = c.req.query(),
+    cursor = q.cursor?.match(/^([01])\.(\d{1,16})$/);
+  if (q.cursor && !cursor) fail(400, "Cursor inválido");
+  const filters = ["(p.pinned,p.id)<(?,?)"];
+  const args: unknown[] = [
+    cursor ? Number(cursor[1]) : 2,
+    cursor ? Number(cursor[2]) : 0,
+  ];
+  for (const key of ["author", "game", "meeting"] as const)
+    if (q[key]) {
+      filters.push("p." + key + "=?");
+      args.push(q[key]);
+    }
+  const { results } = await stmt(
+    c,
+    projection +
+      " WHERE " +
+      filters.join(" AND ") +
+      " ORDER BY p.pinned DESC,p.id DESC LIMIT 21",
+    ...args,
+  ).all();
+  const items = results
+    .slice(0, 20)
+    .map((p) => ({
+      ...p,
+      images: JSON.parse(String(p.images)),
+      mentions: JSON.parse(String(p.mentions)),
+    }));
+  const last = results[19];
+  return c.json({
+    items,
+    next: results.length > 20 ? last.pinned + "." + last.id : null,
+  });
+});
+feed.post("/posts", async (c) => {
+  const p = await body(c, post),
+    key = crypto.randomUUID(),
+    owner = me(c);
+  const images = [...new Set(p.images)];
+  const available =
+    "owner=? AND post IS NULL AND NOT EXISTS(SELECT 1 FROM members WHERE avatar=images.id OR cover=images.id) AND id IN (SELECT value FROM json_each(?))";
+  const insert = stmt(
+    c,
+    `INSERT INTO posts(author,body,link,game,meeting,spoiler,operation)
+ SELECT ?,?,?,?,?,?,? WHERE (SELECT count(*) FROM images WHERE ${available})=? RETURNING id`,
+    owner,
+    p.body,
+    p.link ?? null,
+    p.game ?? null,
+    p.meeting ?? null,
+    +p.spoiler,
+    key,
+    owner,
+    JSON.stringify(images),
+    images.length,
+  );
+  const result = await c.env.DB.batch([
+    insert,
+    stmt(
+      c,
+      `UPDATE images SET post=(SELECT id FROM posts WHERE operation=?) WHERE EXISTS(SELECT 1 FROM posts WHERE operation=?) AND ${available}`,
+      key,
+      key,
+      owner,
+      JSON.stringify(images),
+    ),
+    stmt(
+      c,
+      "INSERT INTO mentions SELECT p.id,m.id FROM posts p,members m WHERE p.operation=? AND m.status='active' AND m.id<>? AND m.id IN (SELECT value FROM json_each(?))",
+      key,
+      owner,
+      JSON.stringify(p.mentions),
+    ),
+  ]);
+  if (!result[0].results.length) fail(409, "Imagem indisponível");
+  return c.json(result[0].results[0], 201);
+});
+feed.patch("/posts/:id", async (c) => {
+  const p = await body(
+    c,
+    z.object({ body: note, spoiler: z.boolean(), link: url.nullish() }),
+  );
+  return one(
+    c,
+    "UPDATE posts SET body=?,spoiler=?,link=? WHERE id=? AND author=? AND (length(?)>0 OR ? IS NOT NULL OR EXISTS(SELECT 1 FROM images WHERE post=posts.id)) RETURNING id",
+    p.body,
+    +p.spoiler,
+    p.link ?? null,
+    c.req.param("id"),
+    me(c),
+    p.body,
+    p.link ?? null,
+  );
+});
+feed.delete("/posts/:id", (c) =>
+  one(
+    c,
+    "DELETE FROM posts WHERE id=? AND (author=? OR ?='admin') RETURNING id",
+    c.req.param("id"),
+    me(c),
+    c.get("member").role,
+  ),
+);
+feed.put("/posts/:id/pin", async (c) => {
+  admin(c);
+  const p = await body(c, z.object({ pinned: z.boolean() }));
+  return one(
+    c,
+    "UPDATE posts SET pinned=? WHERE id=? RETURNING id",
+    +p.pinned,
+    c.req.param("id"),
+  );
+});
+feed.put("/posts/:id/like", (c) =>
+  run(
+    c,
+    "INSERT INTO likes VALUES(?,?) ON CONFLICT DO NOTHING",
+    c.req.param("id"),
+    me(c),
+  ),
+);
+feed.delete("/posts/:id/like", (c) =>
+  run(
+    c,
+    "DELETE FROM likes WHERE post=? AND member=?",
+    c.req.param("id"),
+    me(c),
+  ),
+);
+feed.get("/posts/:id/comments", (c) =>
+  list(
+    c,
+    "SELECT * FROM comments WHERE post=? AND id<? ORDER BY id DESC LIMIT 30",
+    c.req.param("id"),
+    before(c),
+  ),
+);
+feed.post("/posts/:id/comments", async (c) =>
+  run(
+    c,
+    "INSERT INTO comments(post,author,body) VALUES(?,?,?)",
+    c.req.param("id"),
+    me(c),
+    (await body(c, z.object({ body: note.min(1) }))).body,
+  ),
+);
+feed.patch("/comments/:id", async (c) =>
+  one(
+    c,
+    "UPDATE comments SET body=? WHERE id=? AND author=? RETURNING id",
+    (await body(c, z.object({ body: note.min(1) }))).body,
+    c.req.param("id"),
+    me(c),
+  ),
+);
+feed.delete("/comments/:id", (c) =>
+  one(
+    c,
+    "DELETE FROM comments WHERE id=? AND (author=? OR ?='admin') RETURNING id",
+    c.req.param("id"),
+    me(c),
+    c.get("member").role,
+  ),
+);

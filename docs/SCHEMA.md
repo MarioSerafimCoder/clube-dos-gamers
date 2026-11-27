@@ -1,0 +1,12 @@
+# Banco do Clube dos Gamers
+
+As migrations em migrations/ são a definição executável. A primeira cria o domínio e os gatilhos. A segunda adiciona a chave de operação de publicação e os vínculos privados de avatar e capa.
+
+- **Acesso** — user, session, account e verification seguem Better Auth. invites armazena o hash do código. members separa papel e estado da conta. limits armazena contadores por janela de minuto e origem pseudonimizada.
+- **Feed** — posts referencia autor, jogo e encontro. images referencia proprietário e publicação. likes e mentions usam chave composta. comments referencia o post. Apagar o post remove fotos, curtidas, menções e comentários.
+- **Jogo do mês** — games guarda campos de filtro e ficha complementar JSON. cycles exige mês único. progress e ratings admitem um registro por ciclo e membro.
+- **Votação** — polls delimita o período. nominations preserva histórico de indicação. votes tem chave primária por votação/membro e chave estrangeira composta para impedir voto em opção de outra votação.
+- **Encontros** — meetings, slots, availability, attendance e contributions guardam local, horários candidatos, disponibilidade, confirmação e itens. Fotos do álbum são publicações filtradas pelo encontro.
+- **Clube** — notices indexa destinatário e ID. settings armazena a mensagem de boas-vindas. achievements e badges reservam o catálogo e a atribuição única por integrante.
+
+Índices atendem ordenação do feed, consulta por autor, jogo, encontro, comentários e destinatário. O teto pequeno de fotos permite validar a soma de bytes no gatilho de inserção. IDs de usuário são texto. IDs de domínio são inteiros. Datas de domínio em segundos Unix. O mês é YYYY-MM.

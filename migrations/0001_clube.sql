@@ -1,0 +1,58 @@
+CREATE TABLE user(id TEXT PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL UNIQUE COLLATE NOCASE, emailVerified INTEGER NOT NULL DEFAULT 0, image TEXT, createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL);
+CREATE TABLE session(id TEXT PRIMARY KEY, token TEXT NOT NULL UNIQUE, expiresAt INTEGER NOT NULL, createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL, ipAddress TEXT, userAgent TEXT, userId TEXT NOT NULL REFERENCES user ON DELETE CASCADE);
+CREATE INDEX session_user ON session(userId);
+CREATE TABLE account(id TEXT PRIMARY KEY, accountId TEXT NOT NULL, providerId TEXT NOT NULL, userId TEXT NOT NULL REFERENCES user ON DELETE CASCADE, accessToken TEXT, refreshToken TEXT, idToken TEXT, accessTokenExpiresAt INTEGER, refreshTokenExpiresAt INTEGER, scope TEXT, password TEXT, createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL, UNIQUE(providerId, accountId));
+CREATE INDEX account_user ON account(userId);
+CREATE TABLE verification(id TEXT PRIMARY KEY, identifier TEXT NOT NULL, value TEXT NOT NULL, expiresAt INTEGER NOT NULL, createdAt INTEGER, updatedAt INTEGER);
+CREATE INDEX verification_identifier ON verification(identifier);
+CREATE TABLE invites(email TEXT PRIMARY KEY COLLATE NOCASE, digest TEXT NOT NULL UNIQUE, expires INTEGER NOT NULL, founder INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE members(id TEXT PRIMARY KEY REFERENCES user ON DELETE CASCADE, role TEXT NOT NULL CHECK(role IN ('admin','member')), status TEXT NOT NULL CHECK(status IN ('pending','active','blocked')), nickname TEXT UNIQUE COLLATE NOCASE, profile TEXT NOT NULL DEFAULT '{}');
+CREATE TRIGGER require_invite BEFORE INSERT ON user WHEN NOT EXISTS(SELECT 1 FROM invites WHERE email=NEW.email AND expires>unixepoch()) BEGIN SELECT RAISE(ABORT,'invite required'); END;
+CREATE TRIGGER register_member AFTER INSERT ON user BEGIN
+ INSERT INTO members(id,role,status) SELECT NEW.id, CASE founder WHEN 1 THEN 'admin' ELSE 'member' END, CASE founder WHEN 1 THEN 'active' ELSE 'pending' END FROM invites WHERE email=NEW.email;
+ DELETE FROM invites WHERE email=NEW.email;
+END;
+CREATE TABLE limits(key TEXT PRIMARY KEY, bucket INTEGER NOT NULL, hits INTEGER NOT NULL);
+CREATE INDEX limit_bucket ON limits(bucket);
+CREATE TABLE games(id INTEGER PRIMARY KEY, title TEXT NOT NULL, platform TEXT NOT NULL, genre TEXT NOT NULL, year INTEGER NOT NULL, details TEXT NOT NULL);
+CREATE TABLE cycles(id INTEGER PRIMARY KEY, month TEXT NOT NULL UNIQUE, game INTEGER NOT NULL REFERENCES games);
+CREATE TABLE progress(cycle INTEGER NOT NULL REFERENCES cycles, member TEXT NOT NULL REFERENCES members, status TEXT NOT NULL CHECK(status IN ('new','playing','tried','finished','skip')), PRIMARY KEY(cycle,member));
+CREATE TABLE ratings(cycle INTEGER NOT NULL REFERENCES cycles, member TEXT NOT NULL REFERENCES members, score INTEGER NOT NULL CHECK(score BETWEEN 1 AND 5), PRIMARY KEY(cycle,member));
+CREATE TABLE polls(id INTEGER PRIMARY KEY, title TEXT NOT NULL, opens INTEGER NOT NULL, closes INTEGER NOT NULL CHECK(closes>opens), winner INTEGER REFERENCES games);
+CREATE TABLE nominations(id INTEGER PRIMARY KEY,poll INTEGER NOT NULL REFERENCES polls,game INTEGER NOT NULL REFERENCES games,member TEXT NOT NULL REFERENCES members,reason TEXT NOT NULL, UNIQUE(poll,game), UNIQUE(poll,id));
+CREATE TABLE votes(poll INTEGER NOT NULL,member TEXT NOT NULL REFERENCES members,nomination INTEGER NOT NULL,PRIMARY KEY(poll,member),FOREIGN KEY(poll,nomination) REFERENCES nominations(poll,id));
+CREATE INDEX votes_option ON votes(poll,nomination);
+CREATE TABLE meetings(id INTEGER PRIMARY KEY, title TEXT NOT NULL, starts INTEGER NOT NULL, location TEXT NOT NULL, address TEXT NOT NULL, maps TEXT, description TEXT NOT NULL);
+CREATE TABLE slots(id INTEGER PRIMARY KEY,meeting INTEGER NOT NULL REFERENCES meetings,starts INTEGER NOT NULL,UNIQUE(meeting,starts));
+CREATE TABLE availability(slot INTEGER NOT NULL REFERENCES slots,member TEXT NOT NULL REFERENCES members, PRIMARY KEY(slot,member));
+CREATE TABLE attendance(meeting INTEGER NOT NULL REFERENCES meetings,member TEXT NOT NULL REFERENCES members,status TEXT NOT NULL CHECK(status IN ('yes','maybe','no')),PRIMARY KEY(meeting,member));
+CREATE TABLE contributions(id INTEGER PRIMARY KEY,meeting INTEGER NOT NULL REFERENCES meetings,member TEXT NOT NULL REFERENCES members,item TEXT NOT NULL);
+CREATE TABLE posts(id INTEGER PRIMARY KEY AUTOINCREMENT,author TEXT NOT NULL REFERENCES members,body TEXT NOT NULL,link TEXT,game INTEGER REFERENCES games,meeting INTEGER REFERENCES meetings,spoiler INTEGER NOT NULL DEFAULT 0,pinned INTEGER NOT NULL DEFAULT 0,created INTEGER NOT NULL DEFAULT(unixepoch()));
+CREATE INDEX feed_order ON posts(pinned DESC,id DESC);
+CREATE INDEX posts_author ON posts(author,id);
+CREATE INDEX posts_game ON posts(game,id);
+CREATE INDEX posts_meeting ON posts(meeting,id);
+CREATE TABLE images(id INTEGER PRIMARY KEY,owner TEXT NOT NULL REFERENCES members,post INTEGER REFERENCES posts ON DELETE CASCADE,created INTEGER NOT NULL DEFAULT(unixepoch()),bytes INTEGER NOT NULL CHECK(bytes BETWEEN 1 AND 98304),data BLOB NOT NULL CHECK(length(data)=bytes));
+CREATE INDEX images_post ON images(post);
+CREATE INDEX images_owner ON images(owner);
+CREATE INDEX images_expire ON images(created) WHERE post IS NULL;
+CREATE TRIGGER image_quota BEFORE INSERT ON images WHEN
+ (SELECT coalesce(sum(bytes),0) FROM images)+NEW.bytes>16777216 OR
+ (SELECT coalesce(sum(bytes),0) FROM images WHERE owner=NEW.owner)+NEW.bytes>2097152
+ BEGIN SELECT RAISE(ABORT,'image quota'); END;
+CREATE TABLE likes(post INTEGER NOT NULL REFERENCES posts ON DELETE CASCADE,member TEXT NOT NULL REFERENCES members,PRIMARY KEY(post,member));
+CREATE TABLE comments(id INTEGER PRIMARY KEY, post INTEGER NOT NULL REFERENCES posts ON DELETE CASCADE, author TEXT NOT NULL REFERENCES members, body TEXT NOT NULL,created INTEGER NOT NULL DEFAULT(unixepoch()));
+CREATE INDEX comments_post ON comments(post,id);
+CREATE TABLE mentions(post INTEGER NOT NULL REFERENCES posts ON DELETE CASCADE,member TEXT NOT NULL REFERENCES members,PRIMARY KEY(post,member));
+CREATE TABLE notices(id INTEGER PRIMARY KEY,member TEXT NOT NULL REFERENCES members,kind TEXT NOT NULL,ref TEXT NOT NULL,message TEXT NOT NULL DEFAULT '',seen INTEGER NOT NULL DEFAULT 0,created INTEGER NOT NULL DEFAULT(unixepoch()));
+CREATE INDEX notices_member ON notices(member,id DESC);
+CREATE TABLE achievements(code TEXT PRIMARY KEY,title TEXT NOT NULL);
+CREATE TABLE badges(member TEXT NOT NULL REFERENCES members,code TEXT NOT NULL REFERENCES achievements,earned INTEGER NOT NULL DEFAULT(unixepoch()),PRIMARY KEY(member,code));
+INSERT INTO achievements VALUES ('founder','Fundador'),('tried','Primeiro jogo experimentado'),('meeting','Primeiro encontro'),('finished','Primeiro jogo zerado'),('host','Anfitrião');
+CREATE TABLE settings(key TEXT PRIMARY KEY,value TEXT NOT NULL);
+CREATE TRIGGER notify_like AFTER INSERT ON likes BEGIN INSERT INTO notices(member,kind,ref) SELECT author,'like',NEW.post FROM posts WHERE id=NEW.post AND author<>NEW.member; END;
+CREATE TRIGGER notify_comment AFTER INSERT ON comments BEGIN INSERT INTO notices(member,kind,ref) SELECT author,'comment',NEW.post FROM posts WHERE id=NEW.post AND author<>NEW.author; END;
+CREATE TRIGGER notify_mention AFTER INSERT ON mentions BEGIN INSERT INTO notices(member,kind,ref) VALUES(NEW.member,'mention',NEW.post); END;
+CREATE TRIGGER notify_cycles AFTER INSERT ON cycles BEGIN INSERT INTO notices(member,kind,ref) SELECT id,'cycles',NEW.id FROM members WHERE status='active'; END;
+CREATE TRIGGER notify_polls AFTER INSERT ON polls BEGIN INSERT INTO notices(member,kind,ref) SELECT id,'polls',NEW.id FROM members WHERE status='active'; END;
+CREATE TRIGGER notify_meetings AFTER INSERT ON meetings BEGIN INSERT INTO notices(member,kind,ref) SELECT id,'meetings',NEW.id FROM members WHERE status='active'; END;

@@ -1,0 +1,99 @@
+# API do Clube dos Gamers
+
+Base `/api`, mesma origem. Use cookie de sessão e Origin igual à URL configurada para POST, PUT, PATCH e DELETE. Envie JSON salvo no upload binário. IDs de pessoas são strings. Demais IDs são inteiros. Horários são segundos Unix. Os objetos de escrita de jogo, encontro, perfil e publicação estão em [shared/contracts.ts](../shared/contracts.ts).
+
+Erros de domínio retornam `{error}` e, em validação, `fields`. Better Auth também pode retornar `{code,message}`. Estados relevantes incluem 400 (validação), 401 (sem sessão), 403 (permissão), 404 (registro inacessível ou janela fechada), 409 (unicidade, referência ou cota), 413/415 (mídia) e 429 (limite). Listagens retornam arrays, salvo feed. Inserções simples retornam `{id,changes}` ou `{id}`. Em atualizações, use `changes` ou o campo retornado. Valores `details` de jogos e `profile` de membros são strings JSON na leitura.
+
+## Acesso
+
+| Método e caminho | Corpo ou resposta |
+|---|---|
+| GET /providers | Disponibilidade `{google:boolean}` |
+| POST /register | `{name,email,password,invite}`. Cria sessão e membro pendente. Fundador local fica ativo. |
+| POST /auth/sign-in/email | `{email,password}`. Sessão persistente no cookie. |
+| POST /auth/sign-out | Objeto vazio. Invalida a sessão. |
+| POST /google | Objeto vazio. Navegar para `url` retornada pelo Better Auth. Exige provedor configurado. |
+| GET /auth/callback/google | Retorno do Google com state e code. Gerenciado pelo Better Auth. |
+| GET /me | `{id,role,status}`. Pode ser consultado enquanto aguarda aprovação. |
+
+## Feed e imagens
+
+| Método e caminho | Comportamento |
+|---|---|
+| GET /posts | `{items:FeedPost[],next:string|null}`. Até 20 itens. Repasse next como cursor. Filtros author, game e meeting. |
+| POST /posts | PostInput. Imagens e menções são arrays de IDs. Retorna ID, HTTP 201. |
+| PATCH /posts/:id | Autor envia `{body,spoiler,link?}`. |
+| DELETE /posts/:id | Autor ou administrador. Remove conteúdo associado. |
+| PUT /posts/:id/pin | Administrador envia `{pinned:boolean}`. |
+| PUT ou DELETE /posts/:id/like | Curtir ou retirar curtida. |
+| GET ou POST /posts/:id/comments | Lista até 30, aceita before. Para comentar, envie `{body}`. |
+| PATCH ou DELETE /comments/:id | Autor edita com `{body}`. Autor ou administrador exclui. |
+| POST /images | Enviar bytes com Content-Type image/jpeg. Usar compressImage em src/images.ts. Retorna `{id}`, HTTP 201. |
+| GET /images/:id | Bytes JPEG. Rascunho visível ao dono. Imagem vinculada visível aos integrantes ativos. |
+
+A tela deve ocultar texto, link e fotos de posts com spoiler até o clique. Vincule imagens recém-enviadas ao criar o post ou atualizar o perfil. O álbum de encontro usa GET /posts?meeting=ID.
+
+## Jogos, acervo e votação
+
+| Método e caminho | Comportamento |
+|---|---|
+| GET /games ou /games/:id | Lista paginada por before ou ficha individual. |
+| POST /games ou PUT /games/:id | Administrador envia GameInput com ficha manual. |
+| POST /cycles | Administrador envia `{game,month:"YYYY-MM"}`. |
+| GET /cycles/current ou /cycles/:id | Ciclo do mês em horário de Brasília ou ciclo por ID. Inclui dados do jogo, média e participantes. |
+| GET /archive | Filtros platform, genre, year, before. Até 30 ciclos. |
+| GET /cycles/:id/participants | Membro, progresso e nota quando disponível. |
+| PUT /cycles/:id/progress | `{status}` em new, playing, tried, finished, skip. |
+| PUT /cycles/:id/rating | `{score}`, inteiro de 1 a 5. |
+| GET ou POST /polls | Lista por before. Administrador cria com `{title,opens,closes}`. |
+| GET /nominations | Banco histórico de indicações, paginado por before. |
+| POST /polls/:id/nominations | `{game,reason}`, até o encerramento. |
+| PUT /polls/:id/vote | `{nomination}`. Substitui o voto durante a janela [opens,closes). |
+| GET /polls/:id/results | Indicações com total, ordenadas por votos. |
+| PUT /polls/:id/winner | Administrador confirma `{game}` após o prazo. Apenas um dos líderes pode vencer. A escolha registrada é definitiva. |
+
+## Encontros e perfis
+
+| Método e caminho | Comportamento |
+|---|---|
+| GET /meetings | Histórico e próximos encontros, paginados por before. |
+| POST /meetings | Administrador envia MeetingInput com slots opcionais. HTTP 201. |
+| GET /meetings/:id | Dados do encontro, disponibilidade por horário/membro, presenças e contribuições. |
+| PATCH /meetings/:id | Administrador envia dados do encontro, exceto slots. |
+| PUT /meetings/:id/attendance | `{status}` em yes, maybe, no. |
+| PUT ou DELETE /slots/:id/availability | Marca ou remove a própria disponibilidade. |
+| POST /meetings/:id/contributions | `{item}`. |
+| DELETE /contributions/:id | Próprio integrante ou administrador. |
+| GET /members ou /members/:id | Diretório ou perfil. |
+| PUT /profile | ProfileInput. Substitui o perfil próprio. avatar e cover recebem IDs de uploads privados próprios. |
+| GET /members/:id/history ou /members/:id/meetings | Participação individual em ciclos ou encontros. Publicações via GET /posts?author=ID. |
+| GET /settings | Configurações do clube. |
+| GET /notifications | Notificações próprias, paginadas por before. |
+| PUT /notifications/:id/read | Marca uma notificação própria como lida. |
+
+## Administração
+
+| Método e caminho | Comportamento |
+|---|---|
+| GET ou POST /admin/invites | Lista e-mails convidados e validade. Criar com `{email}`, retorna `{email,invite}` uma vez. Validade de sete dias. |
+| DELETE /admin/invites/:email | Revoga convite pendente. |
+| GET /admin/members | Lista e-mail, papel e status dos integrantes. |
+| PUT /admin/members/:id | `{status}` em active, pending, blocked. Bloqueio revoga sessões. |
+| POST /admin/notices | `{message}`. Distribui aviso aos membros ativos. |
+| PUT /admin/settings | `{welcome}`. Configura mensagem de boas-vindas. |
+
+## Exemplo para o Sol
+
+```ts
+import type { PostInput } from '../shared/contracts';
+
+const post: PostInput = { body: 'Experimentei o jogo deste mês.', spoiler: false };
+const response = await fetch('/api/posts', {
+  method: 'POST',
+  credentials: 'same-origin',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(post),
+});
+if (!response.ok) throw new Error('Falha ao publicar');
+const { id } = await response.json();
+```

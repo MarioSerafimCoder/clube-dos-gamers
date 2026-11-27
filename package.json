@@ -1,0 +1,32 @@
+{
+  "name": "clube-dos-gamers",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build && wrangler deploy --dry-run --outdir dist-worker",
+    "dev": "wrangler dev --local --ip 127.0.0.1 --port 8787",
+    "typecheck": "tsc --noEmit",
+    "test": "pnpm build && node --test tests/*.test.mjs",
+    "db:local": "wrangler d1 migrations apply DB --local",
+    "setup": "node scripts/setup.mjs"
+  },
+  "dependencies": {
+    "better-auth": "1.7.28",
+    "hono": "^4.12.0",
+    "react": "^19",
+    "react-dom": "^19",
+    "zod": "^4"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261127.1",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "miniflare": "5.20261127.0-beta",
+    "typescript": "^6",
+    "vite": "^8",
+    "wrangler": "4.169.0"
+  },
+  "repository": "https://github.com/MarioSerafimCoder/clube-dos-gamers.git",
+  "homepage": "https://clubedosgamers.marioserafim.com.br"
+}
