@@ -3,7 +3,8 @@ import { mkdirSync } from "node:fs";
 test("Fluxos do clube, APIs reais e sete larguras", async ({
   page,
   context,
-}) => {
+}, testInfo) => {
+  const screenshots = testInfo.project.name ? ".local/screenshots/" + testInfo.project.name : ".local/screenshots";
   let requests: string[] = [];
   page.on("request", (r) => {
     const url = new URL(r.url());
@@ -188,7 +189,7 @@ test("Fluxos do clube, APIs reais e sete larguras", async ({
     .click();
   await expect(page.getByText("Convite para amigo@example.test")).toBeVisible();
   await page.goto("/");
-  mkdirSync(".local/screenshots", { recursive: true });
+  mkdirSync(screenshots, { recursive: true });
   for (const width of [320, 360, 390, 430, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: width >= 768 ? 1000 : 844 });
     await page.evaluate(() => document.fonts.ready);
@@ -208,7 +209,7 @@ test("Fluxos do clube, APIs reais e sete larguras", async ({
     ).toBeVisible();
     await expect(page.locator(".skeleton")).toHaveCount(0);
     await page.screenshot({
-      path: ".local/screenshots/home-" + width + ".png",
+      path: screenshots + "/home-" + width + ".png",
       fullPage: true,
     });
   }
@@ -218,7 +219,7 @@ test("Fluxos do clube, APIs reais e sete larguras", async ({
     page.getByRole("heading", { name: "Uma noite de jogos", exact: true }),
   ).toBeVisible();
   await page.screenshot({
-    path: ".local/screenshots/encontro-390.png",
+    path: screenshots + "/encontro-390.png",
     fullPage: true,
   });
   await page.goto("/#/configuracoes");
@@ -246,7 +247,7 @@ test("Fluxos do clube, APIs reais e sete larguras", async ({
     .getByRole("button", { name: "Encerrar sessão neste dispositivo" })
     .click();
   await page.screenshot({
-    path: ".local/screenshots/login-390.png",
+    path: screenshots + "/login-390.png",
     fullPage: true,
   });
   // O worker fica registrado durante o teste. A resposta offline deve ser pública e sem dados do feed.

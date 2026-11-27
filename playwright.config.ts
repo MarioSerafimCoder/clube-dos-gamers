@@ -1,8 +1,13 @@
-import { defineConfig } from "@playwright/test";
+import { defineConfig, devices } from "@playwright/test";
 export default defineConfig({
   testDir: "./tests/browser",
   fullyParallel: false,
   workers: 1,
+  ...(process.env.CLUB_MOBILE === "webkit" ? {
+    projects: [{ name: "mobile-webkit", use: { ...devices["iPhone 13"], browserName: "webkit" } }],
+  } : process.env.CLUB_MOBILE === "chromium" ? {
+    projects: [{ name: "mobile-chromium", use: { ...devices["Pixel 7"], browserName: "chromium" } }],
+  } : {}),
   timeout: 60000,
   retries: 0,
   use: {

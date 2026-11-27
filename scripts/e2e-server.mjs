@@ -17,6 +17,9 @@ const configuration = {
     not_found_handling: "single-page-application",
     run_worker_first: ["/api/*"],
   },
+  ratelimits: [
+    { name: "READ_LIMITER", namespace_id: "84104708", simple: { limit: 240, period: 60 } },
+  ],
   d1_databases: [
     {
       binding: "DB",

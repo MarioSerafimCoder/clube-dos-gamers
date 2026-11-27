@@ -16,3 +16,5 @@ Hono, React/React DOM, Zod e Better Auth são dependências de execução distri
 IGDB oferece metadados e exige cliente Twitch e token de aplicação. RAWG oferece API com chave e condições de atribuição. Para o volume mensal do clube, o cadastro manual elimina segredos adicionais, chamadas externas e dependência de disponibilidade. [IGDB](https://api-docs.igdb.com/) · [RAWG](https://rawg.io/apidocs)
 
 A Evolução 02 usa fetch para a IGDB e para o envio opcional pela Resend. Não adiciona SDKs ou pacotes. O cliente precisa de credenciais Twitch do tipo confidencial. A recuperação exige uma credencial Resend com permissão de envio e um remetente verificado.
+
+Produção usa o domínio de envio dedicado `auth.clubedosgamers.marioserafim.com.br` no plano Free da Resend, com chave restrita ao envio nesse domínio. Os valores são instalados no Worker sob `RESEND_API_KEY` e `RECOVERY_FROM`. O dashboard confirmou a entrega simulada a `delivered@resend.dev`. [Preços da Resend](https://resend.com/pricing) · [Teste de entrega](https://resend.com/changelog/sending-test-emails)

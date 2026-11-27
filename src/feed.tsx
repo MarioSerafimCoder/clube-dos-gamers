@@ -472,6 +472,7 @@ function PostCard({ post: p }: { post: FeedPost }) {
           className={liked ? "selected text-button" : "text-button"}
           disabled={busy}
           onClick={like}
+          aria-label={count + " Curtidas"}
           aria-pressed={liked === true}
         >
           <Icon name="heart" /> {count} <span>Curtidas</span>
@@ -479,6 +480,7 @@ function PostCard({ post: p }: { post: FeedPost }) {
         <button
           className="text-button"
           onClick={() => setComments((v) => !v)}
+          aria-label={p.comments + " Comentários"}
           aria-expanded={comments}
         >
           <Icon name="comment" /> {p.comments} <span>Comentários</span>

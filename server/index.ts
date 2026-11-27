@@ -27,6 +27,11 @@ app.use("*", async (c, next) => {
       ":" +
       (recoveryRequest ? "recovery" : authPath ? "auth" : write ? "write" : "read"),
   );
+  if (!authPath && !write && c.env.READ_LIMITER) {
+    const { success } = await c.env.READ_LIMITER.limit({ key });
+    if (!success) fail(429, "Tente novamente em um minuto");
+    return next();
+  }
   const result = await stmt(
     c,
     `INSERT INTO limits VALUES(?,?,1) ON CONFLICT(key) DO UPDATE SET hits=CASE WHEN bucket=excluded.bucket THEN hits+1 ELSE 1 END,bucket=excluded.bucket WHERE bucket<>excluded.bucket OR hits<? RETURNING hits`,

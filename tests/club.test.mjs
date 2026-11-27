@@ -14,6 +14,9 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
       compatibilityDate: "2026-11-01",
       compatibilityFlags: ["nodejs_compat"],
       d1Databases: ["DB"],
+      ratelimits: {
+        READ_LIMITER: { namespace_id: "84104708", simple: { limit: 240, period: 60 } },
+      },
       outboundService: async (request) => {
         const url = new URL(request.url);
         if (url.hostname === "id.twitch.tv") {
@@ -115,6 +118,17 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
       assert.ok(consent.searchParams.get("state"));
     },
   );
+  await t.test("Leitura usa o limitador do Worker e evita escritas no D1", async () => {
+    const headers = { "CF-Connecting-IP": "192.0.2.50" };
+    const before = await db.prepare("SELECT coalesce(sum(hits),0) AS hits FROM limits").first("hits");
+    for (let request = 0; request < 240; request++) {
+      await call("/providers", "GET", undefined, "", 200, headers);
+    }
+    await call("/providers", "GET", undefined, "", 429, headers);
+    assert.equal(await db.prepare("SELECT coalesce(sum(hits),0) AS hits FROM limits").first("hits"), before);
+    await call("/auth/request-password-reset", "POST", { email: "ausente@example.test" }, "", 200, headers);
+    assert.equal(await db.prepare("SELECT coalesce(sum(hits),0) AS hits FROM limits").first("hits"), before + 1);
+  });
   await t.test("convite, login, aprovação e CSRF", async () => {
     await call("/posts", "GET", undefined, "", 401);
     await call(

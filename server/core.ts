@@ -5,6 +5,7 @@ import type { Member } from "../shared/contracts";
 export type Env = {
   Bindings: {
     DB: D1Database;
+    READ_LIMITER?: RateLimit;
     ASSETS: Fetcher;
     ORIGIN: string;
     BETTER_AUTH_SECRET: string;

@@ -35,3 +35,13 @@ A validação local cobre Chromium nas sete larguras solicitadas, upload de foto
 Para reverter, mantenha as migrations e restaure a versão anterior do Worker `6776c00d-55ca-4bfd-a112-cf8940322b95`. O Time Travel do D1 foi conferido antes da migração. Use-o somente para recuperar dados em incidente, após avaliar escritas posteriores. Veja [armazenamento](STORAGE.md) para a limitação de renderização de formatos estendidos durante rollback.
 
 A Cloudflare publicou a versão `1c6f7c05-32e7-492b-ab99-1a85787a1e3a` e confirmou a aplicação das migrations 0003, 0004 e 0005. Após publicar, o banco reportou 356.352 bytes. As contagens de integrantes, publicações, jogos, imagens e convites coincidiram com o estado anterior. A sessão existente abriu a busca publicada e a ficha de Chrono Trigger pela IGDB. Nenhum jogo foi importado na homologação. Feed, catálogo, imagem e administração responderam 401 sem sessão. O endpoint público confirmou Google habilitado e recuperação por e-mail indisponível.
+
+## Fechamento da Evolução 02 · 27/11/2026
+
+Versão Cloudflare `aa6bf0dc-1a70-4636-b850-5e0f7f4f7b0b`. Rollback de código para `c5db9f57-8a50-4fd1-9aaa-b1e623e92c22`. Nenhuma nova migration. O D1 registrou 356.352 bytes e as contagens de integrantes, publicações, jogos e imagens coincidiram antes e depois.
+
+O binding READ_LIMITER limita leituras a 240 por minuto por IP pseudonimizado e localização. O teste local registrou 240 leituras aceitas, uma leitura rejeitada com HTTP 429 e zero incrementos na tabela limits. O teste de solicitação de recuperação ainda acrescentou um incremento no D1. Leituras da API que consultam recursos de domínio continuam sujeitas à autorização. Fora de ambientes com o binding, o contador existente do D1 atende as leituras.
+
+A recuperação está ativa em produção pela Resend Free com domínio exclusivo e chave de envio restrita. A API da Resend aceitou a mensagem de teste com HTTP 200 e o dashboard marcou o evento simulado como entregue. A solicitação publicada com endereço inexistente retornou a confirmação genérica, e origem externa recebeu HTTP 403. A redefinição completa passou em teste local. A primeira entrega a um integrante real fica para quando houver uma conta ativa por senha. Não houve upgrade, ativação de excedente ou envio a destinatários reais durante a validação.
+
+Typecheck, build, dez verificações de backend e o fluxo de interface passaram. Chromium desktop, Chromium em perfil Pixel 7 e WebKit em perfil iPhone 13 passaram nas sete larguras. Os perfis são emulados no Playwright para Windows. A validação em aparelhos físicos segue pendente. Os botões sem texto visível no mobile agora preservam nomes acessíveis.
