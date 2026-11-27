@@ -13,3 +13,5 @@
 | Evolução | Catálogo de conquistas e atribuições modelado. Retrospectivas poderão consultar ciclos, avaliações, encontros e participações por período |
 
 O feed ordena por fixação e depois pela criação mais recente. O usuário registra “Experimentei” sem precisar marcar “Zerei”. Sem rankings.
+
+O catálogo IGDB busca jogos sob demanda e permite importar uma ficha para apoiar indicações e publicações. Curtidas e votos recuperam a seleção de cada integrante no D1. A participação efetiva soma os estados jogando, experimentou e finalizou. Avaliações sem progresso aparecem como experimentou.

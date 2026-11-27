@@ -12,4 +12,24 @@ Verificação final do frontend em 27/11/2026: seis verificações de backend ap
 
 Publicação realizada em 27/11/2026 em https://clubedosgamers.marioserafim.com.br. Worker clube-dos-gamers e banco exclusivo clube-dos-gamers-prod. Versão Cloudflare e79cba90-01f7-4d14-88a8-4b29283bf9f8. Migrations remotas aplicadas. Página e manifest HTTP 200, feed público HTTP 401. Cadastro, login, sessão autenticada, publicação, exclusão e logout verificados online. Usuário e conteúdo temporários foram removidos, deixando zero usuários e zero publicações antes do cadastro do fundador. O convite inicial está somente nos arquivos locais ignorados de primeiro acesso.
 
-A conta atingiu a cota gratuita de cinco crons. A configuração de produção usa crons vazios e a limpeza de fotos sem vínculo ocorre durante uploads. Outros Workers e bancos foram preservados. Nenhum plano pago foi ativado. OAuth Google ainda depende de credenciais.
+A conta atingiu a cota gratuita de cinco crons. A configuração de produção usa crons vazios e a limpeza de fotos sem vínculo ocorre durante uploads. Outros Workers e bancos foram preservados. Nenhum plano pago foi ativado. O Google foi habilitado em produção. A leitura de produção em 27/11/2026 confirmou uma conta Google associada ao único administrador ativo.
+
+
+## Evolução 02 · 27/11/2026
+
+A branch de referência foi `69d9356`. As migrations 0003–0005 preservam as tabelas antigas e adicionam a visão de participação, payloads de imagem e identidade externa dos jogos. Antes da publicação, o banco dedicado reportou 327.680 bytes e 17.101 linhas lidas e 394 escritas nas últimas 24 horas. Esses contadores são de produção no momento da consulta. A capacidade de 64 MiB é uma cota de aplicação, e o consumo futuro depende de atividade e das franquias da conta.
+
+Medição local em Chromium, chamadas à API sem downloads de imagens, no mesmo fluxo com um jogo, uma votação e um encontro:
+
+| Ação | Antes | Depois |
+| --- | ---: | ---: |
+| Carregar a home com sessão | 10 | 10 |
+| Curtir | 10 | 2 |
+| Comentar com conversa já aberta | 11 | 3 |
+| Votar com o cartão carregado | 7 | 2 |
+
+A navegação quente para votação registrou zero chamadas na versão nova, dentro da validade local do cache. A navegação de referência foi registrada junto ao progresso e não serve como comparação isolada. Cada chamada de API continua usando o contador D1 compartilhado. Os totais de SQL e CPU por interação em produção não foram medidos.
+
+A validação local cobre Chromium nas sete larguras solicitadas, upload de fotografia e screenshot na mesma publicação, ampliação, reload de curtida e voto, empate com dois integrantes, autorização, expiração e reutilização de token e revogação de sessão. IGDB real respondeu HTTP 200 a uma consulta de busca com cinco resultados. O teste integrado usou resposta simulada para a importação. A recuperação usa o provedor simulado e exige configuração de envio real. Esta versão não adiciona recursos pagos, dependências ou crons.
+
+Para reverter, mantenha as migrations e restaure a versão anterior do Worker `6776c00d-55ca-4bfd-a112-cf8940322b95`. O Time Travel do D1 foi conferido antes da migração. Use-o somente para recuperar dados em incidente, após avaliar escritas posteriores. Veja [armazenamento](STORAGE.md) para a limitação de renderização de formatos estendidos durante rollback.

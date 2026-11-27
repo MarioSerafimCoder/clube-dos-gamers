@@ -1777,3 +1777,6 @@ dialog::backdrop {
   display: flex;
   align-items: center;
 }
+
+.catalog-thumb { flex: 0 0 56px; min-width: 0; }
+.catalog-thumb img { width: 100%; height: auto; }

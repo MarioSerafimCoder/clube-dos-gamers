@@ -23,3 +23,5 @@ Recuperação por e-mail, conquistas e retrospectivas exibem sua disponibilidade
 A suíte Playwright usa Worker e D1 locais isolados do desenvolvimento. Verifica cadastro e login, upload, curtida, comentário, galeria, participação, voto, presença, contribuição, perfil, convite administrativo, logout e fallback offline. Capturas são geradas em .local/screenshots/ nas larguras 320, 360, 390, 430, 768, 1024 e 1440. Também há capturas de login e encontro em 390 px.
 
 Os testes automatizados usam Chromium. Testes físicos em Safari iOS e Chrome Android continuam pendentes. Screenshots usam dados fictícios em um banco efêmero.
+
+Na Evolução 02, a busca IGDB aparece no catálogo, no compositor e na indicação. A publicação mostra o progresso do envio de imagens. A lista de votação recupera o voto e sinaliza empate após o prazo. O coração responde de imediato e retorna ao estado anterior se a API falhar.

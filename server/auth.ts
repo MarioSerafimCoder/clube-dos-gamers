@@ -4,6 +4,7 @@ import { body, digest, fail, router, stmt, type C } from "./core";
 import type { Member } from "../shared/contracts";
 const google = (c: C) =>
   Boolean(c.env.GOOGLE_CLIENT_ID && c.env.GOOGLE_CLIENT_SECRET);
+const recovery = (c: C) => Boolean(c.env.RESEND_API_KEY && c.env.RECOVERY_FROM);
 function auth(c: C) {
   return betterAuth({
     database: c.env.DB,
@@ -13,6 +14,24 @@ function auth(c: C) {
       enabled: true,
       minPasswordLength: 12,
       maxPasswordLength: 128,
+      resetPasswordTokenExpiresIn: 900,
+      revokeSessionsOnPasswordReset: true,
+      sendResetPassword: recovery(c) ? async ({ user, token }) => {
+        const link = c.env.ORIGIN + "/#/redefinir/" + encodeURIComponent(token);
+        const sent = await fetch("https://api.resend.com/emails", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: "Bearer " + c.env.RESEND_API_KEY },
+          body: JSON.stringify({
+            from: c.env.RECOVERY_FROM,
+            to: [user.email],
+            subject: "Redefinição de senha do Clube dos Gamers",
+            text: "Abra este link em até 15 minutos para escolher uma senha. Se você não solicitou a troca, ignore esta mensagem.\n\n" + link,
+          }),
+          signal: AbortSignal.timeout(5000),
+        });
+        if (!sent.ok) console.warn("Recuperação: provedor recusou o envio", sent.status);
+      } : undefined,
+      onPasswordReset: async () => { console.info("Recuperação: senha redefinida"); },
     },
     socialProviders: google(c)
       ? {
@@ -35,11 +54,31 @@ function auth(c: C) {
         },
       },
     },
+    verification: { storeIdentifier: { default: "plain", overrides: { "reset-password": "hashed" } } },
     telemetry: { enabled: false },
   });
 }
 export const access = router();
-access.get("/providers", (c) => c.json({ google: google(c) }));
+access.get("/providers", (c) => c.json({ google: google(c), recovery: recovery(c) }));
+access.post("/auth/request-password-reset", async (c) => {
+  const { email } = await body(c, z.object({ email: z.email().toLowerCase() }));
+  if (!recovery(c)) fail(503, "Recuperação automática indisponível");
+  c.executionCtx.waitUntil((async () => {
+    const member = await stmt(c, `SELECT 1 FROM user u JOIN members m ON m.id=u.id
+      JOIN account a ON a.userId=u.id AND a.providerId='credential' AND a.password IS NOT NULL
+      WHERE u.email=? AND m.status='active'`, email).first();
+    if (member) await auth(c).api.requestPasswordReset({ body: { email }, headers: c.req.raw.headers });
+  })().catch(() => console.warn("Recuperação: solicitação não processada")));
+  return c.json({ status: true });
+});
+access.post("/auth/reset-password", async (c) => {
+  if (!recovery(c)) fail(503, "Recuperação automática indisponível");
+  const input = await body(c, z.object({
+    token: z.string().regex(/^[A-Za-z0-9]{24}$/),
+    newPassword: z.string().min(12).max(128),
+  }));
+  return auth(c).api.resetPassword({ body: input, headers: c.req.raw.headers, asResponse: true });
+});
 access.post("/register", async (c) => {
   const v = await body(
     c,

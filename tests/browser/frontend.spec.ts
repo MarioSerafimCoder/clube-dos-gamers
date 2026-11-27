@@ -4,6 +4,17 @@ test("Fluxos do clube, APIs reais e sete larguras", async ({
   page,
   context,
 }) => {
+  let requests: string[] = [];
+  page.on("request", (r) => {
+    const url = new URL(r.url());
+    if (url.pathname.startsWith("/api/") && !url.pathname.startsWith("/api/images/"))
+      requests.push(r.method() + " " + url.pathname);
+  });
+  const sample = async (label: string) => {
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    console.log(label, JSON.stringify(requests));
+    requests = [];
+  };
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/");
@@ -77,14 +88,16 @@ test("Fluxos do clube, APIs reais e sete larguras", async ({
     { welcome: "Cada pessoa joga no seu ritmo. O encontro é de todos." },
     "PUT",
   );
+  requests = [];
   await page.reload();
+  await sample("home");
   await page.getByRole("button", { name: "Compartilhe sua gameplay…" }).click();
   await page
     .getByLabel("O que você anda jogando?")
     .fill("O melhor da partida é ter uma história para compartilhar.");
   await page
     .getByLabel("Adicionar fotos", { exact: true })
-    .setInputFiles("tests/fixtures/gameplay.png");
+    .setInputFiles(["tests/fixtures/gameplay.png", "tests/fixtures/photo.jpg"]);
   await page
     .getByRole("button", { name: "Publicar", exact: true })
     .last()
@@ -95,6 +108,7 @@ test("Fluxos do clube, APIs reais e sete larguras", async ({
       { exact: true },
     ),
   ).toBeVisible();
+  await sample("publicar");
   await page
     .locator("article.post")
     .first()
@@ -106,16 +120,23 @@ test("Fluxos do clube, APIs reais e sete larguras", async ({
       .first()
       .getByRole("button", { name: /Curtidas/ }),
   ).toContainText("1");
+  await sample("curtir");
+  await page.reload();
+  await expect(page.locator("article.post").first().getByRole("button", {name: /Curtidas/})).toHaveAttribute("aria-pressed", "true");
+  await sample("reabrir home");
+  await expect(page.locator("article.post").first().locator("img[src^='/api/images/']")).toHaveCount(2);
   await page
     .locator("article.post")
     .first()
     .getByRole("button", { name: /Comentários/ })
     .click();
+  await sample("abrir comentários");
   await page.getByLabel("Seu comentário").fill("Bora jogar juntos!");
   await page.getByRole("button", { name: "Comentar", exact: true }).click();
   await expect(
     page.getByText("Bora jogar juntos!", { exact: true }),
   ).toBeVisible();
+  await sample("comentar");
   await page.getByRole("button", { name: "Ampliar foto 1" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.getByRole("button", { name: "Fechar", exact: true }).click();
@@ -125,11 +146,16 @@ test("Fluxos do clube, APIs reais e sete larguras", async ({
   await expect(
     page.getByText("Experimentei", { exact: true }).last(),
   ).toBeVisible();
+  await sample("atualizar participação");
   await page.goto("/#/jogos/votacoes");
+  await sample("navegar para votação");
   await page.getByRole("button", { name: "Votar neste jogo" }).click();
   await expect(
     page.getByRole("button", { name: "Voto enviado" }),
   ).toBeVisible();
+  await sample("votar");
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Voto enviado" })).toBeVisible();
   await page.goto("/#/encontro/" + meeting.id);
   await page.getByRole("button", { name: "Vou", exact: true }).click();
   await expect(

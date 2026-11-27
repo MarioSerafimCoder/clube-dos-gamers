@@ -7,19 +7,39 @@ export class ApiError extends Error {
     super(message);
   }
 }
-const pending = new Map<string, Promise<unknown>>();
-export const clearRequests = () => pending.clear();
+const pending = new Map<string, { value: Promise<unknown>; controller: AbortController }>();
+const cached = new Map<string, { data: unknown; expires: number }>();
+const listeners = new Map<string, Set<() => void>>();
+function forget(path: string) {
+  pending.get(path)?.controller.abort();
+  pending.delete(path);
+  cached.delete(path);
+}
+export function clearRequests() {
+  for (const path of pending.keys()) forget(path);
+  cached.clear();
+}
+export function invalidateQueries(...prefixes: string[]) {
+  for (const path of new Set([...pending.keys(), ...cached.keys(), ...listeners.keys()])) {
+    const route = path.split("?")[0];
+    if (!prefixes.some((prefix) => route === prefix)) continue;
+    forget(path);
+    listeners.get(path)?.forEach((listener) => listener());
+  }
+}
 export async function api<T = unknown>(
   path: string,
   method = "GET",
   data?: unknown,
+  signal?: AbortSignal,
 ): Promise<T> {
   const binary = data instanceof Blob;
   const response = await fetch("/api" + path, {
     method,
+    signal,
     credentials: "same-origin",
     headers: data
-      ? { "Content-Type": binary ? "image/jpeg" : "application/json" }
+      ? { "Content-Type": binary ? data.type : "application/json" }
       : undefined,
     body: binary ? data : data === undefined ? undefined : JSON.stringify(data),
   });
@@ -52,23 +72,36 @@ export function useQuery<T>(
       return;
     }
     let current = true;
+    const reload = () => setRetry((n) => n + 1);
+    const subscribers = listeners.get(path) ?? new Set();
+    listeners.set(path, subscribers);
+    subscribers.add(reload);
     set((old) => ({
       data: previousPath.current === path ? old.data : undefined,
       loading: true,
     }));
     previousPath.current = path;
+    const hit = cached.get(path);
     let request = pending.get(path);
-    if (!request) {
-      request = api<T>(path);
+    if (!request && (!hit || hit.expires < Date.now())) {
+      const controller = new AbortController();
+      const value = api<T>(path, "GET", undefined, controller.signal);
+      request = { controller, value };
       pending.set(path, request);
-      request.finally(() => pending.delete(path)).catch(() => {});
+      value.then((data) => {
+        if (pending.get(path)?.value !== value) return;
+        if (cached.size >= 100) cached.delete(cached.keys().next().value!);
+        cached.set(path, { data, expires: Date.now() + 15000 });
+      }).finally(() => {
+        if (pending.get(path)?.value === value) pending.delete(path);
+      }).catch(() => {});
     }
-    request
+    (request?.value ?? Promise.resolve(hit?.data))
       .then((data) => {
         if (current) set({ loading: false, data: data as T });
       })
       .catch((e) => {
-        if (current)
+        if (current && e.name !== "AbortError")
           set({
             loading: false,
             error:
@@ -79,9 +112,16 @@ export function useQuery<T>(
       });
     return () => {
       current = false;
+      subscribers.delete(reload);
+      queueMicrotask(() => {
+        if (!subscribers.size && listeners.get(path) === subscribers) {
+          listeners.delete(path);
+          if (pending.has(path)) forget(path);
+        }
+      });
     };
   }, [path, version, retry, optional]);
-  return { ...state, retry: () => setRetry((n) => n + 1) };
+  return { ...state, retry: () => path && invalidateQueries(path.split("?")[0]) };
 }
 export const json = <T>(text: string, fallback: T): T => {
   try {
@@ -124,6 +164,8 @@ export interface Cycle extends Game {
   month: string;
   rating: number | null;
   participants: number;
+  activeMembers: number;
+  participation: string;
 }
 export interface GameDetails {
   synopsis?: string;
@@ -160,6 +202,13 @@ export interface Nomination {
   member: string;
   reason: string;
   total: number;
+}
+export interface PollDetails extends Poll {
+  options: Nomination[];
+  status: "upcoming" | "open" | "closed";
+  totalVotes: number;
+  myVote: number | null;
+  tied: boolean;
 }
 export interface Notice {
   id: number;

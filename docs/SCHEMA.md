@@ -10,3 +10,5 @@ As migrations em migrations/ são a definição executável. A primeira cria o d
 - **Clube** — notices indexa destinatário e ID. settings armazena a mensagem de boas-vindas. achievements e badges reservam o catálogo e a atribuição única por integrante.
 
 Índices atendem ordenação do feed, consulta por autor, jogo, encontro, comentários e destinatário. O teto pequeno de fotos permite validar a soma de bytes no gatilho de inserção. IDs de usuário são texto. IDs de domínio são inteiros. Datas de domínio em segundos Unix. O mês é YYYY-MM.
+
+As migrations 0003–0005 são aditivas. `cycle_participation` reúne progresso e avaliações sem progresso. `image_payloads` guarda novos bytes maiores ou WebP e usa o vínculo existente em `images`. `image_usage` mantém a leitura unificada para o cálculo de cotas. `game_sources` define a identidade externa única por provedor e ID. `provider_limits` limita chamadas externas por janela.

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { game, id, note, short, progressStatus } from "../shared/contracts";
-import { admin, before, body, list, me, one, router, run } from "./core";
+import { admin, before, body, fail, list, me, one, router, run, stmt } from "./core";
 export const games = router();
 games.get("/games", (c) =>
   list(
@@ -41,7 +41,11 @@ games.put("/games/:id", async (c) => {
 });
 const archive = `SELECT c.id,c.month,g.id game,g.title,g.platform,g.year,g.genre,g.details,
  (SELECT avg(score) FROM ratings WHERE cycle=c.id) rating,
- (SELECT count(*) FROM progress WHERE cycle=c.id) participants FROM cycles c JOIN games g ON g.id=c.game`;
+ (SELECT count(*) FROM cycle_participation WHERE cycle=c.id AND status IN ('playing','tried','finished')) participants,
+ (SELECT count(*) FROM members WHERE status='active') activeMembers,
+ (SELECT json_group_object(status,total) FROM (
+   SELECT status,count(*) total FROM cycle_participation WHERE cycle=c.id GROUP BY status
+ )) participation FROM cycles c JOIN games g ON g.id=c.game`;
 games.get("/archive", (c) => {
   const filters = ["c.id<?"];
   const args: unknown[] = [before(c)];
@@ -78,7 +82,7 @@ games.post("/cycles", async (c) => {
 games.get("/cycles/:id/participants", (c) =>
   list(
     c,
-    "SELECT p.member,p.status,r.score FROM progress p LEFT JOIN ratings r USING(cycle,member) WHERE p.cycle=? ORDER BY p.member",
+    "SELECT member,status,score FROM cycle_participation WHERE cycle=? ORDER BY member",
     c.req.param("id"),
   ),
 );
@@ -145,7 +149,7 @@ games.put("/polls/:id/vote", async (c) => {
   const p = await body(c, z.object({ nomination: id }));
   return one(
     c,
-    "INSERT INTO votes SELECT id,?,? FROM polls WHERE id=? AND unixepoch()>=opens AND unixepoch()<closes ON CONFLICT(poll,member) DO UPDATE SET nomination=excluded.nomination RETURNING nomination",
+    "INSERT INTO votes SELECT p.id,?,n.id FROM polls p JOIN nominations n ON n.poll=p.id AND n.id=? WHERE p.id=? AND unixepoch()>=p.opens AND unixepoch()<p.closes ON CONFLICT(poll,member) DO UPDATE SET nomination=excluded.nomination RETURNING nomination",
     me(c),
     p.nomination,
     c.req.param("id"),
@@ -156,13 +160,34 @@ const scores =
 games.get("/polls/:id/results", (c) =>
   list(c, scores + " ORDER BY total DESC,n.id", c.req.param("id")),
 );
+games.get("/polls/:id", async (c) => {
+  const id = c.req.param("id");
+  const [polls, nominations] = await c.env.DB.batch<Record<string, unknown>>([
+    stmt(c, `SELECT p.*, v.nomination myVote, CASE
+      WHEN unixepoch()<p.opens THEN 'upcoming'
+      WHEN unixepoch()<p.closes THEN 'open'
+      ELSE 'closed' END status
+      FROM polls p LEFT JOIN votes v ON v.poll=p.id AND v.member=? WHERE p.id=?`, me(c), id),
+    stmt(c, scores + " ORDER BY total DESC,n.id", id),
+  ]);
+  const poll = polls.results[0];
+  if (!poll) fail(404, "Votação ausente");
+  const options = nominations.results;
+  const leaders = options.filter((n) => Number(n.total) > 0 && n.total === options[0]?.total);
+  return c.json({
+    ...poll,
+    options,
+    totalVotes: options.reduce((sum, n) => sum + Number(n.total), 0),
+    tied: leaders.length > 1,
+  });
+});
 games.put("/polls/:id/winner", async (c) => {
   admin(c);
   const p = await body(c, z.object({ game: id }));
   const poll = c.req.param("id");
   return one(
     c,
-    `WITH totals AS (${scores}) UPDATE polls SET winner=? WHERE id=? AND closes<=unixepoch() AND (winner IS NULL OR winner=?) AND EXISTS(SELECT 1 FROM totals WHERE game=? AND total=(SELECT max(total) FROM totals)) RETURNING winner`,
+    `WITH totals AS (${scores}) UPDATE polls SET winner=? WHERE id=? AND closes<=unixepoch() AND (winner IS NULL OR winner=?) AND EXISTS(SELECT 1 FROM totals WHERE game=? AND total>0 AND total=(SELECT max(total) FROM totals)) RETURNING winner`,
     poll,
     p.game,
     poll,

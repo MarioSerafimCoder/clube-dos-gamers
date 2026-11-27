@@ -10,6 +10,7 @@ import {
   json,
   progressNames,
   useQuery,
+  invalidateQueries,
   type Person,
 } from "./api";
 import { useClub } from "./context";
@@ -25,7 +26,7 @@ import {
 } from "./ui";
 import { Feed, upload } from "./feed";
 export function ProfilePage({ id }: { id: string }) {
-  const { version, member, refresh, notify } = useClub(),
+  const { version, member, notify } = useClub(),
     query = useQuery<Person>("/members/" + id, version),
     history = useQuery<{ cycle: number; status: keyof typeof progressNames }[]>(
       "/members/" + id + "/history",
@@ -154,7 +155,7 @@ export function ProfilePage({ id }: { id: string }) {
           <ActionForm
             done={() => {
               setEdit(false);
-              refresh();
+              invalidateQueries("/members", "/members/" + id, "/admin/members");
               notify("Perfil atualizado");
             }}
             submit={async (d) => {

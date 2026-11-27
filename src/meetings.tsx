@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { api, date, useQuery, type Meeting, type MeetingFull } from "./api";
+import { api, date, invalidateQueries, useQuery, type Meeting, type MeetingFull } from "./api";
 import { useClub } from "./context";
 import {
   ActionForm,
@@ -123,7 +123,7 @@ function calendar(m: Meeting) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 export function MeetingPage({ id }: { id: string }) {
-  const { version, people, member, refresh, notify, compose } = useClub(),
+  const { version, people, member, notify, compose } = useClub(),
     query = useQuery<MeetingFull>("/meetings/" + id, version);
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
@@ -138,7 +138,7 @@ export function MeetingPage({ id }: { id: string }) {
     setError("");
     try {
       await api(path, method, data);
-      refresh();
+      invalidateQueries("/meetings/" + id);
       notify("Resposta atualizada");
     } catch (e) {
       setError((e as Error).message);
@@ -286,7 +286,7 @@ export function MeetingPage({ id }: { id: string }) {
         <ActionForm
           label="Vou levar"
           done={() => {
-            refresh();
+            invalidateQueries("/meetings/" + id);
             notify("Contribuição adicionada");
           }}
           submit={(d) =>
@@ -317,7 +317,7 @@ export function MeetingPage({ id }: { id: string }) {
             label="Remover"
             done={() => {
               setRemove(null);
-              refresh();
+              invalidateQueries("/meetings/" + id);
             }}
             submit={() => api("/contributions/" + remove, "DELETE")}
           />

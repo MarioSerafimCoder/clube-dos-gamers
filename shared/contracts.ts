@@ -87,5 +87,6 @@ export interface FeedPost {
   images: number[];
   mentions: string[];
   likes: number;
+  likedByMe: boolean;
   comments: number;
 }

@@ -7,6 +7,7 @@ import {
   clearRequests,
   date,
   useQuery,
+  invalidateQueries,
   type Game,
   type Meeting,
   type Notice,
@@ -84,6 +85,7 @@ function App() {
     try {
       setMember(await api<Member>("/me"));
     } catch (e) {
+      setMember(null);
       if (!(e instanceof ApiError && e.status === 401))
         setSessionError((e as Error).message);
     } finally {
@@ -140,7 +142,8 @@ function App() {
         <ErrorBox error={sessionError} retry={check} />
       </main>
     );
-  if (!member) return <Auth onLogin={check} />;
+  const token = route.match(/^\/redefinir\/([A-Za-z0-9]{24})$/)?.[1];
+  if (token || !member) return <Auth onLogin={check} resetToken={token} />;
   if (member.status !== "active")
     return (
       <main className="auth">
@@ -401,9 +404,9 @@ function App() {
     </Club.Provider>
   );
 }
-function Auth({ onLogin }: { onLogin: () => Promise<void> }) {
+function Auth({ onLogin, resetToken }: { onLogin: () => Promise<void>; resetToken?: string }) {
   const [mode, setMode] = useState("login"),
-    providers = useQuery<{ google: boolean }>("/providers"),
+    providers = useQuery<{ google: boolean; recovery?: boolean }>("/providers"),
     [error, setError] = useState(""),
     [googleBusy, setGoogleBusy] = useState(false);
   return (
@@ -443,16 +446,37 @@ function Auth({ onLogin }: { onLogin: () => Promise<void> }) {
               ? "Converse com a administração para verificar seu cadastro."
               : "Entre para acompanhar as conversas do clube."}
         </p>
-        {mode === "recover" ? (
+        {resetToken ? (
+          <ActionForm label="Redefinir senha" submit={async (data) => {
+            if (data.get("password") !== data.get("confirm")) throw Error("As senhas precisam ser iguais");
+            await api("/auth/reset-password", "POST", { token: resetToken, newPassword: data.get("password") });
+            clearRequests();
+            location.replace("/#/");
+            await onLogin();
+          }}>
+            <Field label="Nova senha" name="password" type="password" minLength={12} maxLength={128} required autoComplete="new-password" />
+            <Field label="Confirme a nova senha" name="confirm" type="password" required autoComplete="new-password" />
+          </ActionForm>
+        ) : mode === "recover" ? (
           <div className="card">
-            <p>
+            {providers.data?.recovery ? <ActionForm label="Solicitar recuperação" submit={async (data) => {
+              await api("/auth/request-password-reset", "POST", { email: data.get("email") });
+              setMode("recover-sent");
+            }}>
+              <Field label="E-mail" name="email" type="email" required autoComplete="email" />
+            </ActionForm> : <p>
               A recuperação automática por e-mail ainda está indisponível. Se
               você criou sua conta com Google, pode usar o botão de entrada com
               Google quando ele estiver disponível.
-            </p>
+            </p>}
             <button className="secondary" onClick={() => setMode("login")}>
               Voltar para entrar
             </button>
+          </div>
+        ) : mode === "recover-sent" ? (
+          <div className="card">
+            <p role="status">Se o endereço puder receber a recuperação, você receberá um link por e-mail.</p>
+            <button className="secondary" onClick={() => setMode("login")}>Voltar para entrar</button>
           </div>
         ) : (
           <>
@@ -643,7 +667,7 @@ function Welcome() {
 }
 import { useClub as useContextClub } from "./context";
 function Notifications() {
-  const { version, refresh } = useContextClub(),
+  const { version } = useContextClub(),
     query = usePaged<Notice>("/notifications", version),
     [error, setError] = useState("");
   const labels: Record<string, string> = {
@@ -689,7 +713,7 @@ function Notifications() {
                 onClick={async () => {
                   try {
                     await api("/notifications/" + n.id + "/read", "PUT");
-                    refresh();
+                    invalidateQueries("/notifications");
                   } catch (e) {
                     setError((e as Error).message);
                   }

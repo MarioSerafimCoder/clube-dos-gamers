@@ -5,6 +5,8 @@ import { randomBytes, createHash } from "node:crypto";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 const origin = "http://club.test";
 test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
+  let recoveryLink;
+  let tokenRequests = 0;
   const mf = new Miniflare(
     convertV4MiniflareOptions({
       modules: true,
@@ -12,8 +14,33 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
       compatibilityDate: "2026-11-01",
       compatibilityFlags: ["nodejs_compat"],
       d1Databases: ["DB"],
+      outboundService: async (request) => {
+        const url = new URL(request.url);
+        if (url.hostname === "id.twitch.tv") {
+          tokenRequests++;
+          return Response.json({ access_token: "fixture", expires_in: 3600 });
+        }
+        if (url.hostname === "api.igdb.com") {
+          assert.equal(request.headers.get("Authorization"), "Bearer fixture");
+          const query = await request.text();
+          assert.match(query, /first_release_date < 1167609600/);
+          return Response.json([{ id: 1970, name: "Jogo fictício de catálogo",
+            first_release_date: 789000000, platforms: [{ id: 19, name: "SNES" }],
+            cover: { image_id: "co123" }, url: "https://www.igdb.com/games/fixture" }]);
+        }
+        if (url.hostname === "api.resend.com") {
+          const payload = await request.json();
+          recoveryLink = payload.text.match(/#\/redefinir\/([A-Za-z0-9]+)/)?.[1];
+          return Response.json({ id: "fixture" });
+        }
+        return new Response(null, { status: 502 });
+      },
       bindings: {
         ORIGIN: origin,
+        IGDB_CLIENT_ID: "fixture",
+        IGDB_CLIENT_SECRET: "fixture",
+        RESEND_API_KEY: "fixture",
+        RECOVERY_FROM: "recuperacao@example.test",
         GOOGLE_CLIENT_ID: "local-test-client",
         GOOGLE_CLIENT_SECRET: randomBytes(32).toString("hex"),
         BETTER_AUTH_SECRET: randomBytes(48).toString("hex"),
@@ -24,7 +51,7 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
   const db = await mf.getD1Database("DB");
   for (const file of (await readdir("migrations")).sort()) {
     const sql = await readFile("migrations/" + file, "utf8");
-    const statements = sql.trim().split(/;\r?\n(?=(?:CREATE|INSERT|ALTER) )/);
+    const statements = sql.trim().split(/;\r?\n(?=(?:CREATE|INSERT|ALTER|DROP) )/);
     await db.batch(statements.map((s) => db.prepare(s)));
   }
   async function call(
@@ -169,6 +196,11 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
       const first = (await call("/posts", "GET", undefined, member)).data
         .items[0];
       assert.equal(first.likes, 1);
+      assert.equal(first.likedByMe, false);
+      assert.equal((await call("/posts", "GET", undefined, admin)).data.items[0].likedByMe, true);
+      await call("/posts/" + post + "/like", "DELETE", undefined, admin);
+      await call("/posts/" + post + "/like", "DELETE", undefined, admin);
+      assert.equal((await call("/posts", "GET", undefined, admin)).data.items[0].likes, 0);
       assert.equal(first.comments, 1);
       assert.deepEqual(first.images, [photo]);
       await call(
@@ -254,12 +286,71 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
         results.map((r) => r.total),
         [1, 0],
       );
+      const detail = (await call("/polls/1", "GET", undefined, member)).data;
+      assert.equal(detail.myVote, 2);
+      assert.equal(detail.totalVotes, 1);
+      assert.equal(detail.status, "open");
+      assert.equal((await call("/polls/1", "GET", undefined, admin)).data.myVote, null);
+      await call("/polls/1/vote", "PUT", { nomination: 9999 }, admin, 404);
       await db.prepare("UPDATE polls SET closes=unixepoch()-1").run();
       await call("/polls/1/vote", "PUT", { nomination: 1 }, member, 404);
       await call("/polls/1/winner", "PUT", { game: gid }, admin, 404);
       await call("/polls/1/winner", "PUT", { game: other }, admin);
+      await call("/polls", "POST", { title: "Empate", opens: now - 5, closes: now + 20 }, admin);
+      for (const g of [gid, other])
+        await call("/polls/2/nominations", "POST", { game: g, reason: "Próximo jogo" }, member);
+      await call("/polls/2/vote", "PUT", { nomination: 3 }, member);
+      await call("/polls/2/vote", "PUT", { nomination: 4 }, admin);
+      await db.prepare("UPDATE polls SET closes=unixepoch()-1 WHERE id=2").run();
+      const tie = (await call("/polls/2", "GET", undefined, admin)).data;
+      assert.equal(tie.status, "closed");
+      assert.equal(tie.tied, true);
+      assert.equal(tie.totalVotes, 2);
+      await call("/cycles/1/rating", "PUT", { score: 5 }, admin);
+      for (const status of ["new", "playing", "tried", "finished", "skip"]) {
+        await call("/cycles/1/progress", "PUT", { status }, member);
+        const cycle = (await call("/cycles/1", "GET", undefined, member)).data;
+        assert.equal(cycle.participants, ["new", "skip"].includes(status) ? 1 : 2);
+        assert.equal(cycle.activeMembers, 2);
+        assert.ok(JSON.parse(cycle.participation)[status] >= 1);
+      }
+      assert.equal((await call("/cycles/1/participants", "GET", undefined, member)).data.length, 2);
     },
   );
+  await t.test("IGDB autenticada, deduplicação e importação idempotente", async () => {
+    await call("/catalog", "GET", undefined, "", 401);
+    const found = (await call("/catalog/search?q=Jogo", "GET", undefined, member)).data[0];
+    assert.equal(found.id, 1970);
+    assert.deepEqual(found.platforms, ["SNES"]);
+    const payload = { externalId: found.id };
+    const first = (await call("/catalog/import", "POST", payload, member)).data;
+    const again = (await call("/catalog/import", "POST", payload, admin)).data;
+    assert.equal(first.id, again.id);
+    assert.equal(tokenRequests, 1);
+    assert.equal((await call("/games/" + first.id, "GET", undefined, member)).data.title, found.title);
+  });
+  await t.test("Recuperação por token de uso único, expiração e revogação", async () => {
+    assert.equal((await call("/providers")).data.recovery, true);
+    assert.deepEqual((await call("/auth/request-password-reset", "POST", { email: "ausente@example.test" })).data, { status: true });
+    const requestReset = async () => {
+      recoveryLink = undefined;
+      await call("/auth/request-password-reset", "POST", { email });
+      for (let attempt = 0; !recoveryLink && attempt < 15; attempt++)
+        await new Promise((resolve) => setTimeout(resolve, 30));
+      assert.ok(recoveryLink);
+      return recoveryLink;
+    };
+    const expired = await requestReset();
+    const identifier = createHash("sha256").update("reset-password:" + expired).digest("base64url");
+    assert.ok(await db.prepare("SELECT 1 FROM verification WHERE identifier=?").bind(identifier).first());
+    await db.prepare("UPDATE verification SET expiresAt=0 WHERE identifier=?").bind(identifier).run();
+    await call("/auth/reset-password", "POST", { token: expired, newPassword: password }, "", 400);
+    const token = await requestReset();
+    await call("/auth/reset-password", "POST", { token, newPassword: password });
+    await call("/auth/reset-password", "POST", { token, newPassword: password }, "", 400);
+    await call("/me", "GET", undefined, admin, 401);
+    admin = (await call("/auth/sign-in/email", "POST", { email, password })).cookie;
+  });
   await t.test(
     "encontros, perfil, revogação e exclusão em cascata",
     async () => {

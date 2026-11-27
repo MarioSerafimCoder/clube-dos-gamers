@@ -14,7 +14,8 @@ import {
 } from "./core";
 export const feed = router();
 const projection = `SELECT p.id,p.author,p.body,p.link,p.game,p.meeting,p.spoiler,p.pinned,p.created,
- (SELECT count(*) FROM likes WHERE post=p.id) likes,(SELECT count(*) FROM comments WHERE post=p.id) comments,
+ (SELECT count(*) FROM likes WHERE post=p.id) likes,
+ EXISTS(SELECT 1 FROM likes WHERE post=p.id AND member=?) likedByMe,(SELECT count(*) FROM comments WHERE post=p.id) comments,
  (SELECT json_group_array(id) FROM images WHERE post=p.id) images,
  (SELECT json_group_array(member) FROM mentions WHERE post=p.id) mentions FROM posts p`;
 feed.get("/posts", async (c) => {
@@ -37,12 +38,14 @@ feed.get("/posts", async (c) => {
       " WHERE " +
       filters.join(" AND ") +
       " ORDER BY p.pinned DESC,p.id DESC LIMIT 21",
+    me(c),
     ...args,
   ).all();
   const items = results
     .slice(0, 20)
     .map((p) => ({
       ...p,
+      likedByMe: Boolean(p.likedByMe),
       images: JSON.parse(String(p.images)),
       mentions: JSON.parse(String(p.mentions)),
     }));
@@ -131,22 +134,20 @@ feed.put("/posts/:id/pin", async (c) => {
     c.req.param("id"),
   );
 });
-feed.put("/posts/:id/like", (c) =>
-  run(
-    c,
-    "INSERT INTO likes VALUES(?,?) ON CONFLICT DO NOTHING",
-    c.req.param("id"),
-    me(c),
-  ),
-);
-feed.delete("/posts/:id/like", (c) =>
-  run(
-    c,
-    "DELETE FROM likes WHERE post=? AND member=?",
-    c.req.param("id"),
-    me(c),
-  ),
-);
+async function like(c: Parameters<typeof me>[0], likedByMe: boolean) {
+  const post = c.req.param("id"), member = me(c);
+  const [mutation, totals] = await c.env.DB.batch<{ likes: number }>([
+    stmt(c, likedByMe
+      ? "INSERT INTO likes SELECT id,?2 FROM posts WHERE id=?1 ON CONFLICT DO NOTHING"
+      : "DELETE FROM likes WHERE post=?1 AND member=?2", post, member),
+    stmt(c, "SELECT (SELECT count(*) FROM likes WHERE post=posts.id) likes FROM posts WHERE id=?", post),
+  ]);
+  const result = totals.results[0];
+  if (!result) fail(404, "Publicação ausente");
+  return c.json({ changes: mutation.meta.changes, likes: result.likes, likedByMe });
+}
+feed.put("/posts/:id/like", (c) => like(c, true));
+feed.delete("/posts/:id/like", (c) => like(c, false));
 feed.get("/posts/:id/comments", (c) =>
   list(
     c,

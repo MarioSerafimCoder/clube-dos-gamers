@@ -10,13 +10,18 @@ export type Env = {
     BETTER_AUTH_SECRET: string;
     GOOGLE_CLIENT_ID?: string;
     GOOGLE_CLIENT_SECRET?: string;
+    IGDB_CLIENT_ID?: string;
+    IGDB_CLIENT_SECRET?: string;
+    IGDB_MAX_YEAR?: string;
+    RESEND_API_KEY?: string;
+    RECOVERY_FROM?: string;
   };
   Variables: { member: Member };
 };
 export type C = Context<Env>;
 export const router = () => new Hono<Env>();
 export function fail(
-  status: 400 | 401 | 403 | 404 | 409 | 413 | 415 | 429,
+  status: 400 | 401 | 403 | 404 | 409 | 413 | 415 | 429 | 503,
   message: string,
 ): never {
   throw new HTTPException(status, { message });

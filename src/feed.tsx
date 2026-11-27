@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { FeedPost } from "../shared/contracts";
 import { post as postSchema } from "../shared/contracts";
-import { api, date, imageUrl, useQuery } from "./api";
+import { api, date, imageUrl, invalidateQueries, useQuery } from "./api";
 import { useClub } from "./context";
 import {
   ActionForm,
@@ -14,7 +14,9 @@ import {
   Modal,
   TextArea,
 } from "./ui";
-import { compressImage } from "./images";
+import { CatalogSearch } from "./catalog";
+import type { Game } from "./api";
+import { compressImage, sendImage } from "./images";
 type Page = { items: FeedPost[]; next: string | null };
 interface Comment {
   id: number;
@@ -22,11 +24,9 @@ interface Comment {
   body: string;
   created: number;
 }
-export async function upload(file: FormDataEntryValue | null) {
+export async function upload(file: FormDataEntryValue | null, progress?: (amount: number) => void) {
   if (!(file instanceof File) || !file.size) return undefined;
-  return (
-    await api<{ id: number }>("/images", "POST", await compressImage(file))
-  ).id;
+  return sendImage(await compressImage(file), progress);
 }
 export function Composer({
   close,
@@ -35,7 +35,9 @@ export function Composer({
   close: () => void;
   meeting?: number;
 }) {
-  const { games, people, member, refresh, notify } = useClub();
+  const { games, people, member, notify } = useClub();
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
+  const [selectedGame, selectGame] = useState<Game | null>(null);
   const [files, setFiles] = useState<File[]>([]),
     [previews, setPreviews] = useState<string[]>([]);
   useEffect(() => {
@@ -45,10 +47,13 @@ export function Composer({
   }, [files]);
   return (
     <Modal title="Compartilhe uma experiência" close={close}>
+      <details><summary>Buscar jogo na IGDB</summary>
+        <CatalogSearch onImport={selectGame} />
+      </details>
       <ActionForm
         label="Publicar"
         done={() => {
-          refresh();
+          invalidateQueries("/posts");
           notify("Publicação compartilhada com o clube");
           close();
         }}
@@ -65,8 +70,16 @@ export function Composer({
           };
           if (!input.body && !input.link && !files.length)
             throw Error("Escreva algo ou adicione uma foto");
-          for (const f of files) input.images.push((await upload(f))!);
-          await api("/posts", "POST", postSchema.parse(input));
+          try {
+            if (files.length) setUploadProgress(0);
+            for (const [index, file] of files.entries()) {
+              const id = await upload(file, (amount) => setUploadProgress((index + amount) / files.length));
+              if (id) input.images.push(id);
+            }
+            await api("/posts", "POST", postSchema.parse(input));
+          } finally {
+            setUploadProgress(null);
+          }
         }}
       >
         <TextArea
@@ -86,6 +99,9 @@ export function Composer({
             onChange={(e) => setFiles(Array.from(e.target.files ?? []))}
           />
         </label>
+        {uploadProgress !== null && (
+          <label>Enviando imagens <progress value={uploadProgress} max={1} /></label>
+        )}
         {previews.length > 0 && (
           <div className="preview-strip">
             {previews.map((src, i) => (
@@ -111,7 +127,8 @@ export function Composer({
         />
         <label>
           Jogo relacionado
-          <select name="game">
+          <select name="game" value={selectedGame?.id ?? ""} onChange={(e) => selectGame(games.find((g) => g.id === Number(e.target.value)) ?? null)}>
+            {selectedGame && !games.some((g) => g.id === selectedGame.id) && <option value={selectedGame.id}>{selectedGame.title}</option>}
             <option value="">Sem jogo relacionado</option>
             {games.map((g) => (
               <option key={g.id} value={g.id}>
@@ -205,8 +222,9 @@ function Gallery({ images }: { images: number[] }) {
   );
 }
 function Comments({ postId }: { postId: number }) {
-  const { people, member, refresh, version } = useClub(),
+  const { people, member, version } = useClub(),
     query = useQuery<Comment[]>("/posts/" + postId + "/comments", version);
+  const refresh = () => invalidateQueries("/posts", "/posts/" + postId + "/comments");
   const [older, setOlder] = useState<Comment[]>([]),
     [before, setBefore] = useState<number | null>(null),
     [error, setError] = useState(""),
@@ -315,26 +333,29 @@ function Comments({ postId }: { postId: number }) {
   );
 }
 function PostCard({ post: p }: { post: FeedPost }) {
-  const { people, games, member, refresh, notify } = useClub();
+  const { people, games, member, notify } = useClub();
   const [comments, setComments] = useState(false),
     [edit, setEdit] = useState(false),
     [remove, setRemove] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
-    [liked, setLiked] = useState<boolean | null>(null),
-    [count, setCount] = useState(p.likes);
-  useEffect(() => setCount(p.likes), [p.likes]);
+    [optimistic, setOptimistic] = useState<{ liked: boolean; count: number } | null>(null);
+  const liked = optimistic?.liked ?? p.likedByMe;
+  const count = optimistic?.count ?? p.likes;
+  useEffect(() => { setOptimistic(null); }, [p.likedByMe, p.likes]);
   const person = people.find((n) => n.id === p.author),
     game = games.find((g) => g.id === p.game);
   async function like() {
     if (busy) return;
     setBusy(true);
     setError("");
+    setOptimistic({ liked: !liked, count: count + (liked ? -1 : 1) });
     try {
-      await api("/posts/" + p.id + "/like", liked ? "DELETE" : "PUT");
-      setLiked(!liked);
-      refresh();
+      const result = await api<{ likes: number; likedByMe: boolean }>("/posts/" + p.id + "/like", liked ? "DELETE" : "PUT");
+      setOptimistic({ liked: result.likedByMe, count: result.likes });
+      invalidateQueries("/posts");
     } catch (e) {
+      setOptimistic(null);
       setError((e as Error).message);
     } finally {
       setBusy(false);
@@ -386,20 +407,6 @@ function PostCard({ post: p }: { post: FeedPost }) {
             <Icon name="more" />
           </summary>
           <div className="action-menu">
-            <button
-              onClick={async () => {
-                try {
-                  await api("/posts/" + p.id + "/like", "DELETE");
-                  setLiked(false);
-                  refresh();
-                  notify("Curtida removida");
-                } catch (e) {
-                  setError((e as Error).message);
-                }
-              }}
-            >
-              Retirar minha curtida
-            </button>
             {p.author === member.id && (
               <button onClick={() => setEdit(true)}>Editar publicação</button>
             )}
@@ -415,7 +422,7 @@ function PostCard({ post: p }: { post: FeedPost }) {
                     await api("/posts/" + p.id + "/pin", "PUT", {
                       pinned: !p.pinned,
                     });
-                    refresh();
+                    invalidateQueries("/posts");
                   } catch (e) {
                     setError((e as Error).message);
                   }
@@ -504,7 +511,7 @@ function PostCard({ post: p }: { post: FeedPost }) {
           <ActionForm
             done={() => {
               setEdit(false);
-              refresh();
+              invalidateQueries("/posts");
             }}
             submit={(d) =>
               api("/posts/" + p.id, "PATCH", {
@@ -539,7 +546,7 @@ function PostCard({ post: p }: { post: FeedPost }) {
             label="Excluir publicação"
             done={() => {
               setRemove(false);
-              refresh();
+              invalidateQueries("/posts");
               notify("Publicação excluída");
             }}
             submit={() => api("/posts/" + p.id, "DELETE")}

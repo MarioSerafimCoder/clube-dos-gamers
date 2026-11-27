@@ -29,7 +29,7 @@ members.get("/members/:id", (c) =>
 members.get("/members/:id/history", (c) =>
   list(
     c,
-    "SELECT cycle,status FROM progress WHERE member=? ORDER BY cycle DESC LIMIT 50",
+    "SELECT cycle,status FROM cycle_participation WHERE member=? ORDER BY cycle DESC LIMIT 50",
     c.req.param("id"),
   ),
 );

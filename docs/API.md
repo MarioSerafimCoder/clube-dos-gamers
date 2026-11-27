@@ -8,7 +8,7 @@ Erros de domínio retornam `{error}` e, em validação, `fields`. Better Auth ta
 
 | Método e caminho | Corpo ou resposta |
 |---|---|
-| GET /providers | Disponibilidade `{google:boolean}` |
+| GET /providers | Disponibilidade `{google:boolean,recovery:boolean}` |
 | POST /register | `{name,email,password,invite}`. Cria sessão e membro pendente. Fundador local fica ativo. |
 | POST /auth/sign-in/email | `{email,password}`. Sessão persistente no cookie. |
 | POST /auth/sign-out | Objeto vazio. Invalida a sessão. |
@@ -20,16 +20,16 @@ Erros de domínio retornam `{error}` e, em validação, `fields`. Better Auth ta
 
 | Método e caminho | Comportamento |
 |---|---|
-| GET /posts | `{items:FeedPost[],next:string|null}`. Até 20 itens. Repasse next como cursor. Filtros author, game e meeting. |
+| GET /posts | `{items:FeedPost[],next:string|null}`. Até 20 itens. Repasse next como cursor. Filtros author, game e meeting. Inclui `likes` e `likedByMe` calculados no servidor. |
 | POST /posts | PostInput. Imagens e menções são arrays de IDs. Retorna ID, HTTP 201. |
 | PATCH /posts/:id | Autor envia `{body,spoiler,link?}`. |
 | DELETE /posts/:id | Autor ou administrador. Remove conteúdo associado. |
 | PUT /posts/:id/pin | Administrador envia `{pinned:boolean}`. |
-| PUT ou DELETE /posts/:id/like | Curtir ou retirar curtida. |
+| PUT ou DELETE /posts/:id/like | Curtir ou retirar curtida de forma idempotente. Retorna `{changes,likes,likedByMe}`. |
 | GET ou POST /posts/:id/comments | Lista até 30, aceita before. Para comentar, envie `{body}`. |
 | PATCH ou DELETE /comments/:id | Autor edita com `{body}`. Autor ou administrador exclui. |
-| POST /images | Enviar bytes com Content-Type image/jpeg. Usar compressImage em src/images.ts. Retorna `{id}`, HTTP 201. |
-| GET /images/:id | Bytes JPEG. Rascunho visível ao dono. Imagem vinculada visível aos integrantes ativos. |
+| POST /images | Enviar bytes JPEG ou WebP, no máximo 512 KiB. Usar compressImage em src/images.ts. Retorna `{id}`, HTTP 201. |
+| GET /images/:id | Bytes JPEG ou WebP. Rascunho visível ao dono. Imagem vinculada visível aos integrantes ativos. |
 
 A tela deve ocultar texto, link e fotos de posts com spoiler até o clique. Vincule imagens recém-enviadas ao criar o post ou atualizar o perfil. O álbum de encontro usa GET /posts?meeting=ID.
 
@@ -97,3 +97,11 @@ const response = await fetch('/api/posts', {
 if (!response.ok) throw new Error('Falha ao publicar');
 const { id } = await response.json();
 ```
+
+### Evolução 02
+
+- `GET /polls/:id` retorna datas, opções e totais, `myVote`, `totalVotes`, `status`, `tied` e `winner`. A rota antiga `/results` mantém seu formato.
+- `GET /catalog` indica se a IGDB está habilitada e o ano limite. `GET /catalog/search?q=…&platform=…`, `GET /catalog/platforms`, `GET /catalog/games/:id` e `POST /catalog/import` com `{externalId}` exigem membro ativo. O administrador pode consultar metadados atuais em `GET /catalog/games/:id/refresh` e escolher quais mudanças aplicar pela edição manual.
+- `GET /admin/image-usage` retorna consumo agregado, por membro e limites em bytes.
+- `POST /auth/request-password-reset` recebe `{email}` e confirma a solicitação genericamente. `POST /auth/reset-password` recebe `{token,newPassword}`. Ambas dependem de remetente e credencial configurados.
+- O ciclo retorna `participants`, `activeMembers` e `participation` como objeto JSON serializado de contagens por estado. Avaliação sem progresso é contabilizada como `tried`.

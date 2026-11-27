@@ -59,6 +59,9 @@ export default function Admin() {
     [status, setStatus] = useState<{ id: string; status: string } | null>(null),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
+  const usage = useQuery<{ total: number; clubLimit: number; memberLimit: number; members: {owner: string; bytes: number}[] }>(
+    member.role === "admin" && tab === "imagens" ? "/admin/image-usage" : null, version,
+  );
   if (member.role !== "admin")
     return (
       <Empty icon="shield">
@@ -77,13 +80,26 @@ export default function Admin() {
       <h1>Cuidar do clube</h1>
       <p className="muted">Convites, encontros e escolhas compartilhadas.</p>
       <div className="tabs">
-        {["membros", "jogos", "encontros", "avisos"].map((t) => (
+        {["membros", "jogos", "encontros", "avisos", "imagens"].map((t) => (
           <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)}>
             {t[0].toUpperCase() + t.slice(1)}
           </button>
         ))}
       </div>
       <ErrorBox error={error} />
+      {tab === "imagens" && <section className="card">
+        <h2>Armazenamento de imagens</h2>
+        <ErrorBox error={usage.error} retry={usage.retry} />
+        {usage.loading && <p>Consultando consumo…</p>}
+        {usage.data && <>
+          <p>{(usage.data.total / 1048576).toFixed(2)} de {usage.data.clubLimit / 1048576} MiB usados</p>
+          <progress value={usage.data.total} max={usage.data.clubLimit} aria-label="Consumo de imagens" />
+          <p>Até {usage.data.memberLimit / 1048576} MiB por integrante.</p>
+          <ul>{usage.data.members.map((row) => <li key={row.owner}>
+            {members.data?.find((m) => m.id === row.owner)?.name ?? "Integrante"} · {(row.bytes / 1048576).toFixed(2)} MiB
+          </li>)}</ul>
+        </>}
+      </section>}
       {tab === "membros" && (
         <>
           <section className="card">

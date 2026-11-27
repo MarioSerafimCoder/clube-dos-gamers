@@ -1,24 +1,86 @@
+const maxBytes = 512 * 1024;
+function encode(canvas: HTMLCanvasElement, mime: string, quality: number) {
+  return new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, mime, quality));
+}
+async function removeEncoderMetadata(blob: Blob) {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  if (blob.type === "image/webp") {
+    const view = new DataView(bytes.buffer);
+    for (let start = 12; start + 8 <= bytes.length;) {
+      const name = String.fromCharCode(...bytes.subarray(start, start + 4));
+      const size = view.getUint32(start + 4, true);
+      const end = start + 8 + size + (size % 2);
+      if ((name === "VP8 " || name === "VP8L") && end <= bytes.length) {
+        const header = bytes.slice(0, 12);
+        new DataView(header.buffer).setUint32(4, 4 + end - start, true);
+        return new Blob([header, bytes.slice(start, end)], { type: blob.type });
+      }
+      start = end;
+    }
+    throw Error("Não foi possível preparar o WebP");
+  }
+  const chunks = [bytes.slice(0, 2)];
+  for (let start = 2; start + 4 <= bytes.length;) {
+    const marker = bytes[start + 1];
+    if (marker === 218) {
+      chunks.push(bytes.slice(start));
+      return new Blob(chunks, { type: blob.type });
+    }
+    const size = bytes[start + 2] * 256 + bytes[start + 3];
+    const end = start + 2 + size;
+    if (end > bytes.length || size < 2) break;
+    if (marker < 225 || marker === 238 || (marker > 239 && marker !== 254))
+      chunks.push(bytes.slice(start, end));
+    start = end;
+  }
+  throw Error("Não foi possível preparar o JPEG");
+}
 export async function compressImage(file: File): Promise<Blob> {
   if (file.size > 12 * 1024 * 1024)
     throw Error("Escolha uma foto menor que 12 MiB");
-  const image = await createImageBitmap(file);
+  const image = await createImageBitmap(file).catch(() => {
+    throw Error("Não foi possível abrir a imagem selecionada");
+  });
   try {
     const canvas = document.createElement("canvas");
-    for (let side = 1280; side >= 320; side = Math.floor(side * 0.75)) {
+    const screenshot = ["image/png", "image/webp"].includes(file.type);
+    for (let side = 1920; side >= 320; side = Math.floor(side * 0.78)) {
       const scale = Math.min(1, side / Math.max(image.width, image.height));
       canvas.width = Math.max(1, Math.round(image.width * scale));
       canvas.height = Math.max(1, Math.round(image.height * scale));
       const ctx = canvas.getContext("2d")!;
+      ctx.imageSmoothingQuality = "high";
       ctx.fillStyle = "white";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
-      const blob = await new Promise<Blob | null>((resolve) =>
-        canvas.toBlob(resolve, "image/jpeg", 0.72),
-      );
-      if (blob && blob.size <= 98304) return blob;
+      for (const quality of screenshot ? [1, 0.94, 0.86, 0.78] : [0.88, 0.78, 0.67]) {
+        const encoded = await encode(canvas, screenshot ? "image/webp" : "image/jpeg", quality);
+        const blob = encoded?.type === "image/png" ? await encode(canvas, "image/jpeg", quality) : encoded;
+        if (blob && blob.size <= maxBytes) return removeEncoderMetadata(blob);
+      }
     }
     throw Error("Não foi possível comprimir a imagem");
   } finally {
     image.close();
   }
+}
+export function sendImage(blob: Blob, onProgress?: (amount: number) => void) {
+  return new Promise<number>((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open("POST", "/api/images");
+    request.responseType = "json";
+    request.timeout = 30000;
+    request.setRequestHeader("Content-Type", blob.type);
+    request.upload.onprogress = (event) => {
+      if (event.lengthComputable) onProgress?.(event.loaded / event.total);
+    };
+    request.onload = () => {
+      if (request.status === 201 && Number.isInteger(request.response?.id)) {
+        onProgress?.(1);
+        resolve(request.response.id);
+      } else reject(Error(request.response?.error ?? "Falha no envio da imagem"));
+    };
+    request.onerror = request.ontimeout = () => reject(Error("Conexão interrompida ao enviar a imagem"));
+    request.send(blob);
+  });
 }

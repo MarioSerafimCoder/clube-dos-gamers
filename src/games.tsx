@@ -1,14 +1,16 @@
 import { useState, useEffect } from "react";
+import { CatalogSearch } from "./catalog";
 import {
   api,
   date,
   json,
   progressNames,
   useQuery,
+  invalidateQueries,
+  type PollDetails,
   type Cycle,
   type Game,
   type GameDetails,
-  type Nomination,
   type Poll,
 } from "./api";
 import { useClub } from "./context";
@@ -24,7 +26,7 @@ import {
 } from "./ui";
 import { Feed } from "./feed";
 export function usePaged<T extends { id: number }>(
-  path: string,
+  path: string | null,
   version: number,
 ) {
   const query = useQuery<T[]>(path, version),
@@ -38,6 +40,7 @@ export function usePaged<T extends { id: number }>(
   }, [path, version]);
   const items = [...(query.data ?? []), ...extra];
   async function next() {
+    if (!path || busy) return;
     setBusy(true);
     try {
       const rows = await api<T[]>(
@@ -74,7 +77,8 @@ export function CurrentGame({ compact = false }: { compact?: boolean }) {
       </section>
     );
   const g = query.data,
-    d = json<GameDetails>(g.details, {});
+    d = json<GameDetails>(g.details, {}),
+    participation = json<Partial<Record<keyof typeof progressNames, number>>>(g.participation, {});
   return (
     <section className={"month-card " + (compact ? "compact" : "")}>
       <div className="month-content">
@@ -93,7 +97,7 @@ export function CurrentGame({ compact = false }: { compact?: boolean }) {
         {g.participants === 1
           ? "integrante participando"
           : "integrantes participando"}{" "}
-        <span>No seu ritmo.</span>
+        <span>{participation.playing ?? 0} jogando · {participation.tried ?? 0} experimentaram · {participation.finished ?? 0} finalizaram</span>
       </footer>
     </section>
   );
@@ -101,8 +105,8 @@ export function CurrentGame({ compact = false }: { compact?: boolean }) {
 export function GamesPage({ tab = "acervo" }: { tab?: string }) {
   const { version } = useClub(),
     [filters, setFilters] = useState(""),
-    archive = usePaged<Cycle>("/archive" + filters, version),
-    catalog = usePaged<Game>("/games", version);
+    archive = usePaged<Cycle>(tab === "acervo" ? "/archive" + filters : null, version),
+    catalog = usePaged<Game>(tab === "catalogo" ? "/games" : null, version);
   return (
     <>
       <h1>
@@ -134,6 +138,7 @@ export function GamesPage({ tab = "acervo" }: { tab?: string }) {
           <p className="muted">
             Jogos cadastrados para as próximas escolhas do clube.
           </p>
+          <CatalogSearch />
           <ErrorBox error={catalog.error} retry={catalog.retry} />
           {catalog.loading ? (
             <Loading />
@@ -247,7 +252,7 @@ export function GamePage({
   id: string;
   cycle?: boolean;
 }) {
-  const { version, member, people, refresh, notify } = useClub(),
+  const { version, member, people, notify } = useClub(),
     query = useQuery<Cycle>("/" + (cycle ? "cycles/" : "games/") + id, version);
   const participants = useQuery<
     {
@@ -292,7 +297,7 @@ export function GamePage({
             key={my?.status}
             label="Atualizar participação"
             done={() => {
-              refresh();
+              invalidateQueries("/cycles/" + id, "/cycles/current", "/cycles/" + id + "/participants", "/archive", "/members/" + member.id + "/history");
               notify("Participação atualizada");
             }}
             submit={(d) =>
@@ -316,7 +321,7 @@ export function GamePage({
             key={"rating" + my?.score}
             label="Salvar avaliação"
             done={() => {
-              refresh();
+              invalidateQueries("/cycles/" + id, "/cycles/current", "/cycles/" + id + "/participants", "/archive", "/members/" + member.id + "/history");
               notify("Avaliação salva");
             }}
             submit={(d) =>
@@ -408,22 +413,26 @@ export function PollCard({
   poll: Poll;
   compact?: boolean;
 }) {
-  const { version, games, member, refresh, notify } = useClub(),
-    results = useQuery<Nomination[]>("/polls/" + p.id + "/results", version),
+  const { version, games, member, notify } = useClub(),
+    path = "/polls/" + p.id,
+    results = useQuery<PollDetails>(path, version),
     [nominate, setNominate] = useState(false),
-    [selected, setSelected] = useState<number | null>(null),
+    [nominee, setNominee] = useState<Game | null>(null),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const now = Date.now() / 1000,
     open = now >= p.opens && now < p.closes,
     closed = now >= p.closes,
-    total = results.data?.reduce((a, n) => a + n.total, 0) ?? 0;
+    total = results.data?.totalVotes ?? 0,
+    selected = results.data?.myVote,
+    winner = results.data?.winner ?? p.winner;
   async function vote(n: number) {
+    if (busy) return;
+    setError("");
     setBusy(true);
     try {
       await api("/polls/" + p.id + "/vote", "PUT", { nomination: n });
-      setSelected(n);
-      refresh();
+      invalidateQueries(path);
       notify("Voto registrado. Você pode alterá-lo até o encerramento.");
     } catch (e) {
       setError((e as Error).message);
@@ -444,10 +453,11 @@ export function PollCard({
       <p className="muted small">
         {closed ? "Encerrada" : "Encerra"} em {date(p.closes)}
       </p>
+      {closed && results.data?.tied && !winner && <p>Empate. A administração confirma o vencedor.</p>}
       <ErrorBox error={results.error} retry={results.retry} />
       <ErrorBox error={error} />
       {results.loading && <Loading />}
-      {results.data?.map((n) => (
+      {results.data?.options.map((n) => (
         <div className="poll-option" key={n.id}>
           <div className="row between">
             <a href={"#/jogo/" + n.game}>
@@ -475,14 +485,15 @@ export function PollCard({
               {selected === n.id ? "Voto enviado" : "Votar neste jogo"}
             </button>
           )}
-          {p.winner === n.game && (
+          {winner === n.game && (
             <span className="badge">Escolhido pelo clube</span>
           )}
           {closed &&
-            !p.winner &&
+            !winner &&
+            n.total > 0 &&
             member.role === "admin" &&
             n.total ===
-              Math.max(...(results.data ?? []).map((v) => v.total)) && (
+              Math.max(...(results.data?.options ?? []).map((v) => v.total)) && (
               <button
                 className="secondary"
                 disabled={busy}
@@ -492,7 +503,7 @@ export function PollCard({
                     await api("/polls/" + p.id + "/winner", "PUT", {
                       game: n.game,
                     });
-                    refresh();
+                    invalidateQueries(path, "/polls");
                   } catch (e) {
                     setError((e as Error).message);
                   } finally {
@@ -505,7 +516,7 @@ export function PollCard({
             )}
         </div>
       ))}
-      {!results.loading && !results.data?.length && (
+      {!results.loading && !results.data?.options.length && (
         <p className="muted">
           Ainda estamos esperando as primeiras indicações.
         </p>
@@ -520,11 +531,14 @@ export function PollCard({
           title="Qual será a próxima aventura?"
           close={() => setNominate(false)}
         >
+          <details><summary>Buscar jogo na IGDB</summary>
+            <CatalogSearch onImport={setNominee} />
+          </details>
           <ActionForm
             label="Enviar indicação"
             done={() => {
               setNominate(false);
-              refresh();
+              invalidateQueries(path, "/nominations");
               notify("Indicação enviada");
             }}
             submit={(d) =>
@@ -536,7 +550,8 @@ export function PollCard({
           >
             <label>
               Jogo
-              <select required name="game">
+              <select required name="game" value={nominee?.id ?? ""} onChange={(e) => setNominee(games.find((g) => g.id === Number(e.target.value)) ?? null)}>
+                {nominee && !games.some((g) => g.id === nominee.id) && <option value={nominee.id}>{nominee.title}</option>}
                 <option value="">Escolha no catálogo</option>
                 {games.map((g) => (
                   <option key={g.id} value={g.id}>

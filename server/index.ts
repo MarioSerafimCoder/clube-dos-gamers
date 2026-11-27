@@ -5,9 +5,10 @@ import { access, identity } from "./auth";
 import { digest, fail, router, stmt } from "./core";
 import { feed } from "./feed";
 import { games } from "./games";
+import { catalog } from "./catalog";
 import { meetings } from "./meetings";
 import { members } from "./members";
-import { media, purge } from "./images";
+import { imageLimit, media, purge } from "./images";
 const app = router().basePath("/api");
 app.use("*", async (c, next) => {
   c.header("Cache-Control", "private, no-store");
@@ -16,14 +17,15 @@ app.use("*", async (c, next) => {
   if (write && c.req.header("Origin") !== c.env.ORIGIN)
     fail(403, "Origem inválida");
   const authPath = /^\/api\/(register|google|auth\/)/.test(c.req.path);
-  const limit = authPath ? 30 : write ? 80 : 240;
+  const recoveryRequest = c.req.path === "/api/auth/request-password-reset";
+  const limit = recoveryRequest ? 5 : authPath ? 30 : write ? 80 : 240;
   const bucket = Math.floor(Date.now() / 60000);
   const key = await digest(
     c.env.BETTER_AUTH_SECRET +
       ":" +
       (c.req.header("CF-Connecting-IP") ?? "local") +
       ":" +
-      (authPath ? "auth" : write ? "write" : "read"),
+      (recoveryRequest ? "recovery" : authPath ? "auth" : write ? "write" : "read"),
   );
   const result = await stmt(
     c,
@@ -39,10 +41,10 @@ app.use("*", async (c, next) => {
 });
 app.use(
   "*",
-  bodyLimit({
-    maxSize: 98304,
+  (c, next) => bodyLimit({
+    maxSize: c.req.path === "/api/images" ? imageLimit : 98304,
     onError: (c) => c.json({ error: "Corpo muito grande" }, 413),
-  }),
+  })(c, next),
 );
 app.route("/", access);
 app.use("*", async (c, next) => {
@@ -53,7 +55,7 @@ app.use("*", async (c, next) => {
   await next();
 });
 app.get("/me", (c) => c.json(c.get("member")));
-for (const module of [feed, games, meetings, members, media])
+for (const module of [feed, games, catalog, meetings, members, media])
   app.route("/", module);
 app.notFound((c) => c.json({ error: "Rota ausente" }, 404));
 app.onError((err, c) => {
