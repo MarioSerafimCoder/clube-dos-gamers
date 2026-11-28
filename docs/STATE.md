@@ -119,3 +119,9 @@ As confirmações de encontro são apresentadas como confirmações, pois a apli
 O clube oferece cinco temas com prévia e preferência persistente, redução de movimento global, personagens nos estados vazios e animações centralizadas. Sons por síntese e vibração são opcionais e começam desligados. A navegação inferior foi preservada. Os atalhos novos ficam no perfil, em Jogos e em Encontros. A home mantém o jogo do mês e os encontros antes do feed e consulta o resumo de jornada ao expandir a seção.
 
 Os cinco temas passaram no teste de contraste mínimo entre texto, texto secundário e as duas superfícies principais. Playwright confirmou prévia, persistência e redução de movimento no Chromium desktop e nos perfis móveis emulados Chromium/Android e WebKit/iPhone. A vibração e o áudio em dispositivos físicos ainda precisam de homologação.
+
+## Evolução social retrô · etapa G
+
+Administração tem controle de módulos com trilha de auditoria, consulta das regras de progressão, estado da IGDB e do Push, e indicadores agregados de utilização. A moderação do feed e a gestão de eventos e missões continuam nos fluxos de administração. A aparência e os módulos ativos são carregados na própria resposta de sessão.
+
+O ensaio usou uma exportação somente do esquema do D1 de produção, aplicou localmente as 15 migrations e passou nas verificações de integridade e chaves estrangeiras. A versão anterior da aplicação passou em 11 testes de regressão com todas as migrations novas. O bookmark Time Travel foi verificado para o D1 exclusivo. O produto não acrescenta custo, cron, plano, serviço pago ou dependência.

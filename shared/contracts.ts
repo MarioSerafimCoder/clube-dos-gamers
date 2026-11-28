@@ -1,4 +1,6 @@
 import { z } from "zod";
+import type { Feature } from "./features";
+import type { Appearance } from "./appearance";
 export const short = z.string().trim().min(1).max(120);
 export const note = z.string().trim().max(3000);
 export const id = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
@@ -86,6 +88,8 @@ export interface Member {
   role: "admin" | "member";
   status: "active" | "pending" | "blocked";
   onboardingStep?: number | null;
+  disabled?: Feature[];
+  appearance?: Appearance;
 }
 export interface FeedPost {
   id: number;

@@ -16,6 +16,7 @@ import {
 } from "./api";
 import { Club } from "./context";
 import { defaultAppearance, type Appearance } from "../shared/appearance";
+import { pageFeature } from "../shared/features";
 import { feedback, prepareFeedback, type FeedbackCue } from "./feedback";
 import { setCharacterMotion, useCharacterMotion, type Expression } from "./character";
 import {
@@ -62,9 +63,8 @@ function App() {
     [toast, setToast] = useState<{ message: string; expression?: Expression } | null>(null),
     [loggingOut, setLoggingOut] = useState(false);
   const [appearanceOverride, setAppearanceOverride] = useState<{ id: string; settings: Appearance }>();
-  const appearanceQuery = useQuery<Appearance>(member?.status === "active" ? "/appearance" : null, version);
   const appearance = member?.status === "active"
-    ? appearanceOverride?.id === member.id ? appearanceOverride.settings : appearanceQuery.data ?? defaultAppearance
+    ? appearanceOverride?.id === member.id ? appearanceOverride.settings : member.appearance ?? defaultAppearance
     : defaultAppearance;
   useEffect(() => {
     const root = document.documentElement;
@@ -203,6 +203,8 @@ function App() {
     section = parts[0] ?? "",
     focus =
       Number(new URLSearchParams(route.split("?")[1]).get("post")) || undefined;
+  const feature = pageFeature(route);
+  const paused = feature && member.disabled?.includes(feature);
   const nav = [
     ["", "Início", "home"],
     ["jogos", "Jogos", "game"],
@@ -364,11 +366,11 @@ function App() {
                 error={games.error}
                 retry={games.retry}
               />
-              {section === "" ? (
+              {paused ? <Empty>Este recurso está pausado. <a href="#/">Voltar ao início</a></Empty> : section === "" ? (
                 <>
                   <h1 className="sr-only">Início do Clube dos Gamers</h1>
                   <CurrentGame />
-                  {member.onboardingStep != null && member.onboardingStep < 10 && (
+                  {!member.disabled?.includes("personal") && member.onboardingStep != null && member.onboardingStep < 10 && (
                     <section className="card">
                       <h2>Sua jornada no clube</h2>
                       <a href="#/introducao" className="secondary">{member.onboardingStep ? "Retomar introdução" : "Começar introdução"}</a>
@@ -377,7 +379,7 @@ function App() {
                   <div className="mobile-meeting">
                     <NextMeeting />
                   </div>
-                  <Suspense fallback={null}><HomeJourney /></Suspense>
+                  {!member.disabled?.includes("journey") && <Suspense fallback={null}><HomeJourney /></Suspense>}
                   <div className="row between feed-heading">
                     <h2>FEED DO CLUBE</h2>
                     <span className="muted small">Mais recentes</span>
@@ -848,7 +850,7 @@ function Settings({
           Encerrar sessão neste dispositivo
         </button>
       </section>
-      <Suspense fallback={<Loading />}><AppearanceSettings appearance={appearance} update={updateAppearance} /><AffinityPreference /><PushSettings /></Suspense>
+      <Suspense fallback={<Loading />}><AppearanceSettings appearance={appearance} update={updateAppearance} />{!member.disabled?.includes("social") && <AffinityPreference />}{!member.disabled?.includes("webPush") && <PushSettings />}</Suspense>
       <section className="card">
         <h2>Acessibilidade</h2>
         <label className="check">

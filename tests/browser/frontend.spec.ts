@@ -496,6 +496,9 @@ test("Fluxos do clube, APIs reais e sete larguras", async ({
     .getByRole("button", { name: "Criar convite", exact: true })
     .click();
   await expect(page.getByText("Convite para amigo@example.test")).toBeVisible();
+  await page.getByRole("button", { name: "Recursos", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Recursos do clube", exact: true })).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: "Web Push", exact: true })).toBeChecked();
   await page.goto("/");
   mkdirSync(screenshots, { recursive: true });
   for (const width of [320, 360, 390, 430, 768, 1024, 1440]) {

@@ -20,7 +20,9 @@ import { deliverPush, push } from "./push";
 import { retrospective } from "./retrospective";
 import { memories } from "./memories";
 import { calendar } from "./calendar";
-import { appearance } from "./appearance";
+import { appearance, readAppearance } from "./appearance";
+import { disabledFeatures, governance, readDisabledFeatures } from "./governance";
+import { apiFeature } from "../shared/features";
 import { imageLimit, media, purge } from "./images";
 const app = router().basePath("/api");
 app.use("*", async (c, next) => {
@@ -74,27 +76,33 @@ app.use("*", async (c, next) => {
 });
 app.get("/me", async (c) => {
   const member = c.get("member");
-  const onboardingStep = member.status === "active"
-    ? await stmt(c, "SELECT step FROM member_onboarding WHERE member=?", member.id).first<number>("step")
-    : null;
-  return c.json({ ...member, onboardingStep });
+  if (member.status !== "active") return c.json({ ...member, onboardingStep: null, disabled: [] });
+  const preferences = await stmt(c, `SELECT
+    (SELECT step FROM member_onboarding WHERE member=?1) onboardingStep,
+    (SELECT data FROM appearance_preferences WHERE member=?1) appearance,
+    (SELECT value FROM settings WHERE key='disabled_features') disabled`, member.id)
+    .first<{ onboardingStep: number | null; appearance: string | null; disabled: string | null }>();
+  return c.json({ ...member, onboardingStep: preferences?.onboardingStep ?? null,
+    disabled: readDisabledFeatures(preferences?.disabled), appearance: readAppearance(preferences?.appearance) });
 });
 app.use("*", async (c, next) => {
-  await next();
-  if (!c.res.ok) return;
   const path = c.req.path;
+  const feature = apiFeature(path);
+  const disabled = feature ? await disabledFeatures(c) : null;
+  if (feature && disabled?.includes(feature)) fail(503, "Este recurso está pausado no clube");
+  await next();
+
   const write = ["PUT", "POST"].includes(c.req.method);
-  if ((write || path === "/api/notifications") && c.env.WEB_PUSH_PRIVATE_JWK)
-    c.executionCtx.waitUntil(deliverPush(c).catch((error) => console.error("Fila Push falhou", error.name)));
-  if (!write) return;
-  if (!/^\/api\/(profile\/character|cycles\/\d+\/(progress|rating)|polls\/\d+\/vote|catalog\/games\/\d+\/(state|rating|reviews)|meetings\/\d+\/contributions)$/.test(path)) return;
-  c.executionCtx.waitUntil(
-    Promise.all([reconcileBadges(c), reconcileMissions(c)]).then(() => deliverPush(c)).catch(() => {
-      console.error("Falha ao atualizar a progressão");
-    }),
-  );
+  const progressionAction = write && /^\/api\/(profile\/character|cycles\/\d+\/(progress|rating)|polls\/\d+\/vote|catalog\/games\/\d+\/(state|rating|reviews)|meetings\/\d+\/contributions)$/.test(path);
+  const maySendPush = Boolean(c.env.WEB_PUSH_PRIVATE_JWK && (write || path === "/api/notifications"));
+  if (!c.res.ok || (!progressionAction && !maySendPush)) return;
+  c.executionCtx.waitUntil((async () => {
+    const flags = disabled ?? await disabledFeatures(c);
+    if (progressionAction && !flags.includes("journey")) await Promise.all([reconcileBadges(c), reconcileMissions(c)]);
+    if (maySendPush && !flags.includes("webPush")) await deliverPush(c);
+  })().catch((error) => console.error("Falha em atualização do clube", error.name)));
 });
-for (const module of [feed, games, catalog, meetings, members, media, progression, missions, onboarding, journal, gameLists, recommendations, affinity, challenges, push, retrospective, memories, calendar, appearance])
+for (const module of [feed, games, catalog, meetings, members, media, progression, missions, onboarding, journal, gameLists, recommendations, affinity, challenges, push, retrospective, memories, calendar, appearance, governance])
   app.route("/", module);
 app.notFound((c) => c.json({ error: "Rota ausente" }, 404));
 app.onError((err, c) => {

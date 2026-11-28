@@ -42,7 +42,7 @@ export default function Onboarding({ onProgress }: { onProgress: (step: number) 
     <progress value={step + 1} max={steps.length} aria-label="Progresso da introdução" />
     <h1>{steps[step]}</h1>
     {step === 0 && <p>Explore jogos retrô, deixe o personagem com a sua cara e descubra o que os amigos estão jogando.</p>}
-    {step === 2 && <button type="button" className="secondary" onClick={() => setEditing(true)}>
+    {step === 2 && !member.disabled?.includes("characters") && <button type="button" className="secondary" onClick={() => setEditing(true)}>
       {person.data.character ? "Editar personagem" : "Criar personagem"}
     </button>}
     {step === 6 && <CurrentGame />}

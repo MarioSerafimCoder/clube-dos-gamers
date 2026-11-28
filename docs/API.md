@@ -154,3 +154,7 @@ O retorno privado de `GET /api/me` inclui `onboardingStep`. Contas anteriores po
 `GET /api/memories` lista fotos publicadas, com filtros por álbum, encontro, jogo, integrante e período. `GET /api/memories/options` apresenta opções. Criação e edição de álbum usam `POST /api/memories/albums` e `PUT /api/memories/albums/:id`, sem duplicar os arquivos. A remoção do álbum preserva as publicações.
 
 `GET /api/calendar?year=AAAA&month=M` organiza datas do clube. Aniversários de membros exigem adesão em `GET|PUT /api/calendar/preferences`. Eventos especiais usam `POST /api/admin/calendar` e `DELETE /api/admin/calendar/:id`. O aplicativo exporta cada evento como ICS sem endereço.
+
+## Aparência e governança
+
+`GET|PUT /api/appearance` consulta ou atualiza preferências da própria conta. O aplicativo recebe o estado inicial em `GET /api/me`. `GET /api/admin/social` exibe indicadores agregados, disponibilidade dos serviços, catálogo de regras e histórico. `PUT /api/admin/feature-flags` atualiza os módulos pausados, com registro da conta administrativa. Um recurso pausado retorna 503 e mantém seus registros.

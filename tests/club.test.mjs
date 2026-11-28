@@ -763,6 +763,20 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     await call("/appearance", "PUT", { ...initial, volume: 200 }, member, 400);
     await call("/appearance", "GET", undefined, "", 401);
   });
+  await t.test("Governança só permite à administração pausar módulos e audita a mudança", async () => {
+    await call("/admin/social", "GET", undefined, member, 403);
+    await call("/admin/feature-flags", "PUT", { disabled: ["personal"] }, member, 403);
+    const state = (await call("/admin/social", "GET", undefined, admin)).data;
+    assert.equal(state.badges.length, 56);
+    assert.equal(state.levels.length, 20);
+    await call("/admin/feature-flags", "PUT", { disabled: ["personal"] }, admin);
+    await call("/journal", "GET", undefined, member, 503);
+    await call("/catalog", "GET", undefined, member);
+    assert.deepEqual((await call("/me", "GET", undefined, member)).data.disabled, ["personal"]);
+    await call("/admin/feature-flags", "PUT", { disabled: [] }, admin);
+    await call("/journal", "GET", undefined, member);
+    assert.ok((await call("/admin/social", "GET", undefined, admin)).data.history.length >= 2);
+  });
   await t.test("Personagens validam sprites, isolam a escrita e preservam a foto do perfil", async () => {
     const character = {
       version: 1, body: "skin-05", hair: "afro-06", eyes: "classic", mouth: "grin",

@@ -76,9 +76,9 @@ export function ProfilePage({ id, journey }: { id: string; journey?: boolean }) 
             <Avatar person={person} size="large" expression={cheer ? "celebrate" : undefined} />
             {id === member.id && (
               <div className="profile-edit-actions">
-                <button className="secondary" onClick={() => setCharacterOpen(true)}>
+                {!member.disabled?.includes("characters") && <button className="secondary" onClick={() => setCharacterOpen(true)}>
                   {person.character ? "Editar personagem" : "Criar personagem"}
-                </button>
+                </button>}
                 <button className="secondary" onClick={() => setEdit(true)}>
                   Editar perfil
                 </button>
