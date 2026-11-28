@@ -91,7 +91,7 @@ export function CurrentGame({ compact = false }: { compact?: boolean }) {
           Ver detalhes <span>→</span>
         </a>
       </div>
-      <GameCover cover={d.cover} title={g.title} />
+      <GameCover cover={d.cover} title={g.title} priority />
       <footer>
         {g.participants}{" "}
         {g.participants === 1

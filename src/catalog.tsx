@@ -16,10 +16,11 @@ type ExplorerState = {
   from: string;
   to: string;
   sort: string;
+  savedVersion: number;
 };
 const explorerKey = "club-games-explorer";
 const defaultExplorerState: ExplorerState = {
-  search: "", platforms: [], genres: [], themes: [], decade: "", year: "", from: "", to: "", sort: "popular",
+  search: "", platforms: [], genres: [], themes: [], decade: "", year: "", from: "", to: "", sort: "auto", savedVersion: 2,
 };
 export function clearCatalogNavigation(member: string) {
   try { for (const key of Object.keys(localStorage)) if (key.startsWith(explorerKey + ":" + member + ":")) localStorage.removeItem(key); } catch { /* Optional storage. */ }
@@ -27,7 +28,14 @@ export function clearCatalogNavigation(member: string) {
 function readExplorerState(key: string): ExplorerState {
   try {
     const saved = localStorage.getItem(key);
-    return saved ? { ...defaultExplorerState, ...JSON.parse(saved) } : defaultExplorerState;
+    if (!saved) return defaultExplorerState;
+    const parsed: Partial<ExplorerState> = JSON.parse(saved);
+    return {
+      ...defaultExplorerState,
+      ...parsed,
+      sort: parsed.savedVersion !== 2 && parsed.sort === "popular" ? "auto" : parsed.sort ?? "auto",
+      savedVersion: 2,
+    };
   } catch {
     return defaultExplorerState;
   }
@@ -75,12 +83,12 @@ export function CatalogExplorer() {
   if (year) params.set("year", year);
   if (from) params.set("from", from);
   if (to) params.set("to", to);
-  params.set("sort", sort);
+  if (sort !== "auto") params.set("sort", sort);
   const path = config.data?.enabled ? "/catalog/explore?" + params.toString() + "&offset=0" : null;
   const results = useCatalogQuery<CatalogPage>(path);
   const pageKey = navigationKey + "position";
   useEffect(() => {
-    try { localStorage.setItem(navigationKey + "filters", JSON.stringify({ search, platforms, genres, themes, decade, year, from, to, sort })); } catch { /* Optional storage. */ }
+    try { localStorage.setItem(navigationKey + "filters", JSON.stringify({ search, platforms, genres, themes, decade, year, from, to, sort, savedVersion: 2 })); } catch { /* Optional storage. */ }
   }, [navigationKey, search, platforms, genres, themes, decade, year, from, to, sort]);
   useEffect(() => {
     setOlder([]);
@@ -182,7 +190,7 @@ export function CatalogExplorer() {
   const states = useQuery<Record<string, CatalogGame["personal"]>>(ids && online ? "/catalog/personal?ids=" + ids : null, version);
   const activeCount = platforms.length + genres.length + themes.length + Number(!!(decade || year || from || to));
   const clear = () => {
-    setPlatforms([]); setGenres([]); setThemes([]); setDecade(""); setYear(""); setFrom(""); setTo(""); setSearch(""); setSort("popular");
+    setPlatforms([]); setGenres([]); setThemes([]); setDecade(""); setYear(""); setFrom(""); setTo(""); setSearch(""); setSort("auto");
   };
   const maxYear = config.data?.maxYear ?? 2006;
   if (config.loading) return <Loading />;
@@ -209,8 +217,9 @@ export function CatalogExplorer() {
       </div>
       <div className="explorer-sort">
         <label>Ordenar
-          <select value={sort} onChange={(event) => setSort(event.target.value)}>
-            <option value="popular">Popularidade · visitas IGDB</option>
+          <select value={term && sort === "popular" ? "auto" : sort} onChange={(event) => setSort(event.target.value)}>
+            <option value="auto">{term ? "Relevância da busca" : "Mais avaliados · padrão"}</option>
+            {!term && <option value="popular">Popularidade · visitas IGDB</option>}
             <option value="rating">Melhores avaliações IGDB</option>
             <option value="rated">Mais avaliados na IGDB</option>
             <option value="newest">Lançamentos mais recentes</option>
@@ -236,6 +245,7 @@ export function CatalogExplorer() {
       )}
       {filterQuery.error && <ErrorBox error={filterQuery.error} retry={filterQuery.retry} />}
       <ErrorBox error={results.error} retry={results.retry} />
+      {results.error && !items.length && <a className="secondary" href="#/jogos/acervo">Ver acervo do clube</a>}
       <p className="muted small">Lançamentos até {maxYear} · Metadados e imagens da IGDB</p>
       {!online && <p className="muted small" role="status">Sem conexão · exibindo jogos armazenados.</p>}
       {results.loading && !results.data ? <div className="game-grid explore-grid" aria-label="Carregando jogos">

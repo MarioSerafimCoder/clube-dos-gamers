@@ -433,6 +433,17 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     const overlay = (await call("/catalog/personal?ids=1970", "GET", undefined, member)).data;
     assert.equal(overlay[1970].favorite, false);
 
+    await new Promise((resolve) => setTimeout(resolve, 1050));
+    const initial = (await call("/catalog/explore?metadata=1", "GET", undefined, member)).data;
+    assert.equal(initial.metric, "rating_count");
+    assert.match(igdbRequests.at(-1).query, /sort rating_count desc;/);
+    assert.equal((igdbRequests.at(-1).query.match(/sort /g) ?? []).length, 1);
+    const searched = (await call("/catalog/explore?q=chrono+trigger&sort=popular&metadata=1", "GET", undefined, member)).data;
+    assert.equal(searched.metric, "relevance");
+    assert.ok(searched.items.length);
+    assert.match(igdbRequests.at(-1).query, /search "chrono trigger";/);
+    assert.doesNotMatch(igdbRequests.at(-1).query, /where id =|sort /);
+
     const before = await db.prepare("SELECT count(*) total FROM games").first();
     const detail = (await call("/catalog/games/1970", "GET", undefined, member)).data;
     assert.equal(detail.personal.status, null);

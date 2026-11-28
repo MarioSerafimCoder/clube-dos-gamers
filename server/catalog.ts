@@ -113,7 +113,7 @@ async function query<T>(c: C, endpoint: Endpoint, request: string, schema: z.Zod
       return upstream("https://api.igdb.com/v4/" + endpoint, {
         method: "POST",
         body: request,
-        headers: { "Client-ID": client, Authorization: "Bearer " + value },
+        headers: { "Client-ID": client, Authorization: "Bearer " + value, Accept: "application/json" },
       });
     };
     let value = await authenticate(c, client);
@@ -264,7 +264,7 @@ catalog.get("/catalog/explore", async (c) => {
   const from = c.req.query("from") ? z.coerce.number().int().min(1970).max(yearLimit(c)).parse(c.req.query("from")) : undefined;
   const to = c.req.query("to") ? z.coerce.number().int().min(1970).max(yearLimit(c)).parse(c.req.query("to")) : undefined;
   if (from && to && from > to) fail(400, "Intervalo de anos inválido");
-  const order = orderSchema.parse(c.req.query("sort") ?? "popular");
+  const order = orderSchema.parse(c.req.query("sort") ?? (term ? "popular" : "rated"));
   const offset = z.coerce.number().int().min(0).max(10000).parse(c.req.query("offset") ?? 0);
   const filters = [retro(c), "first_release_date != null"];
   if (platforms.length) filters.push("platforms = (" + platforms.join(",") + ")");
@@ -280,7 +280,7 @@ catalog.get("/catalog/explore", async (c) => {
   const searchClause = term ? `search "${term}";` : "";
   const respond = async (entries: ReturnType<typeof item>[], next: string | null, metric: string) =>
     c.json({ items: c.req.query("metadata") === "1" ? entries : await decorate(c, entries), next, metric });
-  if (order === "popular") {
+  if (order === "popular" && !term) {
     const size = 100;
     const block = Math.floor(offset / size) * size;
     const popularity = await query(c, "popularity_primitives",
@@ -291,7 +291,7 @@ catalog.get("/catalog/explore", async (c) => {
     const ids = [...new Set(remaining.map((entry) => entry.game_id))];
     if (!ids.length) return respond([], null, "igdb_visits");
     const rows = await query(c, "games",
-      `${searchClause} fields ${gameFields}; where id = (${ids.join(",")}) & ${filters.join(" & ")}; limit ${size};`,
+      `fields ${gameFields}; where id = (${ids.join(",")}) & ${filters.join(" & ")}; limit ${size};`,
       z.array(record),
     );
     const rank = new Map(remaining.map((entry, index) => [entry.game_id, index]));
@@ -300,33 +300,21 @@ catalog.get("/catalog/explore", async (c) => {
     const next = cursor <= 10000 && (ordered.length > 24 || popularity.length === size) ? String(cursor) : null;
     return respond(ordered.slice(0, 24).map(item), next, "igdb_visits");
   }
-  if (term) {
-    const sorts: Record<Exclude<typeof order, "popular">, string> = {
-      rating: "sort rating desc; sort rating_count desc; sort id asc;",
-      rated: "sort rating_count desc; sort rating desc; sort id asc;",
-      newest: "sort first_release_date desc; sort id desc;",
-      oldest: "sort first_release_date asc; sort id asc;",
-      az: "sort name asc; sort id asc;",
-      za: "sort name desc; sort id desc;",
-    };
-    const rows = await query(c, "games", `${searchClause} fields ${gameFields}; where ${filters.join(" & ")}; ${sorts[order]} limit 25; offset ${offset};`, z.array(record));
-    return respond(rows.slice(0, 24).map(item), rows.length === 25 && offset + 24 <= 10000 ? String(offset + 24) : null, order === "rated" ? "rating_count" : order);
-  }
-  if (order === "rating") filters.push("rating != null");
-  if (order === "rated") filters.push("rating_count > 0");
-  const sorts: Record<typeof order, string> = {
-    rating: "sort rating desc; sort rating_count desc; sort id asc;",
-    rated: "sort rating_count desc; sort rating desc; sort id asc;",
-    newest: "sort first_release_date desc; sort id desc;",
-    oldest: "sort first_release_date asc; sort id asc;",
-    az: "sort name asc; sort id asc;",
-    za: "sort name desc; sort id desc;",
+  const sorts = {
+    popular: "",
+    rating: "sort rating desc;",
+    rated: "sort rating_count desc;",
+    newest: "sort first_release_date desc;",
+    oldest: "sort first_release_date asc;",
+    az: "sort name asc;",
+    za: "sort name desc;",
   };
   const rows = await query(c, "games",
-    `fields ${gameFields}; where ${filters.join(" & ")}; ${sorts[order]} limit 25; offset ${offset};`,
+    `${searchClause} fields ${gameFields}; where ${filters.join(" & ")}; ${sorts[order]} limit 25; offset ${offset};`,
     z.array(record),
   );
-  return respond(rows.slice(0, 24).map(item), rows.length === 25 && offset + 24 <= 10000 ? String(offset + 24) : null, order === "rated" ? "rating_count" : order);
+  return respond(rows.slice(0, 24).map(item), rows.length === 25 && offset + 24 <= 10000 ? String(offset + 24) : null,
+    order === "popular" ? "relevance" : order === "rated" ? "rating_count" : order);
 });
 
 async function personalStates(c: C, entries: number[]) {
