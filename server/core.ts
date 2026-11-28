@@ -9,6 +9,7 @@ export type Env = {
     ASSETS: Fetcher;
     ORIGIN: string;
     BETTER_AUTH_SECRET: string;
+    WEB_PUSH_PRIVATE_JWK?: string;
     GOOGLE_CLIENT_ID?: string;
     GOOGLE_CLIENT_SECRET?: string;
     IGDB_CLIENT_ID?: string;

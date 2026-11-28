@@ -2,6 +2,7 @@ import { z } from "zod";
 import { badgeCatalog, crownLevel, playerLevel, playerLevels, type BadgeProgress, type Metric, type PlayerProgress } from "../shared/progression";
 import { type C, body, fail, me, router, stmt } from "./core";
 import { reconcileMissions } from "./missions";
+import { challengeXp } from "../shared/challenges";
 
 export const progression = router();
 
@@ -86,7 +87,8 @@ export async function reconcileBadges(c: C) {
 export async function playerXp(c: C) {
   const total = await stmt(c, `SELECT
     (SELECT coalesce(sum(xp),0) FROM badges WHERE member=?1) +
-    (SELECT coalesce(sum(xp),0) FROM mission_rewards WHERE member=?1) AS xp`, me(c)).first<number>("xp");
+    (SELECT coalesce(sum(xp),0) FROM mission_rewards WHERE member=?1) +
+    (SELECT count(*)*?2 FROM challenge_rewards WHERE member=?1) AS xp`, me(c), challengeXp).first<number>("xp");
   return total ?? 0;
 }
 
@@ -94,8 +96,9 @@ progression.get("/progression", async (c) => {
   const { metrics, earned, pinned } = await progressFacts(c);
   const [xp, recent] = await Promise.all([
     playerXp(c),
-    stmt(c, `SELECT title,earned,xp FROM mission_rewards WHERE member=? ORDER BY earned DESC,starts DESC LIMIT 15`,
-      me(c)).all<PlayerProgress["rewards"][number]>(),
+    stmt(c, `SELECT title,earned,xp FROM mission_rewards WHERE member=?1
+      UNION ALL SELECT c.title,r.earned,?2 xp FROM challenge_rewards r JOIN challenges c ON c.id=r.challenge
+        WHERE r.member=?1 ORDER BY earned DESC LIMIT 15`, me(c), challengeXp).all<PlayerProgress["rewards"][number]>(),
   ]);
   const level = playerLevel(xp);
   const badges: BadgeProgress[] = badgeCatalog.flatMap(({ metric, secret, ...badge }) => {

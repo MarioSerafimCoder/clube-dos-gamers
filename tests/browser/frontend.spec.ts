@@ -468,6 +468,17 @@ test("Fluxos do clube, APIs reais e sete larguras", async ({
   await page.goto("/#/jogos/recomendacoes");
   await expect(page.getByRole("heading", { name: "Para jogar em seguida" })).toBeVisible();
   await expect(page.locator("main [role=alert]")).toHaveCount(0);
+  await page.goto("/#/desafios");
+  await page.getByRole("button", { name: "Criar desafio", exact: true }).click();
+  const challengeDialog = page.getByRole("dialog");
+  await challengeDialog.getByRole("textbox", { name: "Título", exact: true }).fill("Uma hora de jogo");
+  await challengeDialog.getByRole("textbox", { name: "Objetivo", exact: true }).fill("Jogar durante uma hora");
+  await challengeDialog.getByRole("button", { name: "Criar desafio", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Uma hora de jogo" })).toBeVisible();
+  await page.getByRole("button", { name: "Registrar progresso", exact: true }).click();
+  await challengeDialog.getByRole("spinbutton", { name: "Progresso em porcentagem" }).fill("100");
+  await challengeDialog.getByRole("button", { name: "Salvar progresso", exact: true }).click();
+  await expect(page.getByText("100% · Autodeclarado", { exact: true })).toBeVisible();
   await page.goto("/#/admin");
   await page.getByLabel("E-mail do convidado").fill("amigo@example.test");
   await page
@@ -509,6 +520,9 @@ test("Fluxos do clube, APIs reais e sete larguras", async ({
     fullPage: true,
   });
   await page.goto("/#/configuracoes");
+  const affinity = page.getByRole("checkbox", { name: "Participar de comparações com outros integrantes" });
+  await affinity.click();
+  await expect(affinity).toBeChecked();
   await page
     .getByRole("button", { name: "Encerrar sessão neste dispositivo" })
     .click();

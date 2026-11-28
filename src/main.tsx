@@ -38,6 +38,9 @@ const Admin = lazy(() => import("./admin"));
 const Onboarding = lazy(() => import("./onboarding"));
 const Journal = lazy(() => import("./journal"));
 const GameLists = lazy(() => import("./game-lists"));
+const Challenges = lazy(() => import("./challenges"));
+const PushSettings = lazy(() => import("./push-settings"));
+const AffinityPreference = lazy(() => import("./affinity").then((module) => ({ default: module.AffinityPreference })));
 function App() {
   const [member, setMember] = useState<Member | null>(null),
     [checking, setChecking] = useState(true),
@@ -100,6 +103,14 @@ function App() {
   async function logout() {
     setLoggingOut(true);
     try {
+      if ("serviceWorker" in navigator) {
+        const registration = await navigator.serviceWorker.getRegistration().catch(() => undefined);
+        const subscription = await registration?.pushManager?.getSubscription().catch(() => null);
+        if (subscription) {
+          await api("/push/unsubscribe", "POST", { endpoint: subscription.endpoint }, AbortSignal.timeout(1500)).catch(() => {});
+          await subscription.unsubscribe().catch(() => false);
+        }
+      }
       await api("/auth/sign-out", "POST", {});
       clearRequests();
       if (member) clearCatalogNavigation(member.id);
@@ -285,6 +296,7 @@ function App() {
                         introducao: "Primeiro acesso",
                         diario: "Diário gamer",
                         listas: "Listas",
+                        desafios: "Desafios",
                         admin: "Administração",
                       } as Record<string, string>
                     )[section] ?? "Clube")
@@ -355,6 +367,8 @@ function App() {
                 <MeetingPage key={route} id={parts[1]} />
               ) : section === "perfil" ? (
                 <ProfilePage key={parts.slice(1).join("/")} id={parts[1] ?? member.id} journey={parts[2] === "jornada"} />
+              ) : section === "desafios" ? (
+                <Suspense fallback={<Loading />}><Challenges key={parts[1]} selected={parts[1]} /></Suspense>
               ) : section === "listas" ? (
                 <Suspense fallback={<Loading />}><GameLists key={parts[1]} selected={parts[1]} /></Suspense>
               ) : section === "diario" ? (
@@ -713,6 +727,7 @@ function Notifications() {
                       ? "#/encontro/" + n.ref
                       : n.kind === "polls"
                         ? "#/jogos/votacoes"
+                        : n.kind === "challenge" ? "#/desafios/" + n.ref
                         : ["achievement", "mission"].includes(n.kind) ? "#/perfil/" + member.id + "/jornada" : "#/"
               }
             >
@@ -783,6 +798,7 @@ function Settings({
           Encerrar sessão neste dispositivo
         </button>
       </section>
+      <Suspense fallback={<Loading />}><AffinityPreference /><PushSettings /></Suspense>
       <section className="card">
         <h2>Acessibilidade</h2>
         <label className="check">

@@ -27,6 +27,7 @@ import {
 import { Feed, upload } from "./feed";
 const CharacterEditor = lazy(() => import("./character-editor"));
 const Journey = lazy(() => import("./journey"));
+const AffinityPanel = lazy(() => import("./affinity").then((module) => ({ default: module.AffinityPanel })));
 export function ProfilePage({ id, journey }: { id: string; journey?: boolean }) {
   const { version, member, notify } = useClub(),
     query = useQuery<Person>("/members/" + id, version),
@@ -130,6 +131,7 @@ export function ProfilePage({ id, journey }: { id: string; journey?: boolean }) 
           )}
         </div>
       </section>
+      {id !== member.id && <Suspense fallback={null}><AffinityPanel memberId={id} /></Suspense>}
       <div className="tabs">
         <button aria-pressed={tab === "posts"} onClick={() => setTab("posts")}>
           Publicações
@@ -144,6 +146,7 @@ export function ProfilePage({ id, journey }: { id: string; journey?: boolean }) 
           <button aria-pressed={tab === "journey"} onClick={() => setTab("journey")}>Minha jornada</button>
           <a className="secondary" href="#/diario">Diário gamer</a>
           <a className="secondary" href="#/listas">Listas de jogos</a>
+          <a className="secondary" href="#/desafios">Desafios</a>
         </>}
       </div>
       {tab === "posts" ? (

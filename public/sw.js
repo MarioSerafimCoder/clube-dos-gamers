@@ -113,3 +113,22 @@ self.addEventListener("message", (event) => {
         ),
     );
 });
+
+self.addEventListener("push", (event) => {
+  const fallback = "Você tem uma novidade no clube.";
+  let data;
+  try { data = event.data?.json(); } catch { /* Generic copy. */ }
+  event.waitUntil(self.registration.showNotification("Clube dos Gamers", {
+    body: typeof data?.body === "string" ? data.body.slice(0, 140) : fallback,
+    tag: typeof data?.tag === "string" ? data.tag.slice(0, 40) : "clube",
+    icon: "/icon.svg",
+  }));
+});
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  event.waitUntil((async () => {
+    const path = new URL("/#/notificacoes", self.location.origin).href;
+    const client = (await self.clients.matchAll({ type: "window" })).find((page) => page.url === path);
+    await (client ? client.focus() : self.clients.openWindow(path));
+  })());
+});

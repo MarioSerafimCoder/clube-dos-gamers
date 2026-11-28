@@ -14,6 +14,9 @@ import { onboarding } from "./onboarding";
 import { journal } from "./journal";
 import { gameLists } from "./game-lists";
 import { recommendations } from "./recommendations";
+import { affinity } from "./affinity";
+import { challenges } from "./challenges";
+import { deliverPush, push } from "./push";
 import { imageLimit, media, purge } from "./images";
 const app = router().basePath("/api");
 app.use("*", async (c, next) => {
@@ -74,16 +77,20 @@ app.get("/me", async (c) => {
 });
 app.use("*", async (c, next) => {
   await next();
-  if (!c.res.ok || !["PUT", "POST"].includes(c.req.method)) return;
+  if (!c.res.ok) return;
   const path = c.req.path;
+  const write = ["PUT", "POST"].includes(c.req.method);
+  if ((write || path === "/api/notifications") && c.env.WEB_PUSH_PRIVATE_JWK)
+    c.executionCtx.waitUntil(deliverPush(c).catch((error) => console.error("Fila Push falhou", error.name)));
+  if (!write) return;
   if (!/^\/api\/(profile\/character|cycles\/\d+\/(progress|rating)|polls\/\d+\/vote|catalog\/games\/\d+\/(state|rating|reviews)|meetings\/\d+\/contributions)$/.test(path)) return;
   c.executionCtx.waitUntil(
-    Promise.all([reconcileBadges(c), reconcileMissions(c)]).catch(() => {
+    Promise.all([reconcileBadges(c), reconcileMissions(c)]).then(() => deliverPush(c)).catch(() => {
       console.error("Falha ao atualizar a progressão");
     }),
   );
 });
-for (const module of [feed, games, catalog, meetings, members, media, progression, missions, onboarding, journal, gameLists, recommendations])
+for (const module of [feed, games, catalog, meetings, members, media, progression, missions, onboarding, journal, gameLists, recommendations, affinity, challenges, push])
   app.route("/", module);
 app.notFound((c) => c.json({ error: "Rota ausente" }, 404));
 app.onError((err, c) => {

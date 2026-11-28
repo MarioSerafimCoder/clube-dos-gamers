@@ -7,6 +7,10 @@ const origin = "http://club.test";
 test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
   let recoveryLink;
   let tokenRequests = 0;
+  const pushCalls = [];
+  let pushStatus = 201;
+  const vapid = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign","verify"]);
+  const vapidJwk = await crypto.subtle.exportKey("jwk", vapid.privateKey);
   const igdbRequests = [];
   const mf = new Miniflare(
     convertV4MiniflareOptions({
@@ -52,6 +56,11 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
             total_rating: 83, total_rating_count: 115,
             cover: { image_id: "co123" }, url: "https://www.igdb.com/games/fixture" }]);
         }
+        if (url.hostname === "fcm.googleapis.com") {
+          const payload = new Uint8Array(await request.arrayBuffer());
+          pushCalls.push({ authorization: request.headers.get("Authorization"), encoding: request.headers.get("Content-Encoding"), payload });
+          return new Response(null, { status: pushStatus });
+        }
         if (url.hostname === "api.resend.com") {
           const payload = await request.json();
           recoveryLink = payload.text.match(/#\/redefinir\/([A-Za-z0-9]+)/)?.[1];
@@ -61,6 +70,7 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
       },
       bindings: {
         ORIGIN: origin,
+        WEB_PUSH_PRIVATE_JWK: JSON.stringify(vapidJwk),
         IGDB_CLIENT_ID: "fixture",
         IGDB_CLIENT_SECRET: "fixture",
         RESEND_API_KEY: "fixture",
@@ -624,6 +634,88 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     await call("/recommendations/feedback", "PUT", { game: 2, provider: "club", choice: null }, member);
     const restored = (await call("/recommendations", "GET", undefined, member)).data.groups.flatMap((group) => group.items);
     assert.ok(restored.some((row) => row.provider === "club" && row.game === 2));
+  });
+  await t.test("Afinidade depende do consentimento dos dois membros e de dados comparáveis", async () => {
+    const adminId = (await call("/me", "GET", undefined, admin)).data.id;
+    const path = "/affinity/" + adminId;
+    assert.equal((await call("/affinity/preferences", "GET", undefined, member)).data.enabled, false);
+    assert.equal((await call(path, "GET", undefined, member)).data.status, "private");
+    await call("/affinity/preferences", "PUT", { enabled: true }, member);
+    assert.equal((await call(path, "GET", undefined, member)).data.status, "private");
+    await call("/affinity/preferences", "PUT", { enabled: true }, admin);
+    await call("/profile", "PUT", {
+      nickname: "adminclub", name: "Pessoa administradora", bio: "",
+      favoriteConsole: "SNES", genres: ["RPG"],
+    }, admin);
+    const compared = (await call(path, "GET", undefined, member)).data;
+    assert.equal(compared.status, "ready");
+    assert.ok(compared.result.score >= 0 && compared.result.score <= 100);
+    assert.ok(compared.result.platforms.includes("SNES"));
+    assert.ok(compared.result.genres.includes("RPG"));
+    await call("/affinity/preferences", "PUT", { enabled: false }, admin);
+    assert.deepEqual((await call(path, "GET", undefined, member)).data, { status: "private" });
+    await call(path, "GET", undefined, "", 401);
+  });
+  await t.test("Desafios têm convites privados, confirmação independente e XP idempotente", async () => {
+    const now = Math.floor(Date.now() / 1000);
+    const input = { game: 1, title: "Finalizar juntos", kind: "finish", objective: "Chegar aos créditos", rules: "",
+      starts: now - 1, ends: now + 7200, invites: [memberId] };
+    const row = (await call("/challenges", "POST", input, admin, 201)).data;
+    const path = "/challenges/" + row.id;
+    await call(path, "GET", undefined, "", 401);
+    assert.equal((await call(path, "GET", undefined, member)).data.participation, "invited");
+    const report = { progress: 100, summary: "Cheguei aos créditos", evidence: null };
+    await call(path + "/report", "PUT", report, member, 409);
+    await call(path + "/invite", "PUT", { accept: true }, member);
+    await call(path + "/report", "PUT", { ...report, evidence: 99999 }, member, 409);
+    await call(path + "/report", "PUT", report, member);
+    await call(path + "/confirm", "PUT", { member: memberId }, member, 400);
+    await call(path + "/confirm", "PUT", { member: memberId }, admin);
+    await call(path + "/confirm", "PUT", { member: memberId }, admin, 409);
+    await call(path + "/report", "PUT", report, member, 409);
+    const detail = (await call(path, "GET", undefined, member)).data;
+    assert.ok(detail.participants.find((person) => person.member === memberId).confirmedBy);
+    const reward = await db.prepare("SELECT challenge FROM challenge_rewards WHERE member=?").bind(memberId).first("challenge");
+    assert.equal(reward, row.id);
+    const notices = (await call("/notifications", "GET", undefined, member)).data;
+    assert.ok(notices.some((notice) => notice.kind === "challenge" && String(notice.ref) === String(row.id)));
+    const extra = (await call("/challenges", "POST", { ...input, title: "Outro teste" }, admin, 201)).data;
+    await call("/challenges/" + extra.id + "/cancel", "PUT", {}, member, 409);
+    await call("/challenges/" + extra.id + "/cancel", "PUT", {}, admin);
+    assert.equal((await call("/challenges/" + extra.id, "GET", undefined, member)).data.status, "cancelled");
+  });
+  await t.test("Web Push respeita preferências, envia conteúdo cifrado e remove inscrição expirada", async () => {
+    const endpoint = "https://fcm.googleapis.com/fcm/send/fixture";
+    const receiver = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]);
+    const keys = { p256dh: Buffer.from(await crypto.subtle.exportKey("raw", receiver.publicKey)).toString("base64url"),
+      auth: randomBytes(16).toString("base64url") };
+    const prefs = { categories: ["admin"], quietStart: null, quietEnd: null, offset: -180 };
+    const push = await call("/push", "GET", undefined, member);
+    assert.match(push.data.key, /^[a-zA-Z0-9_-]{87}$/);
+    await call("/push/subscriptions", "POST", { endpoint: "https://example.test/private", keys }, member, 400);
+    await call("/push/subscriptions", "POST", { endpoint, keys }, member);
+    await call("/push/preferences", "PUT", prefs, member);
+    const waitFor = async (ready) => {
+      for (let tries = 0; tries < 40; tries++) {
+        if (await ready()) return;
+        await new Promise((resolve) => setTimeout(resolve, 35));
+      }
+      assert.fail("A entrega Web Push não terminou " + JSON.stringify({ requests: pushCalls.length, jobs: (await db.prepare("SELECT notice,subscription,available,attempts FROM push_deliveries").all()).results }));
+    };
+    async function enqueue(ref) {
+      await db.prepare("INSERT INTO notices(member,kind,ref,message) VALUES(?,'admin',?,'Endereço confidencial')")
+        .bind(memberId, ref).run();
+      await call("/notifications", "GET", undefined, member);
+    }
+    await enqueue("notice-ok");
+    await waitFor(() => pushCalls.length === 1);
+    assert.match(pushCalls[0].authorization, /^vapid t=/);
+    assert.equal(pushCalls[0].encoding, "aes128gcm");
+    assert.ok(!Buffer.from(pushCalls[0].payload).includes("Endereço confidencial"));
+    pushStatus = 410;
+    await enqueue("notice-gone");
+    await waitFor(async () => !(await db.prepare("SELECT 1 FROM push_subscriptions WHERE endpoint=?").bind(endpoint).first()));
+    assert.equal(pushCalls.length, 2);
   });
   await t.test("Personagens validam sprites, isolam a escrita e preservam a foto do perfil", async () => {
     const character = {

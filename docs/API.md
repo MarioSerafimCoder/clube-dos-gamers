@@ -138,3 +138,11 @@ O retorno privado de `GET /api/me` inclui `onboardingStep`. Contas anteriores po
 `GET|POST /api/game-lists` consulta ou cria listas. `GET|PUT|DELETE /api/game-lists/:id` exige autoria ou compartilhamento conforme o método. Inclusão de jogos exige autoria em `POST /api/game-lists/:id/items`. Remoções usam `DELETE /api/game-lists/:id/items/:item`. A ordenação recebe o conjunto completo de itens em `PUT /api/game-lists/:id/order`.
 
 `GET /api/recommendations` retorna grupos personalizados à própria conta. O parâmetro `related=1` permite consultar jogos similares de um título favorito, reaproveitando o cache da IGDB. Em `PUT /api/recommendations/feedback`, `choice` aceita `like`, `hide` ou `null` para remover o feedback.
+
+## Afinidade, desafios e notificações do navegador
+
+`GET|PUT /api/affinity/preferences` consulta e grava o consentimento individual. `GET /api/affinity/:id` exige que os dois integrantes estejam ativos e tenham habilitado a função. O resultado é uma estimativa com pelo menos dois tipos de dados comparáveis. O servidor devolve apenas coincidências, contagens e sugestões do acervo.
+
+`GET|POST /api/challenges` lista ou cria desafios. `GET /api/challenges/:id` exige vínculo com o desafio. As rotas privadas `PUT /api/challenges/:id/invite|report|confirm|cancel` verificam estado, prazo e participação ou autoria conforme a ação. Confirmações por outro integrante podem render XP uma vez por semana. Evidências referenciam sessões do próprio diário previamente compartilhadas.
+
+`GET /api/push` retorna chave pública e preferências. `PUT /api/push/preferences` atualiza categorias e silêncio. `POST /api/push/subscriptions` associa uma inscrição do navegador à conta. `POST /api/push/unsubscribe` remove uma inscrição própria. O envio permanece desligado se o segredo `WEB_PUSH_PRIVATE_JWK` estiver ausente ou inválido.
