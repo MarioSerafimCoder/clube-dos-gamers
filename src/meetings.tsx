@@ -58,6 +58,8 @@ export function MeetingsPage() {
         <span className="muted">Um encontro entre amigos.</span>
       </h1>
       <div className="tabs">
+        <a href="#/calendario">Calendário</a>
+        <a href="#/memorias">Galeria de memórias</a>
         <button aria-pressed={!past} onClick={() => setPast(false)}>
           Próximos encontros
         </button>

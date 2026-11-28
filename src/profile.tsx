@@ -147,6 +147,7 @@ export function ProfilePage({ id, journey }: { id: string; journey?: boolean }) 
           <a className="secondary" href="#/diario">Diário gamer</a>
           <a className="secondary" href="#/listas">Listas de jogos</a>
           <a className="secondary" href="#/desafios">Desafios</a>
+          <a className="secondary" href="#/retrospectiva">Retrospectiva</a>
         </>}
       </div>
       {tab === "posts" ? (

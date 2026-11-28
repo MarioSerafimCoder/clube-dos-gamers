@@ -1,0 +1,20 @@
+export type Retrospective = {
+  scope: "mine" | "club";
+  year: number;
+  month: number | null;
+  sessionCount: number;
+  seconds: number;
+  gamesPlayed: number;
+  gamesFinished: number;
+  votes: number;
+  encounters: number;
+  posts: number;
+  badges: number | null;
+  missions: number | null;
+  challenges: number | null;
+  level: number | null;
+  platforms: { name: string; count: number }[];
+  genres: { name: string; count: number }[];
+  titles: { title: string; finished: number }[];
+  rating: { title: string; score: number } | null;
+};

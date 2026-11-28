@@ -717,6 +717,42 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     await waitFor(async () => !(await db.prepare("SELECT 1 FROM push_subscriptions WHERE endpoint=?").bind(endpoint).first()));
     assert.equal(pushCalls.length, 2);
   });
+  await t.test("Memórias, retrospectiva e calendário preservam privacidade", async () => {
+    await call("/memories", "GET", undefined, "", 401);
+    const gallery = (await call("/memories", "GET", undefined, member)).data;
+    assert.ok(gallery.items.some((entry) => entry.id === photo));
+    const input = { title: "Memórias da partida", description: "Galeria", images: [photo], featured: photo };
+    const album = (await call("/memories/albums", "POST", input, member, 201)).data;
+    assert.equal((await call("/memories?album=" + album.id, "GET", undefined, admin)).data.items[0].featured, 1);
+    await call("/memories/albums/" + album.id, "PUT", input, admin, 409);
+    await call("/memories/albums/" + album.id, "DELETE", undefined, admin, 404);
+    await call("/memories/albums/" + album.id, "DELETE", undefined, member);
+    await call("/images/" + photo, "GET", undefined, admin);
+
+    const now = Math.floor(Date.now() / 1000);
+    const local = new Date((now - 3 * 3600) * 1000);
+    const year = local.getUTCFullYear(), month = local.getUTCMonth() + 1;
+    const retrospective = "/retrospective?year=" + year;
+    const baseline = (await call(retrospective + "&scope=club", "GET", undefined, member)).data;
+    const session = { game: null, externalId: 1970, title: "Registro privado", platform: "SNES", genre: "RPG", started: now - 60,
+      duration: 60, progress: 100, objective: "", experience: "", remarks: "", rating: 5, status: "finished", shared: false, images: [] };
+    const row = (await call("/journal", "POST", session, member, 201)).data;
+    const personal = (await call(retrospective, "GET", undefined, member)).data;
+    assert.ok(personal.titles.some((item) => item.title === session.title));
+    assert.equal((await call(retrospective + "&scope=club", "GET", undefined, admin)).data.seconds, baseline.seconds);
+    await call("/journal/" + row.id, "DELETE", undefined, member);
+
+    const path = "/calendar?year=" + year + "&month=" + month;
+    await call(path, "GET", undefined, "", 401);
+    await call("/admin/calendar", "POST", {}, member, 403);
+    const event = (await call("/admin/calendar", "POST", { title: "Noite retrô", starts: now,
+      ends: now + 3600, note: "Uma noite no clube" }, admin, 201)).data;
+    const events = (await call(path, "GET", undefined, member)).data.items;
+    assert.ok(events.some((item) => item.id === "event-" + event.id));
+    assert.ok(events.some((item) => item.id.startsWith("weekly-")));
+    for (const item of events) assert.equal(Object.hasOwn(item, "address"), false);
+    await call("/admin/calendar/" + event.id, "DELETE", undefined, admin);
+  });
   await t.test("Personagens validam sprites, isolam a escrita e preservam a foto do perfil", async () => {
     const character = {
       version: 1, body: "skin-05", hair: "afro-06", eyes: "classic", mouth: "grin",

@@ -479,6 +479,17 @@ test("Fluxos do clube, APIs reais e sete larguras", async ({
   await challengeDialog.getByRole("spinbutton", { name: "Progresso em porcentagem" }).fill("100");
   await challengeDialog.getByRole("button", { name: "Salvar progresso", exact: true }).click();
   await expect(page.getByText("100% · Autodeclarado", { exact: true })).toBeVisible();
+  await page.goto("/#/retrospectiva");
+  await expect(page.getByRole("heading", { name: "Seu tempo em jogo" })).toBeVisible();
+  await page.getByRole("button", { name: "Próximo", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Preferências em jogo" })).toBeVisible();
+  await page.goto("/#/memorias");
+  await page.locator(".memory-tile").first().click();
+  await expect(page.getByRole("dialog").locator(".memory-full")).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "Fechar", exact: true }).click();
+  await page.goto("/#/calendario");
+  await expect(page.getByRole("heading", { name: "Calendário gamer" })).toBeVisible();
+  await expect(page.locator(".calendar-day")).not.toHaveCount(0);
   await page.goto("/#/admin");
   await page.getByLabel("E-mail do convidado").fill("amigo@example.test");
   await page

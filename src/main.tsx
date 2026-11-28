@@ -40,6 +40,9 @@ const Journal = lazy(() => import("./journal"));
 const GameLists = lazy(() => import("./game-lists"));
 const Challenges = lazy(() => import("./challenges"));
 const PushSettings = lazy(() => import("./push-settings"));
+const Retrospective = lazy(() => import("./retrospective"));
+const Memories = lazy(() => import("./memories"));
+const Calendar = lazy(() => import("./calendar"));
 const AffinityPreference = lazy(() => import("./affinity").then((module) => ({ default: module.AffinityPreference })));
 function App() {
   const [member, setMember] = useState<Member | null>(null),
@@ -297,6 +300,9 @@ function App() {
                         diario: "Diário gamer",
                         listas: "Listas",
                         desafios: "Desafios",
+                        retrospectiva: "Retrospectiva",
+                        memorias: "Memórias",
+                        calendario: "Calendário",
                         admin: "Administração",
                       } as Record<string, string>
                     )[section] ?? "Clube")
@@ -367,6 +373,12 @@ function App() {
                 <MeetingPage key={route} id={parts[1]} />
               ) : section === "perfil" ? (
                 <ProfilePage key={parts.slice(1).join("/")} id={parts[1] ?? member.id} journey={parts[2] === "jornada"} />
+              ) : section === "retrospectiva" ? (
+                <Suspense fallback={<Loading />}><Retrospective /></Suspense>
+              ) : section === "memorias" ? (
+                <Suspense fallback={<Loading />}><Memories key={parts[1]} selected={parts[1]} /></Suspense>
+              ) : section === "calendario" ? (
+                <Suspense fallback={<Loading />}><Calendar /></Suspense>
               ) : section === "desafios" ? (
                 <Suspense fallback={<Loading />}><Challenges key={parts[1]} selected={parts[1]} /></Suspense>
               ) : section === "listas" ? (

@@ -146,3 +146,11 @@ O retorno privado de `GET /api/me` inclui `onboardingStep`. Contas anteriores po
 `GET|POST /api/challenges` lista ou cria desafios. `GET /api/challenges/:id` exige vínculo com o desafio. As rotas privadas `PUT /api/challenges/:id/invite|report|confirm|cancel` verificam estado, prazo e participação ou autoria conforme a ação. Confirmações por outro integrante podem render XP uma vez por semana. Evidências referenciam sessões do próprio diário previamente compartilhadas.
 
 `GET /api/push` retorna chave pública e preferências. `PUT /api/push/preferences` atualiza categorias e silêncio. `POST /api/push/subscriptions` associa uma inscrição do navegador à conta. `POST /api/push/unsubscribe` remove uma inscrição própria. O envio permanece desligado se o segredo `WEB_PUSH_PRIVATE_JWK` estiver ausente ou inválido.
+
+## Retrospectiva, memórias e calendário
+
+`GET /api/retrospective?year=AAAA&month=M&scope=mine|club` gera uma retrospectiva com dados registrados. O mês é opcional. A versão coletiva usa somente sessões já compartilhadas com o clube. A versão pessoal inclui a progressão do titular.
+
+`GET /api/memories` lista fotos publicadas, com filtros por álbum, encontro, jogo, integrante e período. `GET /api/memories/options` apresenta opções. Criação e edição de álbum usam `POST /api/memories/albums` e `PUT /api/memories/albums/:id`, sem duplicar os arquivos. A remoção do álbum preserva as publicações.
+
+`GET /api/calendar?year=AAAA&month=M` organiza datas do clube. Aniversários de membros exigem adesão em `GET|PUT /api/calendar/preferences`. Eventos especiais usam `POST /api/admin/calendar` e `DELETE /api/admin/calendar/:id`. O aplicativo exporta cada evento como ICS sem endereço.
