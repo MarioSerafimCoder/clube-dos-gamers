@@ -150,6 +150,7 @@ export interface Person {
   profile: string;
   avatar: number | null;
   cover: number | null;
+  character?: string | null;
 }
 export interface Game {
   id: number;

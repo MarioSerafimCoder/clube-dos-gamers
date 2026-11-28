@@ -4,6 +4,7 @@ test("Fluxos do clube, APIs reais e sete larguras", async ({
   page,
   context,
 }, testInfo) => {
+  test.setTimeout(90000);
   const screenshots = testInfo.project.name ? ".local/screenshots/" + testInfo.project.name : ".local/screenshots";
   let requests: string[] = [];
   page.on("request", (r) => {
@@ -379,6 +380,46 @@ test("Fluxos do clube, APIs reais e sete larguras", async ({
   await expect(
     page.getByText("Jogando desde os 16 bits.", { exact: true }),
   ).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.reload();
+  await page.getByRole("button", { name: "Criar personagem", exact: true }).click();
+  const editor = page.getByRole("dialog");
+  const preview = editor.locator("canvas");
+  await expect(preview).toBeVisible();
+  const frame = () => preview.evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL());
+  const blankFrame = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 64;
+    return canvas.toDataURL();
+  });
+  await expect.poll(frame).not.toBe(blankFrame);
+  await expect(preview).toHaveClass(/character-moving/);
+  await editor.getByLabel("Animar personagens neste dispositivo").uncheck();
+  await expect(preview).not.toHaveClass(/character-moving/);
+  const before = await frame();
+  await editor.getByRole("combobox", { name: "Cabelo", exact: true }).selectOption("ponytail");
+  await editor.getByRole("combobox", { name: "Cor do cabelo", exact: true }).selectOption("06");
+  await expect.poll(frame).not.toBe(before);
+  await editor.getByRole("button", { name: "Restaurar", exact: true }).click();
+  await expect.poll(frame).toBe(before);
+  await editor.getByRole("button", { name: "Rosto", exact: true }).click();
+  await editor.getByRole("combobox", { name: "Prévia de reação", exact: true }).selectOption("celebrate");
+  await expect.poll(frame).not.toBe(before);
+  await editor.getByRole("combobox", { name: "Prévia de reação", exact: true }).selectOption("");
+  await editor.getByRole("button", { name: "Roupas", exact: true }).click();
+  await editor.getByRole("combobox", { name: "Parte de cima", exact: true }).selectOption("jacket-denim");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+  await editor.getByRole("button", { name: "Salvar", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Editar personagem", exact: true })).toBeVisible();
+  await page.reload();
+  await page.getByRole("button", { name: "Editar personagem", exact: true }).click();
+  await editor.getByRole("button", { name: "Roupas", exact: true }).click();
+  await expect(editor.getByRole("combobox", { name: "Parte de cima", exact: true })).toHaveValue("jacket-denim");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await editor.getByLabel("Animar personagens neste dispositivo").check();
+  await expect(preview).not.toHaveClass(/character-moving/);
+  await editor.getByRole("button", { name: "Voltar ao avatar anterior" }).click();
+  await expect(page.getByRole("button", { name: "Criar personagem", exact: true })).toBeVisible();
   await page.goto("/#/admin");
   await page.getByLabel("E-mail do convidado").fill("amigo@example.test");
   await page

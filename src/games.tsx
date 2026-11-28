@@ -278,13 +278,13 @@ function LocalGamePage({
             label="Atualizar participação"
             done={() => {
               invalidateQueries("/cycles/" + id, "/cycles/current", "/cycles/" + id + "/participants", "/archive", "/members/" + member.id + "/history");
-              notify("Participação atualizada");
             }}
-            submit={(d) =>
-              api("/cycles/" + id + "/progress", "PUT", {
-                status: d.get("status"),
-              })
-            }
+            submit={async (d) => {
+              const status = d.get("status");
+              await api("/cycles/" + id + "/progress", "PUT", { status });
+              const completed = status === "finished" && my?.status !== "finished";
+              notify(completed ? "Jogo finalizado!" : "Participação atualizada", completed ? "celebrate" : undefined);
+            }}
           >
             <label>
               Como está sua jornada?

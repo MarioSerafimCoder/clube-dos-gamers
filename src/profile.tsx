@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import {
   profile as profileSchema,
   type ProfileInput,
@@ -25,6 +25,7 @@ import {
   TextArea,
 } from "./ui";
 import { Feed, upload } from "./feed";
+const CharacterEditor = lazy(() => import("./character-editor"));
 export function ProfilePage({ id }: { id: string }) {
   const { version, member, notify } = useClub(),
     query = useQuery<Person>("/members/" + id, version),
@@ -36,12 +37,19 @@ export function ProfilePage({ id }: { id: string }) {
       { meeting: number; status: string; title: string; starts: number }[]
     >("/members/" + id + "/meetings", version);
   const [edit, setEdit] = useState(false),
+    [characterOpen, setCharacterOpen] = useState(false),
+    [cheer, setCheer] = useState(false),
     [tab, setTab] = useState("posts"),
     [install, setInstall] = useState(false);
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
     (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const standalone = matchMedia("(display-mode: standalone)").matches ||
     (navigator as Navigator & { standalone?: boolean }).standalone;
+  useEffect(() => {
+    if (!cheer) return;
+    const timer = setTimeout(() => setCheer(false), 1000);
+    return () => clearTimeout(timer);
+  }, [cheer]);
   if (query.loading && !query.data) return <Loading />;
   if (query.error) return <ErrorBox error={query.error} retry={query.retry} />;
   const person = query.data!,
@@ -62,11 +70,16 @@ export function ProfilePage({ id }: { id: string }) {
         )}
         <div className="profile-body">
           <div className="row between">
-            <Avatar person={person} size="large" />
+            <Avatar person={person} size="large" expression={cheer ? "celebrate" : undefined} />
             {id === member.id && (
-              <button className="secondary" onClick={() => setEdit(true)}>
-                Editar perfil
-              </button>
+              <div className="profile-edit-actions">
+                <button className="secondary" onClick={() => setCharacterOpen(true)}>
+                  {person.character ? "Editar personagem" : "Criar personagem"}
+                </button>
+                <button className="secondary" onClick={() => setEdit(true)}>
+                  Editar perfil
+                </button>
+              </div>
             )}
           </div>
           <h1>{person.name}</h1>
@@ -170,6 +183,21 @@ export function ProfilePage({ id }: { id: string }) {
             <li>Toque em <strong>Adicionar</strong>.</li>
           </ol>
         </Modal>
+      )}
+      {characterOpen && id === member.id && (
+        <Suspense fallback={<Loading />}>
+          <CharacterEditor
+            key={id}
+            memberId={id}
+            saved={person.character ?? null}
+            close={() => setCharacterOpen(false)}
+            done={(character) => {
+              setCharacterOpen(false);
+              setCheer(Boolean(character));
+              notify(character ? "Personagem salvo" : "Avatar anterior restaurado");
+            }}
+          />
+        </Suspense>
       )}
       {edit && (
         <Modal title="Seu espaço no clube" close={() => setEdit(false)}>

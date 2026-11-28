@@ -415,6 +415,7 @@ export function ExternalGamePage({ id }: { id: string }) {
         status: next.status, wishlist: next.wishlist, favorite: next.favorite,
         ...(experience ? { experience } : {}),
       });
+      if (experience === "finished") notify("Jogo finalizado!", "celebrate");
       refreshGame();
     } catch (exception) {
       setPersonal(game.personal);

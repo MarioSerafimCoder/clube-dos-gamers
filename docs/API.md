@@ -118,3 +118,7 @@ Todas as rotas de catálogo abaixo exigem membro ativo. A busca e a exploração
 - `DELETE /catalog/games/:id/experiences/:experience` remove apenas o registro pertencente ao integrante autenticado.
 - `POST /catalog/games/:id/reviews` recebe `{body,spoiler,score?}` e cria, em lote atômico, um post vinculado à ficha e uma resenha. `PATCH /catalog/reviews/:postId` edita a própria resenha; `DELETE /catalog/reviews/:postId` apaga o post e os dados associados. Curtidas e comentários usam as rotas existentes do feed.
 - `GET /posts?externalGame=:id&reviewsOnly=1` lista resenhas de uma ficha da IGDB. `GET /posts` também expõe `gameProvider`, `externalGameId`, `reviewScore` e `isReview`. `POST /posts` aceita `externalGame:{provider:"igdb",id}` no lugar de `game` local.
+
+## Personagens
+
+`GET /api/members` e `GET /api/members/:id` incluem `character`, uma string JSON de configuração v1 ou `null`. Ambas as rotas mantêm a autorização de membro ativo e `Cache-Control: private, no-store`. `PUT /api/profile/character` recebe `{ character, previous }`. `character` é o objeto de peças ou `null` para mostrar a foto ou iniciais novamente. `previous` é a string exata da leitura anterior ou `null`. Uma alteração concorrente retorna HTTP 409. A API valida as peças antes de gravar e usa a identidade da sessão na atualização.

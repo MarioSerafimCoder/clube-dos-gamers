@@ -15,6 +15,7 @@ import {
   type Poll,
 } from "./api";
 import { Club } from "./context";
+import { setCharacterMotion, useCharacterMotion, type Expression } from "./character";
 import {
   ActionForm,
   Avatar,
@@ -44,7 +45,7 @@ function App() {
       meeting?: number;
       externalGame?: { provider: "igdb"; id: number; title: string };
     } | null>(null),
-    [toast, setToast] = useState(""),
+    [toast, setToast] = useState<{ message: string; expression?: Expression } | null>(null),
     [loggingOut, setLoggingOut] = useState(false);
   const refresh = useCallback(() => {
     clearRequests();
@@ -86,13 +87,13 @@ function App() {
   }, []);
   useEffect(() => {
     if (!toast) return;
-    const timer = setTimeout(() => setToast(""), 4500);
+    const timer = setTimeout(() => setToast(null), 4500);
     return () => clearTimeout(timer);
   }, [toast]);
   useEffect(() => {
     document.title = "Clube dos Gamers";
   }, [route]);
-  const notify = (message: string) => setToast(message);
+  const notify = (message: string, expression?: Expression) => setToast({ message, expression });
   async function logout() {
     setLoggingOut(true);
     try {
@@ -101,6 +102,7 @@ function App() {
       if (member) clearCatalogNavigation(member.id);
       setMember(null);
       setComposer(null);
+      setToast(null);
       location.hash = "/";
       if ("serviceWorker" in navigator)
         navigator.serviceWorker.controller?.postMessage({ type: "LOGOUT" });
@@ -374,11 +376,12 @@ function App() {
       {toast && (
         <div className="toast" role="status">
           <Icon name="check" />
-          {toast}
+          {toast.expression && person?.character && <Avatar person={person} expression={toast.expression} />}
+          {toast.message}
           <button
             className="icon-button"
             aria-label="Fechar mensagem"
-            onClick={() => setToast("")}
+            onClick={() => setToast(null)}
           >
             <Icon name="close" />
           </button>
@@ -733,6 +736,7 @@ function Settings({
   busy: boolean;
 }) {
   const { member } = useContextClub();
+  const characterMotion = useCharacterMotion();
   return (
     <>
       <h1>Seu espaço, suas escolhas</h1>
@@ -752,6 +756,13 @@ function Settings({
         >
           Encerrar sessão neste dispositivo
         </button>
+      </section>
+      <section className="card">
+        <h2>Acessibilidade</h2>
+        <label className="check">
+          <input type="checkbox" checked={characterMotion} onChange={(event) => setCharacterMotion(event.currentTarget.checked)} />
+          Animar personagens neste dispositivo
+        </label>
       </section>
       <section className="card">
         <h2>Leve o clube com você</h2>

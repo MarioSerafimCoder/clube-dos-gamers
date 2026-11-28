@@ -1,13 +1,14 @@
 import { createContext, useContext } from "react";
 import type { Member } from "../shared/contracts";
 import type { Game, Person } from "./api";
+import type { Expression } from "./character";
 export interface ClubContext {
   member: Member;
   people: Person[];
   games: Game[];
   version: number;
   refresh: () => void;
-  notify: (message: string) => void;
+  notify: (message: string, expression?: Expression) => void;
   compose: (
     meeting?: number,
     externalGame?: { provider: "igdb"; id: number; title: string },

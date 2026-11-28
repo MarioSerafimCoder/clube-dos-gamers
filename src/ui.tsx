@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -7,6 +8,8 @@ import {
 } from "react";
 import type { Person } from "./api";
 import { imageUrl } from "./api";
+import { readCharacter } from "../shared/character";
+import { PixelCharacter, type Expression } from "./character";
 export const paths = {
   home: "M3 10 12 3l9 7v11h-6v-7H9v7H3z",
   game: "M6 8h12l3 11h-4l-3-3h-4l-3 3H3z M6 11h5m-2.5-2.5v5M16 11h.01m2 2h.01",
@@ -76,13 +79,18 @@ export function Icon({
 export function Avatar({
   person,
   size = "",
+  expression,
 }: {
   person?: Person;
   size?: string;
+  expression?: Expression;
 }) {
+  const character = useMemo(() => readCharacter(person?.character), [person?.character]);
   return (
     <span className={"avatar " + size}>
-      {person?.avatar ? (
+      {character ? (
+        <PixelCharacter character={character} expression={expression} />
+      ) : person?.avatar ? (
         <img src={imageUrl(person.avatar)} alt="" loading="lazy" />
       ) : (
         (person?.name?.slice(0, 2) ?? "CG").toUpperCase()
@@ -206,7 +214,7 @@ export function ActionForm({
     e.preventDefault();
     if (busy) return;
     const form = e.currentTarget,
-      data = new FormData(form);
+      data = new FormData(form, (e.nativeEvent as SubmitEvent).submitter);
     setBusy(true);
     setError("");
     try {

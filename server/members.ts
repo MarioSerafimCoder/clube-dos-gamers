@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { note, profile } from "../shared/contracts";
+import { characterSchema } from "../shared/character";
 import {
   admin,
   before,
@@ -15,7 +16,7 @@ import {
 } from "./core";
 export const members = router();
 const publicFields =
-  "SELECT m.id,u.name,m.nickname,m.profile,m.avatar,m.cover FROM members m JOIN user u USING(id)";
+  "SELECT m.id,u.name,m.nickname,m.profile,m.avatar,m.cover,m.character FROM members m JOIN user u USING(id)";
 members.get("/members", (c) =>
   list(c, publicFields + " WHERE m.status='active' ORDER BY u.name"),
 );
@@ -56,6 +57,19 @@ members.put("/profile", async (c) => {
   ]);
   if (!result[0].results.length) fail(409, "Imagem indisponível");
   return c.json({ id: me(c) });
+});
+members.put("/profile/character", async (c) => {
+  const { character, previous } = await body(c, z.strictObject({
+    character: characterSchema.nullable(),
+    previous: z.string().max(512).nullable(),
+  }));
+  const value = character && JSON.stringify(character);
+  const result = await stmt(c,
+    "UPDATE members SET character=? WHERE id=? AND character IS ? RETURNING character",
+    value, me(c), previous,
+  ).first<{ character: string | null }>();
+  if (!result) fail(409, "O personagem mudou em outra aba. Atualize o perfil para continuar.");
+  return c.json(result);
 });
 members.get("/notifications", (c) =>
   list(

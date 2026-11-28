@@ -13,3 +13,9 @@ Inter Variable atende texto, controles e leitura. Pixelify Sans Variable atende 
 src/ui.tsx fornece ícones, avatar, campos, formulário com feedback, modal nativo, estados vazio/erro/carregando, capa e estruturas futuras de conquistas e retrospectivas. As telas usam cards, seletores nativos, progress, details e dialog. O modal mantém o foco e retorna ao controle de origem. No mobile, ele ocupa a base da tela.
 
 Controles de navegação e botões têm área mínima de 44 px. O foco usa contorno laranja. O contraste de texto principal e secundário atende a leitura sobre fundo e superfície. Verde militar funciona como preenchimento ou contorno. Feedback destrutivo usa vermelho. Animações respeitam prefers-reduced-motion. Safe areas são aplicadas ao rodapé e aos modais.
+
+## Personagens do clube
+
+O kit original fornecido pelo usuário é a fonte dos sprites do personagem. As peças mantêm a mesma origem e vêm de um atlas de 64 px por célula. O avatar é composto em canvas com interpolação desativada e usa os mesmos enquadramentos do avatar do clube. O editor divide os controles em Corpo, Rosto, Roupas e Acessórios, com prévia e restauração da seleção salva. O kit fornece oito variações de tom de pele sobre um corpo, 12 penteados com seis cores, além da opção sem cabelo. Sobrancelhas independentes não estão incluídas no material fornecido.
+
+A respiração e o balanço usam transformações no canvas. As piscadas são desacopladas por tempos variáveis. O aplicativo interrompe a animação fora da área visível ou com a aba em segundo plano. A configuração do dispositivo e `prefers-reduced-motion` suspendem a animação.

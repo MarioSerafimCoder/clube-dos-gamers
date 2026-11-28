@@ -1885,3 +1885,64 @@ dialog::backdrop {
 @media (prefers-reduced-motion: reduce) {
   .explore-cover .game-cover { transition: none; }
 }
+
+/* Personagens */
+.pixel-character {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  transform-origin: bottom center;
+}
+.pixel-character.character-moving {
+  animation: character-idle 2.4s ease-in-out var(--character-delay, 0s) infinite;
+}
+.pixel-character.character-cheer {
+  animation: character-cheer .55s ease-out;
+}
+@keyframes character-idle {
+  50% { transform: translateX(1px) scaleY(.97); }
+}
+@keyframes character-cheer {
+  40% { transform: translateY(-4px) rotate(-3deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pixel-character.character-moving, .pixel-character.character-cheer { animation: none; }
+}
+.profile-edit-actions, .character-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: .5rem;
+}
+.character-preview {
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--deep-green);
+  padding: .5rem;
+}
+.character-preview .pixel-character {
+  width: 128px;
+  height: 128px;
+}
+.character-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .25rem;
+}
+.character-fields, .character-hair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
+  gap: .5rem;
+}
+.character-hair {
+  grid-column: 1 / -1;
+}
+.character-fields label {
+  min-width: 0;
+}
+.character-actions {
+  justify-content: flex-start;
+}

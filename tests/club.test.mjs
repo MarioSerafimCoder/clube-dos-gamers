@@ -375,6 +375,15 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
         assert.ok(JSON.parse(cycle.participation)[status] >= 1);
       }
       assert.equal((await call("/cycles/1/participants", "GET", undefined, member)).data.length, 2);
+      const { results: events } = await db.prepare(
+        "SELECT kind,subject FROM member_activity WHERE member=? ORDER BY kind,subject",
+      ).bind(memberId).all();
+      assert.deepEqual(events, [
+        { kind: "cycle.finished", subject: 1 },
+        { kind: "cycle.played", subject: 1 },
+        { kind: "poll.voted", subject: 1 },
+        { kind: "poll.voted", subject: 2 },
+      ]);
     },
   );
   await t.test("IGDB autenticada, deduplicação e importação idempotente", async () => {
@@ -483,6 +492,61 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     assert.equal((await call("/posts?externalGame=1970&reviewsOnly=1", "GET", undefined, member)).data.items.length, 0);
     await call("/catalog/games/1970/state", "DELETE", undefined, admin, 404);
     await call("/catalog/games/1970/state", "DELETE", undefined, member);
+    await Promise.all([1, 2].map(() => call("/catalog/games/1970/state", "PUT", {
+      status: "played", wishlist: false, favorite: false, experience: "played",
+    }, member)));
+    const recreated = (await call("/catalog/games/1970/reviews", "POST", {
+      body: "Publicação refeita.",
+    }, member, 201)).data;
+    await call("/catalog/reviews/" + recreated.post, "DELETE", undefined, member);
+
+    const activity = db.prepare(
+      "SELECT kind,subject,occurred FROM member_activity WHERE member=? AND kind LIKE 'catalog.%' ORDER BY kind",
+    );
+    const { results: recorded } = await activity.bind(memberId).all();
+    assert.deepEqual(recorded.map(({ kind, subject }) => ({ kind, subject })), [
+      { kind: "catalog.finished", subject: 1970 },
+      { kind: "catalog.played", subject: 1970 },
+      { kind: "catalog.reviewed", subject: 1970 },
+    ]);
+    assert.ok(recorded.every(({ occurred }) => occurred > 0));
+    assert.deepEqual((await activity.bind((await call("/me", "GET", undefined, admin)).data.id).all()).results, []);
+    await assert.rejects(db.batch([
+      db.prepare("INSERT INTO game_experiences(member,provider,external_id,status) VALUES(?,'igdb',1971,'finished')").bind(memberId),
+      db.prepare("INSERT INTO game_experiences(member,provider,external_id,status) VALUES(?,'igdb',-1,'finished')").bind(memberId),
+    ]));
+    assert.deepEqual((await activity.bind(memberId).all()).results, recorded);
+    await call("/member-activity", "GET", undefined, "", 401);
+    await call("/member-activity", "GET", undefined, member, 404);
+  });
+  await t.test("Personagens validam sprites, isolam a escrita e preservam a foto do perfil", async () => {
+    const character = {
+      version: 1, body: "skin-05", hair: "afro-06", eyes: "classic", mouth: "grin",
+      top: "tee-red", bottom: "shorts-blue", shoes: "sandals", face: "none", head: "headphones",
+    };
+    const path = "/members/" + memberId;
+    const before = (await call(path, "GET", undefined, admin)).data;
+    assert.equal(before.character, null);
+    await call("/profile/character", "PUT", { character, previous: null }, "", 401);
+    await call("/profile/character", "PUT", { character, previous: null, member: "other" }, member, 400);
+    await call("/profile/character", "PUT", {
+      character: { ...character, hair: "constructor" }, previous: null,
+    }, member, 400);
+    const saved = (await call("/profile/character", "PUT", { character, previous: null }, member)).data.character;
+    assert.deepEqual(JSON.parse(saved), character);
+    assert.equal((await call(path, "GET", undefined, admin)).data.character, saved);
+    assert.equal((await call("/members", "GET", undefined, admin)).data.find((entry) => entry.id === memberId).character, saved);
+    await call(path, "GET", undefined, "", 401);
+    await call("/profile/character", "PUT", { character: null, previous: null }, member, 409);
+    await call("/profile/character", "PUT", { character: null, previous: saved }, admin, 409);
+    await call("/profile", "PUT", { name: "Pessoa", nickname: "player", bio: "Olá", avatar: before.avatar ?? undefined }, member);
+    assert.equal((await call(path, "GET", undefined, member)).data.character, saved);
+    await call("/profile/character", "PUT", { character: null, previous: saved }, member);
+    assert.equal((await call(path, "GET", undefined, admin)).data.avatar, before.avatar);
+    await call("/profile/character", "PUT", { character, previous: null }, member);
+    await call("/profile/character", "PUT", { character: null, previous: saved }, member);
+    const count = await db.prepare("SELECT count(*) count FROM member_activity WHERE member=? AND kind='avatar.created'").bind(memberId).first("count");
+    assert.equal(count, 1);
   });
   await t.test("Recuperação por token de uso único, expiração e revogação", async () => {
     assert.equal((await call("/providers")).data.recovery, true);
