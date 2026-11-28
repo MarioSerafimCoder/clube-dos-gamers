@@ -13,7 +13,7 @@ async function catalogImage(request, event) {
   const hit = await cache?.match(request).catch(() => undefined);
   if (hit && Date.now() - Number(hit.headers.get("X-Club-Cached-At")) < imageValidity) return hit;
   async function refresh() {
-    const response = await fetch(request, { cache: "no-cache", credentials: "omit", redirect: "error" });
+    const response = await fetch(request, { cache: "no-cache", credentials: "omit", redirect: "follow" });
     if (!response.ok) return response;
     if (!cache || response.type !== "cors" || !response.headers.get("Content-Type")?.startsWith("image/")) return response;
     const copy = response.clone();

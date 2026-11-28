@@ -267,27 +267,36 @@ export function TextArea({
     </label>
   );
 }
-export function GameCover({ cover, title, priority = false }: { cover?: string; title: string; priority?: boolean }) {
-  const [failed, setFailed] = useState<string>();
-  return (
-    <div className="game-cover">
-      {cover && failed !== cover ? (
-        <img
-          src={cover}
-          loading={priority ? "eager" : "lazy"}
-          fetchPriority={priority ? "high" : undefined}
-          crossOrigin={cover.startsWith("https://images.igdb.com/") ? "anonymous" : undefined}
-          referrerPolicy="no-referrer"
-          alt={"Capa de " + title}
-          onError={() => setFailed(cover)}
-        />
-      ) : (
-        <>
-          <Icon name="game" width="42" height="42" />
-          <span>{title}</span>
-        </>
-      )}
-    </div>
+type GameCoverProps = { cover?: string; title: string; priority?: boolean };
+export function GameCover(props: GameCoverProps) {
+  return <div className="game-cover"><GameCoverContent key={props.cover ?? ""} {...props} /></div>;
+}
+
+function GameCoverContent({ cover, title, priority = false }: GameCoverProps) {
+  const [attempt, setAttempt] = useState(0);
+  const igdb = cover?.startsWith("https://images.igdb.com/") ?? false;
+  // CORS enables the bounded service-worker cache, but the CDN may not
+  // authorize cross-origin reads. Ordinary image display does not need CORS.
+  const direct = igdb && attempt > 0;
+  const larger = igdb && cover?.includes("/t_cover_small/");
+  const source = attempt === 2 && larger ? cover?.replace("/t_cover_small/", "/t_cover_big/") : cover;
+  const maxAttempts = igdb ? (larger ? 3 : 2) : 1;
+  return cover && attempt < maxAttempts ? (
+    <img
+      key={attempt}
+      crossOrigin={igdb && !direct ? "anonymous" : undefined}
+      referrerPolicy="no-referrer"
+      loading={priority ? "eager" : "lazy"}
+      fetchPriority={priority ? "high" : undefined}
+      alt={"Capa de " + title}
+      onError={() => setAttempt((current) => current === attempt ? current + 1 : current)}
+      src={source}
+    />
+  ) : (
+    <>
+      <Icon name="game" width="42" height="42" />
+      <span>{title}</span>
+    </>
   );
 }
 export function AchievementCard() {

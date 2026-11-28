@@ -63,3 +63,38 @@ test("limita o IndexedDB e exibe a ficha vencida durante falha e recuperação",
   await expect(page.getByRole("heading", { name: title })).toBeVisible();
   await expect.poll(() => inspect("count")).toBe(450);
 });
+
+test("capas IGDB recuperam falha CORS e variante pequena indisponível", async ({ page }) => {
+  const cdn = "https://images.igdb.com/igdb/image/upload/";
+  const cover = (id: string) => cdn + "t_cover_big/" + id + ".jpg";
+  await page.route("**/api/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/me") return route.fulfill({ json: { id: "cover-test", name: "Integrante", role: "member", status: "active" } });
+    if (path === "/api/catalog") return route.fulfill({ json: { enabled: true, maxYear: 2006 } });
+    if (path === "/api/catalog/filters") return route.fulfill({ json: { platforms: [], genres: [], themes: [] } });
+    if (path === "/api/catalog/explore") return route.fulfill({ json: {
+      items: [
+        { id: 1, title: "Capa sem CORS", year: 2004, platforms: ["PC"], cover: cover("cocors") },
+        { id: 2, title: "Capa grande", year: 2002, platforms: ["PC"], cover: cover("cobig") },
+        { id: 3, title: "Sem capa", year: 2001, platforms: ["PC"] },
+      ], next: null,
+    } });
+    if (path === "/api/catalog/personal") return route.fulfill({ json: {} });
+    return route.fulfill({ json: [] });
+  });
+  await page.route("https://images.igdb.com/**", async (route) => {
+    const url = route.request().url();
+    const headers = await route.request().allHeaders();
+    if (url.includes("cocors") && (headers.origin || headers["sec-fetch-mode"] === "cors")) return route.abort();
+    if (url.includes("cobig") && url.includes("t_cover_small")) return route.fulfill({ status: 404 });
+    return route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="90" height="120"><rect width="90" height="120" fill="red"/></svg>' });
+  });
+  await page.goto("/#/jogos");
+  const first = page.getByRole("img", { name: "Capa de Capa sem CORS" });
+  const second = page.getByRole("img", { name: "Capa de Capa grande" });
+  await expect.poll(() => first.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  await expect(first).not.toHaveAttribute("crossorigin", "anonymous");
+  await expect.poll(() => second.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  await expect(second).toHaveAttribute("src", cover("cobig"));
+  await expect(page.locator(".game-cover").filter({ hasText: "Sem capa" })).toBeVisible();
+});
