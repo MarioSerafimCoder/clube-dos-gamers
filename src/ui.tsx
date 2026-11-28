@@ -251,17 +251,19 @@ export function TextArea({
     </label>
   );
 }
-export function GameCover({ cover, title }: { cover?: string; title: string }) {
-  const [failed, setFailed] = useState(false);
+export function GameCover({ cover, title, priority = false }: { cover?: string; title: string; priority?: boolean }) {
+  const [failed, setFailed] = useState<string>();
   return (
     <div className="game-cover">
-      {cover && !failed ? (
+      {cover && failed !== cover ? (
         <img
           src={cover}
-          loading="lazy"
+          loading={priority ? "eager" : "lazy"}
+          fetchPriority={priority ? "high" : undefined}
+          crossOrigin={cover.startsWith("https://images.igdb.com/") ? "anonymous" : undefined}
           referrerPolicy="no-referrer"
           alt={"Capa de " + title}
-          onError={() => setFailed(true)}
+          onError={() => setFailed(cover)}
         />
       ) : (
         <>

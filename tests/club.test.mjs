@@ -416,6 +416,13 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     assert.equal(popular.metric, "igdb_visits");
     assert.equal(popular.items[0].id, 1970);
     assert.match(igdbRequests.findLast((entry) => entry.path.endsWith("/popularity_primitives")).query, /popularity_type = 1/);
+    const requestsBeforeRepeat = igdbRequests.length;
+    const publicPage = (await call("/catalog/explore?sort=popular&metadata=1", "GET", undefined, member)).data;
+    assert.equal(publicPage.items[0].personal, undefined);
+    assert.equal(igdbRequests.length, requestsBeforeRepeat);
+    await call("/catalog/personal?ids=1970", "GET", undefined, "", 401);
+    const overlay = (await call("/catalog/personal?ids=1970", "GET", undefined, member)).data;
+    assert.equal(overlay[1970].favorite, false);
 
     const before = await db.prepare("SELECT count(*) total FROM games").first();
     const detail = (await call("/catalog/games/1970", "GET", undefined, member)).data;
@@ -423,6 +430,9 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     assert.equal(detail.externalRating, 84);
     assert.equal(detail.similar[0].title, "Outro jogo");
     assert.deepEqual(detail.themes, ["Terror"]);
+    const publicDetail = (await call("/catalog/games/1970?metadata=1", "GET", undefined, member)).data;
+    for (const field of ["personal", "myReview", "experiences", "reviewCount", "ratingAverage"])
+      assert.equal(Object.hasOwn(publicDetail, field), false);
     assert.equal((await db.prepare("SELECT count(*) total FROM games").first()).total, before.total);
 
     await call("/catalog/games/1970/state", "PUT", {

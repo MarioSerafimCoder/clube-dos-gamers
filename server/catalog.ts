@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { id, note, personalGameStatus, short } from "../shared/contracts";
-import { admin, body, fail, me, one, router, stmt, type C } from "./core";
+import { admin, body, digest, fail, me, one, router, stmt, type C } from "./core";
+import { catalogValidity, normalizeCatalogTerm } from "../shared/catalog-cache";
 
 export const catalog = router();
 const name = z.object({ name: z.string() });
@@ -90,6 +91,19 @@ async function query<T>(c: C, endpoint: Endpoint, request: string, schema: z.Zod
   const running = pending.get(key);
   if (!fresh && running) return running as Promise<T>;
   const work = (async () => {
+    const edgeKey = new Request(new URL("/__igdb-cache/v1/" + await digest(key), c.req.url));
+    const validity = endpoint === "multiquery" || endpoint === "platforms" ? catalogValidity.filters
+      : request.includes(detailFields) && request.startsWith("fields ") ? catalogValidity.metadata
+        : endpoint === "popularity_primitives" ? catalogValidity.popularity : catalogValidity.search;
+    if (!fresh) {
+      try {
+        const response = await (await caches.open("club-igdb-v1")).match(edgeKey);
+        if (response) {
+          const parsed = schema.safeParse(await response.json());
+          if (parsed.success) return parsed.data;
+        }
+      } catch { /* Cache is optional. */ }
+    }
     const permit = () => stmt(c, `INSERT INTO provider_limits VALUES('igdb',?,1)
       ON CONFLICT(provider) DO UPDATE SET window=excluded.window,hits=CASE
       WHEN provider_limits.window=excluded.window THEN hits+1 ELSE 1 END
@@ -114,7 +128,12 @@ async function query<T>(c: C, endpoint: Endpoint, request: string, schema: z.Zod
     const parsed = schema.safeParse(await response.json().catch(() => null));
     if (!parsed.success) fail(503, "Resposta inesperada do catálogo");
     if (queries.size >= 96) queries.delete(queries.keys().next().value!);
-    queries.set(key, { data: parsed.data, until: Date.now() + 300000 });
+    queries.set(key, { data: parsed.data, until: Date.now() + Math.min(validity, 300000) });
+    try {
+      c.executionCtx.waitUntil(caches.open("club-igdb-v1").then((cache) => cache.put(edgeKey, Response.json(parsed.data, {
+        headers: { "Cache-Control": "public, max-age=" + validity / 1000 },
+      }))).catch(() => {}));
+    } catch { /* Cache is optional. */ }
     return parsed.data;
   })();
   if (!fresh) pending.set(key, work);
@@ -228,13 +247,14 @@ catalog.get("/catalog/platforms", async (c) => c.json(
 function safeIds(value: string | undefined, label: string) {
   if (!value) return [];
   return [...new Set(value.split(",").map((part) => id.parse(Number(part))))]
-    .slice(0, 10);
+    .slice(0, 10).sort((a, b) => a - b);
 }
 const orderSchema = z.enum(["popular", "rating", "rated", "newest", "oldest", "az", "za"]);
 catalog.get("/catalog/explore", async (c) => {
   const q = c.req.query("q")?.trim() ?? "";
   if (q.length === 1 || q.length > 70) fail(400, "A busca deve ter entre 2 e 70 caracteres");
-  const term = q.replace(/[\p{C}"\\;]/gu, " ").replace(/\s+/g, " ").trim();
+  const term = normalizeCatalogTerm(q);
+  if (q && term.length < 2) fail(400, "Informe pelo menos dois caracteres");
   const platforms = safeIds(c.req.query("platforms"), "plataformas");
   const genres = safeIds(c.req.query("genres"), "gêneros");
   const themes = safeIds(c.req.query("themes"), "temas");
@@ -258,24 +278,27 @@ catalog.get("/catalog/explore", async (c) => {
   if (order === "rating") filters.push("rating != null");
   if (order === "rated") filters.push("rating_count > 0");
   const searchClause = term ? `search "${term}";` : "";
+  const respond = async (entries: ReturnType<typeof item>[], next: string | null, metric: string) =>
+    c.json({ items: c.req.query("metadata") === "1" ? entries : await decorate(c, entries), next, metric });
   if (order === "popular") {
+    const size = 100;
+    const block = Math.floor(offset / size) * size;
     const popularity = await query(c, "popularity_primitives",
-      `fields game_id,value; where popularity_type = 1; sort value desc; limit 25; offset ${offset};`,
+      `fields game_id,value; where popularity_type = 1; sort value desc; limit ${size}; offset ${block};`,
       z.array(z.object({ id, game_id: id, value: z.number() })),
     );
-    const ids = popularity.map((entry) => entry.game_id);
-    if (!ids.length) return c.json({ items: [], next: null, metric: "igdb_visits" });
+    const remaining = popularity.slice(offset - block);
+    const ids = [...new Set(remaining.map((entry) => entry.game_id))];
+    if (!ids.length) return respond([], null, "igdb_visits");
     const rows = await query(c, "games",
-      `${searchClause} fields ${gameFields}; where id = (${ids.join(",")}) & ${filters.join(" & ")}; limit 25;`,
+      `${searchClause} fields ${gameFields}; where id = (${ids.join(",")}) & ${filters.join(" & ")}; limit ${size};`,
       z.array(record),
     );
-    const rank = new Map(popularity.map((entry, index) => [entry.game_id, index]));
-    const ordered = rows.sort((a, b) => (rank.get(a.id) ?? 999) - (rank.get(b.id) ?? 999));
-    const entries = ordered.slice(0, 24).map(item);
-    const personal = await decorate(c, entries);
-    const consumed = ordered.length >= 24 ? (rank.get(ordered[23].id) ?? 23) + 1 : popularity.length;
-    const next = popularity.length === 25 ? String(offset + consumed) : null;
-    return c.json({ items: personal, next, metric: "igdb_visits" });
+    const rank = new Map(remaining.map((entry, index) => [entry.game_id, index]));
+    const ordered = [...rows].sort((a, b) => (rank.get(a.id) ?? size) - (rank.get(b.id) ?? size));
+    const cursor = ordered.length > 24 ? offset + rank.get(ordered[23].id)! + 1 : block + size;
+    const next = cursor <= 10000 && (ordered.length > 24 || popularity.length === size) ? String(cursor) : null;
+    return respond(ordered.slice(0, 24).map(item), next, "igdb_visits");
   }
   if (term) {
     const sorts: Record<Exclude<typeof order, "popular">, string> = {
@@ -287,9 +310,7 @@ catalog.get("/catalog/explore", async (c) => {
       za: "sort name desc; sort id desc;",
     };
     const rows = await query(c, "games", `${searchClause} fields ${gameFields}; where ${filters.join(" & ")}; ${sorts[order]} limit 25; offset ${offset};`, z.array(record));
-    const entries = rows.map(item);
-    const personal = await decorate(c, entries);
-    return c.json({ items: personal, next: rows.length === 25 ? String(offset + 24) : null, metric: order === "rating" ? "rating" : "rating_count" });
+    return respond(rows.slice(0, 24).map(item), rows.length === 25 && offset + 24 <= 10000 ? String(offset + 24) : null, order === "rated" ? "rating_count" : order);
   }
   if (order === "rating") filters.push("rating != null");
   if (order === "rated") filters.push("rating_count > 0");
@@ -305,46 +326,51 @@ catalog.get("/catalog/explore", async (c) => {
     `fields ${gameFields}; where ${filters.join(" & ")}; ${sorts[order]} limit 25; offset ${offset};`,
     z.array(record),
   );
-  const entries = rows.map(item);
-  const personal = await decorate(c, entries);
-  return c.json({ items: personal, next: rows.length === 25 ? String(offset + 24) : null, metric: order === "rating" ? "rating" : order === "rated" ? "rating_count" : order });
+  return respond(rows.slice(0, 24).map(item), rows.length === 25 && offset + 24 <= 10000 ? String(offset + 24) : null, order === "rated" ? "rating_count" : order);
 });
 
-async function decorate(c: C, entries: ReturnType<typeof item>[]) {
-  if (!entries.length) return entries.map((entry) => ({ ...entry, personal: { status: null, wishlist: false, favorite: false, rating: null } }));
-  const ids = JSON.stringify(entries.map((entry) => entry.id));
+async function personalStates(c: C, entries: number[]) {
+  if (!entries.length) return {};
+  const ids = JSON.stringify(entries);
   const [states, ratings] = await c.env.DB.batch([
     stmt(c, "SELECT external_id,status,wishlist,favorite FROM personal_games WHERE member=? AND provider='igdb' AND external_id IN (SELECT value FROM json_each(?))", me(c), ids),
     stmt(c, "SELECT external_id,score FROM game_ratings WHERE member=? AND provider='igdb' AND external_id IN (SELECT value FROM json_each(?))", me(c), ids),
   ]);
   const stateById = new Map<number, Record<string, unknown>>((states.results as Record<string, unknown>[]).map((row) => [Number(row.external_id), row]));
   const ratingById = new Map<number, number>((ratings.results as Record<string, unknown>[]).map((row) => [Number(row.external_id), Number(row.score)]));
-  return entries.map((entry) => {
-    const state = stateById.get(entry.id);
-    return {
-      ...entry,
-      personal: {
+  return Object.fromEntries(entries.map((entry) => {
+    const state = stateById.get(entry);
+    return [entry, {
         status: state?.status ?? null,
         wishlist: Boolean(state?.wishlist),
         favorite: Boolean(state?.favorite),
-        rating: ratingById.get(entry.id) ?? null,
-      },
-    };
-  });
+        rating: ratingById.get(entry) ?? null,
+    }];
+  }));
+}
+async function decorate(c: C, entries: ReturnType<typeof item>[]) {
+  const states = await personalStates(c, entries.map((entry) => entry.id));
+  return entries.map((entry) => ({ ...entry, personal: states[entry.id] }));
 }
 
 catalog.get("/catalog/search", async (c) => {
   const search = z.string().trim().min(2).max(70).parse(c.req.query("q"));
-  const term = search.replace(/[\p{C}"\\;]/gu, " ").replace(/\s+/g, " ").trim();
+  const term = normalizeCatalogTerm(search);
   if (term.length < 2) fail(400, "Informe pelo menos dois caracteres");
   const filter = z.coerce.number().int().positive().max(100000).optional().parse(c.req.query("platform"));
   const platform = filter ? " & platforms = (" + filter + ")" : "";
-  const rows = await query(c, "games", `search "${term}"; fields ${detailFields}; where ${retro(c)}${platform}; limit 12;`, z.array(record));
+  const fields = c.req.query("metadata") === "1" ? gameFields : detailFields;
+  const rows = await query(c, "games", `search "${term}"; fields ${fields}; where ${retro(c)}${platform}; limit 12;`, z.array(record));
   return c.json(rows.map(item));
+});
+catalog.get("/catalog/personal", async (c) => {
+  const ids = z.array(id).max(192).parse((c.req.query("ids") ?? "").split(",").filter(Boolean).map(Number));
+  return c.json(await personalStates(c, [...new Set(ids)]));
 });
 catalog.get("/catalog/games/:id", async (c) => {
   const idValue = id.parse(Number(c.req.param("id")));
-  const entry = await detail(c, idValue);
+  if (c.req.query("metadata") === "1") return c.json(await detail(c, idValue));
+  const entry = c.req.query("personal") === "1" ? undefined : await detail(c, idValue);
   const [stateRows, ratings, aggregates, reviews, myReview, experiences] = await c.env.DB.batch<Record<string, unknown>>([
     stmt(c, "SELECT status,wishlist,favorite,updated FROM personal_games WHERE member=? AND provider='igdb' AND external_id=?", me(c), idValue),
     stmt(c, "SELECT score FROM game_ratings WHERE member=? AND provider='igdb' AND external_id=?", me(c), idValue),

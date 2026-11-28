@@ -65,6 +65,8 @@ test("Fluxos do clube, APIs reais e sete larguras", async ({
       const items = noResults ? [] : [detailGame(next ? 1971 : 1970)];
       return route.fulfill({ json: { items, next: noResults || next ? null : "24", metric: "igdb_visits" } });
     }
+    if (path === "/api/catalog/personal" && method === "GET")
+      return route.fulfill({ json: { 1970: personal, 1971: personal } });
     if (path === "/api/catalog/games/1970" && method === "GET") return route.fulfill({ json: detailGame(1970) });
     if (path === "/api/catalog/games/1971" && method === "GET") return route.fulfill({ json: detailGame(1971) });
     if (path === "/api/catalog/games/1970/state" && method === "PUT") {
@@ -279,6 +281,33 @@ test("Fluxos do clube, APIs reais e sete larguras", async ({
   await expect.poll(() => browseRequests.some((value) => new URL(value).searchParams.get("offset") === "24")).toBeTruthy();
   await page.getByRole("link", { name: /Jogo retrô fictício/ }).click();
   await expect(page.getByRole("heading", { name: "Jogo retrô fictício", exact: true })).toBeVisible();
+  await expect.poll(() => page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const req = indexedDB.open("clube-igdb-public", 1);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    try {
+      return await new Promise<{ hasDetail: boolean; leaks: boolean }>((resolve, reject) => {
+        const req = db.transaction("entries").objectStore("entries").getAll();
+        req.onsuccess = () => resolve({
+          hasDetail: req.result.some((row) => row.key === "detail:1970"),
+          leaks: req.result.some((row) => /"personal"|"myReview"|"experiences"/.test(JSON.stringify(row.value))),
+        });
+        req.onerror = () => reject(req.error);
+      });
+    } finally { db.close(); }
+  })).toEqual({ hasDetail: true, leaks: false });
+  await context.setOffline(true);
+  await expect(page.getByText("Sem conexão · ficha da IGDB armazenada.")).toBeVisible();
+  await page.getByRole("link", { name: "Explorar jogos" }).click();
+  await expect(page.getByRole("link", { name: /Outro jogo/ })).toBeVisible();
+  await page.getByRole("link", { name: /Jogo retrô fictício/ }).click();
+  await expect(page.getByRole("heading", { name: "Jogo retrô fictício", exact: true })).toBeVisible();
+  await context.setOffline(false);
+  await page.getByRole("link", { name: "Explorar jogos" }).click();
+  await expect(page.getByRole("link", { name: /Outro jogo/ })).toBeVisible();
+  await page.getByRole("link", { name: /Jogo retrô fictício/ }).click();
   await page.screenshot({ path: screenshots + "/game-detail-390.png", fullPage: true });
   await page.getByRole("button", { name: "Zerei", exact: true }).click();
   await expect(page.getByRole("button", { name: "Zerei", exact: true })).toHaveAttribute("aria-pressed", "true");

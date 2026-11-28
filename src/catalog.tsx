@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { api, date, invalidateQueries, useQuery, type CatalogFilters, type CatalogGame, type CatalogPage, type Game, type Poll } from "./api";
 import { useClub } from "./context";
 import { ActionForm, Empty, ErrorBox, GameCover, Icon, Loading, Modal, TextArea } from "./ui";
+import { fetchCatalog, readCatalog, useCatalogOnline, useCatalogQuery } from "./catalog-cache";
+import { normalizeCatalogTerm } from "../shared/catalog-cache";
 import { Feed } from "./feed";
 
 type ExplorerState = {
@@ -19,9 +21,12 @@ const explorerKey = "club-games-explorer";
 const defaultExplorerState: ExplorerState = {
   search: "", platforms: [], genres: [], themes: [], decade: "", year: "", from: "", to: "", sort: "popular",
 };
-function readExplorerState(): ExplorerState {
+export function clearCatalogNavigation(member: string) {
+  try { for (const key of Object.keys(localStorage)) if (key.startsWith(explorerKey + ":" + member + ":")) localStorage.removeItem(key); } catch { /* Optional storage. */ }
+}
+function readExplorerState(key: string): ExplorerState {
   try {
-    const saved = sessionStorage.getItem(explorerKey);
+    const saved = localStorage.getItem(key);
     return saved ? { ...defaultExplorerState, ...JSON.parse(saved) } : defaultExplorerState;
   } catch {
     return defaultExplorerState;
@@ -31,10 +36,12 @@ const toggleId = (values: number[], id: number) =>
   values.includes(id) ? values.filter((value) => value !== id) : [...values, id];
 
 export function CatalogExplorer() {
-  const { version } = useClub();
-  const [saved] = useState(readExplorerState);
+  const online = useCatalogOnline();
+  const { version, member } = useClub();
+  const navigationKey = explorerKey + ":" + member.id + ":";
+  const [saved] = useState(() => readExplorerState(navigationKey + "filters"));
   const [search, setSearch] = useState(saved.search);
-  const [term, setTerm] = useState(saved.search.trim().length >= 2 ? saved.search.trim() : "");
+  const [term, setTerm] = useState(normalizeCatalogTerm(saved.search).length >= 2 ? normalizeCatalogTerm(saved.search) : "");
   const [platforms, setPlatforms] = useState(saved.platforms);
   const [genres, setGenres] = useState(saved.genres);
   const [themes, setThemes] = useState(saved.themes);
@@ -50,80 +57,129 @@ export function CatalogExplorer() {
   const [pageError, setPageError] = useState("");
   const sentinel = useRef<HTMLDivElement>(null);
   const request = useRef<AbortController | null>(null);
-  const restoreScroll = useRef(0);
-  const config = useQuery<{ enabled: boolean; maxYear: number }>("/catalog", version);
-  const filterQuery = useQuery<CatalogFilters>(config.data?.enabled ? "/catalog/filters" : null, version);
+  const speculation = useRef<{ path: string; promise: Promise<CatalogPage> } | undefined>(undefined);
+  const loadedOffsets = useRef<string[]>([]);
+  const [restoring, setRestoring] = useState(true);
+  const config = useCatalogQuery<{ enabled: boolean; maxYear: number }>("/catalog");
+  const filterQuery = useCatalogQuery<CatalogFilters>(config.data?.enabled ? "/catalog/filters" : null);
   useEffect(() => {
-    const timer = setTimeout(() => setTerm(search.trim().length >= 2 ? search.trim() : ""), 400);
+    const timer = setTimeout(() => setTerm(normalizeCatalogTerm(search).length >= 2 ? normalizeCatalogTerm(search) : ""), 400);
     return () => clearTimeout(timer);
   }, [search]);
   const params = new URLSearchParams();
   if (term) params.set("q", term);
-  if (platforms.length) params.set("platforms", platforms.join(","));
-  if (genres.length) params.set("genres", genres.join(","));
-  if (themes.length) params.set("themes", themes.join(","));
+  if (platforms.length) params.set("platforms", [...platforms].sort((a,b) => a-b).join(","));
+  if (genres.length) params.set("genres", [...genres].sort((a,b) => a-b).join(","));
+  if (themes.length) params.set("themes", [...themes].sort((a,b) => a-b).join(","));
   if (decade) params.set("decade", decade);
   if (year) params.set("year", year);
   if (from) params.set("from", from);
   if (to) params.set("to", to);
   params.set("sort", sort);
   const path = config.data?.enabled ? "/catalog/explore?" + params.toString() + "&offset=0" : null;
-  const results = useQuery<CatalogPage>(path, version);
+  const results = useCatalogQuery<CatalogPage>(path);
+  const pageKey = navigationKey + "position";
   useEffect(() => {
-    sessionStorage.setItem(explorerKey, JSON.stringify({ search, platforms, genres, themes, decade, year, from, to, sort }));
-  }, [search, platforms, genres, themes, decade, year, from, to, sort]);
+    try { localStorage.setItem(navigationKey + "filters", JSON.stringify({ search, platforms, genres, themes, decade, year, from, to, sort })); } catch { /* Optional storage. */ }
+  }, [navigationKey, search, platforms, genres, themes, decade, year, from, to, sort]);
   useEffect(() => {
-    restoreScroll.current = Number(sessionStorage.getItem(explorerKey + "-scroll")) || 0;
-  }, []);
-  useEffect(() => {
-    request.current?.abort();
     setOlder([]);
     setNext(null);
     setLoadingMore(false);
     setPageError("");
-    return () => request.current?.abort();
-  }, [path]);
-  useEffect(() => {
-    setOlder([]);
-    setNext(results.data?.next ?? null);
-    if (results.data && restoreScroll.current) {
-      const y = restoreScroll.current;
-      restoreScroll.current = 0;
-      requestAnimationFrame(() => requestAnimationFrame(() => window.scrollTo(0, y)));
+    setRestoring(true);
+    loadedOffsets.current = [];
+    if (!path) return;
+    let active = true;
+    async function restore(key: string) {
+      try {
+        const saved = JSON.parse(localStorage.getItem(pageKey) ?? "null") as { path: string; offsets: string[]; scroll: number } | null;
+        if (saved?.path !== key) return;
+        for (const offset of saved.offsets.slice(0, 7)) {
+          const hit = await readCatalog<CatalogPage>(key.replace("offset=0", "offset=" + offset));
+          if (!active || !hit) break;
+          loadedOffsets.current.push(offset);
+          setOlder(current => [...current, ...hit.data.items]);
+          setNext(hit.data.next);
+        }
+        if (active) requestAnimationFrame(() => requestAnimationFrame(() => { if (active) window.scrollTo(0, saved.scroll); }));
+      } catch { /* Optional storage. */ }
+      finally { if (active) setRestoring(false); }
     }
-  }, [results.data]);
+    void restore(path);
+    return () => { active = false; request.current?.abort(); request.current = null; };
+  }, [path, pageKey]);
+  useEffect(() => {
+    if (!restoring && !loadedOffsets.current.length) setNext(results.data?.next ?? null);
+  }, [results.data, restoring]);
   const loadMore = async () => {
-    if (!path || !next || loadingMore) return;
-    request.current?.abort();
+    if (!path || !next || request.current || restoring) return;
     const controller = new AbortController();
     request.current = controller;
     setLoadingMore(true);
     setPageError("");
     try {
-      const page = await api<CatalogPage>(path.replace("offset=0", "offset=" + next), "GET", undefined, controller.signal);
+      const target = path.replace("offset=0", "offset=" + next);
+      const cached = await readCatalog<CatalogPage>(target);
+      controller.signal.throwIfAborted();
+      const pending = speculation.current;
+      const retrieve = () => fetchCatalog<CatalogPage>(target, controller.signal);
+      const page = cached && (cached.fresh || !navigator.onLine) ? cached.data
+        : await (pending?.path === target ? pending.promise.catch(retrieve) : retrieve()).catch(error => {
+          if (cached && (!(error instanceof Error) || error.name !== "AbortError")) return cached.data;
+          throw error;
+        });
       if (controller.signal.aborted) return;
       setOlder((current) => {
         const seen = new Set([...(results.data?.items ?? []), ...current].map((game) => game.id));
         return [...current, ...page.items.filter((game) => !seen.has(game.id))];
       });
+      loadedOffsets.current.push(next);
       setNext(page.next);
+      savePosition();
     } catch (error) {
       if ((error as Error).name !== "AbortError") setPageError((error as Error).message);
     } finally {
-      if (request.current === controller) setLoadingMore(false);
+      if (request.current === controller) { request.current = null; setLoadingMore(false); }
     }
   };
+  // At most one speculative page per visit and only on a suitable connection.
+  const prefetched = useRef<string | null>(null);
   useEffect(() => {
-    if (!next || !sentinel.current || typeof IntersectionObserver === "undefined") return;
+    if (!path || !next || restoring || !results.data?.items.length || !sentinel.current || !navigator.onLine || prefetched.current === path) return;
+    const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+    if (!connection || connection.saveData || connection.effectiveType !== "4g" || typeof IntersectionObserver === "undefined") return;
+    const controller = new AbortController();
     const observer = new IntersectionObserver((entries) => {
-      if (entries.some((entry) => entry.isIntersecting)) void loadMore();
-    }, { rootMargin: "700px" });
+      if (entries.some((entry) => entry.isIntersecting)) {
+        prefetched.current = path;
+        observer.disconnect();
+        const target = path.replace("offset=0", "offset=" + next);
+        const promise = readCatalog<CatalogPage>(target).then(hit => hit?.fresh ? hit.data : fetchCatalog<CatalogPage>(target, controller.signal));
+        speculation.current = { path: target, promise };
+        void promise.catch(() => {});
+      }
+    }, { rootMargin: "280px" });
     observer.observe(sentinel.current);
-    return () => observer.disconnect();
-  }, [next, loadingMore, path, results.data]);
+    return () => {
+      observer.disconnect();
+      controller.abort();
+      speculation.current = undefined;
+    };
+  }, [next, path, restoring, results.data]);
+  function savePosition() {
+    try { localStorage.setItem(pageKey, JSON.stringify({ path, offsets: loadedOffsets.current.slice(0, 7), scroll: window.scrollY })); } catch { /* Optional storage. */ }
+  }
+  useEffect(() => {
+    if (!path || restoring) return;
+    window.addEventListener("pagehide", savePosition);
+    return () => window.removeEventListener("pagehide", savePosition);
+  }, [path, pageKey, restoring]);
   const unique = new Map<number, CatalogGame>();
   for (const game of [...(results.data?.items ?? []), ...older]) unique.set(game.id, game);
   const items = [...unique.values()];
+  const ids = items.slice(0, 192).map(game => game.id).sort((a,b) => a-b).join(",");
+  const states = useQuery<Record<string, CatalogGame["personal"]>>(ids && online ? "/catalog/personal?ids=" + ids : null, version);
   const activeCount = platforms.length + genres.length + themes.length + Number(!!(decade || year || from || to));
   const clear = () => {
     setPlatforms([]); setGenres([]); setThemes([]); setDecade(""); setYear(""); setFrom(""); setTo(""); setSearch(""); setSort("popular");
@@ -181,17 +237,18 @@ export function CatalogExplorer() {
       {filterQuery.error && <ErrorBox error={filterQuery.error} retry={filterQuery.retry} />}
       <ErrorBox error={results.error} retry={results.retry} />
       <p className="muted small">Lançamentos até {maxYear} · Metadados e imagens da IGDB</p>
+      {!online && <p className="muted small" role="status">Sem conexão · exibindo jogos armazenados.</p>}
       {results.loading && !results.data ? <div className="game-grid explore-grid" aria-label="Carregando jogos">
         {Array.from({ length: 12 }, (_, index) => <div className="game-skeleton" key={index}><div className="skeleton" /><div className="skeleton title" /></div>)}
       </div> : items.length ? <div className="game-grid explore-grid">
-        {items.map((game) => <a className="explore-game" href={"#/jogo/igdb-" + game.id} key={game.id} onClick={() => sessionStorage.setItem(explorerKey + "-scroll", String(window.scrollY))}>
-          <div className="explore-cover"><GameCover cover={game.cover} title={game.title} />
-            <span className="game-markers">{game.personal.favorite && <span className="favorite-mark" aria-label="Favorito">♥</span>}{game.personal.status && <span className="status-mark">{game.personal.status === "finished" ? "Zerado" : game.personal.status === "playing" ? "Jogando" : game.personal.status === "want" ? "Quero jogar" : game.personal.status === "played" ? "Já joguei" : game.personal.status === "paused" ? "Em pausa" : "Abandonei"}</span>}</span>
+        {items.map((game, index) => { const personal = online ? states.data?.[game.id] : undefined; return <a className="explore-game" href={"#/jogo/igdb-" + game.id} key={game.id} onClick={savePosition}>
+          <div className="explore-cover"><GameCover cover={game.cover?.replace("/t_cover_big/", "/t_cover_small/")} title={game.title} priority={index < 3} />
+            <span className="game-markers">{personal?.favorite && <span className="favorite-mark" aria-label="Favorito">♥</span>}{personal?.status && <span className="status-mark">{personal?.status === "finished" ? "Zerado" : personal?.status === "playing" ? "Jogando" : personal?.status === "want" ? "Quero jogar" : personal?.status === "played" ? "Já joguei" : personal?.status === "paused" ? "Em pausa" : "Abandonei"}</span>}</span>
           </div>
           <strong>{game.title}</strong>
           <small>{game.year ?? "Ano indisponível"}{game.platforms[0] ? " · " + (options?.platforms.find((platform) => game.platformIds.includes(platform.id))?.name ?? game.platforms[0]) : ""}</small>
-        </a>)}
-      </div> : !results.loading ? <Empty>{term ? "Nenhum jogo encontrado com esta busca e estes filtros." : "Não encontramos jogos para estes filtros."}</Empty> : null}
+        </a>; })}
+      </div> : !results.loading ? <Empty>{next ? "Nenhum jogo neste trecho do ranking. Continue para os próximos resultados." : term ? "Nenhum jogo encontrado com esta busca e estes filtros." : "Não encontramos jogos para estes filtros."}</Empty> : null}
       <div ref={sentinel} aria-hidden="true" />
       <ErrorBox error={pageError} />
       {next && <button className="secondary wide" onClick={() => void loadMore()} disabled={loadingMore}>{loadingMore ? "Carregando…" : "Carregar mais jogos"}</button>}
@@ -227,7 +284,7 @@ interface CatalogEntry {
 }
 
 export function CatalogSearch({ onImport }: { onImport?: (game: Game) => void }) {
-  const config = useQuery<{ enabled: boolean; maxYear: number }>("/catalog");
+  const config = useCatalogQuery<{ enabled: boolean; maxYear: number }>("/catalog");
   const [search, setSearch] = useState("");
   const [term, setTerm] = useState("");
   const [platform, setPlatform] = useState("");
@@ -237,13 +294,13 @@ export function CatalogSearch({ onImport }: { onImport?: (game: Game) => void })
     const timer = setTimeout(() => setTerm(search.trim()), 350);
     return () => clearTimeout(timer);
   }, [search]);
-  const platforms = useQuery<{ id: number; name: string }[]>(
+  const platforms = useCatalogQuery<{ id: number; name: string }[]>(
     config.data?.enabled && term.length >= 2 ? "/catalog/platforms" : null,
   );
-  const results = useQuery<CatalogEntry[]>(config.data?.enabled && term.length >= 2
+  const results = useCatalogQuery<CatalogEntry[]>(config.data?.enabled && term.length >= 2
     ? "/catalog/search?q=" + encodeURIComponent(term) + (platform ? "&platform=" + platform : "")
     : null);
-  const details = useQuery<CatalogEntry>(selected ? "/catalog/games/" + selected : null);
+  const details = useCatalogQuery<CatalogEntry>(selected ? "/catalog/games/" + selected : null);
   const game = details.data?.id === selected ? details.data : undefined;
   if (config.loading) return <Loading />;
   if (config.error) return <ErrorBox error={config.error} retry={config.retry} />;
@@ -313,10 +370,12 @@ const personalStatuses = ["want", "playing", "played", "finished", "paused", "ab
 const experienceDates = (value: number) => new Date(value * 1000).toLocaleDateString("pt-BR");
 
 export function ExternalGamePage({ id }: { id: string }) {
+  const online = useCatalogOnline();
   const { version, notify, compose } = useClub();
   const externalId = Number(id);
   const path = Number.isSafeInteger(externalId) && externalId > 0 ? "/catalog/games/" + externalId : null;
-  const query = useQuery<CatalogGame>(path, version);
+  const query = useCatalogQuery<CatalogGame>(path);
+  const privateQuery = useQuery<Pick<CatalogGame, "personal" | "ratingAverage" | "ratingCount" | "reviewCount" | "myReview" | "experiences">>(path && online ? path + "?personal=1" : null, version);
   const polls = useQuery<Poll[]>("/polls", version);
   const [personal, setPersonal] = useState<CatalogGame["personal"] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -325,9 +384,10 @@ export function ExternalGamePage({ id }: { id: string }) {
   const [reviewDelete, setReviewDelete] = useState(false);
   const [nominateOpen, setNominateOpen] = useState(false);
   const [galleryIndex, setGalleryIndex] = useState<number | null>(null);
-  const game = query.data;
-  useEffect(() => setPersonal(game?.personal ?? null), [game?.id, game?.personal]);
-  const activePersonal = personal ?? game?.personal ?? { status: null, wishlist: false, favorite: false, rating: null };
+  const privateData = online ? privateQuery.data : undefined;
+  const game = query.data && { ...query.data, ...privateData };
+  useEffect(() => setPersonal(privateData?.personal ?? null), [path, privateData]);
+  const activePersonal = personal ?? privateData?.personal ?? { status: null, wishlist: false, favorite: false, rating: null };
   const review = game?.myReview ?? null;
   const possiblePolls = (polls.data ?? []).filter((poll) => poll.closes > Date.now() / 1000);
   const gallery = game?.screenshots ?? [];
@@ -345,7 +405,7 @@ export function ExternalGamePage({ id }: { id: string }) {
   if (query.error) return <ErrorBox error={query.error} retry={query.retry} />;
   if (!game) return <Loading />;
 
-  const refreshGame = () => invalidateQueries("/catalog/games/" + externalId, "/catalog/explore", "/posts");
+  const refreshGame = () => invalidateQueries("/catalog/games/" + externalId, "/catalog/personal", "/posts");
   const savePersonal = async (patch: Partial<CatalogGame["personal"]>, experience?: "played" | "finished") => {
     const next = { ...activePersonal, ...patch };
     setPersonal(next);
@@ -398,11 +458,12 @@ export function ExternalGamePage({ id }: { id: string }) {
     <>
       <a className="back" href="#/jogos">← Explorar jogos</a>
       <article className="external-game-detail">
+        {!online && <p className="muted small" role="status">Sem conexão · ficha da IGDB armazenada.</p>}
         <section className="external-game-hero">
-          {game.artworks[0] ? <img src={game.artworks[0]} alt={"Arte promocional de " + game.title} fetchPriority="high" referrerPolicy="no-referrer" /> : <div className="hero-placeholder"><Icon name="game" width="52" height="52" /><span>Clube dos Gamers</span></div>}
+          {game.artworks[0] ? <img src={game.artworks[0]} crossOrigin="anonymous" alt={"Arte promocional de " + game.title} fetchPriority="high" referrerPolicy="no-referrer" /> : <div className="hero-placeholder"><Icon name="game" width="52" height="52" /><span>Clube dos Gamers</span></div>}
           <div className="hero-shade" />
           <div className="hero-info">
-            <div className="external-cover"><GameCover cover={game.cover} title={game.title} /></div>
+            <div className="external-cover"><GameCover cover={game.cover} title={game.title} priority /></div>
             <div><small className="eyebrow">FICHA DA IGDB</small><h1>{game.title}</h1><p>{game.year ?? "Ano indisponível"}{game.category ? " · " + game.category : ""}</p>
               {!!game.platforms.length && <p>{game.platforms.slice(0, 5).join(" · ")}</p>}
             </div>
@@ -421,18 +482,18 @@ export function ExternalGamePage({ id }: { id: string }) {
         <section className="card personal-game-card">
           <small className="eyebrow">SUA JORNADA</small>
           <div className="personal-state-actions" aria-label="Status pessoal do jogo">
-            {personalStatuses.map((status) => <button type="button" className={activePersonal.status === status ? "selected" : "secondary"} key={status} aria-pressed={activePersonal.status === status} disabled={busy} onClick={() => void savePersonal({ status }, status === "played" || status === "finished" ? status : undefined)}>{personalStatusNames[status]}</button>)}
+            {personalStatuses.map((status) => <button type="button" className={activePersonal.status === status ? "selected" : "secondary"} key={status} aria-pressed={activePersonal.status === status} disabled={busy || !privateData} onClick={() => void savePersonal({ status }, status === "played" || status === "finished" ? status : undefined)}>{personalStatusNames[status]}</button>)}
           </div>
           <div className="row personal-toggle-actions">
-            <button type="button" className={activePersonal.wishlist ? "selected" : "secondary"} aria-pressed={activePersonal.wishlist} disabled={busy} onClick={() => void savePersonal({ wishlist: !activePersonal.wishlist })}>{activePersonal.wishlist ? "✓ Na lista Quero jogar" : "+ Lista Quero jogar"}</button>
-            <button type="button" className={activePersonal.favorite ? "selected favorite-toggle" : "secondary"} aria-pressed={activePersonal.favorite} disabled={busy} onClick={() => void savePersonal({ favorite: !activePersonal.favorite })}>{activePersonal.favorite ? "♥ Favorito" : "♡ Favoritar"}</button>
-            {(activePersonal.status || activePersonal.wishlist || activePersonal.favorite) && <button type="button" className="text-button" disabled={busy} onClick={() => void savePersonal({ status: null, wishlist: false, favorite: false })}>Remover registros atuais</button>}
+            <button type="button" className={activePersonal.wishlist ? "selected" : "secondary"} aria-pressed={activePersonal.wishlist} disabled={busy || !privateData} onClick={() => void savePersonal({ wishlist: !activePersonal.wishlist })}>{activePersonal.wishlist ? "✓ Na lista Quero jogar" : "+ Lista Quero jogar"}</button>
+            <button type="button" className={activePersonal.favorite ? "selected favorite-toggle" : "secondary"} aria-pressed={activePersonal.favorite} disabled={busy || !privateData} onClick={() => void savePersonal({ favorite: !activePersonal.favorite })}>{activePersonal.favorite ? "♥ Favorito" : "♡ Favoritar"}</button>
+            {(activePersonal.status || activePersonal.wishlist || activePersonal.favorite) && <button type="button" className="text-button" disabled={busy || !privateData} onClick={() => void savePersonal({ status: null, wishlist: false, favorite: false })}>Remover registros atuais</button>}
           </div>
           <div className="personal-rating">
             <div><strong>Sua avaliação</strong><small className="muted">Pessoal · não altera a avaliação do jogo do mês</small></div>
             <div className="star-picker" role="group" aria-label="Sua avaliação pessoal de uma a cinco estrelas">
-              {[1,2,3,4,5].map((score) => <button key={score} type="button" aria-label={"Avaliar com " + score + (score === 1 ? " estrela" : " estrelas")} aria-pressed={activePersonal.rating === score} className={activePersonal.rating !== null && score <= activePersonal.rating ? "star active" : "star"} disabled={busy} onClick={() => void rate(score)}>★</button>)}
-              {activePersonal.rating !== null && <button className="text-button" type="button" onClick={() => void rate(activePersonal.rating!)}>Remover nota</button>}
+              {[1,2,3,4,5].map((score) => <button key={score} type="button" aria-label={"Avaliar com " + score + (score === 1 ? " estrela" : " estrelas")} aria-pressed={activePersonal.rating === score} className={activePersonal.rating !== null && score <= activePersonal.rating ? "star active" : "star"} disabled={busy || !privateData} onClick={() => void rate(score)}>★</button>)}
+              {activePersonal.rating !== null && <button className="text-button" type="button" disabled={busy || !privateData} onClick={() => void rate(activePersonal.rating!)}>Remover nota</button>}
             </div>
           </div>
           {!!game.experiences?.length && <div className="experience-history"><strong>Histórico de experiências</strong>{game.experiences.map((experience) => <div className="list-row" key={experience.id}><span>{experience.status === "finished" ? "Zerei" : "Já joguei"} · {experienceDates(experience.occurred)}</span><button className="text-button" aria-label="Remover registro de experiência" onClick={async () => { await api("/catalog/games/" + externalId + "/experiences/" + experience.id, "DELETE"); refreshGame(); }}>Remover</button></div>)}</div>}
@@ -456,10 +517,10 @@ export function ExternalGamePage({ id }: { id: string }) {
         </section>
         {game.synopsis && <section className="card prose"><h2>Sinopse</h2><p>{game.synopsis}</p>{game.storyline && <><h3>História</h3><p>{game.storyline}</p></>}</section>}
         {game.alternatives.length > 0 && <section className="card"><h2>Títulos alternativos</h2><p>{game.alternatives.join(" · ")}</p></section>}
-        {gallery.length > 0 && <section className="card game-gallery-section"><div className="row between"><h2>Capturas de tela</h2><span className="muted">{gallery.length}</span></div><div className="game-gallery-strip">{gallery.map((src, index) => <button key={src} aria-label={"Ampliar captura " + (index + 1)} onClick={() => setGalleryIndex(index)}><img src={src} loading="lazy" alt={"Captura de tela de " + game.title + " · " + (index + 1)} referrerPolicy="no-referrer" /></button>)}</div></section>}
-        <section className="card game-review-section"><div className="row between"><div><small className="eyebrow">COMUNIDADE</small><h2>Resenhas dos integrantes</h2><p className="muted">{game.reviewCount ?? 0} resenhas</p></div><button className="secondary" onClick={() => setReviewOpen(true)}>{review ? "Editar sua resenha" : "Escrever resenha"}</button></div>
+        {gallery.length > 0 && <section className="card game-gallery-section"><div className="row between"><h2>Capturas de tela</h2><span className="muted">{gallery.length}</span></div><div className="game-gallery-strip">{gallery.map((src, index) => <button key={src} aria-label={"Ampliar captura " + (index + 1)} onClick={() => setGalleryIndex(index)}><img src={src} crossOrigin="anonymous" loading="lazy" alt={"Captura de tela de " + game.title + " · " + (index + 1)} referrerPolicy="no-referrer" /></button>)}</div></section>}
+        <section className="card game-review-section"><div className="row between"><div><small className="eyebrow">COMUNIDADE</small><h2>Resenhas dos integrantes</h2><p className="muted">{game.reviewCount ?? 0} resenhas</p></div><button className="secondary" disabled={!privateData} onClick={() => setReviewOpen(true)}>{review ? "Editar sua resenha" : "Escrever resenha"}</button></div>
           {review && <div className="review-owner-actions"><span>Sua resenha{review.score ? " · " + "★".repeat(review.score) : ""}</span><button className="text-button" onClick={() => setReviewDelete(true)}>Excluir</button></div>}
-          <Feed filter={"provider=igdb&externalGame=" + externalId + "&reviewsOnly=1"} />
+          {privateData && <Feed filter={"provider=igdb&externalGame=" + externalId + "&reviewsOnly=1"} />}
         </section>
         {game.similar.length > 0 && <section className="card related-games"><h2>Jogos semelhantes na IGDB</h2><div className="related-game-grid">{game.similar.map((related) => <a className="explore-game" href={"#/jogo/igdb-" + related.id} key={related.id}><div className="explore-cover"><GameCover cover={related.cover} title={related.title} /></div><strong>{related.title}</strong><small>{related.year} · {related.platforms.slice(0, 2).join(" · ")}</small></a>)}</div></section>}
       </article>
@@ -469,7 +530,7 @@ export function ExternalGamePage({ id }: { id: string }) {
       }}><TextArea label="Sua resenha" name="body" required defaultValue={review?.body ?? ""} placeholder="Conte como foi sua experiência com o jogo…" /><label>Avaliação opcional<select name="score" defaultValue={review?.score ?? ""}><option value="">Sem avaliação</option>{[5,4,3,2,1].map((score) => <option key={score} value={score}>{"★".repeat(score)} · {score} de 5</option>)}</select></label><label className="check"><input type="checkbox" name="spoiler" defaultChecked={!!review?.spoiler} />Contém spoilers</label></ActionForm></Modal>}
       {review && reviewDelete && <Modal title="Excluir sua resenha?" close={() => setReviewDelete(false)}><p>A resenha, as curtidas e os comentários associados serão removidos.</p><ActionForm label="Excluir resenha" done={() => { setReviewDelete(false); refreshGame(); notify("Resenha excluída"); }} submit={() => api("/catalog/reviews/" + review.post, "DELETE")} /></Modal>}
       {nominateOpen && <Modal title="Indicar para votação" close={() => setNominateOpen(false)}><p>Esta ação adicionará o jogo ao acervo do clube para manter o histórico da votação.</p><ActionForm label="Enviar indicação" done={() => { setNominateOpen(false); notify("Jogo indicado para votação"); }} submit={nominate}><label>Votação<select name="poll" required defaultValue=""><option value="" disabled>Escolha uma votação</option>{possiblePolls.map((poll) => <option value={poll.id} key={poll.id}>{poll.title} · encerra {date(poll.closes)}</option>)}</select></label><TextArea label="Por que você recomenda este jogo?" name="reason" required /></ActionForm></Modal>}
-      {galleryIndex !== null && <Modal title={"Captura " + (galleryIndex + 1) + " de " + gallery.length} close={() => setGalleryIndex(null)}><div className="game-lightbox"><img src={gallery[galleryIndex].replace("t_screenshot_med/", "t_screenshot_huge/")} alt={"Captura de tela de " + game.title} referrerPolicy="no-referrer" /></div><div className="row between"><button className="secondary" onClick={() => setGalleryIndex((galleryIndex - 1 + gallery.length) % gallery.length)}>Anterior</button><button className="secondary" onClick={() => setGalleryIndex((galleryIndex + 1) % gallery.length)}>Próxima</button></div></Modal>}
+      {galleryIndex !== null && <Modal title={"Captura " + (galleryIndex + 1) + " de " + gallery.length} close={() => setGalleryIndex(null)}><div className="game-lightbox"><img src={gallery[galleryIndex].replace("t_screenshot_med/", "t_screenshot_huge/")} crossOrigin="anonymous" alt={"Captura de tela de " + game.title} referrerPolicy="no-referrer" /></div><div className="row between"><button className="secondary" onClick={() => setGalleryIndex((galleryIndex - 1 + gallery.length) % gallery.length)}>Anterior</button><button className="secondary" onClick={() => setGalleryIndex((galleryIndex + 1) % gallery.length)}>Próxima</button></div></Modal>}
     </>
   );
 }

@@ -1,0 +1,139 @@
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { api, ApiError } from "./api";
+import { catalogValidity } from "../shared/catalog-cache";
+
+type Entry = { key: string; value: unknown; until: number; accessed: number; bytes: number };
+type Game = { id: number } & Record<string, unknown>;
+type Reference = { keys: string[]; page?: { next: string | null; metric: string } };
+const maxEntries = 450;
+const maxBytes = 8_000_000;
+const gamesFields = new Set(("id title year release alternatives platforms platformOptions platformIds genres genreOptions genreIds themes themeOptions themeIds franchises publishers developers modes category parent synopsis storyline source cover screenshots artworks similar externalRating externalRatingCount criticRating criticRatingCount combinedRating combinedRatingCount").split(" "));
+let connection: Promise<IDBDatabase> | undefined;
+function database() {
+  return connection ??= new Promise<IDBDatabase>((resolve, reject) => {
+    const request = indexedDB.open("clube-igdb-public", 1);
+    request.onupgradeneeded = () => request.result.createObjectStore("entries", { keyPath: "key" });
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = request.onblocked = () => reject(new Error("Cache indisponível"));
+  });
+}
+const done = (transaction: IDBTransaction) => new Promise<void>((resolve, reject) => {
+  transaction.oncomplete = () => resolve();
+  transaction.onabort = () => reject(transaction.error);
+});
+const read = <T>(request: IDBRequest<T>) => new Promise<T>((resolve, reject) => {
+  request.onsuccess = () => resolve(request.result);
+  request.onerror = () => reject(request.error);
+});
+const kind = (path: string) => /^\/catalog\/games\/\d+$/.test(path) ? "detail"
+  : path.startsWith("/catalog/explore?") ? "page" : path.startsWith("/catalog/search?") ? "search" : "value";
+async function keyFor(path: string) {
+  if (kind(path) === "detail") return "detail:" + path.split("/").at(-1);
+  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(path));
+  return "query:" + Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+function safeGame(game: Game) {
+  return Object.fromEntries(Object.entries(game).filter(([key]) => gamesFields.has(key)));
+}
+export async function readCatalog<T>(path: string): Promise<{ data: T; fresh: boolean } | undefined> {
+  try {
+    const key = await keyFor(path);
+    const tx = (await database()).transaction("entries", "readwrite");
+    const store = tx.objectStore("entries");
+    const root = await read<Entry | undefined>(store.get(key));
+    if (!root) return;
+    if (kind(path) !== "page" && kind(path) !== "search") {
+      store.put({ ...root, accessed: Date.now() });
+      return { data: root.value as T, fresh: root.until > Date.now() };
+    }
+    const ref = root.value as Reference;
+    const rows = await Promise.all(ref.keys.map((key) => read<Entry | undefined>(store.get(key))));
+    if (rows.some((row) => !row)) return;
+    for (const row of [root, ...rows]) if (row) store.put({ ...row, accessed: Date.now() });
+    const items = rows.map((row) => row?.value);
+    return { data: (ref.page ? { ...ref.page, items } : items) as T, fresh: root.until > Date.now() };
+  } catch { return undefined; }
+}
+async function saveCatalog(path: string, data: unknown) {
+  try {
+    const key = await keyFor(path);
+    const type = kind(path);
+    const tx = (await database()).transaction("entries", "readwrite");
+    const completion = done(tx);
+    void completion.catch(() => {});
+    const store = tx.objectStore("entries");
+    const now = Date.now();
+    const put = (key: string, value: unknown, duration: number) => {
+      store.put({ key, value, accessed: now, until: now + duration, bytes: JSON.stringify(value).length * 2 } satisfies Entry);
+    };
+    if (type === "page" || type === "search") {
+      const page = type === "page" ? data as { items: Game[]; next: string | null; metric: string } : undefined;
+      const items = page?.items ?? data as Game[];
+      const keys = items.map((game) => {
+        const key = "summary:" + game.id;
+        put(key, safeGame(game), catalogValidity.metadata);
+        return key;
+      });
+      put(key, { keys, page: page && { next: page.next, metric: page.metric } }, catalogValidity.search);
+    } else {
+      put(key, type === "detail" ? safeGame(data as Game) : data,
+        type === "detail" ? catalogValidity.metadata : path === "/catalog" ? catalogValidity.config : catalogValidity.filters);
+    }
+    const entries = await read<Entry[]>(store.getAll());
+    let bytes = entries.reduce((sum, entry) => sum + entry.bytes, 0);
+    entries.sort((a, b) => a.accessed - b.accessed);
+    for (let i = 0; i < entries.length && (entries.length - i > maxEntries || bytes > maxBytes); i++) {
+      store.delete(entries[i].key);
+      bytes -= entries[i].bytes;
+    }
+    await completion;
+  } catch { /* Browsers may deny or evict storage. */ }
+}
+
+export async function fetchCatalog<T>(path: string, signal: AbortSignal): Promise<T> {
+  const data = await api<T>(path + (path.includes("?") ? "&" : "?") + "metadata=1", "GET", undefined, signal);
+  signal.throwIfAborted();
+  void saveCatalog(path, data);
+  return data;
+}
+function subscribeConnection(update: () => void) {
+  window.addEventListener("online", update);
+  window.addEventListener("offline", update);
+  return () => {
+    window.removeEventListener("online", update);
+    window.removeEventListener("offline", update);
+  };
+}
+export const useCatalogOnline = () => useSyncExternalStore(subscribeConnection, () => navigator.onLine);
+export function useCatalogQuery<T>(path: string | null) {
+  const [state, set] = useState<{ path: string; data?: T; error?: string; loading: boolean }>();
+  const [retry, setRetry] = useState<{ path: string | null }>();
+  useEffect(() => {
+    if (!path) return;
+    const controller = new AbortController();
+    const signal = controller.signal;
+    async function load(key: string, refresh = false) {
+      const hit = await readCatalog<T>(key);
+      if (signal.aborted) return;
+      if (hit) set({ path: key, data: hit.data, loading: false });
+      if ((hit?.fresh && !refresh) || !navigator.onLine) {
+        if (!hit) set({ path: key, error: "Sem conexão e sem dados armazenados para esta consulta.", loading: false });
+        return;
+      }
+      try {
+        const data = await fetchCatalog<T>(key, signal);
+        if (!signal.aborted) set({ path: key, data, loading: false });
+      } catch (error) {
+        if (signal.aborted) return;
+        const denied = error instanceof ApiError && [401, 403, 404].includes(error.status);
+        set({ path: key, data: denied ? undefined : hit?.data, error: hit && !denied ? undefined : (error as Error).message, loading: false });
+      }
+    }
+    const reconnect = () => void load(path);
+    void load(path, retry?.path === path);
+    window.addEventListener("online", reconnect);
+    return () => { controller.abort(); window.removeEventListener("online", reconnect); };
+  }, [path, retry]);
+  const result = state?.path === path ? state : undefined;
+  return { ...result, loading: result?.loading ?? !!path, retry: () => setRetry({ path }) };
+}

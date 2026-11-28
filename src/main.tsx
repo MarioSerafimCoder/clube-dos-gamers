@@ -30,6 +30,7 @@ import { Composer, Feed } from "./feed";
 import { CurrentGame, GamePage, GamesPage, PollCard, usePaged } from "./games";
 import { MeetingCard, MeetingPage, MeetingsPage } from "./meetings";
 import { ProfilePage } from "./profile";
+import { clearCatalogNavigation } from "./catalog";
 
 import "./style.css";
 const Admin = lazy(() => import("./admin"));
@@ -97,6 +98,7 @@ function App() {
     try {
       await api("/auth/sign-out", "POST", {});
       clearRequests();
+      if (member) clearCatalogNavigation(member.id);
       setMember(null);
       setComposer(null);
       location.hash = "/";

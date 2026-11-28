@@ -55,3 +55,22 @@ O binding READ_LIMITER limita leituras a 240 por minuto por IP pseudonimizado e 
 A recuperação está ativa em produção pela Resend Free com domínio exclusivo e chave de envio restrita. A API da Resend aceitou a mensagem de teste com HTTP 200 e o dashboard marcou o evento simulado como entregue. A solicitação publicada com endereço inexistente retornou a confirmação genérica, e origem externa recebeu HTTP 403. A redefinição completa passou em teste local. A primeira entrega a um integrante real fica para quando houver uma conta ativa por senha. Não houve upgrade, ativação de excedente ou envio a destinatários reais durante a validação.
 
 Typecheck, build, dez verificações de backend e o fluxo de interface passaram. Chromium desktop, Chromium em perfil Pixel 7 e WebKit em perfil iPhone 13 passaram nas sete larguras. Os perfis são emulados no Playwright para Windows. A validação em aparelhos físicos segue pendente. Os botões sem texto visível no mobile agora preservam nomes acessíveis.
+
+## Evolução 04 — Performance e Cache Inteligente
+
+Na revisão de d1770bf, a memória do navegador retinha GETs por 15 segundos e a memória do Worker retinha consultas IGDB por 5 minutos. Reabrir o aplicativo descartava a primeira camada. O ranking global consultava 25 jogos antes de aplicar filtros, o que deixava trechos vazios mesmo quando havia candidatos adiante. A paginação comum devolvia o 25º item como resultado e repetia esse item na página seguinte.
+
+A edição usada no benchmark compara os builds localmente no Chromium em 390 × 844. São dez repetições por cenário com respostas JSON controladas, 85 ms de latência para metadados e 25 ms para demais APIs. Os tempos abaixo foram medidos no navegador e os bytes correspondem aos corpos JSON da fixture. As fontes reais, a rede móvel, o cache de imagens e a renderização em aparelhos físicos não estão representados nesses números. Reprodução com node scripts/benchmark-catalog.mjs .local/baseline-dist dist, após gerar o primeiro build a partir de d1770bf.
+
+| Cenário | Média antes → depois | Mediana | P95 | Requisições API | Bytes JSON |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Catálogo frio | 406 → 404 ms | 409 → 411 ms | 433 → 416 ms | 7 → 8 | 673 → 745 |
+| Catálogo reaberto | 365 → 110 ms | 369 → 100 ms | 371 → 156 ms | 7 → 5 | 673 → 149 |
+| Pesquisa inédita | 520 → 524 ms | 522 → 524 ms | 524 → 526 ms | 1 → 1 | 525 → 525 |
+| Pesquisa reaberta | 368 → 120 ms | 369 → 115 ms | 385 → 174 ms | 7 → 5 | 673 → 149 |
+| Ficha fria | 224 → 224 ms | 222 → 223 ms | 234 → 238 ms | 3 → 4 | 482 → 558 |
+| Ficha reaberta | 248 → 105 ms | 246 → 101 ms | 265 → 152 ms | 7 → 7 | 559 → 157 |
+
+Nas reaberturas, os metadados foram atendidos localmente em 10 de 10 tentativas por cenário. A rota privada da ficha ainda consulta o D1 para manter o estado pessoal atualizado. Em uma invocação que acerta o cache interno de IGDB, as chamadas externas e as escritas do limitador do provedor caem a zero. A Cache API compartilha resultados entre integrantes do mesmo ponto de presença. O primeiro acesso em outra região pode buscar na IGDB. O custo adicional é R$ 0, com as cotas existentes e sem nova migration, cron, produto ou dependência.
+
+Antes da publicação, o D1 exclusivo tinha 421.888 bytes, 36 tabelas, 85.606 linhas lidas e 585 escritas na janela de 24 horas. Ainda é necessário observar o uso agregado da conta e a carga da IGDB durante uso real. O modo offline permite consultar fichas e páginas que já foram armazenadas durante uma sessão ativa. Reabrir o aplicativo inteiramente offline exibe a tela offline da PWA até o servidor poder confirmar a sessão.

@@ -8,3 +8,7 @@
 ## Evolução 02
 
 As correções de curtida, voto, participação, armazenamento, catálogo e atualização seletiva foram implementadas. A recuperação por e-mail está habilitada com domínio dedicado na Resend. A primeira entrega para um integrante real ainda será acompanhada. O limitador de leituras do Worker elimina as escritas do contador no D1 para esse tráfego. Os testes em Safari/iOS e Chrome/Android físicos seguem como etapa de homologação.
+
+## Evolução 04
+
+Cache persistente para catálogo, fichas e imagens públicas da IGDB. Os dados pessoais têm consulta e invalidação próprias. O catálogo restaura filtros e páginas disponíveis e prepara uma página adicional em conexões 4G detectadas. As medições locais, a homologação e as limitações de acesso offline estão em [STATE.md](STATE.md).

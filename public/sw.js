@@ -1,4 +1,38 @@
 const CACHE = "clube-dos-gamers-static-v2";
+const CATALOG_IMAGES = "clube-dos-gamers-igdb-images-v1";
+const imageValidity = 30 * 86400000;
+const maxCatalogImages = 120;
+let imageWrites = Promise.resolve();
+function igdbImage(request, url) {
+  return request.mode === "cors" && request.destination === "image" &&
+    url.origin === "https://images.igdb.com" && !url.search &&
+    /^\/igdb\/image\/upload\/t_(cover_small|cover_big|screenshot_med|screenshot_huge)\/[a-z0-9]+\.jpg$/.test(url.pathname);
+}
+async function catalogImage(request, event) {
+  const cache = await caches.open(CATALOG_IMAGES).catch(() => undefined);
+  const hit = await cache?.match(request).catch(() => undefined);
+  if (hit && Date.now() - Number(hit.headers.get("X-Club-Cached-At")) < imageValidity) return hit;
+  async function refresh() {
+    const response = await fetch(request, { cache: "no-cache", credentials: "omit", redirect: "error" });
+    if (!response.ok) return response;
+    if (!cache || response.type !== "cors" || !response.headers.get("Content-Type")?.startsWith("image/")) return response;
+    const copy = response.clone();
+    imageWrites = imageWrites.then(async () => {
+      const blob = await copy.blob();
+      if (blob.size > 2_000_000) return;
+      const keys = await cache.keys();
+      for (const key of keys.slice(0, Math.max(0, keys.length - maxCatalogImages + 1))) await cache.delete(key);
+      await cache.put(request, new Response(blob, {
+        headers: { "Content-Type": blob.type, "X-Club-Cached-At": String(Date.now()) },
+      }));
+    }).catch(() => {});
+    event.waitUntil(imageWrites);
+    return response;
+  }
+  if (!hit) return refresh();
+  event.waitUntil(refresh().catch(() => {}));
+  return hit;
+}
 const SHELL = ["/offline", "/offline.css", "/design/retro-crt.svg"];
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -28,6 +62,10 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   const request = event.request,
     url = new URL(request.url);
+  if (request.method === "GET" && igdbImage(request, url)) {
+    event.respondWith(catalogImage(request, event));
+    return;
+  }
   if (
     request.method !== "GET" ||
     url.origin !== self.location.origin ||
@@ -67,6 +105,7 @@ self.addEventListener("message", (event) => {
               .filter(
                 (key) =>
                   key.startsWith("clube-dos-gamers-") &&
+                  key !== CATALOG_IMAGES &&
                   !key.startsWith("clube-dos-gamers-static-"),
               )
               .map((key) => caches.delete(key)),
