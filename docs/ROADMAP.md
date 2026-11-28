@@ -21,4 +21,6 @@ Cache persistente para catálogo, fichas e imagens públicas da IGDB. Os dados p
 - [x] D · Experiência social. Homologar afinidade com consentimento e amostra suficiente, convites com permissões e Web Push opcional com preferências e horários silenciosos.
 - [x] E · Memória e comunidade. Homologar retrospectivas baseadas em dados reais, galeria com mídia privada e calendário com exportação ICS.
 - [x] F · Identidade e experiência. Homologar temas, transições, áudio e vibração opcionais e navegação mobile sem regressões.
-- [ ] G · Consolidação. Homologar flags e permissões administrativas, cotas, segurança, testes, benchmarks, recuperação do banco, publicação e verificação final.
+- [x] G · Consolidação. Homologar flags e permissões administrativas, cotas, segurança, testes, benchmarks, recuperação do banco, publicação e verificação final.
+
+- [ ] Homologar sessão de membro e entrega real de notificações, áudio e vibração em aparelhos físicos.

@@ -125,3 +125,26 @@ Os cinco temas passaram no teste de contraste mínimo entre texto, texto secund�
 Administração tem controle de módulos com trilha de auditoria, consulta das regras de progressão, estado da IGDB e do Push, e indicadores agregados de utilização. A moderação do feed e a gestão de eventos e missões continuam nos fluxos de administração. A aparência e os módulos ativos são carregados na própria resposta de sessão.
 
 O ensaio usou uma exportação somente do esquema do D1 de produção, aplicou localmente as 15 migrations e passou nas verificações de integridade e chaves estrangeiras. A versão anterior da aplicação passou em 11 testes de regressão com todas as migrations novas. O bookmark Time Travel foi verificado para o D1 exclusivo. O produto não acrescenta custo, cron, plano, serviço pago ou dependência.
+
+### Publicação e validação · 28/11/2026
+
+A Cloudflare publicou `31aa4b38-246d-4c6a-bf68-84be04180ffd` com o código `8f5ac17` na `main`. As 15 migrations 0007–0021 foram aplicadas e não restaram migrations pendentes. O D1 dedicado passou de 36 para 60 tabelas e de 421.888 para 651.264 bytes. As contagens de integrantes, jogos, ciclos, publicações, imagens, votos e encontros coincidiram antes e depois. A capa registrada de Chrono Trigger permanece no jogo do ciclo. Não houve criação de conta, conteúdo de teste, cron ou recurso pago em produção. As leituras e escritas de 24 horas do banco ficaram em 111.315 e 594 na conferência posterior. O consumo agregado da conta não foi estimado a partir desse instantâneo.
+
+A home, o service worker e o atlas de avatares responderam HTTP 200. O bundle em produção é `index-9YXf6agW.js`. Foram confirmados Google e recuperação e a rejeição HTTP 401 com `no-store` em oito rotas privadas, entre elas catálogo, jogo do mês e administração. O vínculo Web Push foi confirmado como `secret_text`. O banco ainda não tinha dispositivos inscritos. A verificação em conta autenticada em produção e a entrega real de Push, som e vibração em aparelhos físicos permanecem pendentes.
+
+Passaram TypeScript, build, 30 testes automatizados, auditoria das dependências, Wrangler dry-run e 6 cenários Playwright em Chromium desktop, perfil Android emulado e WebKit/iPhone emulado. O Worker anterior passou nos 11 testes sobre o esquema migrado. O caminho de rollback é restaurar o Worker `0e1a7c74-9935-40dd-8088-792f80320fce` preservando o banco aditivo. A referência anterior à migration no Time Travel é `0000002a-00000000-00005131-0cd1e3b4532cc9ace75baf1fd839ef11`. Use essa restauração somente em incidente de dados e avalie escritas posteriores.
+
+#### Benchmark comparativo do catálogo
+
+Dez repetições locais em cada cenário, Chromium 390 × 844, com respostas e latências controladas. A referência é o build publicado na correção da busca e da capa, antes dos módulos sociais. Os tempos não representam a rede de produção. Reprodução com `node scripts/benchmark-catalog.mjs .local/catalog-hotfix/dist dist`.
+
+| Cenário | Mediana antes → depois | P95 antes → depois | Requisições antes → depois |
+| --- | ---: | ---: | ---: |
+| Catálogo frio | 404 → 413 ms | 438 → 422 ms | 8 → 8 |
+| Catálogo reaberto | 118 → 108 ms | 170 → 152 ms | 5 → 5 |
+| Pesquisa inédita | 523 → 525 ms | 526 → 527 ms | 1 → 1 |
+| Pesquisa reaberta | 137 → 93 ms | 139 → 155 ms | 5 → 5 |
+| Ficha fria | 219 → 236 ms | 225 → 267 ms | 4 → 4 |
+| Ficha reaberta | 103 → 100 ms | 141 → 139 ms | 7 → 7 |
+
+A ficha fria ficou 17 ms mais lenta na mediana. A reabertura do catálogo, pesquisa e ficha continuou com zero pedidos de metadados. Os corpos JSON por cenário não aumentaram. O JS principal passou de 402,03 para 418,95 kB, de 120,21 para 125,97 kB gzip. As entregas de Push dependem de inscrição e interação ou abertura de notificações. Para lembretes de prazo com o app fechado, o calendário exporta ICS.
