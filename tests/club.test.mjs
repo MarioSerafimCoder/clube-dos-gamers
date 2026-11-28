@@ -530,6 +530,101 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     await call("/member-activity", "GET", undefined, "", 401);
     await call("/member-activity", "GET", undefined, member, 404);
   });
+  await t.test("Introdução retoma etapas e conserva as preferências gravadas", async () => {
+    await call("/onboarding/start", "POST", {}, "", 401);
+    assert.equal((await call("/me", "GET", undefined, member)).data.onboardingStep, 0);
+    await call("/onboarding", "PUT", { step: 5, games: ["Outro"] }, member, 409);
+    await call("/onboarding", "PUT", { step: 0 }, member);
+    await call("/onboarding", "PUT", { step: 1, nickname: "iniciante" }, member);
+    await call("/onboarding", "PUT", { step: 2 }, member);
+    await call("/onboarding", "PUT", { step: 3, favoriteConsole: "SNES, Mega Drive" }, member);
+    await call("/onboarding", "PUT", { step: 4, genres: ["RPG"] }, member);
+    await call("/onboarding", "PUT", { step: 5 }, member);
+    const resume = await call("/onboarding/start", "POST", {}, member);
+    assert.equal(resume.data.step, 6);
+    await call("/onboarding", "PUT", { step: 4 }, member);
+    assert.equal((await call("/me", "GET", undefined, member)).data.onboardingStep, 6);
+    const profile = (await call("/members/" + memberId, "GET", undefined, member)).data;
+    assert.equal(profile.nickname, "iniciante");
+    assert.deepEqual(JSON.parse(profile.profile).genres, ["RPG"]);
+    for (const step of [6, 7, 8, 9]) await call("/onboarding", "PUT", { step }, member);
+    assert.equal((await call("/me", "GET", undefined, member)).data.onboardingStep, 10);
+    await db.prepare("DELETE FROM member_onboarding WHERE member=?").bind((await call("/me", "GET", undefined, admin)).data.id).run();
+    assert.equal((await call("/me", "GET", undefined, admin)).data.onboardingStep, null);
+    assert.equal((await call("/onboarding/start", "POST", {}, admin)).data.step, 0);
+  });
+  await t.test("Diário protege sessões e capturas, limita temporizadores e calcula estatísticas", async () => {
+    const now = Math.floor(Date.now() / 1000);
+    const input = {
+      game: null, externalId: 1970, title: "Partida no diário", platform: "SNES", genre: "RPG",
+      started: now - 3600, duration: 1800, progress: 75, objective: "Chegar ao final",
+      experience: "Sessão de teste", remarks: "", rating: 5, status: "finished", shared: false, images: [],
+    };
+    await call("/journal", "GET", undefined, "", 401);
+    const bytes = new Uint8Array(await readFile("tests/fixtures/photo.jpg"));
+    const image = (await call("/images", "POST", bytes, member, 201)).data.id;
+    const created = (await call("/journal", "POST", { ...input, images: [image] }, member, 201)).data;
+    const path = "/journal/" + created.id;
+    await call(path, "GET", undefined, admin, 404);
+    await call("/images/" + image, "GET", undefined, admin, 404);
+    await call("/posts", "POST", { body: "Foto do diário", images: [image] }, member, 409);
+    await call("/journal", "POST", { ...input, images: [image] }, admin, 409);
+    assert.equal((await call("/journal", "GET", undefined, admin)).data.items.length, 0);
+    await call(path, "PUT", { ...input, revision: created.revision, images: [image], shared: true }, member);
+    assert.equal((await call(path, "GET", undefined, admin)).data.title, input.title);
+    await call("/images/" + image, "GET", undefined, admin);
+    await call(path, "PUT", { ...input, revision: created.revision, images: [image] }, member, 409);
+    assert.equal((await call("/journal?scope=club", "GET", undefined, admin)).data.items.length, 1);
+    await call(path, "DELETE", undefined, admin, 404);
+    const stats = (await call("/journal/stats", "GET", undefined, member)).data;
+    assert.equal(stats.finished, 1);
+    assert.equal(stats.seconds, 1800);
+    const timed = (await call("/journal", "POST", { ...input, duration: null }, member, 201)).data;
+    await call("/journal", "POST", { ...input, duration: null }, member, 409);
+    assert.equal((await call("/journal/timer", "GET", undefined, member)).data.id, timed.id);
+    await call("/journal/" + timed.id, "PUT", { ...input, revision: timed.revision }, member);
+    assert.equal((await call("/journal/timer", "GET", undefined, member)).data, null);
+    await call(path, "DELETE", undefined, member);
+    await call("/images/" + image, "GET", undefined, admin, 404);
+  });
+  await t.test("Listas privadas, ordenação e recomendações isolam preferências entre contas", async () => {
+    const input = { name: "Jogos de fim de semana", description: "Minha seleção", ordered: true, shared: false };
+    await call("/game-lists", "GET", undefined, "", 401);
+    const list = (await call("/game-lists", "POST", input, member, 201)).data;
+    const path = "/game-lists/" + list.id;
+    await call(path, "GET", undefined, admin, 404);
+    const game = { provider: "club", game: 1, title: "Original", cover: null };
+    await call(path + "/items", "POST", game, admin, 409);
+    const first = (await call(path + "/items", "POST", game, member, 201)).data;
+    await call(path + "/items", "POST", game, member, 409);
+    const second = (await call(path + "/items", "POST", { ...game, game: 2 }, member, 201)).data;
+    await call(path + "/order", "PUT", { items: [second.id, first.id] }, admin, 409);
+    await call(path + "/order", "PUT", { items: [second.id] }, member, 409);
+    await call(path + "/order", "PUT", { items: [second.id, first.id] }, member);
+    const listDetail = (await call(path, "GET", undefined, member)).data;
+    assert.deepEqual(listDetail.items.map(({ id }) => id), [second.id, first.id]);
+    await call(path, "PUT", { ...input, revision: listDetail.revision, shared: true }, member);
+    assert.equal((await call(path, "GET", undefined, admin)).data.items.length, 2);
+    await call(path + "/items/" + first.id, "DELETE", undefined, admin, 404);
+    await call(path + "/items/" + first.id, "DELETE", undefined, member);
+    await call(path, "DELETE", undefined, member);
+    await call(path, "GET", undefined, admin, 404);
+
+    await call("/recommendations", "GET", undefined, "", 401);
+    const before = (await call("/recommendations", "GET", undefined, member)).data.groups.flatMap((group) => group.items);
+    assert.ok(before.length);
+    const candidate = before.find((row) => row.provider === "club" && row.game === 2);
+    assert.ok(candidate?.reason);
+    await call("/recommendations/feedback", "PUT", { game: 2, provider: "club", choice: "hide", owner: "other" }, member, 400);
+    await call("/recommendations/feedback", "PUT", { game: 2, provider: "club", choice: "hide" }, member);
+    const filtered = (await call("/recommendations", "GET", undefined, member)).data.groups.flatMap((group) => group.items);
+    assert.ok(!filtered.some((row) => row.provider === "club" && row.game === 2));
+    const other = (await call("/recommendations", "GET", undefined, admin)).data.groups.flatMap((group) => group.items);
+    assert.ok(other.some((row) => row.provider === "club" && row.game === 2));
+    await call("/recommendations/feedback", "PUT", { game: 2, provider: "club", choice: null }, member);
+    const restored = (await call("/recommendations", "GET", undefined, member)).data.groups.flatMap((group) => group.items);
+    assert.ok(restored.some((row) => row.provider === "club" && row.game === 2));
+  });
   await t.test("Personagens validam sprites, isolam a escrita e preservam a foto do perfil", async () => {
     const character = {
       version: 1, body: "skin-05", hair: "afro-06", eyes: "classic", mouth: "grin",

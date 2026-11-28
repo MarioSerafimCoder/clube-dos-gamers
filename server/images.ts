@@ -60,7 +60,7 @@ function validWebp(b: Uint8Array) {
   return frame && width > 0 && height > 0 && width <= 1920 && height <= 1920;
 }
 export const purge =
-  "DELETE FROM images WHERE post IS NULL AND created<unixepoch()-86400 AND NOT EXISTS(SELECT 1 FROM members WHERE avatar=images.id OR cover=images.id)";
+  "DELETE FROM images WHERE post IS NULL AND created<unixepoch()-86400 AND NOT EXISTS(SELECT 1 FROM journal_images WHERE image=images.id) AND NOT EXISTS(SELECT 1 FROM members WHERE avatar=images.id OR cover=images.id)";
 media.post("/images", async (c) => {
   const mime = c.req.header("Content-Type");
   if (mime !== "image/jpeg" && mime !== "image/webp") fail(415, "Envie JPEG ou WebP comprimido");
@@ -92,7 +92,7 @@ media.get("/admin/image-usage", async (c) => {
 media.get("/images/:id", async (c) => {
   const row = await stmt(
     c,
-    "SELECT coalesce(p.data,images.data) data,coalesce(p.mime,'image/jpeg') mime FROM images LEFT JOIN image_payloads p ON p.image=images.id WHERE images.id=? AND (owner=? OR post IS NOT NULL OR EXISTS(SELECT 1 FROM members WHERE avatar=images.id OR cover=images.id))",
+    "SELECT coalesce(p.data,images.data) data,coalesce(p.mime,'image/jpeg') mime FROM images LEFT JOIN image_payloads p ON p.image=images.id WHERE images.id=? AND (owner=? OR post IS NOT NULL OR EXISTS(SELECT 1 FROM members WHERE avatar=images.id OR cover=images.id) OR EXISTS(SELECT 1 FROM journal_images a JOIN journal_sessions j ON j.id=a.session JOIN members m ON m.id=j.owner WHERE a.image=images.id AND j.shared=1 AND m.status='active'))",
     c.req.param("id"),
     me(c),
   ).first<{ data: number[] | ArrayBuffer; mime: string }>();

@@ -220,6 +220,10 @@ async function detail(c: C, game: number, fresh = false) {
   if (!row) fail(404, "Jogo fora do recorte ou indisponível");
   return item(row);
 }
+export async function relatedCatalogGames(c: C, id: number) {
+  const { title, similar } = await detail(c, id);
+  return { title, similar };
+}
 const retro = (c: C) => "first_release_date < " + Date.UTC(yearLimit(c) + 1, 0, 1) / 1000;
 
 const retroPlatformIds = [4, 6, 7, 8, 11, 18, 19, 21, 22, 23, 24, 29, 32, 33, 52, 59, 61, 62, 64, 80];

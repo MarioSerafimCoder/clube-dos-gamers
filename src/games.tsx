@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { lazy, Suspense, useState, useEffect } from "react";
 import { CatalogExplorer, CatalogSearch, ExternalGamePage } from "./catalog";
 import {
   api,
@@ -25,6 +25,8 @@ import {
   TextArea,
 } from "./ui";
 import { Feed } from "./feed";
+const Recommendations = lazy(() => import("./recommendations"));
+const AddToGameList = lazy(() => import("./game-lists").then((module) => ({ default: module.AddToGameList })));
 export function usePaged<T extends { id: number }>(
   path: string | null,
   version: number,
@@ -126,9 +128,13 @@ export function GamesPage({ tab = "explorar" }: { tab?: string }) {
         >
           Votações
         </a>
+        <a href="#/jogos/recomendacoes" aria-current={tab === "recomendacoes" ? "page" : undefined}>Para você</a>
+        <a href="#/listas">Listas</a>
       </div>
       {tab === "votacoes" ? (
         <Polls />
+      ) : tab === "recomendacoes" ? (
+        <Suspense fallback={<Loading />}><Recommendations /></Suspense>
       ) : tab === "acervo" ? (
         <>
           <CurrentGame />
@@ -265,7 +271,9 @@ function LocalGamePage({
           </p>
         </div>
       </section>
-      {!cycle && g.externalId && <a className="secondary" href={"#/jogo/igdb-" + g.externalId}>Abrir ficha completa da IGDB</a>}
+      <Suspense fallback={null}>
+        <AddToGameList game={{ provider: "club", game: cycle ? g.game : g.id, title: g.title, cover: null }} />
+      </Suspense>
       {cycle && (
         <section className="card">
           <h2>Cada um no seu ritmo</h2>

@@ -35,6 +35,9 @@ import { clearCatalogNavigation } from "./catalog";
 
 import "./style.css";
 const Admin = lazy(() => import("./admin"));
+const Onboarding = lazy(() => import("./onboarding"));
+const Journal = lazy(() => import("./journal"));
+const GameLists = lazy(() => import("./game-lists"));
 function App() {
   const [member, setMember] = useState<Member | null>(null),
     [checking, setChecking] = useState(true),
@@ -279,6 +282,9 @@ function App() {
                         perfil: "Perfil",
                         notificacoes: "Notificações",
                         configuracoes: "Configurações",
+                        introducao: "Primeiro acesso",
+                        diario: "Diário gamer",
+                        listas: "Listas",
                         admin: "Administração",
                       } as Record<string, string>
                     )[section] ?? "Clube")
@@ -312,6 +318,12 @@ function App() {
                 <>
                   <h1 className="sr-only">Início do Clube dos Gamers</h1>
                   <CurrentGame />
+                  {member.onboardingStep != null && member.onboardingStep < 10 && (
+                    <section className="card">
+                      <h2>Sua jornada no clube</h2>
+                      <a href="#/introducao" className="secondary">{member.onboardingStep ? "Retomar introdução" : "Começar introdução"}</a>
+                    </section>
+                  )}
                   <div className="mobile-meeting">
                     <NextMeeting />
                   </div>
@@ -343,6 +355,19 @@ function App() {
                 <MeetingPage key={route} id={parts[1]} />
               ) : section === "perfil" ? (
                 <ProfilePage key={parts.slice(1).join("/")} id={parts[1] ?? member.id} journey={parts[2] === "jornada"} />
+              ) : section === "listas" ? (
+                <Suspense fallback={<Loading />}><GameLists key={parts[1]} selected={parts[1]} /></Suspense>
+              ) : section === "diario" ? (
+                <Suspense fallback={<Loading />}>
+                  <Journal key={route} selected={parts[1]} gameId={new URLSearchParams(route.split("?")[1]).get("igdb") ?? undefined} />
+                </Suspense>
+              ) : section === "introducao" ? (
+                <Suspense fallback={<Loading />}>
+                  <Onboarding key={member.id} onProgress={(onboardingStep) => {
+                    setMember({ ...member, onboardingStep });
+                    if (onboardingStep >= 10) location.hash = "/";
+                  }} />
+                </Suspense>
               ) : section === "notificacoes" ? (
                 <Notifications />
               ) : section === "configuracoes" ? (
@@ -749,6 +774,7 @@ function Settings({
         <a className="button secondary" href={"#/perfil/" + member.id}>
           Editar meu perfil
         </a>
+        <a className="button secondary" href="#/introducao">Introdução ao clube</a>
         <button
           className="text-button danger-text"
           disabled={busy}

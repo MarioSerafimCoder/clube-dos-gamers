@@ -38,7 +38,7 @@ members.get("/members/:id/history", (c) =>
 );
 members.put("/profile", async (c) => {
   const { name, nickname, avatar, cover, ...details } = await body(c, profile);
-  const owned = "SELECT id FROM images WHERE owner=? AND post IS NULL";
+  const owned = "SELECT id FROM images WHERE owner=? AND post IS NULL AND NOT EXISTS(SELECT 1 FROM journal_images WHERE image=images.id)";
   const result = await c.env.DB.batch([
     stmt(
       c,

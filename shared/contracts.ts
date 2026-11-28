@@ -85,6 +85,7 @@ export interface Member {
   id: string;
   role: "admin" | "member";
   status: "active" | "pending" | "blocked";
+  onboardingStep?: number | null;
 }
 export interface FeedPost {
   id: number;

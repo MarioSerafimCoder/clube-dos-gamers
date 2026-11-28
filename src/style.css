@@ -1972,3 +1972,15 @@ dialog::backdrop {
   align-items: end;
   padding-bottom: .75rem;
 }
+
+.journal-actions { flex-wrap: wrap; gap: .6rem; }
+.journal-entry progress { width: 100%; }
+.journal-images { display: flex; flex-wrap: wrap; gap: .4rem; }
+.journal-images img { width: 80px; height: 80px; object-fit: cover; border-radius: .4rem; }
+
+.list-covers { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem; max-width: 360px; }
+.list-covers .game-cover { width: 100%; height: auto; aspect-ratio: 3 / 4; }
+
+.recommendation-grid { gap: .8rem; }
+.recommendation { min-width: 0; }
+.recommendation .text-button { min-height: 44px; }

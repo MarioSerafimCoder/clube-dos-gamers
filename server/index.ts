@@ -10,6 +10,10 @@ import { meetings } from "./meetings";
 import { members } from "./members";
 import { progression, reconcileBadges } from "./progression";
 import { missions, reconcileMissions } from "./missions";
+import { onboarding } from "./onboarding";
+import { journal } from "./journal";
+import { gameLists } from "./game-lists";
+import { recommendations } from "./recommendations";
 import { imageLimit, media, purge } from "./images";
 const app = router().basePath("/api");
 app.use("*", async (c, next) => {
@@ -61,7 +65,13 @@ app.use("*", async (c, next) => {
     fail(403, "Acesso depende da aprovação");
   await next();
 });
-app.get("/me", (c) => c.json(c.get("member")));
+app.get("/me", async (c) => {
+  const member = c.get("member");
+  const onboardingStep = member.status === "active"
+    ? await stmt(c, "SELECT step FROM member_onboarding WHERE member=?", member.id).first<number>("step")
+    : null;
+  return c.json({ ...member, onboardingStep });
+});
 app.use("*", async (c, next) => {
   await next();
   if (!c.res.ok || !["PUT", "POST"].includes(c.req.method)) return;
@@ -73,7 +83,7 @@ app.use("*", async (c, next) => {
     }),
   );
 });
-for (const module of [feed, games, catalog, meetings, members, media, progression, missions])
+for (const module of [feed, games, catalog, meetings, members, media, progression, missions, onboarding, journal, gameLists, recommendations])
   app.route("/", module);
 app.notFound((c) => c.json({ error: "Rota ausente" }, 404));
 app.onError((err, c) => {

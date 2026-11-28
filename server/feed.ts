@@ -71,7 +71,7 @@ feed.post("/posts", async (c) => {
     owner = me(c);
   const images = [...new Set(p.images)];
   const available =
-    "owner=? AND post IS NULL AND NOT EXISTS(SELECT 1 FROM members WHERE avatar=images.id OR cover=images.id) AND id IN (SELECT value FROM json_each(?))";
+    "owner=? AND post IS NULL AND NOT EXISTS(SELECT 1 FROM members WHERE avatar=images.id OR cover=images.id) AND NOT EXISTS(SELECT 1 FROM journal_images WHERE image=images.id) AND id IN (SELECT value FROM json_each(?))";
   const insert = stmt(
     c,
     `INSERT INTO posts(author,body,link,game,game_provider,external_game_id,meeting,spoiler,operation)

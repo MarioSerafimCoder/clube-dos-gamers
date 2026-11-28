@@ -128,3 +128,13 @@ Todas as rotas de catálogo abaixo exigem membro ativo. A busca e a exploração
 `GET /api/progression` retorna o nível, XP, progresso e histórico recente da própria conta. `POST /api/progression/sync` avalia elegibilidade à luz dos registros existentes. `PUT /api/progression/featured` recebe `{ codes: string[] }`, com até três conquistas da própria conta. `GET /api/members/:id/featured` retorna apenas conquistas destacadas do integrante ativo, sem XP.
 
 `GET /api/missions` retorna as missões vigentes e o progresso calculado. Missões especiais são lidas e criadas em `GET|POST /api/admin/missions`, exclusivamente pela administração. A criação recebe `title`, `description`, `metric`, `target`, `starts` e `ends`, com critérios limitados aos fatos reconhecidos e intervalo de até 14 dias.
+
+## Introdução, diário, listas e recomendações
+
+O retorno privado de `GET /api/me` inclui `onboardingStep`. Contas anteriores podem iniciar a introdução por `POST /api/onboarding/start`. Cada `PUT /api/onboarding` valida e grava somente a etapa informada. O progresso pode ser retomado em outro dispositivo.
+
+`GET /api/journal` pagina sessões da própria conta, ou sessões compartilhadas de membros ativos quando `scope=club`. `GET /api/journal/stats` calcula estatísticas privadas e `GET /api/journal/timer` retorna a sessão ativa. `POST /api/journal` cria um registro. `GET|PUT|DELETE /api/journal/:id` aplica a visibilidade da sessão e as permissões de edição do autor. Escritas validam a versão do registro. Capturas passam pelo armazenamento privado de imagens existente.
+
+`GET|POST /api/game-lists` consulta ou cria listas. `GET|PUT|DELETE /api/game-lists/:id` exige autoria ou compartilhamento conforme o método. Inclusão de jogos exige autoria em `POST /api/game-lists/:id/items`. Remoções usam `DELETE /api/game-lists/:id/items/:item`. A ordenação recebe o conjunto completo de itens em `PUT /api/game-lists/:id/order`.
+
+`GET /api/recommendations` retorna grupos personalizados à própria conta. O parâmetro `related=1` permite consultar jogos similares de um título favorito, reaproveitando o cache da IGDB. Em `PUT /api/recommendations/feedback`, `choice` aceita `like`, `hide` ou `null` para remover o feedback.
