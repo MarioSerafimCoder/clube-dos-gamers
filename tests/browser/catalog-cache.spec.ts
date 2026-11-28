@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+test.use({ serviceWorkers: "block" });
+
 test("limita o IndexedDB e exibe a ficha vencida durante falha e recuperação", async ({ page }) => {
   let status = 200;
   let calls = 0;
@@ -23,6 +25,10 @@ test("limita o IndexedDB e exibe a ficha vencida durante falha e recuperação",
       request.onerror = () => reject(request.error);
     });
     const tx = database.transaction("entries", operation === "count" ? "readonly" : "readwrite");
+    const complete = new Promise<void>((resolve, reject) => {
+      tx.oncomplete = () => resolve();
+      tx.onabort = () => reject(tx.error);
+    });
     const store = tx.objectStore("entries");
     const amount = await new Promise<number>((resolve, reject) => {
       const request = store.getAll();
@@ -36,9 +42,10 @@ test("limita o IndexedDB e exibe a ficha vencida durante falha e recuperação",
       };
       request.onerror = () => reject(request.error);
     });
+    await complete;
     database.close();
     return amount;
-  });
+  }, operation);
   await page.goto("/#/jogo/igdb-42");
   await expect(page.getByRole("heading", { name: title })).toBeVisible();
   await expect.poll(() => inspect("count")).toBe(1);
