@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { note, profile } from "../shared/contracts";
-import { characterSchema } from "../shared/character";
+import { characterSchema, readCharacter } from "../shared/character";
+import { crownLevel, playerLevel } from "../shared/progression";
+import { playerXp } from "./progression";
 import {
   admin,
   before,
@@ -63,6 +65,9 @@ members.put("/profile/character", async (c) => {
     character: characterSchema.nullable(),
     previous: z.string().max(512).nullable(),
   }));
+  if (character?.head === "crown" && readCharacter(previous)?.head !== "crown" &&
+      playerLevel(await playerXp(c)).level < crownLevel)
+    fail(403, "A coroa é liberada no nível " + crownLevel);
   const value = character && JSON.stringify(character);
   const result = await stmt(c,
     "UPDATE members SET character=? WHERE id=? AND character IS ? RETURNING character",

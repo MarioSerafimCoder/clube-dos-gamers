@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { characterPieces, defaultCharacter, readCharacter, type Character, type CharacterPiece } from "../shared/character";
-import { api, invalidateQueries } from "./api";
+import { api, invalidateQueries, useQuery } from "./api";
+import { crownLevel } from "../shared/progression";
 import { PixelCharacter, setCharacterMotion, useCharacterMotion, type Expression } from "./character";
 import { ActionForm, Modal } from "./ui";
 
@@ -31,10 +32,10 @@ const options: Partial<Record<CharacterPiece, Record<string, string>>> = {
   head: { none: "Nenhum", "cap-red": "Boné vermelho", "cap-blue": "Boné azul", beanie: "Gorro", headphones: "Fones", crown: "Coroa", bandana: "Bandana" },
 };
 
-function randomCharacter() {
+function randomCharacter(crown: boolean) {
   const next = { ...defaultCharacter };
   for (const piece of Object.keys(characterPieces) as CharacterPiece[]) {
-    const ids = Object.keys(characterPieces[piece]);
+    const ids = Object.keys(characterPieces[piece]).filter((id) => crown || piece !== "head" || id !== "crown");
     next[piece] = ids[Math.floor(Math.random() * ids.length)];
   }
   return next;
@@ -54,6 +55,8 @@ export default function CharacterEditor({
   const [color, setColor] = useState(() => draft.hair === "none" ? "01" : draft.hair.slice(-2));
   const [expression, setExpression] = useState<Expression>();
   const motion = useCharacterMotion();
+  const cosmetics = useQuery<{ crown: boolean }>("/progression/cosmetics");
+  const crown = cosmetics.data?.crown || original?.head === "crown";
   const style = draft.hair === "none" ? "none" : draft.hair.slice(0, -3);
 
   function change(piece: CharacterPiece, value: string) {
@@ -108,7 +111,9 @@ export default function CharacterEditor({
             <label key={piece}>{labels[piece]}
               <select value={draft[piece]} onChange={(event) => change(piece, event.currentTarget.value)}>
                 {Object.keys(characterPieces[piece]).map((id, index) => (
-                  <option key={id} value={id}>{options[piece]?.[id] ?? "Tom " + (index + 1)}</option>
+                  <option key={id} value={id} disabled={piece === "head" && id === "crown" && !crown}>
+                    {piece === "head" && id === "crown" && !crown ? "Coroa · Nível " + crownLevel : options[piece]?.[id] ?? "Tom " + (index + 1)}
+                  </option>
                 ))}
               </select>
             </label>
@@ -130,7 +135,7 @@ export default function CharacterEditor({
           Animar personagens neste dispositivo
         </label>
         <div className="character-actions">
-          <button type="button" className="secondary" onClick={() => useDraft(randomCharacter())}>Aleatório</button>
+          <button type="button" className="secondary" onClick={() => useDraft(randomCharacter(Boolean(crown)))}>Aleatório</button>
           <button type="button" className="secondary" onClick={() => useDraft(original ?? defaultCharacter)}>Restaurar</button>
         </div>
         {original && <button type="submit" name="operation" value="remove" className="text-button">Voltar ao avatar anterior</button>}

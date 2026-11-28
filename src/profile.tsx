@@ -26,9 +26,11 @@ import {
 } from "./ui";
 import { Feed, upload } from "./feed";
 const CharacterEditor = lazy(() => import("./character-editor"));
-export function ProfilePage({ id }: { id: string }) {
+const Journey = lazy(() => import("./journey"));
+export function ProfilePage({ id, journey }: { id: string; journey?: boolean }) {
   const { version, member, notify } = useClub(),
     query = useQuery<Person>("/members/" + id, version),
+    featured = useQuery<{ code: string; title: string }[]>("/members/" + id + "/featured", version),
     history = useQuery<{ cycle: number; status: keyof typeof progressNames }[]>(
       "/members/" + id + "/history",
       version,
@@ -39,7 +41,7 @@ export function ProfilePage({ id }: { id: string }) {
   const [edit, setEdit] = useState(false),
     [characterOpen, setCharacterOpen] = useState(false),
     [cheer, setCheer] = useState(false),
-    [tab, setTab] = useState("posts"),
+    [tab, setTab] = useState(journey && id === member.id ? "journey" : "posts"),
     [install, setInstall] = useState(false);
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
     (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -117,6 +119,9 @@ export function ProfilePage({ id }: { id: string }) {
               </span>
             )}
           </div>
+          {!!featured.data?.length && <div className="profile-facts" aria-label="Conquistas em destaque">
+            {featured.data.map((badge) => <span key={badge.code}>{badge.title}</span>)}
+          </div>}
           {!!p.genres?.length && (
             <p className="muted">Gêneros · {p.genres.join(", ")}</p>
           )}
@@ -135,9 +140,12 @@ export function ProfilePage({ id }: { id: string }) {
         >
           Participação
         </button>
+        {id === member.id && <button aria-pressed={tab === "journey"} onClick={() => setTab("journey")}>Minha jornada</button>}
       </div>
       {tab === "posts" ? (
         <Feed filter={"author=" + id} />
+      ) : tab === "journey" && id === member.id ? (
+        <Suspense fallback={<Loading />}><Journey key={id} /></Suspense>
       ) : (
         <>
           <section className="card">

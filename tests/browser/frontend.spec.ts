@@ -420,6 +420,19 @@ test("Fluxos do clube, APIs reais e sete larguras", async ({
   await expect(preview).not.toHaveClass(/character-moving/);
   await editor.getByRole("button", { name: "Voltar ao avatar anterior" }).click();
   await expect(page.getByRole("button", { name: "Criar personagem", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Minha jornada", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Suas conquistas" })).toBeVisible();
+  const identityBadge = page.locator(".journey-item").filter({
+    has: page.getByRole("heading", { name: "Identidade desbloqueada", exact: true }),
+  });
+  await identityBadge.getByRole("button", { name: "Destacar no perfil", exact: true }).click();
+  await expect(page.getByLabel("Conquistas em destaque")).toContainText("Identidade desbloqueada");
+  await page.getByRole("button", { name: "Missões", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Missões da semana" })).toBeVisible();
+  await expect(page.locator(".journey-item")).toHaveCount(3);
+  await page.getByRole("button", { name: "Histórico de XP", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Histórico recente" })).toBeVisible();
+  await expect(page.getByText(/\+\d+ XP/).first()).toBeVisible();
   await page.goto("/#/admin");
   await page.getByLabel("E-mail do convidado").fill("amigo@example.test");
   await page

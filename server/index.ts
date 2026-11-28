@@ -8,6 +8,8 @@ import { games } from "./games";
 import { catalog } from "./catalog";
 import { meetings } from "./meetings";
 import { members } from "./members";
+import { progression, reconcileBadges } from "./progression";
+import { missions, reconcileMissions } from "./missions";
 import { imageLimit, media, purge } from "./images";
 const app = router().basePath("/api");
 app.use("*", async (c, next) => {
@@ -60,7 +62,18 @@ app.use("*", async (c, next) => {
   await next();
 });
 app.get("/me", (c) => c.json(c.get("member")));
-for (const module of [feed, games, catalog, meetings, members, media])
+app.use("*", async (c, next) => {
+  await next();
+  if (!c.res.ok || !["PUT", "POST"].includes(c.req.method)) return;
+  const path = c.req.path;
+  if (!/^\/api\/(profile\/character|cycles\/\d+\/(progress|rating)|polls\/\d+\/vote|catalog\/games\/\d+\/(state|rating|reviews)|meetings\/\d+\/contributions)$/.test(path)) return;
+  c.executionCtx.waitUntil(
+    Promise.all([reconcileBadges(c), reconcileMissions(c)]).catch(() => {
+      console.error("Falha ao atualizar a progressão");
+    }),
+  );
+});
+for (const module of [feed, games, catalog, meetings, members, media, progression, missions])
   app.route("/", module);
 app.notFound((c) => c.json({ error: "Rota ausente" }, 404));
 app.onError((err, c) => {

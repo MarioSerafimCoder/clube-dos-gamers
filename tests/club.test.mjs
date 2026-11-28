@@ -548,6 +548,56 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     const count = await db.prepare("SELECT count(*) count FROM member_activity WHERE member=? AND kind='avatar.created'").bind(memberId).first("count");
     assert.equal(count, 1);
   });
+  await t.test("Conquistas retroativas, XP, destaques e missões usam fatos do clube", async () => {
+    await call("/progression", "GET", undefined, "", 401);
+    await call("/missions", "GET", undefined, "", 401);
+    await call("/admin/missions", "GET", undefined, member, 403);
+    await call("/admin/missions", "POST", {}, member, 403);
+    const now = Math.floor(Date.now() / 1000);
+    const dateInFortaleza = new Date((now - 10800) * 1000);
+    const localMidnight = Math.floor(Date.UTC(dateInFortaleza.getUTCFullYear(), dateInFortaleza.getUTCMonth(), dateInFortaleza.getUTCDate()) / 1000) + 10800;
+    const start = localMidnight - ((dateInFortaleza.getUTCDay() + 6) % 7) * 86400;
+    await db.prepare("UPDATE member_activity SET occurred=? WHERE kind='poll.voted'").bind(now - 60).run();
+    const special = (await call("/admin/missions", "POST", {
+      title: "Voto da vez", description: "Vote em uma escolha do clube.", metric: "voted",
+      target: 1, starts: now - 10, ends: now + 86400,
+    }, admin, 201)).data;
+    // A pre-existing preference alone cannot mint XP for arbitrary catalogue IDs.
+    await call("/catalog/games/991234/state", "PUT", {
+      status: "finished", wishlist: false, favorite: false, experience: "finished",
+    }, member);
+    await db.prepare("INSERT INTO votes(poll,member,nomination) VALUES(1,?,1)").bind((await call("/me", "GET", undefined, admin)).data.id).run();
+    const [first, second] = await Promise.all([
+      call("/progression/sync", "POST", {}, member),
+      call("/progression/sync", "POST", {}, member),
+    ]);
+    assert.equal(new Set([...first.data.unlocked, ...second.data.unlocked]).size, first.data.unlocked.length + second.data.unlocked.length);
+    const progress = (await call("/progression", "GET", undefined, member)).data;
+    assert.ok(progress.badges.length >= 50);
+    assert.ok(progress.badges.find((badge) => badge.code === "registered-1").earned);
+    assert.ok(progress.badges.find((badge) => badge.code === "character-1").earned);
+    assert.equal(progress.badges.find((badge) => badge.code === "finished-3").progress, 2);
+    assert.ok(progress.xp > 0);
+    assert.deepEqual((await call("/progression/sync", "POST", {}, member)).data.unlocked, []);
+    assert.equal((await call("/progression", "GET", undefined, member)).data.xp, progress.xp);
+    await call("/progression/featured", "PUT", { codes: ["finished-100"] }, member, 409);
+    await call("/progression/featured", "PUT", { codes: ["registered-1", "registered-1"] }, member, 400);
+    await call("/progression/featured", "PUT", { codes: ["registered-1", "character-1"] }, member);
+    const featured = (await call("/members/" + memberId + "/featured", "GET", undefined, admin)).data;
+    assert.deepEqual(featured.map((entry) => entry.code), ["registered-1", "character-1"]);
+    assert.ok(featured.every((entry) => !("xp" in entry)));
+
+    await call("/progression/sync", "POST", {}, admin);
+    const mission = (await call("/missions", "GET", undefined, admin)).data.items.find((item) => item.code === "special-" + special.id);
+    assert.equal(mission.progress, 1);
+    assert.equal(mission.rewardEarned, true);
+    const weekly = (await call("/missions", "GET", undefined, member)).data.items.filter((item) => item.code.startsWith("weekly-"));
+    assert.equal(weekly.length, 3);
+    assert.ok(weekly.every((item) => item.starts === start && item.ends - item.starts === 604800));
+    const adminId = (await call("/me", "GET", undefined, admin)).data.id;
+    assert.equal(await db.prepare("SELECT count(*) count FROM mission_rewards WHERE member=? AND code=?").bind(adminId, mission.code).first("count"), 1);
+    assert.equal(await db.prepare("SELECT count(*) count FROM mission_rewards WHERE member=? AND code=?").bind(memberId, mission.code).first("count"), 0);
+  });
   await t.test("Recuperação por token de uso único, expiração e revogação", async () => {
     assert.equal((await call("/providers")).data.recovery, true);
     assert.deepEqual((await call("/auth/request-password-reset", "POST", { email: "ausente@example.test" })).data, { status: true });

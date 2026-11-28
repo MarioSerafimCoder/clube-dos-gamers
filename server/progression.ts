@@ -1,0 +1,143 @@
+import { z } from "zod";
+import { badgeCatalog, crownLevel, playerLevel, playerLevels, type BadgeProgress, type Metric, type PlayerProgress } from "../shared/progression";
+import { type C, body, fail, me, router, stmt } from "./core";
+import { reconcileMissions } from "./missions";
+
+export const progression = router();
+
+const factsSql = `WITH
+  activity AS (SELECT kind,subject FROM member_activity WHERE member=?1),
+  cycles_seen AS (
+    SELECT cycle FROM progress WHERE member=?1 AND status IN ('playing','tried','finished')
+    UNION SELECT cycle FROM ratings WHERE member=?1
+    UNION SELECT subject FROM activity WHERE kind IN ('cycle.played','cycle.finished')
+  ),
+  attempts AS (
+    SELECT c.game AS game, p.status='finished' AS finished
+      FROM progress p JOIN cycles c ON c.id=p.cycle
+      WHERE p.member=?1 AND p.status IN ('tried','finished')
+    UNION ALL SELECT c.game,0 FROM ratings r JOIN cycles c ON c.id=r.cycle WHERE r.member=?1
+    UNION ALL SELECT c.game,a.kind='cycle.finished' FROM activity a JOIN cycles c ON c.id=a.subject
+      WHERE a.kind IN ('cycle.played','cycle.finished')
+    UNION ALL SELECT s.game,e.status='finished' FROM game_experiences e
+      JOIN game_sources s ON s.provider=e.provider AND s.external_id=e.external_id WHERE e.member=?1
+    UNION ALL SELECT s.game,a.kind='catalog.finished' FROM activity a
+      JOIN game_sources s ON s.provider='igdb' AND s.external_id=a.subject
+      WHERE a.kind IN ('catalog.played','catalog.finished')
+  ),
+  reviews AS (
+    SELECT external_id FROM game_reviews WHERE member=?1 AND provider='igdb'
+    UNION SELECT subject FROM activity WHERE kind='catalog.reviewed'
+  ),
+  voted AS (
+    SELECT poll FROM votes WHERE member=?1
+    UNION SELECT subject FROM activity WHERE kind='poll.voted'
+  ),
+  rated AS (
+    SELECT c.game FROM ratings r JOIN cycles c ON c.id=r.cycle WHERE r.member=?1
+    UNION SELECT s.game FROM game_ratings r
+      JOIN game_sources s ON s.provider=r.provider AND s.external_id=r.external_id WHERE r.member=?1
+  )
+  SELECT 1 AS registered,
+    EXISTS(SELECT 1 FROM activity WHERE kind='avatar.created') AS character,
+    (SELECT count(DISTINCT game) FROM attempts) AS played,
+    (SELECT count(DISTINCT game) FROM attempts WHERE finished) AS finished,
+    (SELECT count(*) FROM voted) AS votes,
+    (SELECT count(*) FROM reviews r JOIN game_sources s ON s.provider='igdb' AND s.external_id=r.external_id) AS reviews,
+    (SELECT count(*) FROM cycles_seen) AS cycles,
+    (SELECT count(DISTINCT lower(trim(g.platform))) FROM games g JOIN attempts a ON a.game=g.id WHERE trim(g.platform)<>'') AS platforms,
+    (SELECT count(DISTINCT lower(trim(g.genre))) FROM games g JOIN attempts a ON a.game=g.id WHERE trim(g.genre)<>'') AS genres,
+    (SELECT count(*) FROM rated) AS ratings,
+    (SELECT count(DISTINCT meeting) FROM contributions WHERE member=?1) AS meetings`;
+
+type Earned = { code: string; earned: number; xp: number };
+async function progressFacts(c: C) {
+  const [facts, earned, featured] = await c.env.DB.batch([
+    stmt(c, factsSql, me(c)),
+    stmt(c, "SELECT code,earned,xp FROM badges WHERE member=?", me(c)),
+    stmt(c, "SELECT code FROM featured_badges WHERE member=? ORDER BY slot", me(c)),
+  ]);
+  return {
+    metrics: facts.results[0] as Record<Metric, number>,
+    earned: new Map((earned.results as Earned[]).map((entry) => [entry.code, entry])),
+    pinned: (featured.results as { code: string }[]).map((entry) => String(entry.code)),
+  };
+}
+
+export async function reconcileBadges(c: C) {
+  const facts = await progressFacts(c);
+  const newAwards = badgeCatalog.filter((badge) =>
+    facts.metrics[badge.metric] >= badge.target && (facts.earned.get(badge.code)?.xp ?? 0) === 0,
+  );
+  if (!newAwards.length) return [];
+  const awards = JSON.stringify(newAwards.map(({ code, title, xp }) => ({ code, title, xp })));
+  const [, result] = await c.env.DB.batch([
+    stmt(c, `INSERT INTO achievements(code,title)
+      SELECT json_extract(value,'$.code'),json_extract(value,'$.title') FROM json_each(?)
+      WHERE 1 ON CONFLICT(code) DO NOTHING`, awards),
+    stmt(c, `INSERT INTO badges(member,code,xp)
+      SELECT ?,json_extract(value,'$.code'),json_extract(value,'$.xp') FROM json_each(?)
+      WHERE 1 ON CONFLICT(member,code) DO UPDATE SET xp=excluded.xp WHERE badges.xp=0
+      RETURNING code`, me(c), awards),
+  ]);
+  return (result.results as { code: string }[]).map((entry) => String(entry.code));
+}
+
+export async function playerXp(c: C) {
+  const total = await stmt(c, `SELECT
+    (SELECT coalesce(sum(xp),0) FROM badges WHERE member=?1) +
+    (SELECT coalesce(sum(xp),0) FROM mission_rewards WHERE member=?1) AS xp`, me(c)).first<number>("xp");
+  return total ?? 0;
+}
+
+progression.get("/progression", async (c) => {
+  const { metrics, earned, pinned } = await progressFacts(c);
+  const [xp, recent] = await Promise.all([
+    playerXp(c),
+    stmt(c, `SELECT title,earned,xp FROM mission_rewards WHERE member=? ORDER BY earned DESC,starts DESC LIMIT 15`,
+      me(c)).all<PlayerProgress["rewards"][number]>(),
+  ]);
+  const level = playerLevel(xp);
+  const badges: BadgeProgress[] = badgeCatalog.flatMap(({ metric, secret, ...badge }) => {
+    const unlock = earned.get(badge.code);
+    if (secret && !unlock) return [];
+    return [{ ...badge, progress: unlock ? badge.target : Math.min(metrics[metric], badge.target), earned: unlock?.earned ?? null }];
+  });
+  return c.json<PlayerProgress>({
+    xp, level, nextLevel: playerLevels[level.level] ?? null, badges, pinned, rewards: recent.results,
+  });
+});
+
+progression.post("/progression/sync", async (c) => {
+  const [unlocked, missions] = await Promise.all([reconcileBadges(c), reconcileMissions(c)]);
+  return c.json({ unlocked, missions });
+});
+
+progression.put("/progression/featured", async (c) => {
+  const { codes } = await body(c, z.strictObject({
+    codes: z.array(z.string().max(40)).max(3).refine((items) => new Set(items).size === items.length),
+  }));
+  const list = JSON.stringify(codes);
+  const [verify, remove, add] = await c.env.DB.batch<{ owned: number }>([
+    stmt(c, "SELECT count(*) AS owned FROM badges WHERE member=? AND code IN (SELECT value FROM json_each(?))", me(c), list),
+    stmt(c, `DELETE FROM featured_badges WHERE member=?1 AND
+      (SELECT count(*) FROM badges WHERE member=?1 AND code IN (SELECT value FROM json_each(?2)))=json_array_length(?2)`, me(c), list),
+    stmt(c, `INSERT INTO featured_badges(member,code,slot)
+      SELECT ?1,value,key FROM json_each(?2) WHERE
+      (SELECT count(*) FROM badges WHERE member=?1 AND code IN (SELECT value FROM json_each(?2)))=json_array_length(?2)`, me(c), list),
+  ]);
+  if (verify.results[0]?.owned !== codes.length) fail(409, "Escolha somente conquistas que você já desbloqueou");
+  return c.json({ codes, changes: remove.meta.changes + add.meta.changes });
+});
+
+progression.get("/members/:id/featured", async (c) => {
+  const { results } = await stmt(c, `SELECT f.code,a.title FROM featured_badges f JOIN
+    achievements a ON a.code=f.code JOIN members m ON m.id=f.member
+    WHERE m.status='active' AND f.member=? ORDER BY f.slot`, c.req.param("id")).all<{ code: string; title: string }>();
+  return c.json(results);
+});
+
+progression.get("/progression/cosmetics", async (c) => {
+  const level = playerLevel(await playerXp(c));
+  return c.json({ crown: level.level >= crownLevel });
+});

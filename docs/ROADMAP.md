@@ -15,8 +15,8 @@ Cache persistente para catálogo, fichas e imagens públicas da IGDB. Os dados p
 
 ## Evolução social retrô
 
-- [ ] A · Fundação. Conferir composição, edição, permanência, fallback do avatar e acessibilidade em três perfis de navegador. Registrar como as ações novas geram os eventos e como validar a migration sobre registros da versão anterior.
-- [ ] B · Gamificação. Homologar 50 conquistas com fatos objetivos, XP idempotente, 20 níveis, itens cosméticos e missões pessoais e coletivas delimitadas no fuso de Fortaleza.
+- [x] A · Fundação. Conferir composição, edição, permanência, fallback do avatar e acessibilidade em três perfis de navegador. Registrar como as ações novas geram os eventos e como validar a migration sobre registros da versão anterior.
+- [x] B · Gamificação. Homologar 50 conquistas com fatos objetivos, XP idempotente, 20 níveis, itens cosméticos e missões pessoais e coletivas delimitadas no fuso de Fortaleza.
 - [ ] C · Experiência pessoal. Homologar retomada do onboarding, diário com sessões editáveis e privacidade, listas ordenáveis e recomendações explicadas.
 - [ ] D · Experiência social. Homologar afinidade com consentimento e amostra suficiente, convites com permissões e Web Push opcional com preferências e horários silenciosos.
 - [ ] E · Memória e comunidade. Homologar retrospectivas baseadas em dados reais, galeria com mídia privada e calendário com exportação ICS.

@@ -342,7 +342,7 @@ function App() {
               ) : section === "encontro" ? (
                 <MeetingPage key={route} id={parts[1]} />
               ) : section === "perfil" ? (
-                <ProfilePage key={parts[1]} id={parts[1] ?? member.id} />
+                <ProfilePage key={parts.slice(1).join("/")} id={parts[1] ?? member.id} journey={parts[2] === "jornada"} />
               ) : section === "notificacoes" ? (
                 <Notifications />
               ) : section === "configuracoes" ? (
@@ -653,7 +653,7 @@ function Welcome() {
 }
 import { useClub as useContextClub } from "./context";
 function Notifications() {
-  const { version } = useContextClub(),
+  const { version, member } = useContextClub(),
     query = usePaged<Notice>("/notifications", version),
     [error, setError] = useState("");
   const labels: Record<string, string> = {
@@ -688,7 +688,7 @@ function Notifications() {
                       ? "#/encontro/" + n.ref
                       : n.kind === "polls"
                         ? "#/jogos/votacoes"
-                        : "#/"
+                        : ["achievement", "mission"].includes(n.kind) ? "#/perfil/" + member.id + "/jornada" : "#/"
               }
             >
               Ver no clube →

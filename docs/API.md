@@ -122,3 +122,9 @@ Todas as rotas de catálogo abaixo exigem membro ativo. A busca e a exploração
 ## Personagens
 
 `GET /api/members` e `GET /api/members/:id` incluem `character`, uma string JSON de configuração v1 ou `null`. Ambas as rotas mantêm a autorização de membro ativo e `Cache-Control: private, no-store`. `PUT /api/profile/character` recebe `{ character, previous }`. `character` é o objeto de peças ou `null` para mostrar a foto ou iniciais novamente. `previous` é a string exata da leitura anterior ou `null`. Uma alteração concorrente retorna HTTP 409. A API valida as peças antes de gravar e usa a identidade da sessão na atualização.
+
+## Jornada e missões
+
+`GET /api/progression` retorna o nível, XP, progresso e histórico recente da própria conta. `POST /api/progression/sync` avalia elegibilidade à luz dos registros existentes. `PUT /api/progression/featured` recebe `{ codes: string[] }`, com até três conquistas da própria conta. `GET /api/members/:id/featured` retorna apenas conquistas destacadas do integrante ativo, sem XP.
+
+`GET /api/missions` retorna as missões vigentes e o progresso calculado. Missões especiais são lidas e criadas em `GET|POST /api/admin/missions`, exclusivamente pela administração. A criação recebe `title`, `description`, `metric`, `target`, `starts` e `ends`, com critérios limitados aos fatos reconhecidos e intervalo de até 14 dias.

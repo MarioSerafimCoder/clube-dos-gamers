@@ -1946,3 +1946,29 @@ dialog::backdrop {
 .character-actions {
   justify-content: flex-start;
 }
+
+.journey-item {
+  display: grid;
+  gap: .35rem;
+  padding: .9rem 0;
+  border-top: 1px solid var(--border);
+}
+.journey-item h3, .journey-item p {
+  margin: 0;
+}
+.journey-item button {
+  justify-self: start;
+}
+.journey-level progress, .journey-item progress {
+  width: 100%;
+}
+.journey-frame {
+  box-shadow: inset 0 0 0 2px var(--light-green);
+}
+.journey-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .75rem;
+  align-items: end;
+  padding-bottom: .75rem;
+}
