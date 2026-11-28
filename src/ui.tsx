@@ -1,4 +1,5 @@
 import {
+  useContext,
   useEffect,
   useMemo,
   useRef,
@@ -8,7 +9,8 @@ import {
 } from "react";
 import type { Person } from "./api";
 import { imageUrl } from "./api";
-import { readCharacter } from "../shared/character";
+import { Club } from "./context";
+import { defaultCharacter, readCharacter } from "../shared/character";
 import { PixelCharacter, type Expression } from "./character";
 export const paths = {
   home: "M3 10 12 3l9 7v11h-6v-7H9v7H3z",
@@ -121,14 +123,16 @@ export function Empty({
 }) {
   return (
     <div className="empty">
-      <Icon name={icon} />
+      {icon === "game"
+        ? <span className="empty-character" aria-hidden="true"><PixelCharacter character={defaultCharacter} /></span>
+        : <Icon name={icon} />}
       <p>{children}</p>
     </div>
   );
 }
-export function Loading() {
+export function Loading({ label = "Carregando" }: { label?: string } = {}) {
   return (
-    <div className="skeleton" role="status" aria-label="Carregando">
+    <div className="skeleton" role="status" aria-label={label}>
       <span />
       <span />
       <span />
@@ -210,6 +214,7 @@ export function ActionForm({
 }) {
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
+  const club = useContext(Club);
   async function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (busy) return;
@@ -221,8 +226,10 @@ export function ActionForm({
       await submit(data);
       form.reset();
       done?.();
+      club?.playFeedback("confirm");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Falha ao salvar");
+      club?.playFeedback("error");
     } finally {
       setBusy(false);
     }

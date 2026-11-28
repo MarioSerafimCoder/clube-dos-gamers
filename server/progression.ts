@@ -92,6 +92,14 @@ export async function playerXp(c: C) {
   return total ?? 0;
 }
 
+progression.get("/progression/summary", async (c) => {
+  const [xp, pending] = await Promise.all([playerXp(c), stmt(c,
+    `SELECT count(*) count FROM challenge_participants p JOIN challenges c ON c.id=p.challenge
+      WHERE p.member=? AND p.status='invited' AND c.cancelled=0 AND c.ends>unixepoch()`, me(c)).first<number>("count")]);
+  const level = playerLevel(xp);
+  return c.json({ level: level.level, title: level.title, xp, pending: pending ?? 0 });
+});
+
 progression.get("/progression", async (c) => {
   const { metrics, earned, pinned } = await progressFacts(c);
   const [xp, recent] = await Promise.all([

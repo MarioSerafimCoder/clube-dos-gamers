@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { bezelLevel, crownLevel, rarityNames, type PlayerProgress } from "../shared/progression";
 import type { MissionProgress } from "../shared/missions";
 import { api, date, invalidateQueries, useQuery } from "./api";
@@ -14,6 +14,16 @@ export default function Journey() {
   const [showEarned, setShowEarned] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const lastLevel = useRef<number | null>(null);
+  useEffect(() => {
+    if (!progress.data) return;
+    const reached = progress.data.level.level;
+    const previous = lastLevel.current;
+    lastLevel.current = reached;
+    if (previous === null || reached <= previous) return;
+    const unlocked = (previous < crownLevel && reached >= crownLevel) || (previous < bezelLevel && reached >= bezelLevel);
+    notify(unlocked ? "Novo item cosmético disponível!" : "Você chegou ao nível " + reached, "celebrate", unlocked ? "item" : "level");
+  }, [progress.data]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -21,7 +31,7 @@ export default function Journey() {
       .then(({ unlocked, missions }) => {
         if (unlocked.length || missions.length) {
           invalidateQueries("/progression", "/missions", "/progression/cosmetics");
-          notify(missions.length ? "Missão concluída!" : "Conquista desbloqueada!", "celebrate");
+          notify(missions.length ? "Missão concluída!" : "Conquista desbloqueada!", "celebrate", missions.length ? "mission" : "achievement");
         }
       })
       .catch((failure) => {

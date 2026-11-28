@@ -112,3 +112,10 @@ Passaram TypeScript, build, 25 testes automatizados e os fluxos de interface Chr
 Foram adicionadas retrospectivas mensais e anuais pessoais ou coletivas, com cartões verticais e exportação PNG de totais. Os álbuns reaproveitam as fotos privadas já anexadas a publicações. A galeria inclui filtros, álbum personalizado e ampliação. O calendário reúne encontros, votações, jogo do mês, desafios privados, missões, eventos especiais e aniversários autorizados. Aniversários de jogos usam datas completas registradas pela IGDB. As exportações não incluem endereços, nomes de integrantes ou anotações privadas das sessões.
 
 As confirmações de encontro são apresentadas como confirmações, pois a aplicação não registra presença efetiva. A evolução histórica do avatar não é exibida, pois ainda não há séries de configurações datadas. As migrations 0018–0019 são aditivas. TypeScript, build, 26 testes da etapa, uma verificação adicional de exportação ICS e Playwright em desktop, Android emulado e iPhone emulado passaram.
+
+
+## Evolução social retrô · etapa F
+
+O clube oferece cinco temas com prévia e preferência persistente, redução de movimento global, personagens nos estados vazios e animações centralizadas. Sons por síntese e vibração são opcionais e começam desligados. A navegação inferior foi preservada. Os atalhos novos ficam no perfil, em Jogos e em Encontros. A home mantém o jogo do mês e os encontros antes do feed e consulta o resumo de jornada ao expandir a seção.
+
+Os cinco temas passaram no teste de contraste mínimo entre texto, texto secundário e as duas superfícies principais. Playwright confirmou prévia, persistência e redução de movimento no Chromium desktop e nos perfis móveis emulados Chromium/Android e WebKit/iPhone. A vibração e o áudio em dispositivos físicos ainda precisam de homologação.

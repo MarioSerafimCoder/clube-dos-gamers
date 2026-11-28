@@ -531,6 +531,13 @@ test("Fluxos do clube, APIs reais e sete larguras", async ({
     fullPage: true,
   });
   await page.goto("/#/configuracoes");
+  await page.getByRole("button", { name: "Arcade", exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "arcade");
+  await page.getByRole("checkbox", { name: "Reduzir movimento", exact: true }).check();
+  await page.getByRole("button", { name: "Salvar aparência", exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-reduced-motion", "true");
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "arcade");
   const affinity = page.getByRole("checkbox", { name: "Participar de comparações com outros integrantes" });
   await affinity.click();
   await expect(affinity).toBeChecked();

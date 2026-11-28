@@ -20,6 +20,7 @@ import { deliverPush, push } from "./push";
 import { retrospective } from "./retrospective";
 import { memories } from "./memories";
 import { calendar } from "./calendar";
+import { appearance } from "./appearance";
 import { imageLimit, media, purge } from "./images";
 const app = router().basePath("/api");
 app.use("*", async (c, next) => {
@@ -93,7 +94,7 @@ app.use("*", async (c, next) => {
     }),
   );
 });
-for (const module of [feed, games, catalog, meetings, members, media, progression, missions, onboarding, journal, gameLists, recommendations, affinity, challenges, push, retrospective, memories, calendar])
+for (const module of [feed, games, catalog, meetings, members, media, progression, missions, onboarding, journal, gameLists, recommendations, affinity, challenges, push, retrospective, memories, calendar, appearance])
   app.route("/", module);
 app.notFound((c) => c.json({ error: "Rota ausente" }, 404));
 app.onError((err, c) => {

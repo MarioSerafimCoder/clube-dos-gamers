@@ -94,7 +94,8 @@ export function PixelCharacter({ character, expression }: { character: Character
     function sync() {
       clearTimeout(timer);
       const onScreen = visible && !document.hidden;
-      const animate = onScreen && observer !== undefined && enabled && !media.matches;
+      const animate = onScreen && observer !== undefined && enabled && !media.matches &&
+        document.documentElement.dataset.reducedMotion !== "true";
       canvas!.classList.toggle("character-moving", animate);
       canvas!.classList.toggle("character-cheer", animate && expression === "celebrate");
       if (!onScreen) return;
@@ -123,12 +124,14 @@ export function PixelCharacter({ character, expression }: { character: Character
       sync();
     }
     document.addEventListener("visibilitychange", sync);
+    document.documentElement.addEventListener("clube-motion-change", sync);
     media.addEventListener("change", sync);
     return () => {
       disposed = true;
       clearTimeout(timer);
       observer?.disconnect();
       document.removeEventListener("visibilitychange", sync);
+      document.documentElement.removeEventListener("clube-motion-change", sync);
       media.removeEventListener("change", sync);
       canvas.classList.remove("character-moving", "character-cheer");
     };

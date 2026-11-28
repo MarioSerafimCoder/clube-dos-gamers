@@ -15,6 +15,8 @@ import {
   type Poll,
 } from "./api";
 import { Club } from "./context";
+import { defaultAppearance, type Appearance } from "../shared/appearance";
+import { feedback, prepareFeedback, type FeedbackCue } from "./feedback";
 import { setCharacterMotion, useCharacterMotion, type Expression } from "./character";
 import {
   ActionForm,
@@ -34,6 +36,7 @@ import { ProfilePage } from "./profile";
 import { clearCatalogNavigation } from "./catalog";
 
 import "./style.css";
+import "./experience.css";
 const Admin = lazy(() => import("./admin"));
 const Onboarding = lazy(() => import("./onboarding"));
 const Journal = lazy(() => import("./journal"));
@@ -43,6 +46,8 @@ const PushSettings = lazy(() => import("./push-settings"));
 const Retrospective = lazy(() => import("./retrospective"));
 const Memories = lazy(() => import("./memories"));
 const Calendar = lazy(() => import("./calendar"));
+const HomeJourney = lazy(() => import("./home-journey"));
+const AppearanceSettings = lazy(() => import("./appearance-settings"));
 const AffinityPreference = lazy(() => import("./affinity").then((module) => ({ default: module.AffinityPreference })));
 function App() {
   const [member, setMember] = useState<Member | null>(null),
@@ -56,6 +61,24 @@ function App() {
     } | null>(null),
     [toast, setToast] = useState<{ message: string; expression?: Expression } | null>(null),
     [loggingOut, setLoggingOut] = useState(false);
+  const [appearanceOverride, setAppearanceOverride] = useState<{ id: string; settings: Appearance }>();
+  const appearanceQuery = useQuery<Appearance>(member?.status === "active" ? "/appearance" : null, version);
+  const appearance = member?.status === "active"
+    ? appearanceOverride?.id === member.id ? appearanceOverride.settings : appearanceQuery.data ?? defaultAppearance
+    : defaultAppearance;
+  useEffect(() => {
+    const root = document.documentElement;
+    root.dataset.theme = appearance.theme;
+    root.dataset.reducedMotion = String(appearance.reducedMotion);
+    root.dispatchEvent(new Event("clube-motion-change"));
+  }, [appearance]);
+  useEffect(() => {
+    if (!appearance.sound) return;
+    const arm = () => prepareFeedback(appearance);
+    window.addEventListener("pointerdown", arm, { once: true });
+    window.addEventListener("keydown", arm, { once: true });
+    return () => { window.removeEventListener("pointerdown", arm); window.removeEventListener("keydown", arm); };
+  }, [appearance]);
   const refresh = useCallback(() => {
     clearRequests();
     setVersion((v) => v + 1);
@@ -102,7 +125,11 @@ function App() {
   useEffect(() => {
     document.title = "Clube dos Gamers";
   }, [route]);
-  const notify = (message: string, expression?: Expression) => setToast({ message, expression });
+  const playFeedback = (cue: FeedbackCue) => feedback(cue, appearance);
+  const notify = (message: string, expression?: Expression, cue?: FeedbackCue) => {
+    setToast({ message, expression });
+    playFeedback(cue ?? (expression === "celebrate" ? "celebrate" : "confirm"));
+  };
   async function logout() {
     setLoggingOut(true);
     try {
@@ -120,6 +147,7 @@ function App() {
       setMember(null);
       setComposer(null);
       setToast(null);
+      setAppearanceOverride(undefined);
       location.hash = "/";
       if ("serviceWorker" in navigator)
         navigator.serviceWorker.controller?.postMessage({ type: "LOGOUT" });
@@ -230,6 +258,7 @@ function App() {
         version,
         refresh,
         notify,
+        playFeedback,
         compose: (meeting, externalGame) => setComposer({ meeting, externalGame }),
       }}
     >
@@ -326,7 +355,10 @@ function App() {
             </div>
           </header>
           <div className={"content-grid " + (section ? "single-page" : "")}>
-            <main id="main-content" tabIndex={-1}>
+            <main id="main-content" tabIndex={-1} className="route-content" key={section}
+              onClickCapture={(event) => {
+                if (event.target instanceof Element && event.target.closest(".tabs a, .tabs button")) playFeedback("select");
+              }}>
               <ErrorBox error={directory.error} retry={directory.retry} />
               <ErrorBox
                 error={games.error}
@@ -345,6 +377,7 @@ function App() {
                   <div className="mobile-meeting">
                     <NextMeeting />
                   </div>
+                  <Suspense fallback={null}><HomeJourney /></Suspense>
                   <div className="row between feed-heading">
                     <h2>FEED DO CLUBE</h2>
                     <span className="muted small">Mais recentes</span>
@@ -397,7 +430,8 @@ function App() {
               ) : section === "notificacoes" ? (
                 <Notifications />
               ) : section === "configuracoes" ? (
-                <Settings logout={logout} busy={loggingOut} />
+                <Settings logout={logout} busy={loggingOut} appearance={appearance}
+                  updateAppearance={(settings) => setAppearanceOverride({ id: member.id, settings })} />
               ) : section === "admin" ? (
                 <Suspense fallback={<Loading />}>
                   <Admin />
@@ -783,9 +817,13 @@ function Notifications() {
 function Settings({
   logout,
   busy,
+  appearance,
+  updateAppearance,
 }: {
   logout: () => Promise<void>;
   busy: boolean;
+  appearance: Appearance;
+  updateAppearance: (value: Appearance) => void;
 }) {
   const { member } = useContextClub();
   const characterMotion = useCharacterMotion();
@@ -810,7 +848,7 @@ function Settings({
           Encerrar sessão neste dispositivo
         </button>
       </section>
-      <Suspense fallback={<Loading />}><AffinityPreference /><PushSettings /></Suspense>
+      <Suspense fallback={<Loading />}><AppearanceSettings appearance={appearance} update={updateAppearance} /><AffinityPreference /><PushSettings /></Suspense>
       <section className="card">
         <h2>Acessibilidade</h2>
         <label className="check">

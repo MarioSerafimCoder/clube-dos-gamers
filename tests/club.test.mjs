@@ -753,6 +753,16 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     for (const item of events) assert.equal(Object.hasOwn(item, "address"), false);
     await call("/admin/calendar/" + event.id, "DELETE", undefined, admin);
   });
+  await t.test("Temas e feedback persistem somente para o dono da conta", async () => {
+    const initial = (await call("/appearance", "GET", undefined, member)).data;
+    assert.equal(initial.theme, "retro");
+    assert.equal(initial.sound, false);
+    await call("/appearance", "PUT", { ...initial, theme: "arcade", reducedMotion: true }, member);
+    assert.equal((await call("/appearance", "GET", undefined, member)).data.theme, "arcade");
+    assert.equal((await call("/appearance", "GET", undefined, admin)).data.theme, "retro");
+    await call("/appearance", "PUT", { ...initial, volume: 200 }, member, 400);
+    await call("/appearance", "GET", undefined, "", 401);
+  });
   await t.test("Personagens validam sprites, isolam a escrita e preservam a foto do perfil", async () => {
     const character = {
       version: 1, body: "skin-05", hair: "afro-06", eyes: "classic", mouth: "grin",

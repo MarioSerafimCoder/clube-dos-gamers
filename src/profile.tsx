@@ -142,14 +142,14 @@ export function ProfilePage({ id, journey }: { id: string; journey?: boolean }) 
         >
           Participação
         </button>
-        {id === member.id && <>
-          <button aria-pressed={tab === "journey"} onClick={() => setTab("journey")}>Minha jornada</button>
-          <a className="secondary" href="#/diario">Diário gamer</a>
-          <a className="secondary" href="#/listas">Listas de jogos</a>
-          <a className="secondary" href="#/desafios">Desafios</a>
-          <a className="secondary" href="#/retrospectiva">Retrospectiva</a>
-        </>}
+        {id === member.id && <button aria-pressed={tab === "journey"} onClick={() => setTab("journey")}>Minha jornada</button>}
       </div>
+      {id === member.id && <nav className="profile-shortcuts" aria-label="Atalhos do perfil">
+        <a className="secondary" href="#/diario">Diário gamer</a>
+        <a className="secondary" href="#/listas">Listas de jogos</a>
+        <a className="secondary" href="#/desafios">Desafios</a>
+        <a className="secondary" href="#/retrospectiva">Retrospectiva</a>
+      </nav>}
       {tab === "posts" ? (
         <Feed filter={"author=" + id} />
       ) : tab === "journey" && id === member.id ? (
