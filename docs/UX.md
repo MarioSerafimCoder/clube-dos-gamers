@@ -27,6 +27,20 @@ Os testes automatizados usam Chromium e WebKit em emulação móvel. Testes fís
 Na Evolução 02, a busca IGDB aparece no catálogo, no compositor e na indicação. A publicação mostra o progresso do envio de imagens. A lista de votação recupera o voto e sinaliza empate após o prazo. O coração responde de imediato e retorna ao estado anterior se a API falhar.
 
 No próprio perfil, em iPhone ou iPad, o botão **Salvar app** explica como adicionar o Clube dos Gamers à Tela de Início pelo Safari. O botão aparece quando a pessoa está usando o navegador e desaparece ao abrir o app instalado.
+
+## Evolução 06 · UX/UI Experience
+
+A página inicial abre pelo feed; o compositor fica no topo da linha do tempo e o jogo do mês e o próximo encontro aparecem em cartões compactos depois das publicações. O retorno da home restaura a posição da rolagem. Atualizar por botão ou puxar a tela no topo invalida as consultas do app. O feed e o catálogo mantêm carregamento paginado.
+
+A navegação principal usa Início, Jogos, Criar, Clube e Perfil. Criar abre uma folha de ações para publicação, foto, registro de sessão, avaliação e desafio, encaminhando para as fichas e formulários já existentes. O Clube reúne encontros, calendário, galeria, votações, desafios e integrantes; as rotas anteriores continuam válidas.
+
+O compositor prioriza texto e fotos, esconde os campos opcionais atrás de ferramentas, salva o rascunho no dispositivo e confirma o descarte. As imagens mantêm prévia removível e compressão local. Em telas móveis, o formulário respeita a área segura e mantém ação de publicar disponível no cabeçalho.
+
+A central de notificações agrupa por período, oferece filtros por tipo, marca todas como lidas no servidor e abre o destino correspondente ao tocar na mensagem. O horário relativo aparece à direita e a data completa continua disponível pelo rótulo acessível. O serviço mantém limites por integrante e não altera campanhas, publicações ou permissões administrativas. Datas do feed também são relativas, com data e hora completas disponíveis no rótulo acessível.
+
+O refinamento visual preserva logotipo, paleta e sprites; Pixelify fica em títulos e identidade, com Inter nos controles e textos operacionais. Os testes de tela usam dados fictícios e medem overflow nas sete larguras registradas em `.local/screenshots/`.
+
+No catálogo, o título introdutório foi reduzido, a ordenação fica junto da busca, filtros avançados abrem em uma folha inferior com chips removíveis e as capas usam o tamanho IGDB de maior resolução disponível. A grade mantém proporção 3:4 e nomes podem ocupar duas linhas. A tela de criação ocupa a altura disponível no celular, respeitando as safe areas. O perfil mantém seu cartão compacto e organiza os atalhos secundários em botões com ícones. O primeiro carregamento do feed usa esqueletos com a forma das publicações.
 # Evolução 05
 
 A seção Diagnóstico da administração consulta indicadores apenas quando aberta e separa valores medidos, recursos configurados e informações indisponíveis. As notificações Push abrem a votação, o ciclo, o encontro ou o desafio correspondente quando o destino é válido; outros tipos abrem a central de notificações. O aplicativo exige autenticação antes de mostrar conteúdo privado.

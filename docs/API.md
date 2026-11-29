@@ -70,6 +70,7 @@ A tela deve ocultar texto, link e fotos de posts com spoiler até o clique. Vinc
 | GET /settings | Configurações do clube. |
 | GET /notifications | Notificações próprias, paginadas por before. |
 | PUT /notifications/:id/read | Marca uma notificação própria como lida. |
+| PUT /notifications/read-all | Marca todas as notificações próprias como lidas. |
 
 ## Administração
 

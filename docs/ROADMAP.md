@@ -24,3 +24,22 @@ Cache persistente para catálogo, fichas e imagens públicas da IGDB. Os dados p
 - [x] G · Consolidação. Homologar flags e permissões administrativas, cotas, segurança, testes, benchmarks, recuperação do banco, publicação e verificação final.
 
 - [ ] Homologar sessão de membro e entrega real de notificações, áudio e vibração em aparelhos físicos.
+
+## Evolução 06 · UX/UI Experience
+
+- [x] Priorizar o feed e manter jogo do mês e próximo encontro compactos.
+- [x] Unificar navegação em Início, Jogos, Criar, Clube e Perfil; preservar rotas antigas.
+- [x] Compactar catálogo, melhorar qualidade/proporção de capas e usar filtros avançados em bottom sheet.
+- [x] Preservar o cartão compacto do perfil e uniformizar atalhos com ícones e alvos de toque adequados.
+- [x] Centralizar encontros, calendário, memórias, votações, desafios e integrantes na área Clube.
+- [x] Simplificar o compositor, oferecer ações rápidas, rascunho local e confirmação de descarte.
+- [x] Agrupar e filtrar notificações, permitir leitura em lote e abrir destinos contextualizados.
+- [x] Validar responsividade, acesso por teclado e fluxos com dados locais fictícios.
+- [ ] Homologar teclado móvel e gestos de atualização em aparelhos físicos com Safari iOS e Chrome Android.
+
+## Evolução 07 — Social & Game Feel
+
+- [ ] Validar foco, área segura, teclado virtual, atualização por gesto e animações reduzidas em aparelhos reais.
+- [ ] Explorar reações e conversas contextuais em atividades e jogos, mantendo controles de privacidade e preferências individuais.
+- [ ] Medir fluidez do feed e catálogo em redes lentas antes de alterar limites, cache ou infraestrutura.
+- [ ] Adicionar feedback visual/sonoro opcional sem introduzir custo recorrente ou dependências pesadas.
