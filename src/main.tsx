@@ -35,6 +35,7 @@ import { CurrentGame, GamePage, GamesPage, PollCard, usePaged } from "./games";
 import { MeetingCard, MeetingPage, MeetingsPage } from "./meetings";
 import { ProfilePage } from "./profile";
 import { clearCatalogNavigation } from "./catalog";
+import { AchievementIcon } from "./achievement-icon";
 
 import "./style.css";
 import "./experience.css";
@@ -60,7 +61,7 @@ function App() {
       meeting?: number;
       externalGame?: { provider: "igdb"; id: number; title: string };
     } | null>(null),
-    [toast, setToast] = useState<{ message: string; expression?: Expression } | null>(null),
+    [toast, setToast] = useState<{ message: string; expression?: Expression; achievement?: string } | null>(null),
     [loggingOut, setLoggingOut] = useState(false);
   const [appearanceOverride, setAppearanceOverride] = useState<{ id: string; settings: Appearance }>();
   const appearance = member?.status === "active"
@@ -135,8 +136,8 @@ function App() {
     document.title = "Clube dos Gamers";
   }, [route]);
   const playFeedback = (cue: FeedbackCue) => feedback(cue, appearance);
-  const notify = (message: string, expression?: Expression, cue?: FeedbackCue) => {
-    setToast({ message, expression });
+  const notify = (message: string, expression?: Expression, cue?: FeedbackCue, achievement?: string) => {
+    setToast({ message, expression, achievement });
     playFeedback(cue ?? (expression === "celebrate" ? "celebrate" : "confirm"));
   };
   async function logout() {
@@ -471,7 +472,7 @@ function App() {
       )}
       {toast && (
         <div className="toast" role="status">
-          <Icon name="check" />
+          {toast.achievement ? <AchievementIcon code={toast.achievement} size={40} recent /> : <Icon name="check" />}
           {toast.expression && person?.character && <Avatar person={person} expression={toast.expression} />}
           {toast.message}
           <button
@@ -772,6 +773,7 @@ function Notifications() {
           key={n.id}
         >
           <small>{date(n.created)}</small>
+          {n.kind === "achievement" && <AchievementIcon code={n.ref} size={48} recent />}
           <p>{n.message || labels[n.kind] || "Novidade no clube"}</p>
           <div className="row between">
             <a

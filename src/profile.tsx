@@ -25,6 +25,7 @@ import {
   TextArea,
 } from "./ui";
 import { Feed, upload } from "./feed";
+import { AchievementIcon } from "./achievement-icon";
 const CharacterEditor = lazy(() => import("./character-editor"));
 const Journey = lazy(() => import("./journey"));
 const AffinityPanel = lazy(() => import("./affinity").then((module) => ({ default: module.AffinityPanel })));
@@ -121,7 +122,9 @@ export function ProfilePage({ id, journey }: { id: string; journey?: boolean }) 
             )}
           </div>
           {!!featured.data?.length && <div className="profile-facts" aria-label="Conquistas em destaque">
-            {featured.data.map((badge) => <span key={badge.code}>{badge.title}</span>)}
+            {featured.data.map((badge) => <span className="profile-achievement" key={badge.code}>
+              <AchievementIcon code={badge.code} size={48} />{badge.title}
+            </span>)}
           </div>}
           {!!p.genres?.length && (
             <p className="muted">Gêneros · {p.genres.join(", ")}</p>

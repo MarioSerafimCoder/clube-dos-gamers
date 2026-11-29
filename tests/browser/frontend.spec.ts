@@ -425,8 +425,17 @@ test("Fluxos do clube, APIs reais e sete larguras", async ({
   const identityBadge = page.locator(".journey-item").filter({
     has: page.getByRole("heading", { name: "Identidade desbloqueada", exact: true }),
   });
+  const identitySprite = identityBadge.locator(".achievement-icon img");
+  await expect(identitySprite).toHaveAttribute("src", "/assets/achievements/character-1.png");
+  await expect(identitySprite).toHaveJSProperty("naturalWidth", 128);
+  const lockedBadge = page.locator(".journey-item").filter({
+    has: page.getByRole("heading", { name: "Lenda retrô", exact: true }),
+  });
+  await expect(lockedBadge.locator(".achievement-icon.is-locked img")).toHaveAttribute("src", "/assets/achievements/finished-100.png");
   await identityBadge.getByRole("button", { name: "Destacar no perfil", exact: true }).click();
-  await expect(page.getByLabel("Conquistas em destaque")).toContainText("Identidade desbloqueada");
+  const featured = page.getByLabel("Conquistas em destaque");
+  await expect(featured).toContainText("Identidade desbloqueada");
+  await expect(featured.locator(".achievement-icon img")).toHaveAttribute("src", "/assets/achievements/character-1.png");
   await page.getByRole("button", { name: "Missões", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Missões da semana" })).toBeVisible();
   await expect(page.locator(".journey-item")).toHaveCount(3);

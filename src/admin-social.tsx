@@ -4,6 +4,7 @@ import type { Badge, playerLevels } from "../shared/progression";
 import { api, date, invalidateQueries, useQuery } from "./api";
 import { useClub } from "./context";
 import { ActionForm, ErrorBox, Loading } from "./ui";
+import { AchievementIcon } from "./achievement-icon";
 
 type RecordSet = {
   usage: Record<string, number>; disabled: Feature[]; badges: Badge[]; levels: typeof playerLevels;
@@ -54,7 +55,8 @@ export function AdminSocial() {
       <details><summary>Conquistas e condições</summary>
         <label>Buscar conquista<input type="search" value={search} onChange={(event) => setSearch(event.currentTarget.value)} /></label>
         {data.badges.filter((badge) => badge.title.toLowerCase().includes(search.trim().toLowerCase())).map((badge) => <article className="journey-item" key={badge.code}>
-          <h3>{badge.title}</h3><p>{badge.description}</p><small>{badge.category} · {badge.xp} XP</small>
+          <div className="row"><AchievementIcon code={badge.code} size={48} /><h3>{badge.title}</h3></div>
+          <p>{badge.description}</p><small>{badge.category} · {badge.xp} XP</small>
         </article>)}
       </details>
     </section>

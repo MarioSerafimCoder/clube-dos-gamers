@@ -3,7 +3,8 @@ import { bezelLevel, crownLevel, rarityNames, type PlayerProgress } from "../sha
 import type { MissionProgress } from "../shared/missions";
 import { api, date, invalidateQueries, useQuery } from "./api";
 import { useClub } from "./context";
-import { Empty, ErrorBox, Icon, Loading, paths } from "./ui";
+import { Empty, ErrorBox, Loading } from "./ui";
+import { AchievementIcon } from "./achievement-icon";
 
 export default function Journey() {
   const { version, notify, member } = useClub();
@@ -31,7 +32,7 @@ export default function Journey() {
       .then(({ unlocked, missions }) => {
         if (unlocked.length || missions.length) {
           invalidateQueries("/progression", "/missions", "/progression/cosmetics");
-          notify(missions.length ? "Missão concluída!" : "Conquista desbloqueada!", "celebrate", missions.length ? "mission" : "achievement");
+          notify(missions.length ? "Missão concluída!" : "Conquista desbloqueada!", "celebrate", missions.length ? "mission" : "achievement", missions.length ? undefined : unlocked[0]);
         }
       })
       .catch((failure) => {
@@ -96,8 +97,9 @@ export default function Journey() {
       </div>
       {!shown.length && <Empty>Nenhuma conquista neste filtro.</Empty>}
       {shown.map((badge) => <article className="journey-item" key={badge.code}>
-        <div className="row">
-          <Icon name={Object.hasOwn(paths, badge.icon) ? badge.icon as keyof typeof paths : "shield"} />
+        <div className="row journey-badge-heading">
+          <AchievementIcon code={badge.code} size={68} locked={!badge.earned}
+            recent={Boolean(badge.earned && Date.now() / 1000 - badge.earned < 120)} />
           <h3>{badge.title}</h3>
         </div>
         <p>{badge.description}</p>
@@ -124,8 +126,9 @@ export default function Journey() {
     {tab === "history" && <section className="card">
       <h2>Histórico recente</h2>
       {!recent.length && <Empty>As recompensas desbloqueadas aparecerão aqui.</Empty>}
-      {recent.map((reward, index) => <div className="list-row" key={reward.title + index}>
-        <span>{reward.title}</span><small>{date(reward.earned)} · +{reward.xp} XP</small>
+      {recent.map((reward, index) => <div className="list-row row between" key={reward.title + index}>
+        <span className="row">{"code" in reward && typeof reward.code === "string" && <AchievementIcon code={reward.code} size={42} />}{reward.title}</span>
+        <small>{date(reward.earned)} · +{reward.xp} XP</small>
       </div>)}
     </section>}
   </>;

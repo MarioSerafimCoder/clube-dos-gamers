@@ -9,7 +9,7 @@ export interface ClubContext {
   games: Game[];
   version: number;
   refresh: () => void;
-  notify: (message: string, expression?: Expression, cue?: FeedbackCue) => void;
+  notify: (message: string, expression?: Expression, cue?: FeedbackCue, achievement?: string) => void;
   playFeedback: (cue: FeedbackCue) => void;
   compose: (
     meeting?: number,
