@@ -72,7 +72,7 @@ export function CurrentGame({ compact = false }: { compact?: boolean }) {
   if (query.error) return <ErrorBox error={query.error} retry={query.retry} />;
   if (!query.data)
     return (
-      <section className="card">
+      <section className={"card month-empty " + (compact ? "compact" : "")}>
         <small className="eyebrow">JOGO DO MÊS</small>
         <p>O próximo jogo ainda será escolhido.</p>
         <a href="#/jogos/votacoes">Participar das votações →</a>
@@ -94,13 +94,13 @@ export function CurrentGame({ compact = false }: { compact?: boolean }) {
         </a>
       </div>
       <GameCover cover={d.cover} title={g.title} priority />
-      <footer>
+      {!compact && <footer>
         {g.participants}{" "}
         {g.participants === 1
           ? "integrante participando"
           : "integrantes participando"}{" "}
         <span>{participation.playing ?? 0} jogando · {participation.tried ?? 0} experimentaram · {participation.finished ?? 0} finalizaram</span>
-      </footer>
+      </footer>}
     </section>
   );
 }

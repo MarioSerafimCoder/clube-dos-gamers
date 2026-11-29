@@ -9,7 +9,6 @@ import {
   useQuery,
   invalidateQueries,
   type Game,
-  type Meeting,
   type Notice,
   type Person,
   type Poll,
@@ -32,13 +31,14 @@ import {
 } from "./ui";
 import { Composer, Feed } from "./feed";
 import { CurrentGame, GamePage, GamesPage, PollCard, usePaged } from "./games";
-import { MeetingCard, MeetingPage, MeetingsPage } from "./meetings";
+import { MeetingPage, MeetingsPage } from "./meetings";
 import { ProfilePage } from "./profile";
 import { clearCatalogNavigation } from "./catalog";
 import { AchievementIcon } from "./achievement-icon";
 
 import "./style.css";
 import "./experience.css";
+import "./home.css";
 const Admin = lazy(() => import("./admin"));
 const Onboarding = lazy(() => import("./onboarding"));
 const Journal = lazy(() => import("./journal"));
@@ -48,7 +48,6 @@ const PushSettings = lazy(() => import("./push-settings"));
 const Retrospective = lazy(() => import("./retrospective"));
 const Memories = lazy(() => import("./memories"));
 const Calendar = lazy(() => import("./calendar"));
-const HomeJourney = lazy(() => import("./home-journey"));
 const AppearanceSettings = lazy(() => import("./appearance-settings"));
 const AffinityPreference = lazy(() => import("./affinity").then((module) => ({ default: module.AffinityPreference })));
 function App() {
@@ -379,17 +378,13 @@ function App() {
               {paused ? <Empty>Este recurso está pausado. <a href="#/">Voltar ao início</a></Empty> : section === "" ? (
                 <>
                   <h1 className="sr-only">Início do Clube dos Gamers</h1>
-                  <CurrentGame />
+                  <CurrentGame compact />
                   {!member.disabled?.includes("personal") && member.onboardingStep != null && member.onboardingStep < 10 && (
-                    <section className="card">
+                    <section className="card home-onboarding-prompt">
                       <h2>Sua jornada no clube</h2>
                       <a href="#/introducao" className="secondary">{member.onboardingStep ? "Retomar introdução" : "Começar introdução"}</a>
                     </section>
                   )}
-                  <div className="mobile-meeting">
-                    <NextMeeting />
-                  </div>
-                  {!member.disabled?.includes("journey") && <Suspense fallback={null}><HomeJourney /></Suspense>}
                   <div className="row between feed-heading">
                     <h2>FEED DO CLUBE</h2>
                     <span className="muted small">Mais recentes</span>
@@ -457,7 +452,6 @@ function App() {
             </main>
             {!section && (
               <aside className="right-sidebar">
-                <NextMeeting />
                 <MemberPanel />
                 <ActivePoll />
                 <Welcome />
@@ -678,24 +672,6 @@ function Auth({ onLogin, resetToken }: { onLogin: () => Promise<void>; resetToke
         </small>
       </section>
     </main>
-  );
-}
-function NextMeeting() {
-  const { version } = useContextClub();
-  const query = useQuery<Meeting[]>("/meetings", version);
-  if (query.loading) return <Loading />;
-  if (query.error) return <ErrorBox error={query.error} retry={query.retry} />;
-  const next = query.data
-    ?.filter((m) => m.starts >= Date.now() / 1000)
-    .sort((a, b) => a.starts - b.starts)[0];
-  return next ? (
-    <MeetingCard meeting={next} />
-  ) : (
-    <section className="card">
-      <small className="eyebrow">PRÓXIMO ENCONTRO</small>
-      <p>Em breve, mais uma noite entre amigos.</p>
-      <a href="#/encontros">Ver encontros →</a>
-    </section>
   );
 }
 function MemberPanel() {

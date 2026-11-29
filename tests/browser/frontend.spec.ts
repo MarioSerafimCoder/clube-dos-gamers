@@ -181,6 +181,12 @@ test("Fluxos do clube, APIs reais e sete larguras", async ({
   requests = [];
   await page.reload();
   await sample("home");
+  await expect(page.getByRole("heading", { name: "FEED DO CLUBE" })).toBeVisible();
+  await expect(page.locator(".month-card")).toHaveClass(/compact/);
+  await expect(page.locator(".month-card footer")).toHaveCount(0);
+  await expect(page.locator(".mobile-meeting, .meeting-card, .home-journey")).toHaveCount(0);
+  await expect(page.getByText("Minha jornada", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("PRÓXIMO ENCONTRO", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Compartilhe sua gameplay…" }).click();
   await page
     .getByLabel("O que você anda jogando?")
@@ -516,6 +522,9 @@ test("Fluxos do clube, APIs reais e sete larguras", async ({
     await expect(
       page.getByRole("button", { name: "Compartilhe sua gameplay…" }),
     ).toBeVisible();
+    await expect(page.locator(".month-card")).toHaveClass(/compact/);
+    await expect(page.getByRole("heading", { name: "FEED DO CLUBE" })).toBeVisible();
+    await expect(page.locator(".mobile-meeting, .meeting-card, .home-journey")).toHaveCount(0);
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,
