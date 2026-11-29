@@ -129,6 +129,8 @@ Todas as rotas de catálogo abaixo exigem membro ativo. A busca e a exploração
 
 `GET /api/members/:id/achievements` retorna as conquistas realmente desbloqueadas de um integrante ativo, incluindo descrição, raridade, XP, data de obtenção e indicação de destaque. A rota exige sessão de integrante ativo, faz uma consulta em lote e não revela conquistas secretas ainda não obtidas.
 
+`GET /api/members/:id/progress-summary` retorna somente os indicadores públicos do cartão do perfil (`level`, `title`, `xp` e `played`) calculados dos registros persistidos de progressão do integrante ativo. A resposta não inclui histórico de atividade nem dados de jogos individuais.
+
 `GET /api/missions` retorna as missões vigentes e o progresso calculado. Missões especiais são lidas e criadas em `GET|POST /api/admin/missions`, exclusivamente pela administração. A criação recebe `title`, `description`, `metric`, `target`, `starts` e `ends`, com critérios limitados aos fatos reconhecidos e intervalo de até 14 dias.
 
 ## Introdução, diário, listas e recomendações

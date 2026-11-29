@@ -100,11 +100,11 @@ export async function reconcileBadges(c: C) {
   return (result.results as { code: string }[]).map((entry) => String(entry.code));
 }
 
-export async function playerXp(c: C) {
+export async function playerXp(c: C, memberId = me(c)) {
   const total = await stmt(c, `SELECT
     (SELECT coalesce(sum(xp),0) FROM badges WHERE member=?1) +
     (SELECT coalesce(sum(xp),0) FROM mission_rewards WHERE member=?1) +
-    (SELECT count(*)*?2 FROM challenge_rewards WHERE member=?1) AS xp`, me(c), challengeXp).first<number>("xp");
+    (SELECT count(*)*?2 FROM challenge_rewards WHERE member=?1) AS xp`, memberId, challengeXp).first<number>("xp");
   return total ?? 0;
 }
 
@@ -114,6 +114,23 @@ progression.get("/progression/summary", async (c) => {
       WHERE p.member=? AND p.status='invited' AND c.cancelled=0 AND c.ends>unixepoch()`, me(c)).first<number>("count")]);
   const level = playerLevel(xp);
   return c.json({ level: level.level, title: level.title, xp, pending: pending ?? 0 });
+});
+
+progression.get("/members/:id/progress-summary", async (c) => {
+  const memberId = c.req.param("id");
+  const [active, xp, facts] = await c.env.DB.batch([
+    stmt(c, "SELECT id FROM members WHERE id=? AND status='active'", memberId),
+    stmt(c, `SELECT
+      (SELECT coalesce(sum(xp),0) FROM badges WHERE member=?1) +
+      (SELECT coalesce(sum(xp),0) FROM mission_rewards WHERE member=?1) +
+      (SELECT count(*)*?2 FROM challenge_rewards WHERE member=?1) AS xp`, memberId, challengeXp),
+    stmt(c, factsSql, memberId),
+  ]);
+  if (!active.results.length) fail(404, "Integrante ausente");
+  const xpTotal = Number((xp.results[0] as { xp: number | null } | undefined)?.xp ?? 0);
+  const metrics = facts.results[0] as { played?: number } | undefined;
+  const level = playerLevel(xpTotal);
+  return c.json({ level: level.level, title: level.title, xp: xpTotal, played: Number(metrics?.played ?? 0) });
 });
 
 progression.get("/progression", async (c) => {

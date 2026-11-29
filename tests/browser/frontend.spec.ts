@@ -367,6 +367,35 @@ test("Fluxos do clube, APIs reais e sete larguras", async ({
   );
   await page.goto("/#/perfil/" + me.id);
   await expect(page.getByRole("heading", { name: "Alex do Clube" })).toBeVisible();
+  await expect(page.locator(".profile-card .profile-stat")).toHaveCount(3);
+  await expect(page.locator(".profile-card .profile-cover")).toHaveCount(0);
+  await expect(page.locator(".profile-avatar-button")).toBeVisible();
+  for (const width of [320, 375, 390, 430, 1440]) {
+    await page.setViewportSize({ width, height: width >= 768 ? 960 : 844 });
+    await expect(page.locator(".profile-card .profile-stat")).toHaveCount(3);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+    await page.locator(".profile-card").screenshot({ path: screenshots + "/profile-card-" + width + ".png", animations: "disabled" });
+  }
+  const originalProfileCopy = await page.evaluate(() => {
+    const title = document.querySelector(".profile-identity-copy h1")!, bio = document.querySelector(".profile-bio")!;
+    const copy = { title: title.textContent ?? "", bio: bio.textContent ?? "" };
+    title.textContent = "Um nome de jogador comprido que precisa quebrar em várias linhas";
+    bio.textContent = "Uma biografia mais longa continua legível, ocupa o espaço necessário e não deve empurrar os botões para fora do card em telas estreitas.";
+    return copy;
+  });
+  await page.setViewportSize({ width: 320, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+  const longTitleBox = await page.locator(".profile-identity-copy h1").boundingBox(),
+    longBioBox = await page.locator(".profile-bio").boundingBox();
+  expect(longTitleBox && longBioBox && longBioBox.y >= longTitleBox.y + longTitleBox.height - 1).toBeTruthy();
+  await page.evaluate((copy) => {
+    document.querySelector(".profile-identity-copy h1")!.textContent = copy.title;
+    document.querySelector(".profile-bio")!.textContent = copy.bio;
+  }, originalProfileCopy);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator(".profile-avatar-button").click();
+  await expect(page.getByRole("dialog").getByRole("heading", { name: "Criar personagem" })).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "Fechar", exact: true }).click();
   const saveApp = page.getByRole("button", { name: "Salvar app", exact: true });
   if (testInfo.project.name === "mobile-webkit") {
     await saveApp.click();

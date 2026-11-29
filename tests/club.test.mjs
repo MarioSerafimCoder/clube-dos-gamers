@@ -844,6 +844,14 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     assert.ok(progress.badges.find((badge) => badge.code === "character-1").earned);
     assert.equal(progress.badges.find((badge) => badge.code === "finished-3").progress, 2);
     assert.ok(progress.xp > 0);
+    await call("/members/" + memberId + "/progress-summary", "GET", undefined, "", 401);
+    const profileProgress = (await call("/members/" + memberId + "/progress-summary", "GET", undefined, admin)).data;
+    assert.deepEqual(Object.keys(profileProgress).sort(), ["level", "played", "title", "xp"]);
+    assert.equal(profileProgress.level, progress.level.level);
+    assert.equal(profileProgress.title, progress.level.title);
+    assert.equal(profileProgress.xp, progress.xp);
+    assert.ok(Number.isInteger(profileProgress.played) && profileProgress.played >= 0);
+    assert.deepEqual((await call("/members/missing/progress-summary", "GET", undefined, admin, 404)).data, { error: "Integrante ausente" });
     assert.deepEqual((await call("/progression/sync", "POST", {}, member)).data.unlocked, []);
     assert.equal((await call("/progression", "GET", undefined, member)).data.xp, progress.xp);
     await call("/progression/featured", "PUT", { codes: ["finished-100"] }, member, 409);
