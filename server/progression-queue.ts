@@ -1,0 +1,28 @@
+import { me, stmt, type C } from "./core";
+import { reconcileBadges } from "./progression";
+import { reconcileMissions } from "./missions";
+
+type Job = { revision: number; attempts: number };
+
+export async function drainProgression(c: C) {
+  const now = Math.floor(Date.now() / 1000);
+  const lease = now + 90;
+  const job = await stmt(c, `UPDATE progression_queue SET locked_until=?2
+    WHERE member=?1 AND failed=0 AND available<=?3 AND locked_until<=?3
+    RETURNING revision,attempts`, me(c), lease, now).first<Job>();
+  if (!job) return;
+  try {
+    await reconcileBadges(c);
+    await reconcileMissions(c);
+    // A newer event may have arrived during reconciliation. Keep its work queued.
+    await stmt(c, `DELETE FROM progression_queue WHERE member=? AND revision=? AND locked_until=?`,
+      me(c), job.revision, lease).run();
+    await stmt(c, `UPDATE progression_queue SET locked_until=0 WHERE member=? AND locked_until=?`, me(c), lease).run();
+  } catch (error) {
+    const attempts = job.attempts + 1;
+    await stmt(c, `UPDATE progression_queue SET attempts=?,available=?,locked_until=0,failed=?,updated=unixepoch()
+      WHERE member=? AND revision=? AND locked_until=?`, attempts,
+      now + Math.min(3600, 30 * 2 ** attempts), Number(attempts >= 5), me(c), job.revision, lease).run();
+    console.error(JSON.stringify({ event: "progression_reconcile_failed", attempts, kind: (error as Error).name }));
+  }
+}

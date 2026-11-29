@@ -1,10 +1,18 @@
 import { z } from "zod";
 import { badgeCatalog, crownLevel, playerLevel, playerLevels, type BadgeProgress, type Metric, type PlayerProgress } from "../shared/progression";
-import { type C, body, fail, me, router, stmt } from "./core";
+import { type C, admin, body, fail, me, router, stmt } from "./core";
 import { reconcileMissions } from "./missions";
 import { challengeXp } from "../shared/challenges";
 
 export const progression = router();
+progression.get("/admin/progression-queue", async (c) => {
+  admin(c);
+  const [counts, failed] = await c.env.DB.batch([
+    stmt(c, `SELECT count(*) pending,sum(failed) failed FROM progression_queue`),
+    stmt(c, `SELECT member,attempts,updated FROM progression_queue WHERE failed=1 ORDER BY updated DESC LIMIT 20`),
+  ]);
+  return c.json({ counts: counts.results[0], failed: failed.results });
+});
 
 const factsSql = `WITH
   activity AS (SELECT kind,subject FROM member_activity WHERE member=?1),

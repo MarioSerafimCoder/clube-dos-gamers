@@ -95,6 +95,15 @@ function App() {
     member?.status === "active" ? "/notifications" : null,
     version,
   );
+  useEffect(() => {
+    if (member?.status !== "active") return;
+    const recover = () => {
+      void api("/progression/sync", "POST", {}).then(() =>
+        invalidateQueries("/progression", "/missions", "/notifications"), () => {});
+    };
+    window.addEventListener("online", recover);
+    return () => window.removeEventListener("online", recover);
+  }, [member?.id, member?.status]);
   async function check() {
     setChecking(true);
     setSessionError("");

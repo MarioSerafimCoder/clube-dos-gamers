@@ -45,3 +45,8 @@ Notificações internas elegíveis geram itens por inscrição. A entrega em lot
 O painel Administração › Recursos pausa o acesso aos módulos sem remover registros. A consulta de sessão entrega configuração e aparência junto do bootstrap existente. O resumo da jornada na home usa carregamento sob demanda. Os caminhos de acervo, feed, autenticação e encontros continuam disponíveis quando um módulo secundário é pausado.
 
 Aplique 0007–0021 depois de registrar o bookmark Time Travel do D1 dedicado e a versão ativa do Worker. Use a conexão exclusiva de produção e preserve os segredos atuais. A chave Web Push nova é adicionada via arquivo temporário ignorado preparado para a publicação. O rollback normal restaura o Worker anterior mantendo o esquema aditivo. Restauração no tempo só cabe em incidente de dados, após avaliar as escritas posteriores ao bookmark. O teste de compatibilidade executa o Worker da correção de catálogo e a suíte anterior sobre todas as migrations novas em workerd.
+# Evolução 05
+
+`progression_queue` guarda uma revisão por integrante. Triggers em eventos e aprovações marcam a revisão como pendente. Um `UPDATE ... RETURNING` reserva o trabalho por 90 segundos; o processamento usa as chaves únicas de conquistas e missões para manter a concessão idempotente. Falhas liberam a reserva com espera exponencial e limite de cinco tentativas. O processamento é retomado por atividade autenticada no app. A fila não depende da tela de conquistas.
+
+O service worker só armazena recursos públicos com tipo de resposta esperado. A API e imagens privadas ficam fora do cache. O diagnóstico administrativo consulta contagens sob demanda.

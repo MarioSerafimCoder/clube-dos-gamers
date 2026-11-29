@@ -9,6 +9,7 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
   let tokenRequests = 0;
   const pushCalls = [];
   let pushStatus = 201;
+  let coverStatus = 200;
   const vapid = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign","verify"]);
   const vapidJwk = await crypto.subtle.exportKey("jwk", vapid.privateKey);
   const igdbRequests = [];
@@ -61,6 +62,9 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
           pushCalls.push({ authorization: request.headers.get("Authorization"), encoding: request.headers.get("Content-Encoding"), payload });
           return new Response(null, { status: pushStatus });
         }
+        if (url.hostname === "images.igdb.com") return new Response(new Uint8Array([255, 216, 255, 217]), {
+          status: coverStatus, headers: { "Content-Type": "image/jpeg" },
+        });
         if (url.hostname === "api.resend.com") {
           const payload = await request.json();
           recoveryLink = payload.text.match(/#\/redefinir\/([A-Za-z0-9]+)/)?.[1];
@@ -258,7 +262,8 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
         404,
       );
       assert.equal(
-        (await call("/notifications", "GET", undefined, member)).data.length,
+        (await call("/notifications", "GET", undefined, member)).data.filter((entry) =>
+          ["like", "comment"].includes(entry.kind) && entry.ref === String(post)).length,
         2,
       );
     },
@@ -855,6 +860,40 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     const adminId = (await call("/me", "GET", undefined, admin)).data.id;
     assert.equal(await db.prepare("SELECT count(*) count FROM mission_rewards WHERE member=? AND code=?").bind(adminId, mission.code).first("count"), 1);
     assert.equal(await db.prepare("SELECT count(*) count FROM mission_rewards WHERE member=? AND code=?").bind(memberId, mission.code).first("count"), 0);
+  });
+  await t.test("Fallback de capa exige sessão e limita a origem IGDB", async () => {
+    await call("/catalog/cover/cover_big/co123", "GET", undefined, "", 401);
+    await call("/catalog/cover/cover_big/co123", "GET", undefined, member);
+    await call("/catalog/cover/cover_big/CO123", "GET", undefined, member, 404);
+    await call("/catalog/cover/other/co123", "GET", undefined, member, 404);
+    coverStatus = 429;
+    await call("/catalog/cover/cover_big/co123", "GET", undefined, member, 503);
+    coverStatus = 200;
+  });
+  await t.test("Fila de progressão recupera falha e evita XP duplicado", async () => {
+    await call("/admin/progression-queue", "GET", undefined, member, 403);
+    await call("/admin/diagnostics", "GET", undefined, member, 403);
+    assert.equal((await call("/admin/diagnostics", "GET", undefined, admin)).data.measured.progressionFailed, 0);
+    const xp = (await call("/progression", "GET", undefined, member)).data.xp;
+    await db.prepare("DELETE FROM badges WHERE member=? AND code='registered-1'").bind(memberId).run();
+    await db.prepare(`INSERT INTO progression_queue(member,available) VALUES(?,0)
+      ON CONFLICT(member) DO UPDATE SET available=0,locked_until=0,failed=0,attempts=0,revision=revision+1`).bind(memberId).run();
+    await db.prepare("CREATE TRIGGER fail_badge_test BEFORE INSERT ON badges BEGIN SELECT RAISE(FAIL,'simulated'); END").run();
+    await call("/me", "GET", undefined, member);
+    for (let i = 0; i < 30; i++) {
+      if (await db.prepare("SELECT attempts FROM progression_queue WHERE member=?").bind(memberId).first("attempts")) break;
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    }
+    assert.equal(await db.prepare("SELECT attempts FROM progression_queue WHERE member=?").bind(memberId).first("attempts"), 1);
+    await db.prepare("DROP TRIGGER fail_badge_test").run();
+    await db.prepare("UPDATE progression_queue SET available=0 WHERE member=?").bind(memberId).run();
+    await Promise.all([call("/me", "GET", undefined, member), call("/me", "GET", undefined, member)]);
+    for (let i = 0; i < 30; i++) {
+      if (!await db.prepare("SELECT count(*) count FROM progression_queue WHERE member=?").bind(memberId).first("count")) break;
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    }
+    assert.equal(await db.prepare("SELECT count(*) count FROM progression_queue WHERE member=?").bind(memberId).first("count"), 0);
+    assert.equal((await call("/progression", "GET", undefined, member)).data.xp, xp);
   });
   await t.test("Recuperação por token de uso único, expiração e revogação", async () => {
     assert.equal((await call("/providers")).data.recovery, true);

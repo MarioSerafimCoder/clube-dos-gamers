@@ -158,3 +158,6 @@ O retorno privado de `GET /api/me` inclui `onboardingStep`. Contas anteriores po
 ## Aparência e governança
 
 `GET|PUT /api/appearance` consulta ou atualiza preferências da própria conta. O aplicativo recebe o estado inicial em `GET /api/me`. `GET /api/admin/social` exibe indicadores agregados, disponibilidade dos serviços, catálogo de regras e histórico. `PUT /api/admin/feature-flags` atualiza os módulos pausados, com registro da conta administrativa. Um recurso pausado retorna 503 e mantém seus registros.
+# Evolução 05
+
+`GET /api/admin/diagnostics` exige administrador ativo e retorna contagens medidas de progressão, push e imagens, estado de configuração de IGDB/Push, última migration conhecida e métricas indisponíveis. `GET /api/admin/progression-queue` exige administrador ativo e retorna o total pendente e falhas persistentes limitadas a 20 registros. Nenhuma rota pública de concessão de XP foi criada.

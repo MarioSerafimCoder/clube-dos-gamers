@@ -1,4 +1,4 @@
-const CACHE = "clube-dos-gamers-static-v2";
+const CACHE = "clube-dos-gamers-static-v3";
 const CATALOG_IMAGES = "clube-dos-gamers-igdb-images-v1";
 const imageValidity = 30 * 86400000;
 const maxCatalogImages = 120;
@@ -83,7 +83,11 @@ self.addEventListener("fetch", (event) => {
       (cached) =>
         cached ||
         fetch(request).then((response) => {
-          if (response.ok) {
+          const type = response.headers.get("Content-Type") || "";
+          const valid = url.pathname.endsWith(".js") ? /javascript/.test(type)
+            : url.pathname.endsWith(".css") ? /text\/css/.test(type)
+            : /^(image\/|font\/|application\/font)/.test(type);
+          if (response.ok && valid && response.type !== "opaque") {
             const copy = response.clone();
             event.waitUntil(
               caches.open(CACHE).then((cache) => cache.put(request, copy)),
@@ -122,13 +126,18 @@ self.addEventListener("push", (event) => {
     body: typeof data?.body === "string" ? data.body.slice(0, 140) : fallback,
     tag: typeof data?.tag === "string" ? data.tag.slice(0, 40) : "clube",
     icon: "/icon.svg",
+    data: { path: typeof data?.path === "string" && /^\/#\/(?:ciclo\/\d+|encontro\/\d+|desafios\/\d+|jogos\/votacoes)$/.test(data.path)
+      ? data.path : "/#/notificacoes" },
   }));
 });
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   event.waitUntil((async () => {
-    const path = new URL("/#/notificacoes", self.location.origin).href;
-    const client = (await self.clients.matchAll({ type: "window" })).find((page) => page.url === path);
-    await (client ? client.focus() : self.clients.openWindow(path));
+    const path = new URL(event.notification.data?.path || "/#/notificacoes", self.location.origin).href;
+    const client = (await self.clients.matchAll({ type: "window" })).find((page) => new URL(page.url).origin === self.location.origin);
+    if (client) {
+      await client.navigate(path);
+      await client.focus();
+    } else await self.clients.openWindow(path);
   })());
 });

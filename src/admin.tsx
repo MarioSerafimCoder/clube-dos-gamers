@@ -24,6 +24,7 @@ import {
 import { usePaged } from "./games";
 import { AdminMissions } from "./admin-missions";
 import { AdminSocial } from "./admin-social";
+import { AdminDiagnostics } from "./admin-diagnostics";
 const seconds = (value: FormDataEntryValue | null) =>
   Math.floor(new Date(String(value)).getTime() / 1000);
 const localDate = (s: number) => {
@@ -82,7 +83,7 @@ export default function Admin() {
       <h1>Cuidar do clube</h1>
       <p className="muted">Convites, encontros e escolhas compartilhadas.</p>
       <div className="tabs">
-        {["membros", "jogos", "encontros", "avisos", "imagens", "missões", "recursos"].map((t) => (
+        {["membros", "jogos", "encontros", "avisos", "imagens", "missões", "recursos", "diagnóstico"].map((t) => (
           <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)}>
             {t[0].toUpperCase() + t.slice(1)}
           </button>
@@ -91,6 +92,7 @@ export default function Admin() {
       <ErrorBox error={error} />
       {tab === "missões" && <AdminMissions />}
       {tab === "recursos" && <AdminSocial />}
+      {tab === "diagnóstico" && <AdminDiagnostics />}
       {tab === "imagens" && <section className="card">
         <h2>Armazenamento de imagens</h2>
         <ErrorBox error={usage.error} retry={usage.retry} />

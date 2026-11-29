@@ -47,7 +47,12 @@ push.post("/push/unsubscribe", async (c) => {
 });
 
 type Job = PushSubscriptionRow & PrefRow & {
-  notice: number; subscription: number; attempts: number; created: number; kind: PushCategory;
+  notice: number; subscription: number; attempts: number; created: number; kind: PushCategory; ref: string;
+};
+const validity: Record<PushCategory, number> = {
+  polls: 2 * 86400, cycles: 3 * 86400, meetings: 2 * 86400,
+  achievement: 7 * 86400, mission: 2 * 86400, challenge: 2 * 86400,
+  admin: 7 * 86400, mention: 3 * 86400, comment: 3 * 86400,
 };
 export async function deliverPush(c: C) {
   const settings = config(c);
@@ -59,7 +64,7 @@ export async function deliverPush(c: C) {
     ) RETURNING notice,subscription`, now).all<{ notice: number; subscription: number }>();
   if (!results.length) return;
   const jobs = await c.env.DB.batch<Job>(results.map(({ notice, subscription }) => stmt(c,
-    `SELECT n.id notice,d.subscription,d.attempts,n.kind,n.created,s.endpoint,s.p256dh,s.auth,
+    `SELECT n.id notice,d.subscription,d.attempts,n.kind,n.ref,n.created,s.endpoint,s.p256dh,s.auth,
       p.categories,p.quiet_start quietStart,p.quiet_end quietEnd,p.offset
       FROM push_deliveries d JOIN push_subscriptions s ON s.id=d.subscription
       JOIN notices n ON n.id=d.notice AND n.member=s.member JOIN members m ON m.id=s.member AND m.status='active'
@@ -68,19 +73,22 @@ export async function deliverPush(c: C) {
     const { notice, subscription } = results[index];
     const finish = () => stmt(c, "DELETE FROM push_deliveries WHERE notice=? AND subscription=?", notice, subscription).run();
     const item = job.results[0];
-    if (!item || item.created < now - 43200 || item.attempts >= 3) return finish();
+    if (!item || item.created + validity[item.kind] <= now || item.attempts >= 5) return finish();
     const preference = applyPrefs(item);
     if (!preference.categories.includes(item.kind)) return finish();
     const available = afterQuiet(now, preference);
-    if (available > now) return stmt(c, `UPDATE push_deliveries SET available=? WHERE notice=? AND subscription=?`, available, notice, subscription).run();
+    if (available > now) return stmt(c, `UPDATE push_deliveries SET available=? WHERE notice=? AND subscription=?`, Math.min(available, item.created + validity[item.kind]), notice, subscription).run();
+    const path = /^\d+$/.test(item.ref) && ['cycles', 'meetings', 'challenge'].includes(item.kind)
+      ? `/#/${item.kind === 'cycles' ? 'ciclo' : item.kind === 'meetings' ? 'encontro' : 'desafios'}/${item.ref}`
+      : item.kind === 'polls' ? '/#/jogos/votacoes' : '/#/notificacoes';
     const status = await sendPush(settings, item, JSON.stringify({
       title: "Clube dos Gamers", body: pushLabels[item.kind] + " · Você tem uma novidade no clube.",
-      tag: "club-" + notice,
+      tag: "club-" + notice, path,
     })).catch((error) => { console.error("Push falhou", (error as Error).name); return 503; });
     if (status === 404 || status === 410) return stmt(c, "DELETE FROM push_subscriptions WHERE id=? AND endpoint=? AND auth=?",
       subscription, item.endpoint, item.auth).run();
     if (status >= 200 && status < 300) return finish();
     return stmt(c, "UPDATE push_deliveries SET attempts=attempts+1,available=? WHERE notice=? AND subscription=?",
-      now + 60 * 2 ** item.attempts, notice, subscription).run();
+      now + Math.min(3600, 60 * 2 ** item.attempts), notice, subscription).run();
   }));
 }

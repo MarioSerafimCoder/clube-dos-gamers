@@ -6,6 +6,19 @@ import { admin, body, me, router, stmt, type C } from "./core";
 import { pushConfig } from "./web-push";
 
 export const governance = router();
+governance.get("/admin/diagnostics", async (c) => {
+  admin(c);
+  const counts = await stmt(c, `SELECT
+      (SELECT count(*) FROM progression_queue WHERE failed=0) progressionPending,
+      (SELECT count(*) FROM progression_queue WHERE failed=1) progressionFailed,
+      (SELECT count(*) FROM push_deliveries) pushPending,
+      (SELECT count(*) FROM push_subscriptions) pushDevices,
+      (SELECT coalesce(sum(bytes),0) FROM image_usage) imageBytes`).first();
+  const migration = await stmt(c, "SELECT name FROM d1_migrations ORDER BY id DESC LIMIT 1").first<string>("name").catch(() => null);
+  return c.json({ measured: counts, migration,
+    configured: { igdb: Boolean(c.env.IGDB_CLIENT_ID && c.env.IGDB_CLIENT_SECRET), push: Boolean(pushConfig(c.env.WEB_PUSH_PRIVATE_JWK, c.env.ORIGIN)) },
+    unavailable: ["Worker CPU", "contas de requisições Cloudflare", "commit publicado", "disponibilidade ao vivo da IGDB"] });
+});
 
 export function readDisabledFeatures(raw?: string | null) {
   if (!raw) return [];

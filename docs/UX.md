@@ -27,3 +27,6 @@ Os testes automatizados usam Chromium e WebKit em emulação móvel. Testes fís
 Na Evolução 02, a busca IGDB aparece no catálogo, no compositor e na indicação. A publicação mostra o progresso do envio de imagens. A lista de votação recupera o voto e sinaliza empate após o prazo. O coração responde de imediato e retorna ao estado anterior se a API falhar.
 
 No próprio perfil, em iPhone ou iPad, o botão **Salvar app** explica como adicionar o Clube dos Gamers à Tela de Início pelo Safari. O botão aparece quando a pessoa está usando o navegador e desaparece ao abrir o app instalado.
+# Evolução 05
+
+A seção Diagnóstico da administração consulta indicadores apenas quando aberta e separa valores medidos, recursos configurados e informações indisponíveis. As notificações Push abrem a votação, o ciclo, o encontro ou o desafio correspondente quando o destino é válido; outros tipos abrem a central de notificações. O aplicativo exige autenticação antes de mostrar conteúdo privado.

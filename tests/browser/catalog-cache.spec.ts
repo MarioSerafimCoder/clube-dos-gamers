@@ -116,3 +116,21 @@ test("capa usa a rota protegida quando a CDN falha no navegador", async ({ page 
   await expect.poll(() => cover.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
   await expect(cover).toHaveAttribute("src", "/api/catalog/cover/cover_big/co123");
 });
+
+for (const status of [403, 404, 429, 500]) test(`capa recupera erro HTTP ${status} da CDN`, async ({ page }) => {
+  await page.route("**/api/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/me") return route.fulfill({ json: { id: "cover-test", name: "Integrante", role: "member", status: "active" } });
+    if (path === "/api/catalog") return route.fulfill({ json: { enabled: true, maxYear: 2006 } });
+    if (path === "/api/catalog/filters") return route.fulfill({ json: { platforms: [], genres: [], themes: [] } });
+    if (path === "/api/catalog/explore") return route.fulfill({ json: { items: [{ id: 1, title: "Capa HTTP", year: 1998, platforms: ["PC"], cover: "https://images.igdb.com/igdb/image/upload/t_cover_big/co123.jpg" }], next: null } });
+    if (path === "/api/catalog/cover/cover_big/co123") return route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="90" height="120"/>' });
+    if (path === "/api/catalog/personal") return route.fulfill({ json: {} });
+    return route.fulfill({ json: [] });
+  });
+  await page.route("https://images.igdb.com/**", (route) => route.fulfill({ status }));
+  await page.goto("/#/jogos");
+  const cover = page.getByRole("img", { name: "Capa de Capa HTTP" });
+  await expect.poll(() => cover.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  await expect(cover).toHaveAttribute("src", "/api/catalog/cover/cover_big/co123");
+});

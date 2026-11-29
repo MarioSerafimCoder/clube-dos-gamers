@@ -1,5 +1,31 @@
 # Estado do Clube dos Gamers
 
+## Evolução 05 · 29/11/2026 · homologação local
+
+Base sincronizada: `9670265` (a referência `3609674` antecede a correção adicional de capas). A migration `0022_progression_queue.sql` cria fila durável, sem alterar registros antigos, e enfileira integrantes ativos existentes. Eventos de atividade, avaliações, contribuições e aprovação de integrante marcam trabalho pendente. Uma trava por integrante, revisão e até cinco tentativas com espera crescente evitam processamento paralelo e XP duplicado. O app recupera trabalhos pendentes ao consultar `/me` ou após uma ação; sem agendador, não há processamento enquanto ninguém usa o aplicativo. A reconciliação de fatos continua calculada a partir do histórico do integrante, mas a fila agrupa eventos e evita execução sem trabalho pendente.
+
+Notificações agora têm prazos por categoria de 2 a 7 dias, respeitam horário silencioso e aceitam até cinco tentativas. O toque abre o conteúdo relacionado quando há um caminho interno válido. A entrega continua dependente de atividade no app; o limite de agendamentos da conta impede afirmar envio autônomo. O service worker está na versão estática `v3`, recusa guardar HTML como JavaScript/CSS/imagem, exclui versões estáticas anteriores e não armazena a API privada. O painel de administração ganhou diagnóstico sob demanda e há matriz de permissões em `SECURITY_MATRIX.md`.
+
+Validação local até aqui: TypeScript, build, dry-run, 31 testes de backend, 5 testes Chromium incluindo service worker ativo. O teste da fila provocou falha no INSERT de conquista, verificou retentativa, recuperação em duas requisições simultâneas e XP final inalterado. O Worker de `9670265` passou nos 30 testes existentes com a migration nova em uma cópia local. Homologação em aparelhos físicos, sessão autenticada em produção, testes de carga de 5 a 100 integrantes e auditoria manual exaustiva de todas as rotas permanecem pendentes; não há métricas de CPU ou P95 publicáveis para esses cenários.
+
+As cotas Free atuais publicadas pela Cloudflare são 100 mil requisições Worker/dia, 5 milhões de linhas D1 lidas/dia, 100 mil escritas/dia e 5 GB D1 por conta. São limites compartilhados; excedê-los interrompe requisições, sem habilitar cobrança. Fontes: [Workers](https://developers.cloudflare.com/workers/platform/limits/) e [D1](https://developers.cloudflare.com/d1/platform/pricing/). Nenhum plano, serviço pago ou cron foi acrescentado.
+
+Benchmark sintético local (`node scripts/benchmark-progression.mjs`, Node SQLite em memória, 10 eventos por integrante, 60 leituras do mesmo integrante, antes=sem migration 0022, depois=com migration 0022):
+
+| Integrantes | Escritas SQLite antes/depois | Banco bytes antes/depois | Fatos mediana ms antes/depois | Fatos P95 ms antes/depois | Reserva da fila mediana ms |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 5 | 80 / 85 | 630784 / 638976 | 0,220 / 0,198 | 0,273 / 0,238 | 0,008 |
+| 10 | 155 / 165 | 630784 / 638976 | 0,337 / 0,215 | 0,438 / 0,238 | 0,008 |
+| 25 | 380 / 405 | 655360 / 663552 | 0,326 / 0,210 | 0,436 / 0,284 | 0,007 |
+| 50 | 755 / 805 | 679936 / 688128 | 0,252 / 0,224 | 0,380 / 0,251 | 0,008 |
+| 100 | 1505 / 1605 | 749568 / 757760 | 0,245 / 0,218 | 0,332 / 0,272 | 0,008 |
+
+As escritas adicionais equivalem a uma linha de fila por integrante nesta simulação; `total_changes()` não é o contador de cobrança do D1. A consulta de fatos não foi modificada, portanto as diferenças de tempo não demonstram ganho de desempenho. `EXPLAIN QUERY PLAN` confirmou busca da fila pela chave primária de integrante. Requisições por interação, CPU Worker, chamadas externas IGDB e linhas lidas reais não são medidas por este benchmark; não foram estimadas. O bundle principal permaneceu aproximadamente 419 kB antes e depois, e o módulo administrativo cresceu de 14,91 kB para 16,06 kB sem compressão.
+
+Homologação adicional da Evolução 05: `pnpm typecheck`, `pnpm test` (32/32), `pnpm test:ui` (9/9 Chromium desktop, sete larguras), Playwright mobile Chromium/Android emulado (9/9), Playwright WebKit/iPhone emulado (9/9), `pnpm audit --prod` sem vulnerabilidades altas conhecidas, `git diff --check` limpo e Wrangler dry-run aprovado. A referência IGDB para Chrono Trigger existe e indica o jogo 1802; o backend de catálogo tem teste real anterior. A amostra de capas renderizadas para títulos reais com sessão autenticada não foi coletada, pois não havia sessão autenticada disponível nesta homologação. Não atribuir a isso taxa de sucesso de imagem.
+
+Antes da migration remota, produção estava no Worker `b86513a8-5d1a-4e96-8a41-495e8b7e6327`; D1 `clube-dos-gamers-prod` (`841a47a8-1bcb-456a-9cef-37736b2ea775`) tinha 651264 bytes, e contagens: usuários 1, integrantes 1, jogos 1, conquistas 2, avisos 3 e imagens 0. Time Travel estava disponível, bookmark observado `00000038-00000000-00005132-e726b1bb6fae9ac53ef5e39ffc4d0b17`. Último schema confirmado antes da atualização: migrations até `0021_social_audit.sql`. Migration 0022 é aditiva e o Worker anterior passou nos 30 testes sobre ela em D1 local. Rollback: reimplantar Worker `b86513a8-5d1a-4e96-8a41-495e8b7e6327`; conservar a migration e a fila, pois Worker anterior ignora essa tabela e segue operando. Time Travel serve para recuperação de dados apenas em incidente, com avaliação das escritas posteriores.
+
 O backend e o frontend responsivo funcionam localmente em Workers/D1. A interface agora integra login/cadastro, feed, fotos e comentários, jogos, votos, encontros, perfis, notificações, configurações e administração. O design usa o kit e a home mobile fornecidos pelo usuário. A instalação cria dados fictícios e um convite administrativo temporário. As rotas estão em API.md e os corpos compartilhados em shared/contracts.ts. Apenas o código e a documentação são destinados ao GitHub público.
 
 Verificação realizada em Windows com Node 24: build Vite, empacotamento Wrangler dry-run, TypeScript estrito, aplicação de migrations em D1 local, suíte de integração em workerd com banco efêmero e auditoria das dependências de produção. A suíte de backend exercita cadastro, negação de acesso, CSRF, aprovação, bloqueio, logout, mídia privada, moderação, votação, jogos, encontros, perfis e notificações. O comando pnpm test reconstrói o bundle usado nos testes.
@@ -160,4 +186,3 @@ A ficha fria ficou 17 ms mais lenta na mediana. A reabertura do catálogo, pesqu
 ## Correção adicional de capas · 29/11/2026
 
 A CDN da IGDB ainda podia falhar no navegador mesmo após as tentativas com e sem CORS. Uma rota de fallback autenticada, com domínio e formato fixos, valida o identificador da imagem e limita a resposta a 2 MB. O navegador tenta essa rota somente após falharem as variantes diretas. A rota não grava imagens em D1 e responde com cache privado desabilitado. A Evolução 05 permanece em andamento: esta publicação cobre somente o incidente das capas.
-

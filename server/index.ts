@@ -8,8 +8,9 @@ import { games } from "./games";
 import { catalog } from "./catalog";
 import { meetings } from "./meetings";
 import { members } from "./members";
-import { progression, reconcileBadges } from "./progression";
-import { missions, reconcileMissions } from "./missions";
+import { progression } from "./progression";
+import { missions } from "./missions";
+import { drainProgression } from "./progression-queue";
 import { onboarding } from "./onboarding";
 import { journal } from "./journal";
 import { gameLists } from "./game-lists";
@@ -77,6 +78,7 @@ app.use("*", async (c, next) => {
 app.get("/me", async (c) => {
   const member = c.get("member");
   if (member.status !== "active") return c.json({ ...member, onboardingStep: null, disabled: [] });
+  c.executionCtx.waitUntil(drainProgression(c));
   const preferences = await stmt(c, `SELECT
     (SELECT step FROM member_onboarding WHERE member=?1) onboardingStep,
     (SELECT data FROM appearance_preferences WHERE member=?1) appearance,
@@ -93,12 +95,13 @@ app.use("*", async (c, next) => {
   await next();
 
   const write = ["PUT", "POST"].includes(c.req.method);
-  const progressionAction = write && /^\/api\/(profile\/character|cycles\/\d+\/(progress|rating)|polls\/\d+\/vote|catalog\/games\/\d+\/(state|rating|reviews)|meetings\/\d+\/contributions)$/.test(path);
+  const progressionAction = path === "/api/me" || path === "/api/progression/sync" ||
+    (write && /^\/api\/(profile\/character|cycles\/\d+\/(progress|rating)|polls\/\d+\/vote|catalog\/games\/\d+\/(state|rating|reviews)|meetings\/\d+\/contributions)$/.test(path));
   const maySendPush = Boolean(c.env.WEB_PUSH_PRIVATE_JWK && (write || path === "/api/notifications"));
   if (!c.res.ok || (!progressionAction && !maySendPush)) return;
   c.executionCtx.waitUntil((async () => {
     const flags = disabled ?? await disabledFeatures(c);
-    if (progressionAction && !flags.includes("journey")) await Promise.all([reconcileBadges(c), reconcileMissions(c)]);
+    if (progressionAction && !flags.includes("journey")) await drainProgression(c);
     if (maySendPush && !flags.includes("webPush")) await deliverPush(c);
   })().catch((error) => console.error("Falha em atualização do clube", error.name)));
 });

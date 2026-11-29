@@ -33,3 +33,6 @@ pnpm test:ui
 ```
 
 A suíte executa o build e cria um D1 temporário separado do ambiente de desenvolvimento. O guia de [arquitetura](docs/ARCHITECTURE.md) cobre OAuth, infraestrutura e limites de custo.
+# Estado da Evolução 05
+
+A fila durável de progressão, o diagnóstico administrativo e a proteção do cache do service worker estão em homologação. Consulte [o estado](docs/STATE.md), [a arquitetura](docs/ARCHITECTURE.md) e [a matriz de permissões](docs/SECURITY_MATRIX.md) antes de publicar alterações.
