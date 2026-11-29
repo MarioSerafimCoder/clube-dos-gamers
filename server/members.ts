@@ -92,6 +92,13 @@ members.put("/notifications/:id/read", (c) =>
     c.req.param("id"),
   ),
 );
+members.put("/notifications/read-all", (c) =>
+  run(
+    c,
+    "UPDATE notices SET seen=1 WHERE member=? AND seen=0",
+    me(c),
+  ),
+);
 members.use("/admin/*", async (c, next) => {
   admin(c);
   await next();

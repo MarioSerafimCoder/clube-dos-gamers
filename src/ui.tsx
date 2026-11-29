@@ -162,10 +162,14 @@ export function Modal({
   title,
   children,
   close,
+  className,
+  headerAction,
 }: {
   title: string;
   children: ReactNode;
   close: () => void;
+  className?: string;
+  headerAction?: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -180,6 +184,7 @@ export function Modal({
   return (
     <dialog
       ref={ref}
+      className={className}
       onCancel={close}
       onClick={(e) => {
         if (e.target === e.currentTarget) close();
@@ -187,7 +192,7 @@ export function Modal({
     >
       <div className="modal-inner">
         <header className="row between">
-          <h2>{title}</h2>
+          <div className="row composer-modal-heading"><h2>{title}</h2>{headerAction}</div>
           <button
             type="button"
             className="icon-button"
@@ -207,11 +212,15 @@ export function ActionForm({
   submit,
   label = "Salvar",
   done,
+  className,
+  id,
 }: {
   children?: ReactNode;
   submit: (data: FormData) => Promise<unknown>;
   label?: string;
   done?: () => void;
+  className?: string;
+  id?: string;
 }) {
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
@@ -236,7 +245,7 @@ export function ActionForm({
     }
   }
   return (
-    <form onSubmit={save}>
+    <form id={id} className={className} onSubmit={save}>
       {children}
       <ErrorBox error={error} />
       <button className="primary" disabled={busy}>

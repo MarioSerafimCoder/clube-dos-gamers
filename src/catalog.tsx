@@ -203,7 +203,7 @@ export function CatalogExplorer() {
       <div className="explorer-heading">
         <div>
           <small className="eyebrow">CATÁLOGO IGDB</small>
-          <h2>Descubra um próximo jogo</h2>
+          <h2>Encontre um jogo</h2>
         </div>
         <button className="secondary filter-toggle" onClick={() => setFiltersOpen(true)}>
           Filtros{activeCount ? ` · ${activeCount}` : ""}
@@ -253,7 +253,7 @@ export function CatalogExplorer() {
         {Array.from({ length: 12 }, (_, index) => <div className="game-skeleton" key={index}><div className="skeleton" /><div className="skeleton title" /></div>)}
       </div> : items.length ? <div className="game-grid explore-grid">
         {items.map((game, index) => { const personal = online ? states.data?.[game.id] : undefined; return <a className="explore-game" href={"#/jogo/igdb-" + game.id} key={game.id} onClick={savePosition}>
-          <div className="explore-cover"><GameCover cover={game.cover?.replace("/t_cover_big/", "/t_cover_small/")} title={game.title} priority={index < 3} />
+          <div className="explore-cover"><GameCover cover={game.cover} title={game.title} priority={index < 3} />
             <span className="game-markers">{personal?.favorite && <span className="favorite-mark" aria-label="Favorito">♥</span>}{personal?.status && <span className="status-mark">{personal?.status === "finished" ? "Zerado" : personal?.status === "playing" ? "Jogando" : personal?.status === "want" ? "Quero jogar" : personal?.status === "played" ? "Já joguei" : personal?.status === "paused" ? "Em pausa" : "Abandonei"}</span>}</span>
           </div>
           <strong>{game.title}</strong>
@@ -264,7 +264,7 @@ export function CatalogExplorer() {
       <ErrorBox error={pageError} />
       {next && <button className="secondary wide" onClick={() => void loadMore()} disabled={loadingMore}>{loadingMore ? "Carregando…" : "Carregar mais jogos"}</button>}
       {!next && items.length > 0 && <p className="muted small end-of-catalog">Fim destes resultados.</p>}
-      {filtersOpen && <Modal title="Filtrar jogos" close={() => setFiltersOpen(false)}>
+      {filtersOpen && <Modal title="Filtrar jogos" close={() => setFiltersOpen(false)} className="filter-dialog">
         {!options && <Loading />}
         <div className="filter-sheet">
           <details open><summary>Consoles</summary><div className="filter-options">{options?.platforms.map((item) => <label className="check" key={item.id}><input type="checkbox" checked={platforms.includes(item.id)} onChange={() => setPlatforms((values) => toggleId(values, item.id))} />{item.name}</label>)}</div></details>

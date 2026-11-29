@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import type { Member } from "../shared/contracts";
 import {
@@ -6,9 +6,11 @@ import {
   ApiError,
   clearRequests,
   date,
+  relativeDate,
   useQuery,
   invalidateQueries,
   type Game,
+  type Meeting,
   type Notice,
   type Person,
   type Poll,
@@ -31,14 +33,16 @@ import {
 } from "./ui";
 import { Composer, Feed } from "./feed";
 import { CurrentGame, GamePage, GamesPage, PollCard, usePaged } from "./games";
-import { MeetingPage, MeetingsPage } from "./meetings";
+import { MeetingCard, MeetingPage, MeetingsPage } from "./meetings";
 import { ProfilePage } from "./profile";
 import { clearCatalogNavigation } from "./catalog";
 import { AchievementIcon } from "./achievement-icon";
+import { ClubPage } from "./club";
 
 import "./style.css";
 import "./experience.css";
 import "./home.css";
+import "./evolution06.css";
 const Admin = lazy(() => import("./admin"));
 const Onboarding = lazy(() => import("./onboarding"));
 const Journal = lazy(() => import("./journal"));
@@ -55,6 +59,8 @@ function App() {
     [checking, setChecking] = useState(true),
     [sessionError, setSessionError] = useState(""),
     [route, setRoute] = useState(location.hash.slice(1) || "/"),
+    [quickActions, setQuickActions] = useState(false),
+    [refreshingHome, setRefreshingHome] = useState(false),
     [version, setVersion] = useState(0),
     [composer, setComposer] = useState<{
       meeting?: number;
@@ -62,6 +68,7 @@ function App() {
     } | null>(null),
     [toast, setToast] = useState<{ message: string; expression?: Expression; achievement?: string } | null>(null),
     [loggingOut, setLoggingOut] = useState(false);
+  const activeRoute = useRef(route), homeScroll = useRef(0), touchStart = useRef<number | null>(null);
   const [appearanceOverride, setAppearanceOverride] = useState<{ id: string; settings: Appearance }>();
   const appearance = member?.status === "active"
     ? appearanceOverride?.id === member.id ? appearanceOverride.settings : member.appearance ?? defaultAppearance
@@ -120,8 +127,11 @@ function App() {
   useEffect(() => {
     void check();
     const change = () => {
-      setRoute(location.hash.slice(1) || "/");
-      window.scrollTo(0, 0);
+      const previous = activeRoute.current, next = location.hash.slice(1) || "/";
+      if (previous === "/") homeScroll.current = window.scrollY;
+      activeRoute.current = next;
+      setRoute(next);
+      requestAnimationFrame(() => window.scrollTo(0, next === "/" ? homeScroll.current : 0));
     };
     window.addEventListener("hashchange", change);
     return () => window.removeEventListener("hashchange", change);
@@ -217,8 +227,8 @@ function App() {
   const nav = [
     ["", "Início", "home"],
     ["jogos", "Jogos", "game"],
-    ["publicar", "Publicar", "plus"],
-    ["encontros", "Encontros", "calendar"],
+    ["criar", "Criar", "plus"],
+    ["clube", "Clube", "calendar"],
     ["perfil/" + member.id, "Perfil", "user"],
   ] as const;
   const navigation = (mobile = false) => (
@@ -227,11 +237,13 @@ function App() {
       aria-label={mobile ? "Navegação principal móvel" : "Navegação principal"}
     >
       {nav.map(([href, label, icon]) =>
-        href === "publicar" ? (
+        href === "criar" ? (
           <button
             key={href}
             className="nav-publish"
-            onClick={() => setComposer({})}
+            aria-haspopup="dialog"
+            aria-expanded={quickActions}
+            onClick={() => setQuickActions(true)}
           >
             <Icon name={icon} />
             <span>{label}</span>
@@ -244,7 +256,9 @@ function App() {
               (
                 href === ""
                   ? section === ""
-                  : section === href.split("/")[0] ||
+                  : href === "clube"
+                    ? ["clube", "encontros", "encontro", "calendario", "memorias", "desafios"].includes(section)
+                    : section === href.split("/")[0] ||
                     (section === "ciclo" && href === "jogos") ||
                     (section === "jogo" && href === "jogos") ||
                     (section === "encontro" && href === "encontros")
@@ -329,6 +343,7 @@ function App() {
                   ? ((
                       {
                         jogos: "Jogos",
+                        clube: "Clube",
                         ciclo: "Jogo do mês",
                         jogo: "Catálogo",
                         encontros: "Encontros",
@@ -367,6 +382,14 @@ function App() {
           </header>
           <div className={"content-grid " + (section ? "single-page" : "")}>
             <main id="main-content" tabIndex={-1} className="route-content" key={section}
+              onTouchStart={(event) => { touchStart.current = event.touches[0]?.clientY ?? null; }}
+              onTouchEnd={(event) => {
+                const delta = (event.changedTouches[0]?.clientY ?? 0) - (touchStart.current ?? 0);
+                touchStart.current = null;
+                if (!section && window.scrollY <= 0 && delta > 72 && !refreshingHome) {
+                  setRefreshingHome(true); refresh(); window.setTimeout(() => setRefreshingHome(false), 700);
+                }
+              }}
               onClickCapture={(event) => {
                 if (event.target instanceof Element && event.target.closest(".tabs a, .tabs button")) playFeedback("select");
               }}>
@@ -378,16 +401,11 @@ function App() {
               {paused ? <Empty>Este recurso está pausado. <a href="#/">Voltar ao início</a></Empty> : section === "" ? (
                 <>
                   <h1 className="sr-only">Início do Clube dos Gamers</h1>
-                  <CurrentGame compact />
-                  {!member.disabled?.includes("personal") && member.onboardingStep != null && member.onboardingStep < 10 && (
-                    <section className="card home-onboarding-prompt">
-                      <h2>Sua jornada no clube</h2>
-                      <a href="#/introducao" className="secondary">{member.onboardingStep ? "Retomar introdução" : "Começar introdução"}</a>
-                    </section>
-                  )}
                   <div className="row between feed-heading">
                     <h2>FEED DO CLUBE</h2>
-                    <span className="muted small">Mais recentes</span>
+                    <button className="text-button feed-refresh" disabled={refreshingHome} onClick={() => {
+                      setRefreshingHome(true); refresh(); window.setTimeout(() => setRefreshingHome(false), 700);
+                    }}>{refreshingHome ? "Atualizando…" : "Atualizar"}</button>
                   </div>
                   <button
                     className="composer-prompt"
@@ -397,7 +415,13 @@ function App() {
                     <span>Compartilhe sua gameplay…</span>
                     <Icon name="plus" />
                   </button>
+                  {refreshingHome && <p className="refresh-status" role="status">Atualizando o feed…</p>}
                   <Feed focus={focus} />
+                  <section className="home-highlights" aria-label="Jogo do mês e encontros">
+                    <h2>Jogo e encontros</h2>
+                    <CurrentGame compact />
+                    <NextMeeting />
+                  </section>
                 </>
               ) : section === "jogos" ? (
                 <GamesPage tab={parts[1] ?? "explorar"} />
@@ -409,6 +433,8 @@ function App() {
                 />
               ) : section === "encontros" ? (
                 <MeetingsPage />
+              ) : section === "clube" ? (
+                <ClubPage />
               ) : section === "encontro" ? (
                 <MeetingPage key={route} id={parts[1]} />
               ) : section === "perfil" ? (
@@ -420,12 +446,12 @@ function App() {
               ) : section === "calendario" ? (
                 <Suspense fallback={<Loading />}><Calendar /></Suspense>
               ) : section === "desafios" ? (
-                <Suspense fallback={<Loading />}><Challenges key={parts[1]} selected={parts[1]} /></Suspense>
+                  <Suspense fallback={<Loading />}><Challenges key={route} selected={parts[1]} quickNew={new URLSearchParams(route.split("?")[1]).get("novo") === "1"} /></Suspense>
               ) : section === "listas" ? (
                 <Suspense fallback={<Loading />}><GameLists key={parts[1]} selected={parts[1]} /></Suspense>
               ) : section === "diario" ? (
                 <Suspense fallback={<Loading />}>
-                  <Journal key={route} selected={parts[1]} gameId={new URLSearchParams(route.split("?")[1]).get("igdb") ?? undefined} />
+                  <Journal key={route} selected={parts[1]} gameId={new URLSearchParams(route.split("?")[1]).get("igdb") ?? undefined} quickNew={new URLSearchParams(route.split("?")[1]).get("novo") === "1"} />
                 </Suspense>
               ) : section === "introducao" ? (
                 <Suspense fallback={<Loading />}>
@@ -461,6 +487,7 @@ function App() {
         </div>
       </div>
       {navigation(true)}
+      {quickActions && <QuickActions close={() => setQuickActions(false)} compose={() => { setQuickActions(false); setComposer({}); }} />}
       {composer && (
         <Composer meeting={composer.meeting} externalGame={composer.externalGame} close={() => setComposer(null)} />
       )}
@@ -480,6 +507,18 @@ function App() {
       )}
     </Club.Provider>
   );
+}
+function QuickActions({ close, compose }: { close: () => void; compose: () => void }) {
+  return <Modal title="Criar no clube" close={close} className="quick-actions-dialog">
+    <p className="muted">Escolha uma ação. Você poderá completar os detalhes depois.</p>
+    <div className="quick-actions-grid">
+      <button className="quick-action" onClick={compose}><Icon name="plus" /><span><strong>Publicar no feed</strong><small>Compartilhe uma ideia ou conquista</small></span></button>
+      <button className="quick-action" onClick={compose}><Icon name="photo" /><span><strong>Compartilhar foto</strong><small>Adicione fotos e uma legenda</small></span></button>
+      <a className="quick-action" href="#/diario?novo=1" onClick={close}><Icon name="game" /><span><strong>Registrar jogo</strong><small>Anote uma sessão no diário</small></span></a>
+      <a className="quick-action" href="#/jogos/explorar" onClick={close}><Icon name="check" /><span><strong>Avaliar jogo</strong><small>Encontre o jogo e abra sua ficha</small></span></a>
+      <a className="quick-action" href="#/desafios?novo=1" onClick={close}><Icon name="calendar" /><span><strong>Criar desafio</strong><small>Convide o clube para jogar</small></span></a>
+    </div>
+  </Modal>;
 }
 function Auth({ onLogin, resetToken }: { onLogin: () => Promise<void>; resetToken?: string }) {
   const [mode, setMode] = useState("login"),
@@ -713,6 +752,12 @@ function ActivePoll() {
   const p = polls.data?.find((p) => p.closes > Date.now() / 1000);
   return p ? <PollCard poll={p} compact /> : null;
 }
+function NextMeeting() {
+  const { version } = useContextClub(), meetings = usePaged<Meeting>("/meetings", version);
+  const next = meetings.data.filter((meeting) => meeting.starts >= Date.now() / 1000)
+    .sort((a, b) => a.starts - b.starts)[0];
+  return next ? <MeetingCard meeting={next} /> : <a className="next-meeting-empty" href="#/clube">Veja os próximos encontros do clube →</a>;
+}
 function Welcome() {
   const { version } = useContextClub(),
     settings = useQuery<{ key: string; value: string }[]>("/settings", version);
@@ -728,80 +773,72 @@ import { useClub as useContextClub } from "./context";
 function Notifications() {
   const { version, member } = useContextClub(),
     query = usePaged<Notice>("/notifications", version),
-    [error, setError] = useState("");
+    [error, setError] = useState(""),
+    [filter, setFilter] = useState("all"),
+    [markingAll, setMarkingAll] = useState(false);
   const labels: Record<string, string> = {
-    like: "Sua publicação recebeu uma curtida.",
-    comment: "Tem comentário novo na sua publicação.",
-    mention: "Você foi mencionado em uma conversa.",
-    cycles: "O jogo do mês foi escolhido.",
-    polls: "Uma nova votação está aberta.",
-    meetings: "Tem um novo encontro no clube.",
-    admin: "Recado da administração",
+    like: "Sua publicação recebeu uma curtida.", comment: "Tem comentário novo na sua publicação.",
+    mention: "Você foi mencionado em uma conversa.", cycles: "O jogo do mês foi escolhido.",
+    polls: "Uma nova votação está aberta.", meetings: "Tem um novo encontro no clube.", admin: "Recado da administração",
   };
-  return (
-    <>
-      <h1>Novidades do clube</h1>
-      <ErrorBox error={query.error ?? error} retry={query.retry} />
-      {query.loading && <Loading />}
-      {query.data.map((n) => (
-        <article
-          className={"card notice " + (!n.seen ? "unread" : "")}
-          key={n.id}
-        >
-          <small>{date(n.created)}</small>
-          {n.kind === "achievement" && <AchievementIcon code={n.ref} size={48} recent />}
-          <p>{n.message || labels[n.kind] || "Novidade no clube"}</p>
-          <div className="row between">
-            <a
-              href={
-                ["like", "comment", "mention"].includes(n.kind)
-                  ? "#/?post=" + n.ref
-                  : n.kind === "cycles"
-                    ? "#/ciclo/" + n.ref
-                    : n.kind === "meetings"
-                      ? "#/encontro/" + n.ref
-                      : n.kind === "polls"
-                        ? "#/jogos/votacoes"
-                        : n.kind === "challenge" ? "#/desafios/" + n.ref
-                        : ["achievement", "mission"].includes(n.kind) ? "#/perfil/" + member.id + "/jornada" : "#/"
-              }
-            >
-              Ver no clube →
-            </a>
-            {!n.seen && (
-              <button
-                className="text-button"
-                onClick={async () => {
-                  try {
-                    await api("/notifications/" + n.id + "/read", "PUT");
-                    invalidateQueries("/notifications");
-                  } catch (e) {
-                    setError((e as Error).message);
-                  }
-                }}
-              >
-                Marcar como lida
-              </button>
-            )}
-          </div>
-        </article>
-      ))}
-      {!query.loading && !query.data.length && (
-        <Empty icon="bell">
-          Tudo tranquilo por aqui. As novidades aparecerão neste espaço.
-        </Empty>
-      )}
-      {query.more && (
-        <button
-          onClick={query.next}
-          disabled={query.busy}
-          className="secondary"
-        >
-          Mais notificações
-        </button>
-      )}
-    </>
-  );
+  const filters = [["all", "Todas"], ["interactions", "Interações"], ["achievements", "Conquistas"], ["club", "Clube"]] as const;
+  const filtered = query.data.filter((item) => filter === "all" ||
+    (filter === "interactions" && ["like", "comment", "mention"].includes(item.kind)) ||
+    (filter === "achievements" && ["achievement", "mission"].includes(item.kind)) ||
+    (filter === "club" && !["like", "comment", "mention", "achievement", "mission"].includes(item.kind)));
+  const periods = new Map<string, Notice[]>();
+  const localDay = (seconds: number) => new Date(seconds * 1000).toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
+  const today = localDay(Date.now() / 1000), todayMs = new Date(today + "T12:00:00-03:00").getTime();
+  for (const item of filtered) {
+    const day = localDay(item.created), age = (todayMs - new Date(day + "T12:00:00-03:00").getTime()) / 86400000;
+    const period = day === today ? "Hoje" : age <= 7 ? "Últimos 7 dias" : "Anteriores";
+    periods.set(period, [...(periods.get(period) ?? []), item]);
+  }
+  const destination = (item: Notice) => ["like", "comment", "mention"].includes(item.kind) ? "#/?post=" + item.ref
+    : item.kind === "cycles" ? "#/ciclo/" + item.ref : item.kind === "meetings" ? "#/encontro/" + item.ref
+    : item.kind === "polls" ? "#/jogos/votacoes" : item.kind === "challenge" ? "#/desafios/" + item.ref
+    : ["achievement", "mission"].includes(item.kind) ? "#/perfil/" + member.id + "/jornada" : "#/";
+  return <>
+    <h1>Novidades do clube</h1>
+    <ErrorBox error={query.error ?? error} retry={query.retry} />
+    <div className="notice-toolbar">
+      <div className="notice-filters" aria-label="Filtrar notificações">
+        {filters.map(([value, label]) => <button key={value} aria-pressed={filter === value} onClick={() => setFilter(value)}>{label}</button>)}
+      </div>
+      {query.data.some((item) => !item.seen) && <button className="text-button" disabled={markingAll} onClick={async () => {
+        setMarkingAll(true); setError("");
+        try { await api("/notifications/read-all", "PUT"); invalidateQueries("/notifications"); }
+        catch (reason) { setError((reason as Error).message); }
+        finally { setMarkingAll(false); }
+      }}>{markingAll ? "Atualizando…" : "Marcar todas como lidas"}</button>}
+    </div>
+    {query.loading && <Loading />}
+    {["Hoje", "Últimos 7 dias", "Anteriores"].map((period) => periods.has(period) && <section className="notice-period" key={period}>
+      <h2>{period}</h2>
+      {periods.get(period)!.map((item) => {
+        const icon: "heart" | "comment" | "people" | "game" | "check" | "calendar" | "shield" | "bell" =
+          item.kind === "like" ? "heart" : item.kind === "comment" ? "comment" : item.kind === "mention" ? "people"
+          : ["cycles", "challenge"].includes(item.kind) ? "game" : item.kind === "polls" || item.kind === "mission" ? "check"
+          : item.kind === "meetings" ? "calendar" : item.kind === "admin" ? "shield" : "bell";
+        return <article className={"notice-row " + (!item.seen ? "unread" : "")} key={item.id}>
+          <a className="notice-target" href={destination(item)} aria-label={(item.message || labels[item.kind] || "Novidade no clube") + ", " + date(item.created)} onClick={() => {
+            if (!item.seen) void api("/notifications/" + item.id + "/read", "PUT").then(() => invalidateQueries("/notifications"), () => {});
+          }}>
+            {item.kind === "achievement" ? <AchievementIcon code={item.ref} size={42} recent /> : <span className="notice-kind-icon"><Icon name={icon} /></span>}
+            <span className="notice-message"><strong>{item.message || labels[item.kind] || "Novidade no clube"}{!item.seen && <span className="notice-unread-label"> · Não lida</span>}</strong></span>
+            <time className="notice-time" dateTime={new Date(item.created * 1000).toISOString()} aria-label={date(item.created)} title={date(item.created)}>{relativeDate(item.created)}</time>
+          </a>
+          {!item.seen && <button className="notice-read" aria-label="Marcar como lida" title="Marcar como lida" onClick={async () => {
+            try { await api("/notifications/" + item.id + "/read", "PUT"); invalidateQueries("/notifications"); }
+            catch (reason) { setError((reason as Error).message); }
+          }}><Icon name="check" /><span className="sr-only">Marcar como lida</span></button>}
+        </article>;
+      })}
+    </section>)}
+    {!query.loading && !query.data.length && <Empty icon="bell">Tudo tranquilo por aqui. As novidades aparecerão neste espaço.</Empty>}
+    {!query.loading && query.data.length > 0 && !filtered.length && <Empty icon="bell">Nenhuma novidade nesta categoria.</Empty>}
+    {query.more && <button onClick={query.next} disabled={query.busy} className="secondary">Mais notificações</button>}
+  </>;
 }
 function Settings({
   logout,

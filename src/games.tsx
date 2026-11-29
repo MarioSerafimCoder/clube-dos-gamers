@@ -110,7 +110,7 @@ export function GamesPage({ tab = "explorar" }: { tab?: string }) {
     archive = usePaged<Cycle>(tab === "acervo" ? "/archive" + filters : null, version);
   return (
     <>
-      <h1>
+      <h1 className="games-intro">
         Os jogos passam.
         <br />
         <span className="muted">As histórias ficam.</span>

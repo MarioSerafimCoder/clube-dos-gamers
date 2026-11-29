@@ -135,6 +135,17 @@ export const date = (seconds: number) =>
     dateStyle: "medium",
     timeStyle: "short",
   });
+export const relativeDate = (seconds: number) => {
+  const delta = seconds - Date.now() / 1000, magnitude = Math.abs(delta);
+  if (magnitude < 45) return "agora";
+  const units: [number, Intl.RelativeTimeFormatUnit][] = [
+    [1, "second"], [60, "minute"], [3600, "hour"], [86400, "day"], [604800, "week"], [2629800, "month"], [31557600, "year"],
+  ];
+  let [factor, unit] = units[0];
+  for (const current of units) { if (magnitude >= current[0]) [factor, unit] = current; }
+  const value = delta / factor;
+  return new Intl.RelativeTimeFormat("pt-BR", { numeric: "auto" }).format(Math.round(value), unit);
+};
 export const imageUrl = (id: number) => "/api/images/" + id;
 export const progressNames = {
   new: "Ainda não comecei",

@@ -15,7 +15,7 @@ const minutes = (s: number) => Math.max(1, Math.round(s / 60));
 const durationText = (s: number) => s < 3600 ? minutes(s) + " min" :
   Math.floor(s / 3600) + " h " + Math.floor(s % 3600 / 60) + " min";
 
-export default function Journal({ selected, gameId }: { selected?: string; gameId?: string }) {
+export default function Journal({ selected, gameId, quickNew = false }: { selected?: string; gameId?: string; quickNew?: boolean }) {
   const { member, notify, people } = useClub();
   const [scope, setScope] = useState<"mine" | "club">("mine");
   const [cursors, setCursors] = useState<string[]>([]);
@@ -29,6 +29,7 @@ export default function Journal({ selected, gameId }: { selected?: string; gameI
   const externalId = Number(gameId);
   const quickAdd = Number.isSafeInteger(externalId) && externalId > 0 ? externalId : undefined;
   useEffect(() => { if (quickAdd && !selected) setEditor("manual"); }, [quickAdd, selected]);
+  useEffect(() => { if (quickNew && !selected) setEditor("manual"); }, [quickNew, selected]);
 
   function update(message: string) {
     invalidateQueries("/journal", "/journal/timer", "/journal/stats", ...([remove?.id, typeof editor === "object" && editor?.id]

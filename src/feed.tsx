@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { FeedPost } from "../shared/contracts";
 import { post as postSchema } from "../shared/contracts";
-import { api, date, imageUrl, invalidateQueries, useQuery } from "./api";
+import { api, date, relativeDate, imageUrl, invalidateQueries, useQuery } from "./api";
 import { useClub } from "./context";
 import {
   ActionForm,
@@ -39,6 +39,11 @@ export function Composer({
 }) {
   const { games, people, member, notify } = useClub();
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
+  const draftKey = "club-feed-draft:" + member.id;
+  const [draft, setDraft] = useState(() => { try { return localStorage.getItem(draftKey) ?? ""; } catch { return ""; } });
+  const [showLink, setShowLink] = useState(false), [showGame, setShowGame] = useState(false),
+    [showMentions, setShowMentions] = useState(false), [showSpoiler, setShowSpoiler] = useState(false),
+    [discardOpen, setDiscardOpen] = useState(false);
   const [selectedGame, selectGame] = useState<Game | null>(null);
   const [files, setFiles] = useState<File[]>([]),
     [previews, setPreviews] = useState<string[]>([]);
@@ -48,11 +53,10 @@ export function Composer({
     return () => urls.forEach(URL.revokeObjectURL);
   }, [files]);
   return (
-    <Modal title="Compartilhe uma experiência" close={close}>
-      <details><summary>Buscar jogo na IGDB</summary>
-        <CatalogSearch onImport={selectGame} />
-      </details>
+    <Modal title="Nova publicação" close={close} className="composer-dialog" headerAction={<button type="submit" form="composer-post-form" className="primary composer-publish">Publicar</button>}>
       <ActionForm
+        id="composer-post-form"
+        className="composer-form"
         label="Publicar"
         done={() => {
           invalidateQueries("/posts");
@@ -80,6 +84,8 @@ export function Composer({
               if (id) input.images.push(id);
             }
             await api("/posts", "POST", postSchema.parse(input));
+            try { localStorage.removeItem(draftKey); } catch { /* Optional storage. */ }
+            setDraft("");
           } finally {
             setUploadProgress(null);
           }
@@ -89,11 +95,13 @@ export function Composer({
           autoFocus
           label="O que você anda jogando?"
           name="body"
+          defaultValue={draft}
+          onChange={(event) => { setDraft(event.currentTarget.value); try { localStorage.setItem(draftKey, event.currentTarget.value); } catch { /* Optional storage. */ } }}
           placeholder="Uma descoberta, uma lembrança, aquela fase impossível…"
         />
-        <label className="upload">
-          <Icon name="photo" /> Adicionar fotos{" "}
-          <span className="muted">Até 4 · galeria ou câmera</span>
+        <div className="composer-toolbar" aria-label="Adicionar à publicação">
+          <label className="composer-tool composer-upload">
+            <Icon name="photo" /><span>Foto</span>
           <input
             aria-label="Adicionar fotos"
             type="file"
@@ -101,7 +109,13 @@ export function Composer({
             multiple
             onChange={(e) => setFiles(Array.from(e.target.files ?? []))}
           />
-        </label>
+          </label>
+          <button type="button" className="composer-tool" aria-pressed={showGame} onClick={() => setShowGame((value) => !value)}><Icon name="game" /><span>Jogo</span></button>
+          <button type="button" className="composer-tool" aria-pressed={showLink} onClick={() => setShowLink((value) => !value)}><Icon name="link" /><span>Link</span></button>
+          <button type="button" className="composer-tool" aria-pressed={showMentions} onClick={() => setShowMentions((value) => !value)}><Icon name="people" /><span>Mencionar</span></button>
+          <button type="button" className="composer-tool" aria-pressed={showSpoiler} onClick={() => setShowSpoiler((value) => !value)}><Icon name="more" /><span>Spoiler</span></button>
+        </div>
+        <small className="composer-hint">Até 4 fotos · rascunho salvo neste dispositivo</small>
         {uploadProgress !== null && (
           <label>Enviando imagens <progress value={uploadProgress} max={1} /></label>
         )}
@@ -122,13 +136,13 @@ export function Composer({
             ))}
           </div>
         )}
-        <Field
+        {showLink && <Field
           label="Link (opcional)"
           name="link"
           type="url"
           placeholder="https://"
-        />
-        <label>
+        />}
+        {showGame && <><label>
           Jogo relacionado
           <select name="game" disabled={!!externalGame} value={selectedGame?.id ?? ""} onChange={(e) => selectGame(games.find((g) => g.id === Number(e.target.value)) ?? null)}>
             {selectedGame && !games.some((g) => g.id === selectedGame.id) && <option value={selectedGame.id}>{selectedGame.title}</option>}
@@ -140,8 +154,9 @@ export function Composer({
             ))}
           </select>
         </label>
+        <details><summary>Buscar jogo na IGDB</summary><CatalogSearch onImport={selectGame} /></details></>}
         {externalGame && <p className="muted small">Associada a <strong>{externalGame.title}</strong> · IGDB</p>}
-        <details>
+        {showMentions && <details open>
           <summary>Mencionar integrantes</summary>
           {people
             .filter((p) => p.id !== member.id)
@@ -151,12 +166,14 @@ export function Composer({
                 {p.name}
               </label>
             ))}
-        </details>
-        <label className="check">
+        </details>}
+        {showSpoiler && <label className="check">
           <input type="checkbox" name="spoiler" /> Contém spoilers — ocultar até
           a pessoa revelar
-        </label>
+        </label>}
       </ActionForm>
+      {draft && <button type="button" className="text-button composer-discard" onClick={() => setDiscardOpen(true)}>Descartar rascunho</button>}
+      {discardOpen && <Modal title="Descartar rascunho?" close={() => setDiscardOpen(false)}><p>O texto salvo neste dispositivo será removido.</p><div className="row between"><button type="button" className="secondary" onClick={() => setDiscardOpen(false)}>Continuar editando</button><button type="button" className="danger" onClick={() => { try { localStorage.removeItem(draftKey); } catch { /* Optional storage. */ } setDraft(""); setDiscardOpen(false); close(); }}>Descartar</button></div></Modal>}
     </Modal>
   );
 }
@@ -399,8 +416,8 @@ function PostCard({ post: p }: { post: FeedPost }) {
           <span>
             <strong>{person?.name ?? "Integrante"}</strong>
             <small>
-              <time dateTime={new Date(p.created * 1000).toISOString()}>
-                {date(p.created)}
+              <time dateTime={new Date(p.created * 1000).toISOString()} aria-label={date(p.created)} title={date(p.created)}>
+                {relativeDate(p.created)}
               </time>
               {game && " · " + game.title}
             </small>
@@ -631,7 +648,14 @@ export function Feed({
   return (
     <>
       <ErrorBox error={query.error} retry={query.retry} />
-      {query.loading && <Loading />}
+      {query.loading && !query.data && <div className="feed-skeletons" role="status" aria-label="Carregando publicações">
+        {[0, 1].map((item) => <article className="feed-skeleton" key={item}>
+          <div className="feed-skeleton-author"><span className="skeleton-block avatar" /><span className="feed-skeleton-lines"><i /><i /></span></div>
+          <i className="feed-skeleton-line" /><i className="feed-skeleton-line short" />
+          {item === 0 && <span className="feed-skeleton-media" />}
+          <div className="feed-skeleton-footer"><i /><i /></div>
+        </article>)}
+      </div>}
       {!query.loading && !query.error && !posts.length && (
         <Empty icon="comment">
           Laços começam com uma boa conversa. Compartilhe sua primeira

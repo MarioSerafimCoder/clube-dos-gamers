@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { challengeKinds, type Challenge, type ChallengeParticipant } from "../shared/challenges";
 import type { JournalEntry } from "../shared/journal";
 import { api, date, invalidateQueries, useQuery } from "./api";
@@ -15,12 +15,13 @@ function localInput(unix: number) {
 }
 const unix = (value: FormDataEntryValue | null) => Math.floor(new Date(String(value)).getTime() / 1000);
 
-export default function Challenges({ selected }: { selected?: string }) {
+export default function Challenges({ selected, quickNew = false }: { selected?: string; quickNew?: boolean }) {
   const { member, games, people, notify } = useClub();
   const entry = useQuery<Detail>(selected ? "/challenges/" + selected : null);
   const [pages, setPages] = useState<number[]>([]);
   const list = useQuery<Challenge[]>(selected ? null : "/challenges" + (pages.length ? "?before=" + pages.at(-1) : ""));
   const [newChallenge, create] = useState(false);
+  useEffect(() => { if (quickNew && !selected) create(true); }, [quickNew, selected]);
   const [reportOpen, report] = useState(false);
   const [cancelOpen, cancel] = useState(false);
   const [busy, setBusy] = useState(false);

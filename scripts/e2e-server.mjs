@@ -46,11 +46,16 @@ exec(["d1", "migrations", "apply", "DB", "--local"]);
 const hash = createHash("sha256")
   .update("e2e-local-invite-for-testing-only")
   .digest("hex");
+const mobileHash = createHash("sha256")
+  .update("e2e-mobile-nav-invite")
+  .digest("hex");
 const seed = resolve(dir, "seed.sql");
 writeFileSync(
   seed,
   "INSERT INTO invites VALUES('frontend@example.test','" +
     hash +
+    "',unixepoch()+3600,1); INSERT INTO invites VALUES('mobile-nav@example.test','" +
+    mobileHash +
     "',unixepoch()+3600,1);",
 );
 exec(["d1", "execute", "DB", "--local", "--file", seed]);
