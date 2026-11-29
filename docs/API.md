@@ -127,6 +127,8 @@ Todas as rotas de catálogo abaixo exigem membro ativo. A busca e a exploração
 
 `GET /api/progression` retorna o nível, XP, progresso e histórico recente da própria conta. `POST /api/progression/sync` avalia elegibilidade à luz dos registros existentes. `PUT /api/progression/featured` recebe `{ codes: string[] }`, com até três conquistas da própria conta. `GET /api/members/:id/featured` retorna apenas conquistas destacadas do integrante ativo, sem XP.
 
+`GET /api/members/:id/achievements` retorna as conquistas realmente desbloqueadas de um integrante ativo, incluindo descrição, raridade, XP, data de obtenção e indicação de destaque. A rota exige sessão de integrante ativo, faz uma consulta em lote e não revela conquistas secretas ainda não obtidas.
+
 `GET /api/missions` retorna as missões vigentes e o progresso calculado. Missões especiais são lidas e criadas em `GET|POST /api/admin/missions`, exclusivamente pela administração. A criação recebe `title`, `description`, `metric`, `target`, `starts` e `ends`, com critérios limitados aos fatos reconhecidos e intervalo de até 14 dias.
 
 ## Introdução, diário, listas e recomendações
@@ -149,7 +151,7 @@ O retorno privado de `GET /api/me` inclui `onboardingStep`. Contas anteriores po
 
 ## Retrospectiva, memórias e calendário
 
-`GET /api/retrospective?year=AAAA&month=M&scope=mine|club` gera uma retrospectiva com dados registrados. O mês é opcional. A versão coletiva usa somente sessões já compartilhadas com o clube. A versão pessoal inclui a progressão do titular.
+`GET /api/retrospective?year=AAAA&month=M&scope=mine|club` gera uma retrospectiva com dados registrados. O mês é opcional. A versão coletiva usa somente sessões já compartilhadas com o clube. A versão pessoal inclui a progressão e os códigos de até oito conquistas obtidas naquele período; a versão coletiva retorna `badgeCodes: null`.
 
 `GET /api/memories` lista fotos publicadas, com filtros por álbum, encontro, jogo, integrante e período. `GET /api/memories/options` apresenta opções. Criação e edição de álbum usam `POST /api/memories/albums` e `PUT /api/memories/albums/:id`, sem duplicar os arquivos. A remoção do álbum preserva as publicações.
 

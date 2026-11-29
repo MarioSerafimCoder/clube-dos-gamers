@@ -3,6 +3,7 @@ import {
   profile as profileSchema,
   type ProfileInput,
 } from "../shared/contracts";
+import type { EarnedBadge } from "../shared/progression";
 import {
   api,
   date,
@@ -25,14 +26,14 @@ import {
   TextArea,
 } from "./ui";
 import { Feed, upload } from "./feed";
-import { AchievementIcon } from "./achievement-icon";
+import { AchievementCollection } from "./achievement-collection";
 const CharacterEditor = lazy(() => import("./character-editor"));
 const Journey = lazy(() => import("./journey"));
 const AffinityPanel = lazy(() => import("./affinity").then((module) => ({ default: module.AffinityPanel })));
 export function ProfilePage({ id, journey }: { id: string; journey?: boolean }) {
   const { version, member, notify } = useClub(),
     query = useQuery<Person>("/members/" + id, version),
-    featured = useQuery<{ code: string; title: string }[]>("/members/" + id + "/featured", version),
+    achievements = useQuery<EarnedBadge[]>("/members/" + id + "/achievements", version),
     history = useQuery<{ cycle: number; status: keyof typeof progressNames }[]>(
       "/members/" + id + "/history",
       version,
@@ -91,6 +92,9 @@ export function ProfilePage({ id, journey }: { id: string; journey?: boolean }) 
           <p className="prose">
             {p.bio || "Um integrante, muitas histórias para compartilhar."}
           </p>
+          <ErrorBox error={achievements.error} retry={achievements.retry} />
+          {achievements.loading && !achievements.data && <Loading label="Carregando conquistas" />}
+          {achievements.data && <AchievementCollection badges={achievements.data} name={person.name} />}
           {id === member.id && ios && !standalone && (
             <button type="button" className="secondary" onClick={() => setInstall(true)}>
               Salvar app
@@ -121,11 +125,6 @@ export function ProfilePage({ id, journey }: { id: string; journey?: boolean }) 
               </span>
             )}
           </div>
-          {!!featured.data?.length && <div className="profile-facts" aria-label="Conquistas em destaque">
-            {featured.data.map((badge) => <span className="profile-achievement" key={badge.code}>
-              <AchievementIcon code={badge.code} size={48} />{badge.title}
-            </span>)}
-          </div>}
           {!!p.genres?.length && (
             <p className="muted">Gêneros · {p.genres.join(", ")}</p>
           )}

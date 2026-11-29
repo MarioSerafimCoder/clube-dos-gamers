@@ -2,15 +2,16 @@ import { useRef, useState } from "react";
 import type { Retrospective } from "../shared/retrospective";
 import { useQuery } from "./api";
 import { Empty, ErrorBox, Loading } from "./ui";
+import { AchievementSprite } from "./achievement-icon";
 
 const months = Array.from({ length: 12 }, (_, index) =>
   new Intl.DateTimeFormat("pt-BR", { month: "long", timeZone: "UTC" }).format(new Date(Date.UTC(2026, index, 1))));
 const label = (year: number, month: number) => month ? months[month - 1] + " de " + year : String(year);
 const activeYear = new Date().getFullYear();
-type Story = { title: string; lines: string[] };
+type Story = { title: string; lines: string[]; badges?: { code: string; earned: number }[] };
 
 function stories(data: Retrospective): Story[] {
-  const report = [{ title: "Seu tempo em jogo", lines: [
+  const report: Story[] = [{ title: "Seu tempo em jogo", lines: [
     data.sessionCount ? Math.round(data.seconds / 60).toLocaleString("pt-BR") + " minutos registrados" : "Nenhuma sessão registrada neste período",
     data.gamesPlayed + " jogos experimentados", data.gamesFinished + " jogos finalizados",
   ] }, { title: "Preferências em jogo", lines: [
@@ -25,7 +26,7 @@ function stories(data: Retrospective): Story[] {
     data.level ? "Nível " + data.level : "Sem XP registrado até este período",
     (data.badges ?? 0) + " conquistas desbloqueadas", (data.missions ?? 0) + " missões concluídas",
     (data.challenges ?? 0) + " desafios concluídos",
-  ] });
+  ], badges: data.badgeCodes ?? [] });
   return report.map((story) => ({ ...story, lines: story.lines.length ? story.lines : ["Ainda não há registros para este card."] }));
 }
 
@@ -99,6 +100,11 @@ export default function RetrospectivePage() {
         <small>{label(year, month)} · {position + 1} de {sequence.length}</small>
         <h2>{page.title}</h2>
         <ul>{page.lines.map((line) => <li key={line}>{line}</li>)}</ul>
+        {!!page.badges?.length && <div className="retrospective-badges" aria-label="Conquistas desbloqueadas neste período">
+          {page.badges.map((badge) => <span key={badge.code} title={badge.code}>
+            <AchievementSprite code={badge.code} size={42} />
+          </span>)}
+        </div>}
       </article>
       <div className="row journal-actions">
         <button className="secondary" disabled={position === 0} onClick={() => move(-1)}>Anterior</button>

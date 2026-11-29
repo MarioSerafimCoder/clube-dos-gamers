@@ -90,6 +90,10 @@ export type BadgeProgress = Omit<Badge, "metric" | "secret"> & {
   progress: number;
   earned: number | null;
 };
+export type EarnedBadge = Omit<Badge, "metric" | "secret"> & {
+  earned: number;
+  pinned: boolean;
+};
 export type PlayerProgress = {
   xp: number;
   level: (typeof playerLevels)[number];

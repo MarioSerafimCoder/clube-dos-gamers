@@ -744,7 +744,10 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     const row = (await call("/journal", "POST", session, member, 201)).data;
     const personal = (await call(retrospective, "GET", undefined, member)).data;
     assert.ok(personal.titles.some((item) => item.title === session.title));
-    assert.equal((await call(retrospective + "&scope=club", "GET", undefined, admin)).data.seconds, baseline.seconds);
+    assert.ok(Array.isArray(personal.badgeCodes));
+    const club = (await call(retrospective + "&scope=club", "GET", undefined, admin)).data;
+    assert.equal(club.seconds, baseline.seconds);
+    assert.equal(club.badgeCodes, null);
     await call("/journal/" + row.id, "DELETE", undefined, member);
 
     const path = "/calendar?year=" + year + "&month=" + month;
@@ -849,6 +852,13 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     const featured = (await call("/members/" + memberId + "/featured", "GET", undefined, admin)).data;
     assert.deepEqual(featured.map((entry) => entry.code), ["registered-1", "character-1"]);
     assert.ok(featured.every((entry) => !("xp" in entry)));
+    await call("/members/" + memberId + "/achievements", "GET", undefined, "", 401);
+    const collection = (await call("/members/" + memberId + "/achievements", "GET", undefined, admin)).data;
+    assert.ok(collection.some((entry) => entry.code === "registered-1" && entry.xp === 25));
+    assert.ok(collection.some((entry) => entry.code === "character-1" && entry.pinned));
+    assert.ok(collection.every((entry) => typeof entry.earned === "number" && typeof entry.pinned === "boolean"));
+    assert.ok(!collection.some((entry) => entry.code === "played-100"));
+    assert.deepEqual((await call("/members/missing/achievements", "GET", undefined, admin)).data, []);
 
     await call("/progression/sync", "POST", {}, admin);
     const mission = (await call("/missions", "GET", undefined, admin)).data.items.find((item) => item.code === "special-" + special.id);

@@ -1,18 +1,26 @@
 import { useEffect, useRef, useState } from "react";
-import { bezelLevel, crownLevel, rarityNames, type PlayerProgress } from "../shared/progression";
+import { bezelLevel, crownLevel, rarityNames, type PlayerProgress, type Rarity } from "../shared/progression";
 import type { MissionProgress } from "../shared/missions";
 import { api, date, invalidateQueries, useQuery } from "./api";
 import { useClub } from "./context";
-import { Empty, ErrorBox, Loading } from "./ui";
-import { AchievementIcon } from "./achievement-icon";
+import { Empty, ErrorBox, Loading, Modal } from "./ui";
+import { AchievementSprite } from "./achievement-icon";
+import { AchievementDetails } from "./achievement-details";
+import { achievementIcon } from "../shared/achievement-icons";
+
+type AchievementSort = "recent" | "rarity" | "progress";
+const rarityOrder: Rarity[] = ["common", "uncommon", "rare", "epic", "legendary"];
 
 export default function Journey() {
   const { version, notify, member } = useClub();
   const progress = useQuery<PlayerProgress>("/progression", version);
   const missions = useQuery<{ now: number; items: MissionProgress[] }>("/missions", version);
   const [tab, setTab] = useState<"badges" | "missions" | "history">("badges");
-  const [filter, setFilter] = useState("all");
-  const [showEarned, setShowEarned] = useState(false);
+  const [category, setCategory] = useState("all");
+  const [rarity, setRarity] = useState<Rarity | "all">("all");
+  const [status, setStatus] = useState<"all" | "earned" | "locked">("all");
+  const [sort, setSort] = useState<AchievementSort>("recent");
+  const [selected, setSelected] = useState<PlayerProgress["badges"][number] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const lastLevel = useRef<number | null>(null);
@@ -32,7 +40,9 @@ export default function Journey() {
       .then(({ unlocked, missions }) => {
         if (unlocked.length || missions.length) {
           invalidateQueries("/progression", "/missions", "/progression/cosmetics");
-          notify(missions.length ? "Missão concluída!" : "Conquista desbloqueada!", "celebrate", missions.length ? "mission" : "achievement", missions.length ? undefined : unlocked[0]);
+          const badge = unlocked.length ? achievementIcon(unlocked[0]) : undefined;
+          notify(missions.length ? "Missão concluída!" : badge ? `${badge.title} · +${badge.xp} XP` : "Conquista desbloqueada!",
+            "celebrate", missions.length ? "mission" : "achievement", missions.length ? undefined : unlocked[0]);
         }
       })
       .catch((failure) => {
@@ -49,7 +59,7 @@ export default function Journey() {
     setError("");
     try {
       await api("/progression/featured", "PUT", { codes });
-      invalidateQueries("/progression", "/members/" + member.id + "/featured");
+      invalidateQueries("/progression", "/members/" + member.id + "/featured", "/members/" + member.id + "/achievements");
     } catch (failure) {
       setError((failure as Error).message);
     } finally {
@@ -61,7 +71,16 @@ export default function Journey() {
   if (progress.error || !progress.data) return <ErrorBox error={progress.error} retry={progress.retry} />;
   const { xp, level, nextLevel, badges, pinned, rewards } = progress.data;
   const categories = [...new Set(badges.map((badge) => badge.category))];
-  const shown = badges.filter((badge) => (filter === "all" || badge.category === filter) && (!showEarned || badge.earned));
+  const earnedCount = badges.filter((badge) => badge.earned).length;
+  const shown = badges.filter((badge) =>
+    (category === "all" || badge.category === category) &&
+    (rarity === "all" || badge.rarity === rarity) &&
+    (status === "all" || (status === "earned" ? Boolean(badge.earned) : !badge.earned)),
+  ).sort((a, b) => {
+    if (sort === "rarity") return rarityOrder.indexOf(b.rarity) - rarityOrder.indexOf(a.rarity) || (b.earned ?? 0) - (a.earned ?? 0);
+    if (sort === "progress") return b.progress / b.target - a.progress / a.target || rarityOrder.indexOf(b.rarity) - rarityOrder.indexOf(a.rarity);
+    return (b.earned ?? 0) - (a.earned ?? 0) || a.title.localeCompare(b.title, "pt-BR");
+  });
   const recent = [...badges.filter((badge) => badge.earned).map((badge) => ({ ...badge, earned: badge.earned! })), ...rewards]
     .sort((a, b) => b.earned - a.earned).slice(0, 15);
 
@@ -81,35 +100,34 @@ export default function Journey() {
     </div>
     <ErrorBox error={error} />
     {tab === "badges" && <section className="card">
-      <h2>Suas conquistas</h2>
-      <p className="muted">{badges.filter((badge) => badge.earned).length} desbloqueadas · {pinned.length} de 3 em destaque</p>
+      <header className="journey-achievements-heading">
+        <div><h2>Suas conquistas</h2><p className="muted">{earnedCount} de {badges.length} disponíveis · {pinned.length} de 3 em destaque</p></div>
+      </header>
       <div className="journey-filters">
-        <label>Categoria
-          <select value={filter} onChange={(event) => setFilter(event.currentTarget.value)}>
-            <option value="all">Todas</option>
-            {categories.map((category) => <option key={category}>{category}</option>)}
-          </select>
-        </label>
-        <label className="check">
-          <input type="checkbox" checked={showEarned} onChange={(event) => setShowEarned(event.currentTarget.checked)} />
-          Só desbloqueadas
-        </label>
+        <label>Categoria<select value={category} onChange={(event) => setCategory(event.currentTarget.value)}>
+          <option value="all">Todas</option>{categories.map((value) => <option key={value}>{value}</option>)}
+        </select></label>
+        <label>Raridade<select value={rarity} onChange={(event) => setRarity(event.currentTarget.value as Rarity | "all")}>
+          <option value="all">Todas</option>{rarityOrder.map((value) => <option key={value} value={value}>{rarityNames[value]}</option>)}
+        </select></label>
+        <label>Situação<select value={status} onChange={(event) => setStatus(event.currentTarget.value as typeof status)}>
+          <option value="all">Todas</option><option value="earned">Desbloqueadas</option><option value="locked">Bloqueadas</option>
+        </select></label>
+        <label>Ordenar<select value={sort} onChange={(event) => setSort(event.currentTarget.value as AchievementSort)}>
+          <option value="recent">Data de desbloqueio</option><option value="rarity">Raridade</option><option value="progress">Progresso</option>
+        </select></label>
       </div>
       {!shown.length && <Empty>Nenhuma conquista neste filtro.</Empty>}
-      {shown.map((badge) => <article className="journey-item" key={badge.code}>
-        <div className="row journey-badge-heading">
-          <AchievementIcon code={badge.code} size={68} locked={!badge.earned}
+      <div className="achievement-gallery">
+        {shown.map((badge) => <button className={"achievement-tile achievement-rarity-" + badge.rarity} type="button"
+          key={badge.code} onClick={() => setSelected(badge)} aria-label={badge.title + (badge.earned ? " · desbloqueada" : " · bloqueada")}>
+          <AchievementSprite code={badge.code} size={64} locked={!badge.earned}
             recent={Boolean(badge.earned && Date.now() / 1000 - badge.earned < 120)} />
-          <h3>{badge.title}</h3>
-        </div>
-        <p>{badge.description}</p>
-        <small>{rarityNames[badge.rarity]} · {badge.xp} XP · {badge.earned ? date(badge.earned) : badge.progress + "/" + badge.target}</small>
-        {!badge.earned && <progress value={badge.progress} max={badge.target} aria-label={"Progresso de " + badge.title} />}
-        {badge.earned && <button type="button" className="text-button" aria-pressed={pinned.includes(badge.code)}
-          disabled={busy || (!pinned.includes(badge.code) && pinned.length >= 3)} onClick={() => void toggle(badge.code)}>
-          {pinned.includes(badge.code) ? "Tirar dos destaques" : "Destacar no perfil"}
-        </button>}
-      </article>)}
+          <strong>{badge.title}</strong>
+          <small>{rarityNames[badge.rarity]}</small>
+          {!badge.earned && <progress value={badge.progress} max={badge.target} aria-label={"Progresso de " + badge.title} />}
+        </button>)}
+      </div>
     </section>}
     {tab === "missions" && <section className="card">
       <h2>Missões da semana</h2>
@@ -117,8 +135,7 @@ export default function Journey() {
       {missions.loading && <Loading />}
       {missions.data?.items.map((item) => <article className="journey-item" key={item.code}>
         <small>{item.collective ? "Em grupo" : "Pessoal"} · {item.xp} XP</small>
-        <h3>{item.title}</h3>
-        <p>{item.description}</p>
+        <h3>{item.title}</h3><p>{item.description}</p>
         <progress value={item.progress} max={item.target} aria-label={"Progresso da missão " + item.title} />
         <small>{item.rewardEarned ? "Concluída" : item.progress + "/" + item.target} · Até {date(item.ends)}</small>
       </article>)}
@@ -127,9 +144,17 @@ export default function Journey() {
       <h2>Histórico recente</h2>
       {!recent.length && <Empty>As recompensas desbloqueadas aparecerão aqui.</Empty>}
       {recent.map((reward, index) => <div className="list-row row between" key={reward.title + index}>
-        <span className="row">{"code" in reward && typeof reward.code === "string" && <AchievementIcon code={reward.code} size={42} />}{reward.title}</span>
+        <span className="row">{"code" in reward && typeof reward.code === "string" && <AchievementSprite code={reward.code} size={42} />}{reward.title}</span>
         <small>{date(reward.earned)} · +{reward.xp} XP</small>
       </div>)}
     </section>}
+    {selected && <Modal title={selected.title} close={() => setSelected(null)}>
+      <AchievementDetails badge={selected}>
+        {selected.earned && <button type="button" className="secondary" aria-pressed={pinned.includes(selected.code)}
+          disabled={busy || (!pinned.includes(selected.code) && pinned.length >= 3)} onClick={() => void toggle(selected.code)}>
+          {pinned.includes(selected.code) ? "Tirar dos destaques" : "Destacar no perfil"}
+        </button>}
+      </AchievementDetails>
+    </Modal>}
   </>;
 }

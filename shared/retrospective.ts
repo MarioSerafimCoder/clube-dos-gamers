@@ -10,6 +10,7 @@ export type Retrospective = {
   encounters: number;
   posts: number;
   badges: number | null;
+  badgeCodes: { code: string; earned: number }[] | null;
   missions: number | null;
   challenges: number | null;
   level: number | null;

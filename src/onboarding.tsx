@@ -5,6 +5,7 @@ import type { ProfileInput } from "../shared/contracts";
 import CharacterEditor from "./character-editor";
 import { CurrentGame } from "./games";
 import { ActionForm, ErrorBox, Field, Loading } from "./ui";
+import { AchievementSprite } from "./achievement-icon";
 
 const steps = [
   "Comece sua jornada", "Escolha seu nickname", "Monte seu personagem", "Escolha seus consoles",
@@ -48,7 +49,8 @@ export default function Onboarding({ onProgress }: { onProgress: (step: number) 
     {step === 6 && <CurrentGame />}
     {step === 7 && <p>Na aba Minha jornada do perfil você acompanha missões da semana, XP e conquistas.</p>}
     {step === 8 && <p>No Android, procure Instalar aplicativo no menu do navegador. No iPhone, abra no Safari e toque em Compartilhar e Adicionar à Tela de Início.</p>}
-    {step === 9 && <p>Player One é a conquista de cadastro. Confira as próximas na sua jornada.</p>}
+    {step === 9 && <div className="onboarding-achievement"><AchievementSprite code="registered-1" size={64} />
+      <p>Player One é a conquista de cadastro. Confira as próximas na sua jornada.</p></div>}
     <ActionForm key={step} label={step === 9 ? "Entrar no clube" : "Continuar"} submit={async (data) => {
       const input: Record<string, unknown> = { step };
       const nickname = String(data.get("nickname") ?? "").trim();

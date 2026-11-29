@@ -38,6 +38,7 @@ export const achievementIconManifest = Object.freeze(Object.fromEntries(
       title: badge.title,
       category: badge.category,
       rarity: badge.rarity,
+      xp: badge.xp,
       source: original,
     })];
   }),

@@ -46,13 +46,17 @@ retrospective.get("/retrospective", async (c) => {
       (SELECT count(*) FROM challenge_reports WHERE member=?3 AND progress=100 AND updated>=?1 AND updated<?2) challenges,
       (SELECT coalesce(sum(xp),0) FROM badges WHERE member=?3 AND earned<?2) +
       (SELECT coalesce(sum(xp),0) FROM mission_rewards WHERE member=?3 AND earned<?2) +
-      (SELECT count(*)*?4 FROM challenge_rewards WHERE member=?3 AND earned<?2) xp`, start, end, owner, challengeXp)] : []),
+      (SELECT count(*)*?4 FROM challenge_rewards WHERE member=?3 AND earned<?2) xp`, start, end, owner, challengeXp),
+      stmt(c, `SELECT code,earned FROM badges WHERE member=?3 AND earned>=?1 AND earned<?2 AND xp>0
+        ORDER BY earned DESC,code LIMIT 8`, start, end, owner)] : []),
   ]);
   const unlocked = personal?.results[0] as { badges: number; missions: number; challenges: number; xp: number } | undefined;
+  const badgeCodes = personal?.results[1] as { code: string; earned: number }[] | undefined;
   const data = {
     scope, year, month: month ?? null, ...(totals.results[0] as object), ...(participation.results[0] as object),
     platforms: platforms.results, genres: genres.results, titles: titles.results, rating: rated.results[0] ?? null,
     badges: unlocked?.badges ?? null, missions: unlocked?.missions ?? null, challenges: unlocked?.challenges ?? null,
+    badgeCodes: scope === "mine" ? badgeCodes ?? [] : null,
     level: unlocked?.xp ? playerLevel(unlocked.xp).level : null,
   } as Retrospective;
   return c.json(data);

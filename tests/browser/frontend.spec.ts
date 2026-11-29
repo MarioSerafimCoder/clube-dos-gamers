@@ -6,6 +6,7 @@ test("Fluxos do clube, APIs reais e sete larguras", async ({
 }, testInfo) => {
   test.setTimeout(90000);
   const screenshots = testInfo.project.name ? ".local/screenshots/" + testInfo.project.name : ".local/screenshots";
+  mkdirSync(screenshots, { recursive: true });
   let requests: string[] = [];
   page.on("request", (r) => {
     const url = new URL(r.url());
@@ -426,22 +427,41 @@ test("Fluxos do clube, APIs reais e sete larguras", async ({
   await expect(preview).not.toHaveClass(/character-moving/);
   await editor.getByRole("button", { name: "Voltar ao avatar anterior" }).click();
   await expect(page.getByRole("button", { name: "Criar personagem", exact: true })).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  const toastClose = page.getByRole("button", { name: "Fechar mensagem", exact: true });
+  if (await toastClose.count()) await toastClose.click();
+  const profileAchievements = page.getByRole("region", { name: "Conquistas" });
+  await expect(profileAchievements).toBeVisible();
+  await expect(profileAchievements.locator(".achievement-icon img").first()).toHaveAttribute("src", "/assets/achievements/character-1.png");
+  await page.locator(".profile-card").screenshot({ path: screenshots + "/achievement-profile-390.png", animations: "disabled" });
   await page.getByRole("button", { name: "Minha jornada", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Suas conquistas" })).toBeVisible();
-  const identityBadge = page.locator(".journey-item").filter({
-    has: page.getByRole("heading", { name: "Identidade desbloqueada", exact: true }),
-  });
+  const gallery = page.locator(".achievement-gallery");
+  const identityBadge = gallery.getByRole("button", { name: /Identidade desbloqueada/ });
   const identitySprite = identityBadge.locator(".achievement-icon img");
   await expect(identitySprite).toHaveAttribute("src", "/assets/achievements/character-1.png");
   await expect(identitySprite).toHaveJSProperty("naturalWidth", 128);
-  const lockedBadge = page.locator(".journey-item").filter({
-    has: page.getByRole("heading", { name: "Lenda retrô", exact: true }),
-  });
+  const lockedBadge = gallery.getByRole("button", { name: /Lenda retrô/ });
   await expect(lockedBadge.locator(".achievement-icon.is-locked img")).toHaveAttribute("src", "/assets/achievements/finished-100.png");
-  await identityBadge.getByRole("button", { name: "Destacar no perfil", exact: true }).click();
-  const featured = page.getByLabel("Conquistas em destaque");
-  await expect(featured).toContainText("Identidade desbloqueada");
-  await expect(featured.locator(".achievement-icon img")).toHaveAttribute("src", "/assets/achievements/character-1.png");
+  await identityBadge.click();
+  const achievementDialog = page.getByRole("dialog");
+  await expect(achievementDialog.getByText(/Desbloqueada em/)).toBeVisible();
+  await achievementDialog.getByRole("button", { name: "Destacar no perfil", exact: true }).click();
+  await achievementDialog.getByRole("button", { name: "Fechar", exact: true }).click();
+  await expect(profileAchievements.getByRole("button", { name: /Identidade desbloqueada/ })).toBeVisible();
+  await expect(page.getByText(/1 de 3 em destaque/)).toBeVisible();
+  const achievementFilters = page.locator(".journey-filters");
+  await achievementFilters.locator("select").nth(1).selectOption("rare");
+  await achievementFilters.locator("select").nth(2).selectOption("earned");
+  await expect(gallery.getByRole("button")).toHaveCount(0);
+  await achievementFilters.locator("select").nth(2).selectOption("all");
+  await achievementFilters.locator("select").nth(1).selectOption("all");
+  await page.evaluate(() => {
+    document.querySelectorAll(".bottom-nav, .topbar, .skip-link").forEach((node) => node.remove());
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  });
+  await page.locator(".card").filter({ has: page.getByRole("heading", { name: "Suas conquistas" }) })
+    .screenshot({ path: screenshots + "/achievement-collection-390.png", animations: "disabled" });
   await page.getByRole("button", { name: "Missões", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Missões da semana" })).toBeVisible();
   await expect(page.locator(".journey-item")).toHaveCount(3);
