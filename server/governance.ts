@@ -8,14 +8,18 @@ import { pushConfig } from "./web-push";
 export const governance = router();
 governance.get("/admin/diagnostics", async (c) => {
   admin(c);
-  const counts = await stmt(c, `SELECT
+  const [counts, progressionFailed] = await c.env.DB.batch([
+  stmt(c, `SELECT
       (SELECT count(*) FROM progression_queue WHERE failed=0) progressionPending,
       (SELECT count(*) FROM progression_queue WHERE failed=1) progressionFailed,
       (SELECT count(*) FROM push_deliveries) pushPending,
       (SELECT count(*) FROM push_subscriptions) pushDevices,
-      (SELECT coalesce(sum(bytes),0) FROM image_usage) imageBytes`).first();
+      (SELECT coalesce(sum(bytes),0) FROM image_usage) imageBytes`),
+    stmt(c, "SELECT member,attempts,updated FROM progression_queue WHERE failed=1 ORDER BY updated DESC LIMIT 20"),
+  ]);
+  const measured = counts.results[0];
   const migration = await stmt(c, "SELECT name FROM d1_migrations ORDER BY id DESC LIMIT 1").first<string>("name").catch(() => null);
-  return c.json({ measured: counts, migration,
+  return c.json({ measured, progressionFailed: progressionFailed.results, migration,
     configured: { igdb: Boolean(c.env.IGDB_CLIENT_ID && c.env.IGDB_CLIENT_SECRET), push: Boolean(pushConfig(c.env.WEB_PUSH_PRIVATE_JWK, c.env.ORIGIN)) },
     unavailable: ["Worker CPU", "contas de requisições Cloudflare", "commit publicado", "disponibilidade ao vivo da IGDB"] });
 });

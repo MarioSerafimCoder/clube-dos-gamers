@@ -873,7 +873,10 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
   await t.test("Fila de progressão recupera falha e evita XP duplicado", async () => {
     await call("/admin/progression-queue", "GET", undefined, member, 403);
     await call("/admin/diagnostics", "GET", undefined, member, 403);
+    await call("/admin/progression-queue/other/retry", "POST", {}, member, 403);
     assert.equal((await call("/admin/diagnostics", "GET", undefined, admin)).data.measured.progressionFailed, 0);
+    await db.prepare("INSERT INTO progression_queue(member) VALUES(?) ON CONFLICT(member) DO NOTHING").bind(memberId).run();
+    assert.deepEqual((await call("/admin/progression-queue/" + memberId + "/retry", "POST", {}, admin)).data, { retried: true });
     const xp = (await call("/progression", "GET", undefined, member)).data.xp;
     await db.prepare("DELETE FROM badges WHERE member=? AND code='registered-1'").bind(memberId).run();
     await db.prepare(`INSERT INTO progression_queue(member,available) VALUES(?,0)

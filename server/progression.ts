@@ -14,6 +14,14 @@ progression.get("/admin/progression-queue", async (c) => {
   return c.json({ counts: counts.results[0], failed: failed.results });
 });
 
+progression.post("/admin/progression-queue/:member/retry", async (c) => {
+  admin(c);
+  const result = await stmt(c, `UPDATE progression_queue SET failed=0,attempts=0,available=0,locked_until=0,updated=unixepoch()
+    WHERE member=? RETURNING member`, c.req.param("member")).first();
+  if (!result) fail(404, "Operação pendente ausente");
+  return c.json({ retried: true });
+});
+
 const factsSql = `WITH
   activity AS (SELECT kind,subject FROM member_activity WHERE member=?1),
   cycles_seen AS (
