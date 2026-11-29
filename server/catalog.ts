@@ -228,6 +228,21 @@ const retro = (c: C) => "first_release_date < " + Date.UTC(yearLimit(c) + 1, 0, 
 
 const retroPlatformIds = [4, 6, 7, 8, 11, 18, 19, 21, 22, 23, 24, 29, 32, 33, 52, 59, 61, 62, 64, 80];
 catalog.get("/catalog", (c) => c.json({ enabled: enabled(c), maxYear: yearLimit(c) }));
+// Same-origin fallback for browsers or networks that reject the IGDB image CDN.
+// This route runs behind active-member authentication and accepts only IGDB image IDs.
+catalog.get("/catalog/cover/:size/:image", async (c) => {
+  const { size, image } = c.req.param();
+  if (!['cover_small', 'cover_big'].includes(size) || !/^[a-z0-9]{1,40}$/.test(image)) fail(404, "Capa inválida");
+  const url = `https://images.igdb.com/igdb/image/upload/t_${size}/${image}.jpg`;
+  const response = await fetch(url, { signal: AbortSignal.timeout(8000), redirect: "follow" });
+  if (!response.ok) return c.body(null, response.status === 404 ? 404 : 503);
+  const type = response.headers.get("Content-Type") ?? "";
+  const length = Number(response.headers.get("Content-Length") ?? 0);
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(type.toLowerCase()) || length > 2_000_000) fail(503, "Capa indisponível");
+  const bytes = await response.arrayBuffer();
+  if (bytes.byteLength > 2_000_000) fail(503, "Capa indisponível");
+  return new Response(bytes, { headers: { "Content-Type": type, "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" } });
+});
 catalog.get("/catalog/filters", async (c) => {
   const multiquery = `query platforms "platforms" { fields id,name; where id = (${retroPlatformIds.join(",")}); sort id asc; limit 100; };
     query genres "genres" { fields id,name; sort name asc; limit 100; };

@@ -279,8 +279,11 @@ function GameCoverContent({ cover, title, priority = false }: GameCoverProps) {
   // authorize cross-origin reads. Ordinary image display does not need CORS.
   const direct = igdb && attempt > 0;
   const larger = igdb && cover?.includes("/t_cover_small/");
-  const source = attempt === 2 && larger ? cover?.replace("/t_cover_small/", "/t_cover_big/") : cover;
-  const maxAttempts = igdb ? (larger ? 3 : 2) : 1;
+  const imageId = cover?.match(/\/([a-z0-9]+)\.jpg$/)?.[1];
+  const source = attempt >= (larger ? 3 : 2) && igdb && imageId
+    ? "/api/catalog/cover/cover_big/" + imageId
+    : attempt === 2 && larger ? cover?.replace("/t_cover_small/", "/t_cover_big/") : cover;
+  const maxAttempts = igdb ? (imageId ? larger ? 4 : 3 : larger ? 3 : 2) : 1;
   return cover && attempt < maxAttempts ? (
     <img
       key={attempt}

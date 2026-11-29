@@ -107,6 +107,14 @@ A afinidade é voluntária para os dois integrantes e exige pelo menos dois sina
 
 Passaram TypeScript, build, 25 testes automatizados e os fluxos de interface Chromium desktop, Android emulado e iPhone emulado. A entrega real Web Push ainda precisa da configuração do segredo e de homologação em dispositivos físicos. Lembretes por data, quando o clube estiver sem atividade, dependem da integração com calendário; mantém-se a restrição de não criar cron. A evolução social continua fora da produção.
 
+## Correção de capas IGDB · 28/11/2026
+
+O commit `3609674` corrige a exibição de capas quando a CDN da IGDB bloqueia CORS: o navegador tenta a leitura compatível com o cache do service worker e, em caso de falha, usa uma imagem direta sem CORS. Se a variante pequena não existe, tenta a variante maior. O service worker também segue redirecionamentos da CDN.
+
+Passaram `pnpm typecheck`, `pnpm test` (30 testes) e o cenário Playwright de falha CORS e variante pequena ausente. `pnpm deploy` publicou a versão Cloudflare `5af4906f-340f-4679-92d8-a854709ac03e`; a home e `/sw.js` responderam HTTP 200 e o arquivo publicado contém o fluxo atualizado. Nenhuma migration estava pendente. O deploy manteve o binding ao D1 dedicado existente, com 60 tabelas e 651 kB; na consulta pós-publicação, o banco registrou 134.671 linhas lidas e 370 escritas em 24 horas. Os oito nomes de segredos permaneceram presentes; seus valores não foram consultados. Nenhum serviço pago ou recurso novo foi ativado.
+
+A validação da renderização autenticada das capas no site publicado aguarda uma sessão de integrante ativo. A página pública permaneceu no login, preservando a autorização do catálogo.
+
 ## Evolução social retrô · etapa E
 
 Foram adicionadas retrospectivas mensais e anuais pessoais ou coletivas, com cartões verticais e exportação PNG de totais. Os álbuns reaproveitam as fotos privadas já anexadas a publicações. A galeria inclui filtros, álbum personalizado e ampliação. O calendário reúne encontros, votações, jogo do mês, desafios privados, missões, eventos especiais e aniversários autorizados. Aniversários de jogos usam datas completas registradas pela IGDB. As exportações não incluem endereços, nomes de integrantes ou anotações privadas das sessões.
@@ -148,3 +156,8 @@ Dez repetições locais em cada cenário, Chromium 390 × 844, com respostas e l
 | Ficha reaberta | 103 → 100 ms | 141 → 139 ms | 7 → 7 |
 
 A ficha fria ficou 17 ms mais lenta na mediana. A reabertura do catálogo, pesquisa e ficha continuou com zero pedidos de metadados. Os corpos JSON por cenário não aumentaram. O JS principal passou de 402,03 para 418,95 kB, de 120,21 para 125,97 kB gzip. As entregas de Push dependem de inscrição e interação ou abertura de notificações. Para lembretes de prazo com o app fechado, o calendário exporta ICS.
+
+## Correção adicional de capas · 29/11/2026
+
+A CDN da IGDB ainda podia falhar no navegador mesmo após as tentativas com e sem CORS. Uma rota de fallback autenticada, com domínio e formato fixos, valida o identificador da imagem e limita a resposta a 2 MB. O navegador tenta essa rota somente após falharem as variantes diretas. A rota não grava imagens em D1 e responde com cache privado desabilitado. A Evolução 05 permanece em andamento: esta publicação cobre somente o incidente das capas.
+
