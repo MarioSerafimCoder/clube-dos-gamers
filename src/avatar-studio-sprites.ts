@@ -201,7 +201,7 @@ export function drawStudioSpriteCharacter(
 ) {
   ctx.resetTransform();
   ctx.imageSmoothingEnabled = false;
-  ctx.clearRect(0, 0, 96, 96);
+  ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
   const skinIndex = studioOptions.skin.indexOf(c.skin);
   const bottomIndex = spriteIndex(c.bottomSprite, "bottom-01");
   const bottom = spriteTile(atlases.bottom, bottomIndex);
@@ -214,8 +214,10 @@ export function drawStudioSpriteCharacter(
     return;
   }
 
-  const scale = face ? 3.5 : 2;
-  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  // Keep the shoulders and upper chest in profile portraits.
+  const scale = face ? 3 : 2;
+  const rasterScale = scale * ctx.canvas.width / 96;
+  ctx.setTransform(rasterScale, 0, 0, rasterScale, 0, 0);
   const bg = skies[studioOptions.backdrop.indexOf(c.backdrop)] ?? skies[0];
   if (c.backdrop !== "plain") {
     ctx.fillStyle = bg;
@@ -266,11 +268,13 @@ export function drawStudioSpriteCharacter(
   // Collars vary in depth and shape. Center on the opening, while keeping the
   // published atlas scale for the shoulders and hands.
   drawBox(ctx, bottomImage, fitSprite(fitBounds(bottom, "bottom"), 24, waist, 10.25, sole - waist));
-  const torsoFit = fitSprite({ ...collar, x: collar.x + collar.width / 2 - 41, width: 82 }, 24, chin, 16, waist - chin + 1.15);
-  const body = tintedTile(spriteTile(atlases.body, 0), "body", skinIndex);
-  // Only reuse the neck. The torso supplies the hands and the bottom supplies
-  // the legs and shoes, so a full base would leave extra outlines at the seams.
-  ctx.drawImage(body, 42, 50, 12, 5, 22.25, chin - 0.75, 3.5, 1.9);
+  // Bury the top outline of the collar under the jaw. The illustrated collar
+  // already contains the neck or fabric that should appear below the chin.
+  const collarTop = chin - 1.55;
+  const torsoFit = fitSprite(
+    { ...collar, x: collar.x + collar.width / 2 - 41, width: 82 },
+    24, collarTop, 16.5, waist + 1.15 - collarTop,
+  );
   drawBox(ctx, torsoImage, torsoFit);
 
   const blinkFrame = move === "blink" && time % 850 > 680;

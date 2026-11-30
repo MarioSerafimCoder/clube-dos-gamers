@@ -201,7 +201,7 @@ export default function CharacterEditor({ saved, memberId, close, done }: {
     </section> : <div className="studio-layout">
       <aside className="studio-preview card">
         <div className="studio-stage" aria-label="Prévia do personagem">
-          <StudioCanvas key={play} character={draft} face={face} action={play ? draft.animation : undefined} />
+          <StudioCanvas largePreview key={play} character={draft} face={face} action={play ? draft.animation : undefined} />
         </div>
         <div className="studio-tools">
           <button type="button" className="secondary" onClick={() => setFace(!face)}>{face ? "Corpo inteiro" : "Aproximar rosto"}</button>

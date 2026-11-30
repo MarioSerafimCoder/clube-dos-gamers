@@ -3,11 +3,12 @@ import type { StudioCharacter } from "../shared/avatar-studio";
 import { useCharacterMotion } from "./character";
 import { drawStudio, loadStudioSpriteAtlases, usesStudioSprites, type StudioSpriteAtlases } from "./avatar-studio-art";
 
-export default function StudioCanvas({ character, face = false, detail, still = false, action }: {
+export default function StudioCanvas({ character, face = false, detail, still = false, largePreview = false, action }: {
   character: StudioCharacter;
   face?: boolean;
   detail?: "torso" | "bottom";
   still?: boolean;
+  largePreview?: boolean;
   action?: StudioCharacter["animation"];
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -65,5 +66,6 @@ export default function StudioCanvas({ character, face = false, detail, still = 
       document.documentElement.removeEventListener("clube-motion-change", sync);
     };
   }, [character, face, detail, still, action, enabled]);
-  return <canvas ref={ref} width="96" height="96" className="pixel-character" aria-hidden="true" />;
+  const size = largePreview && usesStudioSprites(character) ? 192 : 96;
+  return <canvas ref={ref} width={size} height={size} className="pixel-character" aria-hidden="true" />;
 }

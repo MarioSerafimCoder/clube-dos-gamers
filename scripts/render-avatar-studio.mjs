@@ -56,6 +56,16 @@ try {
           !connected(62, 70) && "fresta na cintura",
           clipped && "sprite chega à borda",
         ].filter(Boolean);
+        // In the frontal pose the collar must support both sides of the jaw.
+        // A thin opaque bridge used to pass the row continuity check.
+        if (character.shape === "compact" && character.personality === "calm" && !time) {
+          for (const y of [46, 47, 48]) {
+            if (!opaque(43, y) || !opaque(52, y)) {
+              errors.push("gola estreita sob a mandíbula");
+              break;
+            }
+          }
+        }
         if (errors.length) failures.push({ changes, time, action, errors });
       }
 
@@ -102,7 +112,7 @@ try {
         const panel = document.createElement("div");
         panel.style.cssText = "display:grid;justify-items:center;gap:6px;padding:8px;background:#37314b;text-align:center";
         const canvas = document.createElement("canvas");
-        canvas.width = canvas.height = 96;
+        canvas.width = canvas.height = size >= 192 ? 192 : 96;
         canvas.style.cssText = "width:" + size + "px;height:" + size + "px;image-rendering:pixelated;max-width:100%";
         panel.append(canvas, label);
         root.append(panel);
@@ -114,7 +124,7 @@ try {
         const canvas = card(label, size);
         const ctx = canvas.getContext("2d");
         drawStudio(ctx, config, time, action, face, sprites, detail);
-        if (!ctx.getImageData(0,0,96,96).data.some((byte) => byte > 0)) throw new Error("Frame vazio " + label);
+        if (!ctx.getImageData(0,0,canvas.width,canvas.height).data.some((byte) => byte > 0)) throw new Error("Frame vazio " + label);
         return canvas.toDataURL();
       };
       const frames = [];
