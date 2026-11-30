@@ -10,7 +10,7 @@ Na leitura anterior à migration, esse banco registrava 59.453 consultas e 339.8
 
 Validação local: `pnpm typecheck`, `pnpm test` (35/35), `pnpm test:ui` (11/11, incluindo sete larguras), `pnpm benchmark:feed`, build Wrangler dry-run e `git diff --check`. No conjunto sintético de 50 mil posts/500 integrantes, linhas lidas por página caíram de 339.127 para 183, JSON de 10.310 para 6.229 bytes e tempo local médio de 157,61 para 18,36 ms. Em Chromium local, primeiro post: 217 ms com cache local frio e 137 ms quente. Os limites de cada medição estão em [PERFORMANCE.md](PERFORMANCE.md); os resultados sintéticos não são previsão de produção.
 
-Migration remota concluída; publicação do Worker e sincronização no Git ficam registradas abaixo quando concluídas.
+O commit `05beb33` foi enviado para `main`. O Worker `clube-dos-gamers` foi publicado em 30/11/2026, versão `ee4e85f1-999d-4bf2-aa9f-49e89363b039`, no domínio `https://clubedosgamers.marioserafim.com.br`. Smoke test sem sessão: home e manifest HTTP 200; `/api/me` e `/api/posts` HTTP 401 com `private, no-store`; o HTML aponta para o bundle publicado. Não foi usada sessão real de integrante.
 
 ## Evolução 05 · 29/11/2026 · homologação local
 
