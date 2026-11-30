@@ -225,3 +225,12 @@ TypeScript, build e Wrangler dry-run aprovados. `pnpm test` passou com 34 testes
 O bundle comparado à base E06 adiciona 5,86 kB gzip somando JS e CSS principais; o JS principal passou de 132,46 para 136,91 kB gzip, e o CSS de 13,43 para 14,84 kB gzip. A primeira carga faz 11 GETs, ante 9 na base. São medidas locais de tamanho e contagem de chamadas; latência e custo real do Cloudflare não foram medidos.
 
 Pré-publicação: exportação de segurança do D1 de produção concluída (1.081.134 bytes). As contagens lidas antes da migration foram 1 usuário, 1 integrante, 1 jogo, 1 publicação, 0 comentários e 1 ciclo. A migration `0023_social_gamefeel.sql` era a única pendente; o dry-run de produção passou. A aplicação, publicação e verificação de produção serão registradas separadamente após sua conclusão. Não houve homologação em aparelho físico.
+
+
+## Publicação da Evolução 07 · 29/11/2026
+
+As migrations ficaram em dia após aplicar `0023_social_gamefeel.sql` ao D1 `clube-dos-gamers-prod`. A contagem remota passou a mostrar 10 preferências individuais iniciais e zero eventos de celebração; os dados anteriores permaneceram: 1 usuário, 1 integrante, 1 jogo, 1 publicação, 0 comentários e 1 ciclo. O D1 reportou 1.253.376 bytes após a migration e consulta de verificação. O backup foi exportado antes da alteração.
+
+O Worker `clube-dos-gamers` foi publicado em `https://clubedosgamers.marioserafim.com.br`, versão `62e4df09-3ad6-4547-ae86-9bd140a34732`, com o bundle `index-DyRXFsqW.js`. A home e `/sw.js` responderam HTTP 200. `/api/celebrations`, `/api/playing-now` e `/api/activity/preferences` responderam 401 sem sessão, com `Cache-Control: no-store, private`, conforme esperado para rotas autenticadas. A lista do Wrangler confirmou zero migrations pendentes.
+
+Commits incrementais publicados na `main`: `a4673fa` (backend, migration e integração), `68a5ce5` (interface e Playwright) e `4630e36` (documentação e validação local). A homologação autenticada em produção, área segura/teclado virtual e feedback de áudio/vibração em dispositivo físico permanecem pendentes.

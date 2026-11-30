@@ -47,4 +47,4 @@ Cache persistente para catálogo, fichas e imagens públicas da IGDB. Os dados p
 - [x] Reaproveitar avatares, sprites e feedback audiovisual existentes; respeitar preferências de acessibilidade.
 - [x] Cobrir com testes D1, contratos, regressões de feed, interfaces móveis, build e dry-run.
 - [ ] Homologar área segura, teclado móvel, toque, áudio e vibração em aparelho físico.
-- [ ] Aplicar migration aditiva, publicar e verificar o domínio de produção.
+- [x] Aplicar migration aditiva, publicar e verificar o domínio de produção.
