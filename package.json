@@ -11,6 +11,7 @@
     "db:local": "wrangler d1 migrations apply DB --local",
     "setup": "node scripts/setup.mjs",
     "test:ui": "pnpm build && playwright test",
+    "benchmark:feed": "node scripts/benchmark-feed.mjs",
     "deploy": "pnpm build && wrangler deploy --config wrangler.production.json"
   },
   "dependencies": {

@@ -87,6 +87,12 @@ export interface Member {
   id: string;
   role: "admin" | "member";
   status: "active" | "pending" | "blocked";
+  name?: string;
+  nickname?: string | null;
+  profile?: string;
+  avatar?: number | null;
+  cover?: number | null;
+  character?: string | null;
   onboardingStep?: number | null;
   disabled?: Feature[];
   appearance?: Appearance;
@@ -94,6 +100,10 @@ export interface Member {
 export interface FeedPost {
   id: number;
   author: string;
+  authorName?: string;
+  authorNickname?: string | null;
+  authorAvatar?: number | null;
+  authorCharacter?: string | null;
   body: string;
   link: string | null;
   spoiler: 0 | 1;
@@ -105,11 +115,13 @@ export interface FeedPost {
   activityKind?: string | null;
   activityRef?: string | null;
   activityTitle?: string | null;
+  gameTitle?: string | null;
   reviewScore?: number | null;
   isReview?: boolean;
   meeting: number | null;
   images: number[];
   mentions: string[];
+  mentionDetails?: { id: string; name: string }[];
   likes: number;
   likedByMe: boolean;
   comments: number;

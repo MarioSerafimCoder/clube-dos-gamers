@@ -2,18 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import { packKinds, type PackKind, type PackCharacter } from "../shared/avatar-pack";
 import { composePack, drawPack } from "./avatar-pack-renderer";
 import { useCharacterMotion } from "./character";
-const thumbnailCache = new Map<string, Promise<HTMLCanvasElement>>();
-function previewSheet(recipe: PackCharacter, item?: PackKind) {
-  if (!item) return composePack(recipe);
-  const key = JSON.stringify(recipe);
-  let result = thumbnailCache.get(key);
-  if (!result) {
-    result = composePack(recipe).catch(error => { thumbnailCache.delete(key); throw error; });
-    thumbnailCache.set(key, result);
-    if (thumbnailCache.size > 24) thumbnailCache.delete(thumbnailCache.keys().next().value!);
-  }
-  return result;
-}
 export default function PackCanvas({ character, face = false, still = false, celebrate = false, item, framing }: { character: PackCharacter; face?: boolean; still?: boolean; celebrate?: boolean; item?: PackKind; framing?: "torso" | "legs" }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const enabled = useCharacterMotion();
@@ -57,7 +45,7 @@ export default function PackCanvas({ character, face = false, still = false, cel
     observer?.observe(canvas);
     setStatus("Carregando personagem");
     const recipe = item ? { ...character, ...Object.fromEntries(packKinds.map(kind => [kind, kind === item ? character[kind] : "none"])), head: item === "head" ? character.head : "none" } as PackCharacter : character;
-    void previewSheet(recipe, item).then(value => { if (!cancelled) { sheet = value; setStatus("Personagem"); render(); } }).catch(() => { if (!cancelled) setStatus("Falha ao carregar personagem"); });
+    void composePack(recipe).then(value => { if (!cancelled) { sheet = value; setStatus("Personagem"); render(); } }).catch(() => { if (!cancelled) setStatus("Falha ao carregar personagem"); });
     media.addEventListener("change", render);
     document.addEventListener("visibilitychange", render);
     return () => { cancelled = true; clearTimeout(timer); observer?.disconnect(); media.removeEventListener("change", render); document.removeEventListener("visibilitychange", render); };

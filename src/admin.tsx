@@ -21,7 +21,7 @@ import {
   Modal,
   TextArea,
 } from "./ui";
-import { usePaged } from "./games";
+import { usePaged } from "./paged";
 import { AdminMissions } from "./admin-missions";
 import { AdminSocial } from "./admin-social";
 import { AdminDiagnostics } from "./admin-diagnostics";

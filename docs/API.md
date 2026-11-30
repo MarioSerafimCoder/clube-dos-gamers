@@ -14,13 +14,17 @@ Erros de domínio retornam `{error}` e, em validação, `fields`. Better Auth ta
 | POST /auth/sign-out | Objeto vazio. Invalida a sessão. |
 | POST /google | Objeto vazio. Navegar para `url` retornada pelo Better Auth. Exige provedor configurado. |
 | GET /auth/callback/google | Retorno do Google com state e code. Gerenciado pelo Better Auth. |
-| GET /me | `{id,role,status}`. Pode ser consultado enquanto aguarda aprovação. |
+| GET /me | `{id,role,status}` e, quando ativo, nome, nickname, avatar, capa e personagem do próprio integrante. Pode ser consultado enquanto aguarda aprovação. |
 
 ## Feed e imagens
 
 | Método e caminho | Comportamento |
 |---|---|
-| GET /posts | `{items:FeedPost[],next:string|null}`. Até 20 itens. Repasse next como cursor. Filtros author, game e meeting. Inclui `likes` e `likedByMe` calculados no servidor. |
+| GET /posts | `{items:FeedPost[],next:string|null,revision:number}`. 10 itens por padrão, limite 20. Repasse next como cursor. Filtros author, game, meeting, externalGame, reviewsOnly e saved. A sequência global é `created DESC,id DESC`; fixados não mudam a ordem. Retorna contagens, campos essenciais do autor e `likedByMe`, `savedByMe` e `myReaction` da conta atual. A lista de pessoas que reagiram fica fora dessa projeção. |
+| GET /posts/updates?since=:revision | Sincronização incremental do feed global: `{reset,revision,posts,deleted,hasMore?,next?}`. Usa reset quando o histórico de alterações já expirou. |
+| GET /posts/:id | Abre uma publicação diretamente, sem percorrer páginas antigas. Retorna o mesmo conteúdo compartilhado e as interações da conta atual. |
+| GET /posts/:id/reactions | Lista até 100 participantes de reações; chamada somente quando detalhes são abertos. |
+| GET /posts/interactions?ids=1,2 | Interações da conta atual para até 100 IDs, em lote. |
 | POST /posts | PostInput. Imagens e menções são arrays de IDs. Retorna ID, HTTP 201. |
 | PATCH /posts/:id | Autor envia `{body,spoiler,link?}`. |
 | DELETE /posts/:id | Autor ou administrador. Remove conteúdo associado. |
@@ -29,7 +33,9 @@ Erros de domínio retornam `{error}` e, em validação, `fields`. Better Auth ta
 | GET ou POST /posts/:id/comments | Lista até 30, aceita before. Para comentar, envie `{body}`. |
 | PATCH ou DELETE /comments/:id | Autor edita com `{body}`. Autor ou administrador exclui. |
 | POST /images | Enviar bytes JPEG ou WebP, no máximo 512 KiB. Usar compressImage em src/images.ts. Retorna `{id}`, HTTP 201. |
-| GET /images/:id | Bytes JPEG ou WebP. Rascunho visível ao dono. Imagem vinculada visível aos integrantes ativos. |
+| GET /images/:id | Bytes JPEG ou WebP. Rascunho visível ao dono. Imagem vinculada visível aos integrantes ativos. A autorização é checada também em respostas 304; mídia usa ETag e `private, max-age=0, must-revalidate`. |
+
+As respostas HTTP da API permanecem `Cache-Control: private, no-store`. O cache compartilhado do feed armazena apenas a projeção coletiva da primeira página, após checar membro ativo; as interações são anexadas depois da leitura. `/posts?saved=1` não compartilha cache. `Server-Timing` e `X-Feed-Cache` identificam duração e HIT/MISS/BYPASS sem incluir dados pessoais.
 
 A tela deve ocultar texto, link e fotos de posts com spoiler até o clique. Vincule imagens recém-enviadas ao criar o post ou atualizar o perfil. O álbum de encontro usa GET /posts?meeting=ID.
 
@@ -175,6 +181,6 @@ Todas as rotas abaixo exigem sessão ativa. `GET /celebrations` consulta até 30
 
 `GET /playing-now` lista até 12 integrantes ativos que optaram por `catalog.playing`, cada qual com seu jogo atual mais recente.
 
-No feed, `GET /posts` aceita `saved=1`, retorna ordem cronológica e inclui `activityKind`, `activityRef`, `activityTitle`, `myReaction`, `reactionCounts`, `reactionMembers` e `savedByMe`. `PUT|DELETE /posts/:id/save` salva ou remove uma publicação da própria coleção; `PUT /posts/:id/reaction` recebe `{reaction}` (`nostalgia`, `masterpiece`, `respect`, `challenge`) e substitui a reação; `DELETE` remove-a. Reação temática e curtida são seleções mutuamente exclusivas.
+No feed, `GET /posts` aceita `saved=1`, retorna ordem cronológica e inclui `activityKind`, `activityRef`, `activityTitle` e `reactionCounts`, além das interações individuais da sessão. `reactionMembers` fica disponível sob demanda em `GET /posts/:id/reactions`; a projeção inicial não revela a lista. `PUT|DELETE /posts/:id/save` salva ou remove uma publicação da própria coleção; `PUT /posts/:id/reaction` recebe `{reaction}` (`nostalgia`, `masterpiece`, `respect`, `challenge`) e substitui a reação; `DELETE` remove-a. Reação temática e curtida são seleções mutuamente exclusivas.
 
 `POST /posts/:id/comments` aceita `{body,parent?,mentions?}`; `parent` deve ser comentário raiz da mesma publicação e `mentions` aceita até oito IDs de integrantes ativos. `GET /posts/:id/comments` inclui `parent`, reação própria, totais e participantes. `PUT|DELETE /comments/:id/reaction` cria/remove uma reação temática. `PATCH|DELETE /comments/:id` edita/exclui comentário com as permissões existentes; excluir uma resposta raiz também remove suas respostas em cascata. Respostas têm somente um nível. Notificações de resposta e menção referenciam a publicação e o comentário para abrir o ponto correto. `POST /recommendations/share` recebe `{provider:"club"|"igdb",game}` e cria uma recomendação direta no feed.

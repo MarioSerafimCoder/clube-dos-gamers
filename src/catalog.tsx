@@ -5,6 +5,7 @@ import { ActionForm, Empty, ErrorBox, GameCover, Icon, Loading, Modal, TextArea 
 import { fetchCatalog, readCatalog, rememberCatalogGame, useCatalogOnline, useCatalogQuery } from "./catalog-cache";
 import { normalizeCatalogTerm } from "../shared/catalog-cache";
 import { Feed } from "./feed";
+import { announceFeedPost } from "./feed-events";
 const AddToGameList = lazy(() => import("./game-lists").then((module) => ({ default: module.AddToGameList })));
 
 type ExplorerState = {
@@ -549,9 +550,16 @@ export function ExternalGamePage({ id }: { id: string }) {
       </article>
       <a className="secondary" href={"#/diario?igdb=" + externalId + "&titulo=" + encodeURIComponent(game.title)}>Registrar no diário</a>
       <Suspense fallback={null}><AddToGameList game={{ provider: "igdb", game: externalId, title: game.title, cover: game.cover ?? null }} /></Suspense>
-      {reviewOpen && <Modal title={review ? "Editar sua resenha" : "Escrever resenha"} close={() => setReviewOpen(false)}><ActionForm label={review ? "Salvar resenha" : "Publicar resenha"} done={() => { setReviewOpen(false); refreshGame(); notify("Resenha salva para o clube"); }} submit={(form) => {
+      {reviewOpen && <Modal title={review ? "Editar sua resenha" : "Escrever resenha"} close={() => setReviewOpen(false)}><ActionForm label={review ? "Salvar resenha" : "Publicar resenha"} done={() => { setReviewOpen(false); refreshGame(); notify("Resenha salva para o clube"); }} submit={async (form) => {
         const input = { body: form.get("body"), spoiler: form.has("spoiler"), score: form.get("score") ? Number(form.get("score")) : null };
-        return review ? api("/catalog/reviews/" + review.post, "PATCH", input) : api("/catalog/games/" + externalId + "/reviews", "POST", input);
+        if (review) {
+          const result = await api<{ id: number }>("/catalog/reviews/" + review.post, "PATCH", input);
+          announceFeedPost(review.post);
+          return result;
+        }
+        const result = await api<{ id: number; post: number }>("/catalog/games/" + externalId + "/reviews", "POST", input);
+        announceFeedPost(result.post);
+        return result;
       }}><TextArea label="Sua resenha" name="body" required defaultValue={review?.body ?? ""} placeholder="Conte como foi sua experiência com o jogo…" /><label>Avaliação opcional<select name="score" defaultValue={review?.score ?? ""}><option value="">Sem avaliação</option>{[5,4,3,2,1].map((score) => <option key={score} value={score}>{"★".repeat(score)} · {score} de 5</option>)}</select></label><label className="check"><input type="checkbox" name="spoiler" defaultChecked={!!review?.spoiler} />Contém spoilers</label></ActionForm></Modal>}
       {review && reviewDelete && <Modal title="Excluir sua resenha?" close={() => setReviewDelete(false)}><p>A resenha, as curtidas e os comentários associados serão removidos.</p><ActionForm label="Excluir resenha" done={() => { setReviewDelete(false); refreshGame(); notify("Resenha excluída"); }} submit={() => api("/catalog/reviews/" + review.post, "DELETE")} /></Modal>}
       {nominateOpen && <Modal title="Indicar para votação" close={() => setNominateOpen(false)}><p>Esta ação adicionará o jogo ao acervo do clube para manter o histórico da votação.</p><ActionForm label="Enviar indicação" done={() => { setNominateOpen(false); notify("Jogo indicado para votação"); }} submit={nominate}><label>Votação<select name="poll" required defaultValue=""><option value="" disabled>Escolha uma votação</option>{possiblePolls.map((poll) => <option value={poll.id} key={poll.id}>{poll.title} · encerra {date(poll.closes)}</option>)}</select></label><TextArea label="Por que você recomenda este jogo?" name="reason" required /></ActionForm></Modal>}

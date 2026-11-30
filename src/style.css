@@ -614,6 +614,14 @@ button:active,
 .composer-prompt > svg {
   color: var(--text);
 }
+.post {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 420px;
+}
+.post:has(.comments) {
+  content-visibility: visible;
+  contain-intrinsic-size: none;
+}
 .post header {
   margin-bottom: 15px;
 }

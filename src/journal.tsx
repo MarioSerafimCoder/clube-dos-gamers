@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { journalStatuses, journalStatusNames, type JournalEntry, type JournalStats } from "../shared/journal";
 import { api, date, imageUrl, invalidateQueries, useQuery } from "./api";
 import { useClub } from "./context";
-import { upload } from "./feed";
+import { upload } from "./images";
 import { ActionForm, Empty, ErrorBox, Field, Loading, Modal, TextArea } from "./ui";
 
 type SessionPage = { items: JournalEntry[]; next: string | null };

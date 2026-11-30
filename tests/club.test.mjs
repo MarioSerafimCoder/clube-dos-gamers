@@ -136,6 +136,7 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
         ? JSON.parse(raw)
         : raw,
       cookie: cookies,
+      headers: { cacheControl: res.headers.get("cache-control"), etag: res.headers.get("etag") },
     };
   }
   const password = randomBytes(18).toString("hex"),
@@ -239,7 +240,10 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
           201,
         )
       ).data.id;
-      await call("/images/" + photo, "GET", undefined, admin);
+      const image = await call("/images/" + photo, "GET", undefined, admin);
+      assert.equal(image.headers.cacheControl, "private, max-age=0, must-revalidate");
+      assert.ok(image.headers.etag);
+      await call("/images/" + photo, "GET", undefined, admin, 304, { "If-None-Match": image.headers.etag });
       await call("/posts/" + post + "/like", "PUT", undefined, admin);
       await call("/posts/" + post + "/like", "PUT", undefined, admin);
       await call(
@@ -1011,9 +1015,45 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     let projection = (await call("/posts", "GET", undefined, admin)).data.items.find((item) => item.id === socialPost);
     assert.equal(projection.likes, 0);
     assert.equal(projection.reactionCounts.nostalgia, 1);
-    assert.equal(projection.reactionMembers[0].name, (await call("/members/" + memberId, "GET", undefined, admin)).data.name);
+    assert.equal(projection.myReaction, null, "a member's reaction must stay private to that account");
+    assert.equal((await call("/posts", "GET", undefined, member)).data.items.find((item) => item.id === socialPost).myReaction, "nostalgia");
+    assert.equal(projection.reactionMembers, undefined, "feed projection must not contain member lists");
+    const reactionMembers = (await call("/posts/" + socialPost + "/reactions", "GET", undefined, admin)).data;
+    assert.equal(reactionMembers[0].name, (await call("/members/" + memberId, "GET", undefined, admin)).data.name);
     await call("/posts/" + socialPost + "/save", "PUT", undefined, member);
     assert.equal((await call("/posts?saved=1", "GET", undefined, member)).data.items[0].id, socialPost);
+    assert.equal((await call("/posts?saved=1", "GET", undefined, admin)).data.items.some((item) => item.id === socialPost), false);
+    const adminSaved = (await call("/posts", "POST", { body: "Salvo particular do administrador" }, admin, 201)).data.id;
+    await call("/posts/" + adminSaved + "/save", "PUT", undefined, admin);
+    const [memberSavedPage, adminSavedPage] = await Promise.all([
+      call("/posts?saved=1", "GET", undefined, member),
+      call("/posts?saved=1", "GET", undefined, admin),
+    ]);
+    assert.ok(memberSavedPage.data.items.some((item) => item.id === socialPost));
+    assert.equal(memberSavedPage.data.items.some((item) => item.id === adminSaved), false);
+    assert.ok(adminSavedPage.data.items.some((item) => item.id === adminSaved));
+    assert.equal(adminSavedPage.headers.cacheControl, "private, no-store", "personalized APIs must stay out of browser/shared HTTP caches");
+
+    const revisionBefore = (await call("/posts", "GET", undefined, admin)).data.revision;
+    const deltaPost = (await call("/posts", "POST", { body: "Post para sincronização incremental" }, admin, 201)).data.id;
+    const inserted = (await call("/posts/updates?since=" + revisionBefore, "GET", undefined, member)).data;
+    assert.ok(inserted.posts.some((item) => item.id === deltaPost));
+    const insertedRevision = inserted.revision;
+    await call("/posts/" + deltaPost, "PATCH", { body: "Post editado", spoiler: false, link: null }, admin);
+    const edited = (await call("/posts/updates?since=" + insertedRevision, "GET", undefined, member)).data;
+    assert.equal(edited.posts.find((item) => item.id === deltaPost)?.body, "Post editado");
+    await call("/posts/" + deltaPost, "DELETE", undefined, admin);
+    const deleted = (await call("/posts/updates?since=" + edited.revision, "GET", undefined, member)).data;
+    assert.ok(deleted.deleted.includes(deltaPost));
+    const concurrentStart = (await call("/posts", "GET", undefined, admin)).data.revision;
+    const concurrent = await Promise.all(Array.from({ length: 8 }, (_, index) =>
+      call("/posts", "POST", { body: "Publicação simultânea " + index }, index % 2 ? admin : member, 201)));
+    const concurrentIds = concurrent.map((result) => result.data.id);
+    assert.equal(new Set(concurrentIds).size, concurrentIds.length);
+    const concurrentUpdate = (await call("/posts/updates?since=" + concurrentStart, "GET", undefined, admin)).data;
+    assert.ok(concurrentIds.every((id) => concurrentUpdate.posts.some((item) => item.id === id)));
+    assert.deepEqual(concurrentUpdate.posts.map((item) => item.id), [...concurrentUpdate.posts]
+      .sort((a, b) => b.created - a.created || b.id - a.id).map((item) => item.id));
 
     const root = await call("/posts/" + socialPost + "/comments", "POST", { body: "Comentário raiz" }, member);
     const rootId = root.data.id;
@@ -1119,17 +1159,24 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
           201,
         );
       const page = (await call("/posts", "GET", undefined, member)).data;
-      assert.equal(page.items.length, 20);
+      assert.equal(page.items.length, 10);
       assert.equal(page.items[0].id, (await db.prepare("SELECT max(id) id FROM posts").first("id")));
       const next = (
         await call("/posts?cursor=" + page.next, "GET", undefined, member)
       ).data;
-      assert.equal(next.items.length, 2);
-      const allPosts = [...page.items, ...next.items];
-      assert.equal(
-        new Set(allPosts.map((p) => p.id)).size,
-        22,
-      );
+      assert.equal(next.items.length, 10);
+      const total = Number(await db.prepare("SELECT count(*) count FROM posts").first("count"));
+      const last = (
+        await call("/posts?cursor=" + next.next, "GET", undefined, member)
+      ).data;
+      assert.equal(last.items.length, Math.max(0, total - 20));
+      const allPosts = [...page.items, ...next.items, ...last.items];
+      assert.equal(new Set(allPosts.map((p) => p.id)).size, allPosts.length, "cursor pages must not duplicate IDs");
+      assert.equal(allPosts.length, total, "cursor pages must have no gaps");
+      assert.deepEqual(allPosts.map((p) => p.id), [...allPosts].sort((a, b) => b.created - a.created || b.id - a.id).map((p) => p.id));
+      const sameFeed = (await call("/posts", "GET", undefined, admin)).data.items.map((item) => item.id);
+      const otherFeed = (await call("/posts", "GET", undefined, member)).data.items.map((item) => item.id);
+      assert.deepEqual(otherFeed, sameFeed, "active members must see the same global chronology");
       assert.equal(allPosts.find((item) => item.id === post)?.pinned, 1);
       await call("/posts/" + post, "DELETE", undefined, member);
       await call("/images/" + photo, "GET", undefined, admin, 404);

@@ -82,17 +82,19 @@ export function Avatar({
   person,
   size = "",
   expression,
+  still = false,
 }: {
   person?: Person;
   size?: string;
   expression?: Expression;
+  still?: boolean;
 }) {
   const club = useContext(Club);
   const character = useMemo(() => readCharacter(person?.character), [person?.character]);
   return (
     <span className={"avatar " + size}>
       {character && !club?.member.disabled?.includes("characters") ? (
-        <PixelCharacter character={character} expression={expression} face />
+        <PixelCharacter character={character} expression={expression} face still={still} />
       ) : person?.avatar ? (
         <img src={imageUrl(person.avatar)} alt="" loading="lazy" />
       ) : (

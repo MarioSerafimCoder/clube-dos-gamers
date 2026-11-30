@@ -73,7 +73,7 @@ media.post("/images", async (c) => {
   const base = extended ? new Uint8Array(1).buffer : data;
   const result = await c.env.DB.batch([
     stmt(c, purge),
-    stmt(c, "INSERT INTO images(owner,bytes,data) VALUES(?,?,?) RETURNING id", me(c), base.byteLength, base),
+    stmt(c, "INSERT INTO images(owner,bytes,data,cache_token) VALUES(?,?,?,?) RETURNING id", me(c), base.byteLength, base, crypto.randomUUID()),
     ...(extended ? [stmt(c, "INSERT INTO image_payloads VALUES(last_insert_rowid(),?,?,?)", mime, data.byteLength, data)] : []),
   ]);
   return c.json(result[1].results[0], 201);
@@ -90,15 +90,29 @@ media.get("/admin/image-usage", async (c) => {
   });
 });
 media.get("/images/:id", async (c) => {
+  const id = c.req.param("id");
   const row = await stmt(
     c,
-    "SELECT coalesce(p.data,images.data) data,coalesce(p.mime,'image/jpeg') mime FROM images LEFT JOIN image_payloads p ON p.image=images.id WHERE images.id=? AND (owner=? OR post IS NOT NULL OR EXISTS(SELECT 1 FROM members WHERE avatar=images.id OR cover=images.id) OR EXISTS(SELECT 1 FROM journal_images a JOIN journal_sessions j ON j.id=a.session JOIN members m ON m.id=j.owner WHERE a.image=images.id AND j.shared=1 AND m.status='active'))",
-    c.req.param("id"),
+    `SELECT images.id,images.created,coalesce(p.bytes,images.bytes) bytes,coalesce(p.mime,'image/jpeg') mime,images.cache_token
+      FROM images LEFT JOIN image_payloads p ON p.image=images.id WHERE images.id=?
+      AND (owner=? OR post IS NOT NULL OR EXISTS(SELECT 1 FROM members WHERE avatar=images.id OR cover=images.id)
+        OR EXISTS(SELECT 1 FROM journal_images a JOIN journal_sessions j ON j.id=a.session JOIN members m ON m.id=j.owner
+          WHERE a.image=images.id AND j.shared=1 AND m.status='active'))`,
+    id,
     me(c),
-  ).first<{ data: number[] | ArrayBuffer; mime: string }>();
+  ).first<{ id: number; created: number; bytes: number; mime: string; cache_token: string }>();
   if (!row) fail(404, "Imagem ausente");
-  return c.body(new Uint8Array(row.data as number[]), 200, {
+  const etag = `"${row.id}-${row.created}-${row.bytes}-${row.cache_token || "legacy"}"`;
+  const headers = {
+    "Cache-Control": "private, max-age=0, must-revalidate",
+    "ETag": etag,
+    "Vary": "Cookie",
     "Content-Type": row.mime,
     "X-Content-Type-Options": "nosniff",
-  });
+  };
+  if (c.req.header("If-None-Match") === etag) return c.body(null, 304, headers);
+  const payload = await stmt(c, "SELECT coalesce(p.data,images.data) data FROM images LEFT JOIN image_payloads p ON p.image=images.id WHERE images.id=?", id)
+    .first<{ data: number[] | ArrayBuffer }>();
+  if (!payload) fail(404, "Imagem ausente");
+  return c.body(new Uint8Array(payload.data as number[]), 200, headers);
 });

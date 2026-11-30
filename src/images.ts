@@ -84,3 +84,7 @@ export function sendImage(blob: Blob, onProgress?: (amount: number) => void) {
     request.send(blob);
   });
 }
+export async function upload(file: FormDataEntryValue | null, progress?: (amount: number) => void) {
+  if (!(file instanceof File) || !file.size) return undefined;
+  return sendImage(await compressImage(file), progress);
+}

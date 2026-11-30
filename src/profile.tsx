@@ -26,7 +26,8 @@ import {
   Modal,
   TextArea,
 } from "./ui";
-import { Feed, upload } from "./feed";
+import { Feed } from "./feed";
+import { upload } from "./images";
 import { AchievementCollection } from "./achievement-collection";
 const CharacterEditor = lazy(() => import("./character-editor"));
 const Journey = lazy(() => import("./journey"));

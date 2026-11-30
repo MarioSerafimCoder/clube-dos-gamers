@@ -11,7 +11,7 @@ import {
   Loading,
   Modal,
 } from "./ui";
-import { usePaged } from "./games";
+import { usePaged } from "./paged";
 import { Feed } from "./feed";
 export function DateBadge({ starts }: { starts: number }) {
   const d = new Date(starts * 1000);

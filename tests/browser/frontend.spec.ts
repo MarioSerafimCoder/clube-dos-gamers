@@ -31,6 +31,24 @@ test("Fluxos do clube, APIs reais e sete larguras", async ({
       configurable: true,
       value: () => Promise.resolve(undefined),
     });
+    const feedPerf = { firstPostAt: null as number | null, lcp: 0, cls: 0, longTasks: 0 };
+    Object.defineProperty(window, "__feedPerf", { value: feedPerf });
+    const detectPost = new MutationObserver(() => {
+      if (feedPerf.firstPostAt === null && document.querySelector(".post")) {
+        feedPerf.firstPostAt = performance.now();
+        detectPost.disconnect();
+      }
+    });
+    detectPost.observe(document, { childList: true, subtree: true });
+    if (PerformanceObserver.supportedEntryTypes.includes("largest-contentful-paint"))
+      new PerformanceObserver((entries) => { for (const entry of entries.getEntries()) feedPerf.lcp = Math.max(feedPerf.lcp, entry.startTime); })
+        .observe({ type: "largest-contentful-paint", buffered: true });
+    if (PerformanceObserver.supportedEntryTypes.includes("layout-shift"))
+      new PerformanceObserver((entries) => { for (const entry of entries.getEntries()) feedPerf.cls += (entry as PerformanceEntry & { value: number }).value; })
+        .observe({ type: "layout-shift", buffered: true });
+    if (PerformanceObserver.supportedEntryTypes.includes("longtask"))
+      new PerformanceObserver((entries) => { for (const entry of entries.getEntries()) feedPerf.longTasks += entry.duration; })
+        .observe({ type: "longtask", buffered: true });
   });
   let personal = { status: null as string | null, wishlist: false, favorite: false, rating: null as number | null };
   let experiences: { id: number; status: "played" | "finished"; occurred: number }[] = [];
@@ -202,9 +220,47 @@ test("Fluxos do clube, APIs reais e sete larguras", async ({
     { welcome: "Cada pessoa joga no seu ritmo. O encontro é de todos." },
     "PUT",
   );
+  await api("/posts", { body: "Publicação sintética para medição do carregamento do feed." });
+  const sampleFeedPerformance = async (label: string) => {
+    const metrics = await page.evaluate(() => {
+      const perf = (window as unknown as { __feedPerf: { firstPostAt: number | null; lcp: number; cls: number; longTasks: number } }).__feedPerf;
+      const resources = performance.getEntriesByType("resource") as PerformanceResourceTiming[];
+      const api = resources.filter((entry) => {
+        const path = new URL(entry.name).pathname;
+        return path.startsWith("/api/") && !path.startsWith("/api/images/");
+      });
+      const firstPost = perf.firstPostAt;
+      const beforePost = firstPost === null ? [] : api.filter((entry) => entry.responseEnd <= firstPost + 1);
+      const auth = api.find((entry) => new URL(entry.name).pathname === "/api/me");
+      const initialScripts = firstPost === null ? [] : resources.filter((entry) => entry.name.includes("/assets/") && /\.js(?:\?|$)/.test(entry.name) && entry.responseEnd <= firstPost + 1);
+      const fcp = performance.getEntriesByName("first-contentful-paint")[0];
+      return {
+        firstPostFromNavigationMs: firstPost === null ? null : +firstPost.toFixed(1),
+        firstPostAfterAuthMs: firstPost === null || !auth ? null : +Math.max(0, firstPost - auth.responseEnd).toFixed(1),
+        apiRequestsBeforeFirstPost: beforePost.length,
+        apiTransferBytesBeforeFirstPost: beforePost.reduce((sum, entry) => sum + entry.transferSize, 0),
+        initialJsTransferBytes: initialScripts.reduce((sum, entry) => sum + entry.transferSize, 0),
+        fcpMs: fcp ? +fcp.startTime.toFixed(1) : null,
+        lcpMs: +perf.lcp.toFixed(1), cls: +perf.cls.toFixed(4), longTaskMs: +perf.longTasks.toFixed(1),
+      };
+    });
+    console.log(label + " performance", JSON.stringify(metrics));
+  };
+  requests = [];
+  await page.evaluate(() => new Promise<void>((resolve, reject) => {
+    const request = indexedDB.deleteDatabase("clube-feed-v1");
+    request.onsuccess = () => resolve(); request.onerror = () => reject(request.error);
+    request.onblocked = () => reject(new Error("Cache do feed ainda está em uso"));
+  }));
+  await page.reload();
+  await expect(page.locator(".post").first()).toBeVisible();
+  await sampleFeedPerformance("home cold cache");
+  await sample("home cold cache");
   requests = [];
   await page.reload();
-  await sample("home");
+  await expect(page.locator(".post").first()).toBeVisible();
+  await sampleFeedPerformance("home warm cache");
+  await sample("home warm cache");
   await expect(page.getByRole("heading", { name: "FEED DO CLUBE" })).toBeVisible();
   await expect(page.locator(".month-card")).toHaveClass(/compact/);
   await expect(page.locator(".month-card footer")).toHaveCount(0);
@@ -689,10 +745,12 @@ test("Fluxos do clube, APIs reais e sete larguras", async ({
     await expect(
       page.getByRole("button", { name: "Compartilhe sua gameplay…" }),
     ).toBeVisible();
+    await page.locator(".home-highlights").scrollIntoViewIfNeeded();
     await expect(page.locator(".month-card")).toHaveClass(/compact/);
     await expect(page.getByRole("heading", { name: "FEED DO CLUBE" })).toBeVisible();
     await expect(page.locator(".mobile-meeting, .home-journey")).toHaveCount(0);
     await expect(page.locator(".home-highlights .meeting-card")).toBeVisible();
+    await page.evaluate(() => window.scrollTo(0, 0));
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,

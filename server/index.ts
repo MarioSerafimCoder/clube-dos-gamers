@@ -84,9 +84,14 @@ app.get("/me", async (c) => {
   const preferences = await stmt(c, `SELECT
     (SELECT step FROM member_onboarding WHERE member=?1) onboardingStep,
     (SELECT data FROM appearance_preferences WHERE member=?1) appearance,
-    (SELECT value FROM settings WHERE key='disabled_features') disabled`, member.id)
-    .first<{ onboardingStep: number | null; appearance: string | null; disabled: string | null }>();
+    (SELECT value FROM settings WHERE key='disabled_features') disabled,
+    u.name,m.nickname,m.profile,m.avatar,m.cover,m.character
+    FROM members m JOIN user u ON u.id=m.id WHERE m.id=?1`, member.id)
+    .first<{ onboardingStep: number | null; appearance: string | null; disabled: string | null;
+      name: string; nickname: string | null; profile: string; avatar: number | null; cover: number | null; character: string | null }>();
   return c.json({ ...member, onboardingStep: preferences?.onboardingStep ?? null,
+    name: preferences?.name, nickname: preferences?.nickname, profile: preferences?.profile,
+    avatar: preferences?.avatar, cover: preferences?.cover, character: preferences?.character,
     disabled: readDisabledFeatures(preferences?.disabled), appearance: readAppearance(preferences?.appearance) });
 });
 app.use("*", async (c, next) => {

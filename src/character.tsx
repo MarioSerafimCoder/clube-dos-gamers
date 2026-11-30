@@ -25,6 +25,6 @@ export function setCharacterMotion(enabled: boolean) {
 
 
 const PackCanvas = lazy(() => import("./avatar-pack-canvas"));
-export function PixelCharacter({ character, expression, face = false }: { character: SavedCharacter; expression?: Expression; face?: boolean }) {
-  return <Suspense fallback={null}><PackCanvas character={migrateAvatar(character)} face={face} celebrate={expression === "celebrate"} /></Suspense>;
+export function PixelCharacter({ character, expression, face = false, still = false }: { character: SavedCharacter; expression?: Expression; face?: boolean; still?: boolean }) {
+  return <Suspense fallback={null}><PackCanvas character={migrateAvatar(character)} face={face} still={still} celebrate={expression === "celebrate"} /></Suspense>;
 }

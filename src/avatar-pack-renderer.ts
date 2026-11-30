@@ -3,6 +3,10 @@
 import { avatarPack, normalizePack, type PackCharacter, type PackKind } from "../shared/avatar-pack";
 const images = new Map<string, Promise<HTMLImageElement>>();
 const recolors = new Map<string, Promise<HTMLCanvasElement>>();
+const compositions = new Map<string, Promise<HTMLCanvasElement>>();
+const compositionLimit = 12;
+const recolorLimit = 24;
+const imageLimit = 24;
 function loadImage(path: string) {
   if (!images.has(path)) images.set(path, new Promise((resolve, reject) => {
     const image = new Image();
@@ -11,7 +15,7 @@ function loadImage(path: string) {
     image.src = path;
   }));
   const result = images.get(path)!;
-  if (images.size > 32) images.delete(images.keys().next().value!);
+  if (images.size > imageLimit) images.delete(images.keys().next().value!);
   return result;
 }
 const ramps = avatarPack.ramps as Record<string, string[]>;
@@ -38,23 +42,32 @@ async function layerImage(path: string, primary: string, secondary: string) {
     return canvas;
   })().catch(error => { recolors.delete(key); throw error; }));
   // Bound transformed sheets while browsing many colors.
-  if (recolors.size > 48) recolors.delete(recolors.keys().next().value!);
+  if (recolors.size > recolorLimit) recolors.delete(recolors.keys().next().value!);
   return recolors.get(key)!;
 }
 export async function composePack(input: PackCharacter) {
   const c = normalizePack(input);
-  const layers = await Promise.all(avatarPack.layer_order.map(async kind => {
-    const style = kind === "hair_back" ? c.hair === "long" ? "long" : "none" : c[kind as PackKind];
-    if (style === "none") return null;
-    const path = `/assets/avatar-pack/layers/${c.sex}/${kind}/${style}.png`;
-    const tint = kind === "hair" || kind === "hair_back" || c.accessory === "beard" && kind === "accessory" ? c.hairColor : c.primary;
-    return layerImage(path, tint, c.secondary);
-  }));
-  const canvas = document.createElement("canvas");
-  canvas.width = 192; canvas.height = 576;
-  const ctx = canvas.getContext("2d")!;
-  for (const image of layers) if (image) ctx.drawImage(image, 0, 0);
-  return canvas;
+  const key = "rpg-pixel-pack-v3:" + JSON.stringify(c);
+  let result = compositions.get(key);
+  if (!result) {
+    result = (async () => {
+      const layers = await Promise.all(avatarPack.layer_order.map(async kind => {
+        const style = kind === "hair_back" ? c.hair === "long" ? "long" : "none" : c[kind as PackKind];
+        if (style === "none") return null;
+        const path = `/assets/avatar-pack/layers/${c.sex}/${kind}/${style}.png`;
+        const tint = kind === "hair" || kind === "hair_back" || c.accessory === "beard" && kind === "accessory" ? c.hairColor : c.primary;
+        return layerImage(path, tint, c.secondary);
+      }));
+      const canvas = document.createElement("canvas");
+      canvas.width = 192; canvas.height = 576;
+      const ctx = canvas.getContext("2d")!;
+      for (const image of layers) if (image) ctx.drawImage(image, 0, 0);
+      return canvas;
+    })().catch((error) => { compositions.delete(key); throw error; });
+    compositions.set(key, result);
+    if (compositions.size > compositionLimit) compositions.delete(compositions.keys().next().value!);
+  }
+  return result;
 }
 export function drawPack(canvas: HTMLCanvasElement, sheet: HTMLCanvasElement, character: PackCharacter, elapsed = 0, face = false, celebrate = false) {
   const ctx = canvas.getContext("2d")!;

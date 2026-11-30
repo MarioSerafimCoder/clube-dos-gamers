@@ -1,7 +1,6 @@
-import { useEffect, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import type { FeedPost } from "../shared/contracts";
-import { post as postSchema } from "../shared/contracts";
-import { api, date, relativeDate, imageUrl, invalidateQueries, useQuery } from "./api";
+import { api, ApiError, date, relativeDate, imageUrl, invalidateQueries, useQuery } from "./api";
 import { useClub } from "./context";
 import {
   ActionForm,
@@ -14,175 +13,26 @@ import {
   Modal,
   TextArea,
 } from "./ui";
-import { CatalogSearch } from "./catalog";
-import type { Game } from "./api";
-import { compressImage, sendImage } from "./images";
-import { ReactionPicker } from "./social";
+import type { Person } from "./api";
+import { ReactionPicker } from "./reaction-picker";
 import type { ReactionKind } from "../shared/social";
 import { AchievementSprite } from "./achievement-icon";
-type Page = { items: FeedPost[]; next: string | null };
+import { clearFeedCache, readFeedCache, subscribeFeedCache, writeFeedCache, type CachedFeed } from "./feed-cache";
+import { announceFeedPost } from "./feed-events";
+type Page = { items: FeedPost[]; next: string | null; revision: number };
 interface Comment {
   id: number;
   author: string;
+  authorName?: string;
+  authorNickname?: string | null;
+  authorAvatar?: number | null;
+  authorCharacter?: string | null;
   body: string;
   created: number;
   parent: number | null;
   myReaction: ReactionKind | null;
   reactionCounts: Record<string, number>;
   reactionMembers: { kind: string; name: string; member: string }[];
-}
-export async function upload(file: FormDataEntryValue | null, progress?: (amount: number) => void) {
-  if (!(file instanceof File) || !file.size) return undefined;
-  return sendImage(await compressImage(file), progress);
-}
-export function Composer({
-  close,
-  meeting,
-  externalGame,
-}: {
-  close: () => void;
-  meeting?: number;
-  externalGame?: { provider: "igdb"; id: number; title: string };
-}) {
-  const { games, people, member, notify } = useClub();
-  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
-  const draftKey = "club-feed-draft:" + member.id;
-  const [draft, setDraft] = useState(() => { try { return localStorage.getItem(draftKey) ?? ""; } catch { return ""; } });
-  const [showLink, setShowLink] = useState(false), [showGame, setShowGame] = useState(false),
-    [showMentions, setShowMentions] = useState(false), [showSpoiler, setShowSpoiler] = useState(false),
-    [discardOpen, setDiscardOpen] = useState(false);
-  const [selectedGame, selectGame] = useState<Game | null>(null);
-  const [files, setFiles] = useState<File[]>([]),
-    [previews, setPreviews] = useState<string[]>([]);
-  useEffect(() => {
-    const urls = files.map((f) => URL.createObjectURL(f));
-    setPreviews(urls);
-    return () => urls.forEach(URL.revokeObjectURL);
-  }, [files]);
-  return (
-    <Modal title="Nova publicação" close={close} className="composer-dialog" headerAction={<button type="submit" form="composer-post-form" className="primary composer-publish">Publicar</button>}>
-      <ActionForm
-        id="composer-post-form"
-        className="composer-form"
-        label="Publicar"
-        done={() => {
-          invalidateQueries("/posts");
-          notify("Publicação compartilhada com o clube");
-          close();
-        }}
-        submit={async (d) => {
-          if (files.length > 4) throw Error("Escolha até quatro imagens");
-          const input = {
-            body: String(d.get("body") ?? ""),
-            link: d.get("link") || null,
-            game: Number(d.get("game")) || null,
-            externalGame: externalGame ? { provider: externalGame.provider, id: externalGame.id } : undefined,
-            meeting,
-            spoiler: d.has("spoiler"),
-            mentions: d.getAll("mentions").map(String),
-            images: [] as number[],
-          };
-          if (!input.body && !input.link && !files.length)
-            throw Error("Escreva algo ou adicione uma foto");
-          try {
-            if (files.length) setUploadProgress(0);
-            for (const [index, file] of files.entries()) {
-              const id = await upload(file, (amount) => setUploadProgress((index + amount) / files.length));
-              if (id) input.images.push(id);
-            }
-            await api("/posts", "POST", postSchema.parse(input));
-            try { localStorage.removeItem(draftKey); } catch { /* Optional storage. */ }
-            setDraft("");
-          } finally {
-            setUploadProgress(null);
-          }
-        }}
-      >
-        <TextArea
-          autoFocus
-          label="O que você anda jogando?"
-          name="body"
-          defaultValue={draft}
-          onChange={(event) => { setDraft(event.currentTarget.value); try { localStorage.setItem(draftKey, event.currentTarget.value); } catch { /* Optional storage. */ } }}
-          placeholder="Uma descoberta, uma lembrança, aquela fase impossível…"
-        />
-        <div className="composer-toolbar" aria-label="Adicionar à publicação">
-          <label className="composer-tool composer-upload">
-            <Icon name="photo" /><span>Foto</span>
-          <input
-            aria-label="Adicionar fotos"
-            type="file"
-            accept="image/*"
-            multiple
-            onChange={(e) => setFiles(Array.from(e.target.files ?? []))}
-          />
-          </label>
-          <button type="button" className="composer-tool" aria-pressed={showGame} onClick={() => setShowGame((value) => !value)}><Icon name="game" /><span>Jogo</span></button>
-          <button type="button" className="composer-tool" aria-pressed={showLink} onClick={() => setShowLink((value) => !value)}><Icon name="link" /><span>Link</span></button>
-          <button type="button" className="composer-tool" aria-pressed={showMentions} onClick={() => setShowMentions((value) => !value)}><Icon name="people" /><span>Mencionar</span></button>
-          <button type="button" className="composer-tool" aria-pressed={showSpoiler} onClick={() => setShowSpoiler((value) => !value)}><Icon name="more" /><span>Spoiler</span></button>
-        </div>
-        <small className="composer-hint">Até 4 fotos · rascunho salvo neste dispositivo</small>
-        {uploadProgress !== null && (
-          <label>Enviando imagens <progress value={uploadProgress} max={1} /></label>
-        )}
-        {previews.length > 0 && (
-          <div className="preview-strip">
-            {previews.map((src, i) => (
-              <div key={src}>
-                <img src={src} alt={"Prévia " + (i + 1)} />
-                <button
-                  type="button"
-                  className="icon-button"
-                  aria-label={"Remover foto " + (i + 1)}
-                  onClick={() => setFiles((f) => f.filter((_, j) => i !== j))}
-                >
-                  <Icon name="close" />
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
-        {showLink && <Field
-          label="Link (opcional)"
-          name="link"
-          type="url"
-          placeholder="https://"
-        />}
-        {showGame && <><label>
-          Jogo relacionado
-          <select name="game" disabled={!!externalGame} value={selectedGame?.id ?? ""} onChange={(e) => selectGame(games.find((g) => g.id === Number(e.target.value)) ?? null)}>
-            {selectedGame && !games.some((g) => g.id === selectedGame.id) && <option value={selectedGame.id}>{selectedGame.title}</option>}
-            <option value="">Sem jogo relacionado</option>
-            {games.map((g) => (
-              <option key={g.id} value={g.id}>
-                {g.title}
-              </option>
-            ))}
-          </select>
-        </label>
-        <details><summary>Buscar jogo na IGDB</summary><CatalogSearch onImport={selectGame} /></details></>}
-        {externalGame && <p className="muted small">Associada a <strong>{externalGame.title}</strong> · IGDB</p>}
-        {showMentions && <details open>
-          <summary>Mencionar integrantes</summary>
-          {people
-            .filter((p) => p.id !== member.id)
-            .map((p) => (
-              <label className="check" key={p.id}>
-                <input type="checkbox" name="mentions" value={p.id} />
-                {p.name}
-              </label>
-            ))}
-        </details>}
-        {showSpoiler && <label className="check">
-          <input type="checkbox" name="spoiler" /> Contém spoilers — ocultar até
-          a pessoa revelar
-        </label>}
-      </ActionForm>
-      {draft && <button type="button" className="text-button composer-discard" onClick={() => setDiscardOpen(true)}>Descartar rascunho</button>}
-      {discardOpen && <Modal title="Descartar rascunho?" close={() => setDiscardOpen(false)}><p>O texto salvo neste dispositivo será removido.</p><div className="row between"><button type="button" className="secondary" onClick={() => setDiscardOpen(false)}>Continuar editando</button><button type="button" className="danger" onClick={() => { try { localStorage.removeItem(draftKey); } catch { /* Optional storage. */ } setDraft(""); setDiscardOpen(false); close(); }}>Descartar</button></div></Modal>}
-    </Modal>
-  );
 }
 function Gallery({ images }: { images: number[] }) {
   const [active, setActive] = useState<number | null>(null),
@@ -249,10 +99,8 @@ function Gallery({ images }: { images: number[] }) {
     </>
   );
 }
-function Comments({ postId, focusComment, onClose }: { postId: number; focusComment?: number; onClose: () => void }) {
-  const { people, member, version } = useClub(),
-    query = useQuery<Comment[]>("/posts/" + postId + "/comments", version);
-  const refresh = () => invalidateQueries("/posts", "/posts/" + postId + "/comments");
+function Comments({ postId, focusComment, onClose, onCommentCount }: { postId: number; focusComment?: number; onClose: () => void; onCommentCount: (count: number) => void }) {
+  const { people: clubPeople, member, version } = useClub();
   const [older, setOlder] = useState<Comment[]>([]),
     [before, setBefore] = useState<number | null>(null),
     [error, setError] = useState(""),
@@ -263,6 +111,9 @@ function Comments({ postId, focusComment, onClose }: { postId: number; focusComm
     [commentText, setCommentText] = useState(""),
     [mentionSearch, setMentionSearch] = useState<string | null>(null),
     [mentionIds, setMentionIds] = useState<string[]>([]);
+  const query = useQuery<Comment[]>("/posts/" + postId + "/comments", version),
+    directory = useQuery<Person[]>(mentionSearch !== null && !clubPeople.length ? "/members" : null, version),
+    people = clubPeople.length ? clubPeople : directory.data ?? [];
   const comments = [
     ...(query.data ?? []),
     ...older.filter((c) => !query.data?.some((n) => n.id === c.id)),
@@ -275,9 +126,10 @@ function Comments({ postId, focusComment, onClose }: { postId: number; focusComm
   const candidates = mentionSearch === null ? [] : people.filter((person) => person.id !== member.id &&
     (person.nickname ?? person.name).toLocaleLowerCase("pt-BR").startsWith(mentionSearch.toLocaleLowerCase("pt-BR"))).slice(0, 5);
   const renderComment = (comment: Comment, nested = false) => <div className={"comment" + (nested ? " comment-reply" : "")} key={comment.id} id={"comment-" + comment.id}>
-    <Avatar person={people.find((person) => person.id === comment.author)} />
+    <Avatar person={{ id: comment.author, name: comment.authorName ?? "Integrante", nickname: comment.authorNickname ?? null,
+      profile: "{}", avatar: comment.authorAvatar ?? null, cover: null, character: comment.authorCharacter ?? null }} still />
     <div>
-      <strong>{people.find((person) => person.id === comment.author)?.name ?? "Integrante"}</strong>
+      <strong>{comment.authorName ?? "Integrante"}</strong>
       <p>{comment.body}</p>
       <small>{date(comment.created)}</small>
       {!nested && <button className="text-button" onClick={() => setReplyTo(comment)}>Responder</button>}
@@ -292,7 +144,7 @@ function Comments({ postId, focusComment, onClose }: { postId: number; focusComm
           try {
             if (reaction) await api("/comments/" + comment.id + "/reaction", "PUT", { reaction });
             else await api("/comments/" + comment.id + "/reaction", "DELETE");
-            refresh();
+            invalidateQueries("/posts/" + postId + "/comments");
           } catch (failure) { setError((failure as Error).message); }
         }} />
     </div>
@@ -313,9 +165,10 @@ function Comments({ postId, focusComment, onClose }: { postId: number; focusComm
       } catch (failure) { setError((failure as Error).message); } finally { setLoading(false); }
     }}>Comentários anteriores</button>}
     <ErrorBox error={error} />
-    {replyTo && <p className="muted replying-to">Respondendo a {people.find((person) => person.id === replyTo.author)?.name ?? "um integrante"} <button className="text-button" type="button" onClick={() => setReplyTo(null)}>Cancelar</button></p>}
-    <ActionForm label={replyTo ? "Responder" : "Comentar"} done={() => { refresh(); setCommentText(""); setMentionIds([]); setMentionSearch(null); setReplyTo(null); }} submit={async (data) => {
-      await api("/posts/" + postId + "/comments", "POST", { body: data.get("body"), parent: replyTo?.id ?? null, mentions: mentionIds });
+    {replyTo && <p className="muted replying-to">Respondendo a {replyTo.authorName ?? "um integrante"} <button className="text-button" type="button" onClick={() => setReplyTo(null)}>Cancelar</button></p>}
+    <ActionForm label={replyTo ? "Responder" : "Comentar"} done={() => { invalidateQueries("/posts/" + postId + "/comments"); setCommentText(""); setMentionIds([]); setMentionSearch(null); setReplyTo(null); }} submit={async (data) => {
+      const result = await api<{ comments: number }>("/posts/" + postId + "/comments", "POST", { body: data.get("body"), parent: replyTo?.id ?? null, mentions: mentionIds });
+      onCommentCount(result.comments);
     }}>
       <TextArea label="Seu comentário" name="body" required rows={2} value={commentText} onChange={(event) => {
         const value = event.currentTarget.value; setCommentText(value);
@@ -328,14 +181,16 @@ function Comments({ postId, focusComment, onClose }: { postId: number; focusComm
         }}>@{person.nickname ?? person.name}</button>)}
       </div>}
     </ActionForm>
-    {edit && <Modal title="Editar comentário" close={() => setEdit(null)}><ActionForm done={() => { setEdit(null); refresh(); }} submit={(data) => api("/comments/" + edit.id, "PATCH", { body: data.get("body") })}>
+    {edit && <Modal title="Editar comentário" close={() => setEdit(null)}><ActionForm done={() => { setEdit(null); invalidateQueries("/posts/" + postId + "/comments"); }} submit={(data) => api("/comments/" + edit.id, "PATCH", { body: data.get("body") })}>
       <TextArea label="Comentário" name="body" required defaultValue={edit.body} />
     </ActionForm></Modal>}
-    {remove && <Modal title="Excluir comentário?" close={() => setRemove(null)}><p>O comentário e suas respostas serão removidos da conversa.</p><ActionForm label="Excluir comentário" done={() => { setRemove(null); refresh(); }} submit={() => api("/comments/" + remove.id, "DELETE")} /></Modal>}
+    {remove && <Modal title="Excluir comentário?" close={() => setRemove(null)}><p>O comentário e suas respostas serão removidos da conversa.</p><ActionForm label="Excluir comentário" done={() => { setRemove(null); invalidateQueries("/posts/" + postId + "/comments"); }} submit={async () => {
+      const result = await api<{ comments: number }>("/comments/" + remove.id, "DELETE"); onCommentCount(result.comments);
+    }} /></Modal>}
   </div>;
 }
-function PostCard({ post: p, focusComment }: { post: FeedPost; focusComment?: number }) {
-  const { people, games, member, notify } = useClub();
+const PostCard = memo(function PostCard({ post: p, focusComment, onChange, onDelete }: { post: FeedPost; focusComment?: number; onChange: (id: number, patch: Partial<FeedPost>) => void; onDelete: (id: number) => void }) {
+  const { member, notify } = useClub();
   const [comments, setComments] = useState(Boolean(focusComment)),
     [edit, setEdit] = useState(false),
     [remove, setRemove] = useState(false),
@@ -351,18 +206,18 @@ function PostCard({ post: p, focusComment }: { post: FeedPost; focusComment?: nu
   useEffect(() => { setOptimistic(null); }, [p.likedByMe, p.likes]);
   useEffect(() => { setSaved(Boolean(p.savedByMe)); }, [p.savedByMe]);
   useEffect(() => { setCustomReaction(p.myReaction ?? null); }, [p.myReaction]);
-  const person = people.find((n) => n.id === p.author),
-    game = games.find((g) => g.id === p.game);
+  const person: Person = { id: p.author, name: p.authorName ?? "Integrante", nickname: p.authorNickname ?? null,
+    profile: "{}", avatar: p.authorAvatar ?? null, cover: null, character: p.authorCharacter ?? null };
   async function like() {
     if (busy) return;
     setBusy(true);
     setError("");
     setOptimistic({ liked: !liked, count: count + (liked ? -1 : 1) });
     try {
-      const result = await api<{ likes: number; likedByMe: boolean }>("/posts/" + p.id + "/like", liked ? "DELETE" : "PUT");
+      const result = await api<{ likes: number; likedByMe: boolean; myReaction: ReactionKind | null; reactionCounts: Record<string, number> }>("/posts/" + p.id + "/like", liked ? "DELETE" : "PUT");
       setOptimistic({ liked: result.likedByMe, count: result.likes });
       setCustomReaction(null);
-      invalidateQueries("/posts");
+      onChange(p.id, result);
     } catch (e) {
       setOptimistic(null);
       setError((e as Error).message);
@@ -375,9 +230,10 @@ function PostCard({ post: p, focusComment }: { post: FeedPost; focusComment?: nu
     const previous = customReaction;
     setCustomReaction(reaction); setReactionBusy(true); setError("");
     try {
-      if (reaction) await api("/posts/" + p.id + "/reaction", "PUT", { reaction });
-      else await api("/posts/" + p.id + "/reaction", "DELETE");
-      invalidateQueries("/posts");
+      const result = reaction
+        ? await api<{ likedByMe: boolean; likes: number; reactionCounts: Record<string, number>; reaction: ReactionKind }>("/posts/" + p.id + "/reaction", "PUT", { reaction })
+        : await api<{ likedByMe: boolean; likes: number; reactionCounts: Record<string, number>; reaction: null }>("/posts/" + p.id + "/reaction", "DELETE");
+      onChange(p.id, { ...result, myReaction: result.reaction });
     } catch (failure) { setCustomReaction(previous); setError((failure as Error).message); }
     finally { setReactionBusy(false); }
   }
@@ -385,8 +241,8 @@ function PostCard({ post: p, focusComment }: { post: FeedPost; focusComment?: nu
     if (saveBusy) return;
     const previous = saved; setSaved(!saved); setSaveBusy(true); setError("");
     try {
-      await api("/posts/" + p.id + "/save", saved ? "DELETE" : "PUT");
-      invalidateQueries("/posts");
+      const result = await api<{ saved: boolean }>("/posts/" + p.id + "/save", saved ? "DELETE" : "PUT");
+      onChange(p.id, { savedByMe: result.saved });
     } catch (failure) { setSaved(previous); setError((failure as Error).message); }
     finally { setSaveBusy(false); }
   }
@@ -445,14 +301,14 @@ function PostCard({ post: p, focusComment }: { post: FeedPost; focusComment?: nu
       </div>}
       <header className="row">
         <a href={"#/perfil/" + p.author} className="row author">
-          <Avatar person={person} />
+          <Avatar person={person} still />
           <span>
             <strong>{person?.name ?? "Integrante"}</strong>
             <small>
               <time dateTime={new Date(p.created * 1000).toISOString()} aria-label={date(p.created)} title={date(p.created)}>
                 {relativeDate(p.created)}
               </time>
-              {game && " · " + game.title}
+              {p.gameTitle && " · " + p.gameTitle}
             </small>
           </span>
         </a>
@@ -476,7 +332,7 @@ function PostCard({ post: p, focusComment }: { post: FeedPost; focusComment?: nu
                     await api("/posts/" + p.id + "/pin", "PUT", {
                       pinned: !p.pinned,
                     });
-                    invalidateQueries("/posts");
+                    onChange(p.id, { pinned: p.pinned ? 0 : 1 });
                   } catch (e) {
                     setError((e as Error).message);
                   }
@@ -522,8 +378,7 @@ function PostCard({ post: p, focusComment }: { post: FeedPost; focusComment?: nu
           {p.mentions.map((id) => (
             <a key={id} href={"#/perfil/" + id}>
               @
-              {people.find((n) => n.id === id)?.nickname ??
-                people.find((n) => n.id === id)?.name ??
+              {p.mentionDetails?.find((person) => person.id === id)?.name ??
                 "integrante"}{" "}
             </a>
           ))}
@@ -539,7 +394,9 @@ function PostCard({ post: p, focusComment }: { post: FeedPost; focusComment?: nu
         >
           <Icon name="heart" /> {count} <span>Curtidas</span>
         </button>
-        <ReactionPicker selected={customReaction} counts={reactionCounts} members={p.reactionMembers ?? []} disabled={reactionBusy} onSelect={(reaction) => void react(reaction)} />
+        <ReactionPicker selected={customReaction} counts={reactionCounts} disabled={reactionBusy}
+          loadMembers={() => api<{ kind: string; name: string }[]>("/posts/" + p.id + "/reactions")}
+          onSelect={(reaction) => void react(reaction)} />
         <button
           className="text-button"
           onClick={() => setComments((v) => !v)}
@@ -575,13 +432,15 @@ function PostCard({ post: p, focusComment }: { post: FeedPost; focusComment?: nu
         </button>
       </footer>
       <ErrorBox error={error} />
-      {comments && <><button type="button" className="comments-backdrop" aria-label="Fechar comentários" onClick={() => setComments(false)} /><Comments postId={p.id} focusComment={focusComment} onClose={() => setComments(false)} /></>}
+      {comments && <><button type="button" className="comments-backdrop" aria-label="Fechar comentários" onClick={() => setComments(false)} /><Comments postId={p.id} focusComment={focusComment} onClose={() => setComments(false)} onCommentCount={(comments) => onChange(p.id, { comments })} /></>}
       {edit && (
         <Modal title={p.isReview ? "Editar resenha" : "Editar publicação"} close={() => setEdit(false)}>
           <ActionForm
-            done={() => {
+            done={async () => {
               setEdit(false);
-              invalidateQueries("/posts", "/catalog/games/" + p.externalGameId);
+              const updated = await api<FeedPost>("/posts/" + p.id);
+              onChange(p.id, updated);
+              if (p.externalGameId != null) invalidateQueries("/catalog/games/" + p.externalGameId);
             }}
             submit={(d) => p.isReview
               ? api("/catalog/reviews/" + p.id, "PATCH", {
@@ -612,7 +471,7 @@ function PostCard({ post: p, focusComment }: { post: FeedPost; focusComment?: nu
             label="Excluir publicação"
             done={() => {
               setRemove(false);
-              invalidateQueries("/posts");
+              onDelete(p.id);
               notify(p.isReview ? "Resenha excluída" : "Publicação excluída");
             }}
             submit={() => p.isReview ? api("/catalog/reviews/" + p.id, "DELETE") : api("/posts/" + p.id, "DELETE")}
@@ -621,118 +480,215 @@ function PostCard({ post: p, focusComment }: { post: FeedPost; focusComment?: nu
       )}
     </article>
   );
-}
-export function Feed({
-  filter = "",
-  focus,
-  focusComment,
-}: {
-  filter?: string;
-  focus?: number;
-  focusComment?: number;
+});
+type FeedUpdate = { reset: boolean; revision: number; posts: FeedPost[]; deleted: number[]; hasMore?: boolean; next?: string | null };
+const sortPosts = (posts: FeedPost[]) => [...new Map(posts.map((post) => [post.id, post])).values()]
+  .sort((a, b) => b.created - a.created || b.id - a.id);
+const newerThan = (a: FeedPost, b?: FeedPost) => !b || a.created > b.created || a.created === b.created && a.id > b.id;
+const feedPageUrl = (filter: string, cursor?: string) => {
+  const params = new URLSearchParams(filter);
+  params.set("limit", "10");
+  if (cursor) params.set("cursor", cursor);
+  return "/posts?" + params.toString();
+};
+const authorizationFailed = (failure: unknown) => failure instanceof ApiError && (failure.status === 401 || failure.status === 403);
+
+export function Feed({ filter = "", focus, focusComment, onReady }: {
+  filter?: string; focus?: number; focusComment?: number; onReady?: () => void;
 }) {
-  const { version } = useClub(),
-    query = useQuery<Page>("/posts" + (filter ? "?" + filter : ""), version),
-    [older, setOlder] = useState<FeedPost[]>([]),
-    [next, setNext] = useState<string | null>(null),
-    [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
-  useEffect(() => {
-    setOlder([]);
-    setNext(null);
-  }, [filter]);
-  useEffect(() => {
-    if (query.data) setNext(query.data.next);
-  }, [query.data]);
-  const posts = [
-    ...(query.data?.items ?? []),
-    ...older.filter((p) => !query.data?.items.some((n) => n.id === p.id)),
-  ];
-  useEffect(() => {
-    if (!focus || !query.data) return;
-    if (query.data.items.some((p) => p.id === focus)) {
-      document.getElementById("post-" + focus)?.scrollIntoView();
-      return;
+  const { member } = useClub();
+  const [items, setItems] = useState<FeedPost[]>([]), [newPosts, setNewPosts] = useState<FeedPost[]>([]),
+    [target, setTarget] = useState<FeedPost>(), [next, setNext] = useState<string | null>(null),
+    [revision, setRevision] = useState(0), [ready, setReady] = useState(false),
+    [loading, setLoading] = useState(true), [loadingMore, setLoadingMore] = useState(false), [error, setError] = useState("");
+  const itemsRef = useRef(items), nextRef = useRef(next), revisionRef = useRef(revision), pendingRef = useRef(false),
+    loadMoreRef = useRef<() => void>(() => {}), sentinel = useRef<HTMLDivElement>(null),
+    readyRef = useRef(false), callbackRef = useRef(onReady), activeController = useRef<AbortController | null>(null);
+  itemsRef.current = items; nextRef.current = next; revisionRef.current = revision; callbackRef.current = onReady;
+  const normalizedFilter = new URLSearchParams(filter).toString(), globalFeed = !normalizedFilter;
+  const signalReady = useCallback(() => {
+    setReady(true); setLoading(false);
+    if (!readyRef.current) { readyRef.current = true; callbackRef.current?.(); }
+  }, []);
+  const clearForUnauthorized = useCallback(async () => {
+    await clearFeedCache(member.id);
+    setItems([]); setNewPosts([]); setTarget(undefined); setNext(null); setRevision(0); setReady(false); setLoading(false);
+    setError("Sua sessão ou autorização do clube expirou. Atualize a página para confirmar o acesso.");
+    window.dispatchEvent(new Event("clube-auth-invalid"));
+  }, [member.id]);
+  const updatePost = useCallback((id: number, patch: Partial<FeedPost>) => {
+    setItems((current) => current.map((post) => post.id === id ? { ...post, ...patch } : post));
+    setNewPosts((current) => current.map((post) => post.id === id ? { ...post, ...patch } : post));
+    setTarget((post) => post?.id === id ? { ...post, ...patch } : post);
+  }, []);
+  const removePost = useCallback((id: number) => {
+    setItems((current) => current.filter((post) => post.id !== id));
+    setNewPosts((current) => current.filter((post) => post.id !== id));
+    setTarget((post) => post?.id === id ? undefined : post);
+  }, []);
+  const applyUpdate = useCallback((update: FeedUpdate) => {
+    if (update.reset) {
+      revisionRef.current = update.revision;
+      setItems(sortPosts(update.posts)); setNewPosts([]); setNext(update.next ?? null);
+      setRevision(update.revision); return;
     }
-    let active = true;
-    (async () => {
-      let cursor = query.data!.next;
-      const found: FeedPost[] = [];
-      while (cursor) {
-        const page = await api<Page>(
-          "/posts?" +
-            (filter ? filter + "&" : "") +
-            "cursor=" +
-            encodeURIComponent(cursor),
-        );
-        if (!active) return;
-        found.push(...page.items);
-        cursor = page.next;
-        if (found.some((p) => p.id === focus)) break;
-      }
-      if (!active) return;
-      setOlder(found);
-      setNext(cursor);
-      if (!found.some((p) => p.id === focus))
-        setError("Esta publicação foi removida ou está indisponível.");
-    })().catch((e) => {
-      if (active) setError(e.message);
-    });
-    return () => {
-      active = false;
-    };
-  }, [focus, query.data, filter]);
+    const current = itemsRef.current, currentIds = new Set(current.map((post) => post.id));
+    const changed = new Map(update.posts.map((post) => [post.id, post]));
+    const updatedCurrent = current.map((post) => changed.get(post.id) ?? post).filter((post) => !update.deleted.includes(post.id));
+    const newestLoaded = current[0];
+    const additions = update.posts.filter((post) => !currentIds.has(post.id) && newerThan(post, newestLoaded));
+    setItems(sortPosts([...updatedCurrent, ...(window.scrollY < 120 ? additions : [])]));
+    if (window.scrollY >= 120 && additions.length) setNewPosts((existing) => sortPosts([...existing, ...additions]));
+    revisionRef.current = update.revision;
+    setRevision(update.revision);
+  }, []);
+
   useEffect(() => {
-    if (focus && older.some((p) => p.id === focus))
-      document.getElementById("post-" + focus)?.scrollIntoView();
-  }, [focus, older]);
-  return (
-    <>
-      <ErrorBox error={query.error} retry={query.retry} />
-      {query.loading && !query.data && <div className="feed-skeletons" role="status" aria-label="Carregando publicações">
-        {[0, 1].map((item) => <article className="feed-skeleton" key={item}>
-          <div className="feed-skeleton-author"><span className="skeleton-block avatar" /><span className="feed-skeleton-lines"><i /><i /></span></div>
-          <i className="feed-skeleton-line" /><i className="feed-skeleton-line short" />
-          {item === 0 && <span className="feed-skeleton-media" />}
-          <div className="feed-skeleton-footer"><i /><i /></div>
-        </article>)}
-      </div>}
-      {!query.loading && !query.error && !posts.length && (
-        <Empty icon="comment">
-          Laços começam com uma boa conversa. Compartilhe sua primeira
-          experiência.
-        </Empty>
-      )}
-      {posts.map((p) => (
-        <PostCard key={p.id} post={p} focusComment={p.id === focus ? focusComment : undefined} />
-      ))}
-      <ErrorBox error={error} />
-      {next && (
-        <button
-          className="secondary wide"
-          disabled={busy}
-          onClick={async () => {
-            setBusy(true);
-            setError("");
-            try {
-              const page = await api<Page>(
-                "/posts?" +
-                  (filter ? filter + "&" : "") +
-                  "cursor=" +
-                  encodeURIComponent(next),
-              );
-              setOlder((v) => [...v, ...page.items]);
-              setNext(page.next);
-            } catch (e) {
-              setError((e as Error).message);
-            } finally {
-              setBusy(false);
-            }
-          }}
-        >
-          {busy ? "Carregando…" : "Mais conversas do clube"}
-        </button>
-      )}
-    </>
-  );
+    activeController.current?.abort();
+    const controller = new AbortController(); activeController.current = controller;
+    let active = true;
+    readyRef.current = false;
+    setItems([]); setNewPosts([]); setTarget(undefined); setNext(null); setRevision(0);
+    setReady(false); setLoading(true); setError("");
+    void (async () => {
+      const cached = await readFeedCache(member.id, normalizedFilter);
+      if (!active) return;
+      if (cached) {
+        setItems(sortPosts(cached.items)); setNext(cached.next); setRevision(cached.revision); signalReady();
+      }
+      try {
+        const page = await api<Page>(feedPageUrl(normalizedFilter), "GET", undefined, controller.signal);
+        if (!active) return;
+        const merged = sortPosts([...page.items, ...(cached?.items ?? [])]);
+        setItems(merged); setNext(cached?.next ?? page.next); setRevision(page.revision); setError(""); signalReady();
+      } catch (failure) {
+        if (!active || (failure as Error).name === "AbortError") return;
+        if (authorizationFailed(failure)) { await clearForUnauthorized(); return; }
+        setLoading(false); setError((failure as Error).message);
+        if (!cached) setItems([]);
+      }
+    })();
+    return () => { active = false; controller.abort(); };
+  }, [member.id, normalizedFilter, clearForUnauthorized, signalReady]);
+
+  useEffect(() => {
+    if (!ready) return;
+    const value: CachedFeed = { items, next, revision };
+    void writeFeedCache(member.id, normalizedFilter, value);
+  }, [member.id, normalizedFilter, items, next, revision, ready]);
+
+  const sync = useCallback(async () => {
+    if (!globalFeed || !readyRef.current || document.hidden || !navigator.onLine) return;
+    let more = true;
+    while (more && !document.hidden && navigator.onLine) {
+      const response = await api<FeedUpdate>("/posts/updates?since=" + revisionRef.current);
+      applyUpdate(response); more = Boolean(response.hasMore);
+    }
+  }, [applyUpdate, globalFeed]);
+  useEffect(() => {
+    if (!ready || !globalFeed) return;
+    let stopped = false, timer: number | undefined, failures = 0;
+    const schedule = (immediate = false) => {
+      if (timer !== undefined) clearTimeout(timer);
+      if (document.hidden || !navigator.onLine) return;
+      const delay = immediate ? 0 : Math.min(300000, 45000 * 2 ** failures) * (0.8 + Math.random() * 0.4);
+      timer = window.setTimeout(run, delay);
+    };
+    const run = async () => {
+      if (stopped || document.hidden || !navigator.onLine) return;
+      try { await sync(); failures = 0; }
+      catch (failure) {
+        if (authorizationFailed(failure)) { await clearForUnauthorized(); return; }
+        failures = Math.min(4, failures + 1);
+      }
+      if (!stopped) schedule();
+    };
+    const visibility = () => { if (!document.hidden) schedule(true); else if (timer !== undefined) clearTimeout(timer); };
+    const online = () => schedule(true);
+    const refresh = () => { void run(); };
+    document.addEventListener("visibilitychange", visibility); window.addEventListener("online", online);
+    window.addEventListener("pageshow", online); window.addEventListener("clube-feed-refresh", refresh);
+    schedule();
+    return () => { stopped = true; if (timer !== undefined) clearTimeout(timer); document.removeEventListener("visibilitychange", visibility);
+      window.removeEventListener("online", online); window.removeEventListener("pageshow", online); window.removeEventListener("clube-feed-refresh", refresh); };
+  }, [ready, globalFeed, sync, clearForUnauthorized]);
+
+  useEffect(() => subscribeFeedCache((account, view) => {
+    if (account !== member.id) return;
+    if (view === "__cleared__") { setItems([]); setNewPosts([]); setReady(false); setError("A sessão foi encerrada."); return; }
+    if (view !== normalizedFilter) return;
+    void readFeedCache(member.id, normalizedFilter).then((cached) => {
+      if (!cached || cached.revision <= revisionRef.current) return;
+      setItems(sortPosts(cached.items)); setNext(cached.next); setRevision(cached.revision);
+    });
+  }), [member.id, normalizedFilter]);
+
+  useEffect(() => {
+    const announce = async (event: Event) => {
+      const id = (event as CustomEvent<{ id?: number }>).detail?.id;
+      if (!Number.isSafeInteger(id) || !id) return;
+      try {
+        const post = await api<FeedPost>("/posts/" + id);
+        const existing = itemsRef.current.some((item) => item.id === post.id);
+        if (existing) updatePost(post.id, post);
+        else if (!globalFeed || window.scrollY < 120) setItems((current) => sortPosts([post, ...current]));
+        else setNewPosts((current) => sortPosts([post, ...current]));
+      } catch (failure) {
+        if (authorizationFailed(failure)) await clearForUnauthorized();
+        else setError((failure as Error).message);
+      }
+    };
+    window.addEventListener("clube-feed-post", announce);
+    return () => window.removeEventListener("clube-feed-post", announce);
+  }, [updatePost, clearForUnauthorized, globalFeed]);
+
+  useEffect(() => {
+    if (!focus || !ready) { setTarget(undefined); return; }
+    const existing = items.find((post) => post.id === focus);
+    if (existing) { setTarget(undefined); requestAnimationFrame(() => document.getElementById("post-" + focus)?.scrollIntoView()); return; }
+    let active = true;
+    void api<FeedPost>("/posts/" + focus).then((post) => {
+      if (active) { setTarget(post); setError(""); }
+    }).catch(async (failure) => {
+      if (!active) return;
+      if (authorizationFailed(failure)) await clearForUnauthorized();
+      else setError(failure instanceof ApiError && failure.status === 404 ? "Esta publicação foi removida ou está indisponível." : (failure as Error).message);
+    });
+    return () => { active = false; };
+  }, [focus, ready, items, clearForUnauthorized]);
+
+  const loadMore = useCallback(async () => {
+    if (!nextRef.current || pendingRef.current) return;
+    pendingRef.current = true; setLoadingMore(true); setError("");
+    try {
+      const page = await api<Page>(feedPageUrl(normalizedFilter, nextRef.current));
+      setItems((current) => sortPosts([...current, ...page.items])); setNext(page.next); setRevision(page.revision);
+    } catch (failure) {
+      if (authorizationFailed(failure)) await clearForUnauthorized(); else setError((failure as Error).message);
+    } finally { pendingRef.current = false; setLoadingMore(false); }
+  }, [normalizedFilter, clearForUnauthorized]);
+  loadMoreRef.current = () => { void loadMore(); };
+  useEffect(() => {
+    const node = sentinel.current;
+    if (!node || typeof IntersectionObserver !== "function") return;
+    const observer = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) loadMoreRef.current(); }, { rootMargin: "500px 0px" });
+    observer.observe(node); return () => observer.disconnect();
+  }, [ready]);
+
+  const posts = sortPosts(items), hasVisiblePosts = posts.length > 0;
+  return <>
+    <ErrorBox error={error} />
+    {loading && !ready && <div className="feed-skeletons" role="status" aria-label="Carregando publicações">
+      {[0, 1].map((index) => <article className="feed-skeleton" key={index}><div className="feed-skeleton-author"><span className="skeleton-block avatar" /><span className="feed-skeleton-lines"><i /><i /></span></div><i className="feed-skeleton-line" /><i className="feed-skeleton-line short" />{index === 0 && <span className="feed-skeleton-media" />}<div className="feed-skeleton-footer"><i /><i /></div></article>)}
+    </div>}
+    {target && <section className="focused-post" aria-label="Publicação solicitada"><p className="muted small">Publicação aberta por link</p><PostCard post={target} focusComment={focusComment} onChange={updatePost} onDelete={removePost} /></section>}
+    {ready && !loading && !hasVisiblePosts && !target && <Empty icon="comment">Laços começam com uma boa conversa. Compartilhe sua primeira experiência.</Empty>}
+    {newPosts.length > 0 && <button className="new-posts-indicator" type="button" onClick={() => {
+      setItems((current) => sortPosts([...newPosts, ...current])); setNewPosts([]); window.scrollTo({ top: 0, behavior: "smooth" });
+    }}>{newPosts.length} {newPosts.length === 1 ? "nova publicação" : "novas publicações"}</button>}
+    {posts.map((post) => <PostCard key={post.id} post={post} focusComment={post.id === focus ? focusComment : undefined} onChange={updatePost} onDelete={removePost} />)}
+    <div ref={sentinel} aria-hidden="true" />
+    {next && <button className="secondary wide" disabled={loadingMore} onClick={() => void loadMore()}>{loadingMore ? "Carregando…" : "Mais conversas do clube"}</button>}
+    {loadingMore && <p className="muted small" role="status">Carregando conversas…</p>}
+  </>;
 }

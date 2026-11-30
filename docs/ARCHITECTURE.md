@@ -16,6 +16,14 @@ R2 Standard oferece 10 GB-mês, 1 milhão de operações classe A e 10 milhões 
 
 O arquivo wrangler.json usa um UUID fictício e um banco local. wrangler.production.example.json descreve o domínio e um D1 exclusivo. Para produção, configurar o UUID real, o segredo BETTER_AUTH_SECRET e, opcionalmente, o par OAuth. Usar migrations em um banco novo e convite inicial individual com founder=1, hash SHA-256 e validade curta. O seed é exclusivo do desenvolvimento. A interface administrativa está integrada. Os testes do provedor real e a validação de custo em conta são etapas de lançamento.
 
+## Feed First
+
+O bootstrap valida a sessão em `/me` e inicia `/posts`; a primeira página tem 10 publicações em ordem cronológica por `created DESC,id DESC`. A lista de integrantes e jogos só é carregada em rotas que precisam delas, no compositor ou no painel desktop após o feed. Destaques entram quando se aproximam da área visível; notificações e celebrações usam período ocioso. Composer, catálogo, jogos, perfil, encontros e painel do clube ficam em chunks sob demanda.
+
+O conteúdo coletivo é produzido para uma página de IDs e suas agregações relacionadas; as interações de cada conta são anexadas em uma consulta por lote. O cache interno usa Cloudflare Cache API apenas para a primeira página global, por 30 segundos e com chave por versão do contrato e revisão D1. O cache é local ao ponto de presença; erros fazem fallback para D1. A resposta externa segue `private, no-store`, e a autorização de membro ativo é verificada antes do cache. Consultas de salvos nunca entram no cache compartilhado.
+
+IndexedDB `clube-feed-v1` separa por ID de integrante e filtro, guarda no máximo 100 publicações por vista e até 8 vistas por conta, expira em 7 dias e troca atualizações entre abas por BroadcastChannel. `/posts/updates` sincroniza alterações do feed; logout e perda de autorização removem o cache da conta. O cache não guarda imagens. Avatares do feed são estáticos, composição/recoloração têm caches limitados e mídia privada usa ETag com revalidação após autorização.
+
 Consultas do React compartilham respostas em memória por 15 segundos. Mutações de feed, votação, perfil e encontros invalidam as consultas afetadas. O logout limpa o cache. O contador de autenticação e mutações continua no D1, que também funciona como alternativa quando o ambiente não possui o binding de leitura. Os limites da IGDB têm contador próprio. O fluxo opcional de recuperação usa o Better Auth com token hasheado por 15 minutos, consumo único e revogação de sessões.
 
 ## Cache de catálogo

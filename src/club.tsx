@@ -1,6 +1,6 @@
 import { useQuery, type Meeting, type Poll } from "./api";
 import { useClub } from "./context";
-import { usePaged } from "./games";
+import { usePaged } from "./paged";
 import { Avatar, Empty, ErrorBox, Icon, Loading } from "./ui";
 
 export function ClubPage() {

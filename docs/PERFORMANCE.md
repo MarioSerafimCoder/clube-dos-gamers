@@ -1,0 +1,41 @@
+# Evolução de performance · Feed First
+
+## Escopo
+
+A home busca primeiro o perfil e a primeira página cronológica do feed. Widgets, catálogo, composer, integrantes, notificações e ferramentas de administração são carregados apenas quando a rota ou a interação pede esses dados. O feed usa páginas de 10 publicações (máximo 20), cursor composto por data e ID, hidratação de IndexedDB por conta e filtro, sincronização incremental e atualizações locais por cartão. O Worker mantém apenas a primeira página global em cache por 30 segundos; personalização por integrante ocorre depois do cache compartilhado. Consultas de listas salvas não entram no cache compartilhado nem no deduplicador entre contas.
+
+A migration 0024 acrescenta um índice cronológico e uma trilha pequena de mudanças para invalidar páginas e sincronizar alterações. Triggers acompanham publicações, reações, comentários, imagens, resenhas, menções e alterações de perfil. A trilha é limitada a 2.000 eventos. O endpoint de mídia confere autorização e ETag antes de ler o BLOB.
+
+## Medição sintética do feed
+
+Executado por `pnpm benchmark:feed`, com D1 em memória via Miniflare, cinco leituras por tamanho e dados sintéticos. A comparação usa a consulta anterior de página de 20 itens com subconsultas correlacionadas contra a nova página de 10 IDs, agregações limitadas a essa página e personalização em consulta separada. Tempo é local e não prevê latência de produção.
+
+| Publicações / integrantes | Antes: ms | Depois: ms | Linhas lidas antes | Depois | JSON antes (bytes) | Depois |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 100 / 10 | 7,97 | 18,46 | 654 | 190 | 10.187 | 6.127 |
+| 1.000 / 25 | 16,02 | 19,61 | 6.758 | 189 | 10.228 | 6.167 |
+| 10.000 / 100 | 37,49 | 20,97 | 67.806 | 189 | 10.269 | 6.190 |
+| 50.000 / 500 | 157,61 | 18,36 | 339.127 | 183 | 10.310 | 6.229 |
+
+No conjunto sintético de 50 mil publicações, as linhas lidas caíram 99,95%, o JSON da primeira página caiu 39,60% e o tempo local medido caiu 88,35%. Nos conjuntos de 100 e 1.000 publicações o tempo local aumentou por causa do custo fixo das três consultas; não se espera melhoria uniforme em bancos pequenos. O plano anterior varria publicações e ordenava em árvore temporária. O novo plano lê o índice `idx_feed_chronological` e limita agregações aos IDs da página.
+
+## Medição local no navegador
+
+Playwright Chromium, perfil desktop sem limitação de rede, um post sintético e uma execução fria/quente do IndexedDB:
+
+| Condição | Primeiro post desde navegação | Desde `/me` | APIs antes do primeiro post | Transferência dessas APIs | JS inicial gzip |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Cache local frio | 217 ms | 87 ms | 2 | 1.194 bytes | 123.577 bytes |
+| Cache local quente | 137 ms | 6 ms | 1 | 528 bytes | 123.577 bytes |
+
+Na mesma execução, FCP/LCP/CLS foram 84 ms / 180 ms / 0,056 no cache frio e 96 ms / 176 ms / 0,056 no cache quente; não houve long tasks observadas. São medições de laboratório de uma execução, sem rede móvel, amostra populacional, sessão real ou cache da Cloudflare aquecido. Os valores não representam percentis de usuários.
+
+O bundle inicial caiu de 471,16 kB (143,02 kB gzip) para 397,71 kB (124,58 kB gzip). O dry-run completo do Worker ficou em 2.711,78 KiB (478,67 KiB gzip), comparado a 2.699,47 KiB no baseline; os módulos adiados reduzem o JavaScript inicial, enquanto o total publicado cresce 12,31 KiB.
+
+## Custos, limites e privacidade
+
+O cache compartilhado guarda somente a primeira página global e sem campos pessoais; filtros, cursores e dados pessoais permanecem fora dele. Respostas da API continuam `private, no-store`. A API Cache usada pelo Worker não tem tarifa separada; cada chamada ao Worker continua sujeita ao plano da conta ([documentação de cache e preço](https://developers.cloudflare.com/workers/cache/)). O cache é local ao data center que originou a chamada, sem replicação garantida entre regiões ([Cache API](https://developers.cloudflare.com/workers/runtime-apis/cache/)).
+
+Como referência de custo antes da migração, D1 de produção registrava 1.253.376 bytes, 57.493 consultas de leitura, 57 de escrita e 327.866 linhas lidas nas últimas 24 horas. Os limites e a cobrança de D1 dependem da conta e incluem consultas e linhas lidas/escritas ([preços e franquias de D1](https://developers.cloudflare.com/d1/platform/pricing/)). Triggers adicionam escritas para manter a revisão e a trilha de invalidação. O benchmark sintético não mede esse aumento em produção; depois de publicar, os contadores devem ser conferidos novamente antes de qualquer mudança de plano ou de escala.
+
+O benchmark não mede tráfego simultâneo, CPU do Worker, latência de rede, cache distribuído, download de imagens, aparelhos físicos nem perfis reais. Não extrapolar seus tempos ou contagens como previsão de capacidade.

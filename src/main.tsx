@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import type { Member } from "../shared/contracts";
 import {
@@ -10,10 +10,8 @@ import {
   useQuery,
   invalidateQueries,
   type Game,
-  type Meeting,
   type Notice,
   type Person,
-  type Poll,
 } from "./api";
 import { Club } from "./context";
 import { defaultAppearance, type Appearance } from "../shared/appearance";
@@ -31,14 +29,11 @@ import {
   Loading,
   Modal,
 } from "./ui";
-import { Composer, Feed } from "./feed";
-import { CurrentGame, GamePage, GamesPage, PollCard, usePaged } from "./games";
-import { MeetingCard, MeetingPage, MeetingsPage } from "./meetings";
-import { ProfilePage } from "./profile";
-import { clearCatalogNavigation } from "./catalog";
+import { Feed } from "./feed";
+import { usePaged } from "./paged";
 import { AchievementIcon } from "./achievement-icon";
-import { ClubPage } from "./club";
-import { CelebrationCenter, PlayingNow, SocialPrivacySettings } from "./social";
+import { clearFeedCache } from "./feed-cache";
+import { requestFeedRefresh } from "./feed-events";
 
 import "./style.css";
 import "./experience.css";
@@ -56,6 +51,17 @@ const Memories = lazy(() => import("./memories"));
 const Calendar = lazy(() => import("./calendar"));
 const AppearanceSettings = lazy(() => import("./appearance-settings"));
 const AffinityPreference = lazy(() => import("./affinity").then((module) => ({ default: module.AffinityPreference })));
+const Composer = lazy(() => import("./feed-composer").then((module) => ({ default: module.Composer })));
+const GamesPage = lazy(() => import("./games").then((module) => ({ default: module.GamesPage })));
+const GamePage = lazy(() => import("./games").then((module) => ({ default: module.GamePage })));
+const MeetingPage = lazy(() => import("./meetings").then((module) => ({ default: module.MeetingPage })));
+const MeetingsPage = lazy(() => import("./meetings").then((module) => ({ default: module.MeetingsPage })));
+const ProfilePage = lazy(() => import("./profile").then((module) => ({ default: module.ProfilePage })));
+const ClubPage = lazy(() => import("./club").then((module) => ({ default: module.ClubPage })));
+const CelebrationCenter = lazy(() => import("./social").then((module) => ({ default: module.CelebrationCenter })));
+const SocialPrivacySettings = lazy(() => import("./social").then((module) => ({ default: module.SocialPrivacySettings })));
+const HomeSidebar = lazy(() => import("./home-widgets").then((module) => ({ default: module.HomeSidebar })));
+const HomeHighlights = lazy(() => import("./home-widgets").then((module) => ({ default: module.HomeHighlights })));
 function App() {
   const [member, setMember] = useState<Member | null>(null),
     [checking, setChecking] = useState(true),
@@ -63,6 +69,10 @@ function App() {
     [route, setRoute] = useState(location.hash.slice(1) || "/"),
     [quickActions, setQuickActions] = useState(false),
     [refreshingHome, setRefreshingHome] = useState(false),
+    [homeFeedReady, setHomeFeedReady] = useState(false),
+    [socialReady, setSocialReady] = useState(false),
+    [noticesReady, setNoticesReady] = useState(false),
+    [wideLayout, setWideLayout] = useState(() => typeof window !== "undefined" && matchMedia("(min-width: 1200px)").matches),
     [version, setVersion] = useState(0),
     [composer, setComposer] = useState<{
       meeting?: number;
@@ -70,7 +80,8 @@ function App() {
     } | null>(null),
     [toast, setToast] = useState<{ message: string; expression?: Expression; achievement?: string } | null>(null),
     [loggingOut, setLoggingOut] = useState(false);
-  const activeRoute = useRef(route), homeScroll = useRef(0), touchStart = useRef<number | null>(null);
+  const activeRoute = useRef(route), homeScroll = useRef(0), touchStart = useRef<number | null>(null),
+    sessionCheckRef = useRef<() => Promise<void>>(async () => {});
   const [appearanceOverride, setAppearanceOverride] = useState<{ id: string; settings: Appearance }>();
   const appearance = member?.status === "active"
     ? appearanceOverride?.id === member.id ? appearanceOverride.settings : member.appearance ?? defaultAppearance
@@ -88,22 +99,38 @@ function App() {
     window.addEventListener("keydown", arm, { once: true });
     return () => { window.removeEventListener("pointerdown", arm); window.removeEventListener("keydown", arm); };
   }, [appearance]);
-  const refresh = useCallback(() => {
-    clearRequests();
-    setVersion((v) => v + 1);
-  }, []);
+  const refresh = useCallback(() => setVersion((v) => v + 1), []);
+  const routeSection = route.split("?")[0].split("/").filter(Boolean)[0] ?? "";
+  const loadDirectory = member?.status === "active" && (routeSection !== "" || composer !== null || wideLayout && homeFeedReady);
+  const loadGames = member?.status === "active" && (routeSection !== "" || composer !== null || wideLayout && homeFeedReady);
   const directory = useQuery<Person[]>(
-      member?.status === "active" ? "/members" : null,
+      loadDirectory ? "/members" : null,
       version,
     ),
     games = useQuery<Game[]>(
-      member?.status === "active" ? "/games" : null,
+      loadGames ? "/games" : null,
       version,
     );
   const notices = useQuery<Notice[]>(
-    member?.status === "active" ? "/notifications" : null,
+    member?.status === "active" && noticesReady ? "/notifications" : null,
     version,
   );
+  useEffect(() => {
+    const query = matchMedia("(min-width: 1200px)"), update = () => setWideLayout(query.matches);
+    update(); query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+  useEffect(() => {
+    if (member?.status !== "active" || routeSection === "" && !homeFeedReady) return;
+    const schedule = () => { setSocialReady(true); setNoticesReady(true); };
+    const requestIdle = (window as Window & { requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number }).requestIdleCallback;
+    if (requestIdle) {
+      const handle = requestIdle.call(window, schedule, { timeout: 2000 });
+      return () => window.cancelIdleCallback(handle);
+    }
+    const handle = globalThis.setTimeout(schedule, 0);
+    return () => globalThis.clearTimeout(handle);
+  }, [member?.id, member?.status, routeSection, homeFeedReady]);
   useEffect(() => {
     if (member?.status !== "active") return;
     const recover = () => {
@@ -117,8 +144,11 @@ function App() {
     setChecking(true);
     setSessionError("");
     try {
-      setMember(await api<Member>("/me"));
+      const current = await api<Member>("/me");
+      if (member?.id && member.id !== current.id) await clearFeedCache(member.id);
+      setMember(current);
     } catch (e) {
+      if (member?.id && e instanceof ApiError && (e.status === 401 || e.status === 403)) await clearFeedCache(member.id);
       setMember(null);
       if (!(e instanceof ApiError && e.status === 401))
         setSessionError((e as Error).message);
@@ -126,6 +156,12 @@ function App() {
       setChecking(false);
     }
   }
+  sessionCheckRef.current = check;
+  useEffect(() => {
+    const verify = () => { void sessionCheckRef.current(); };
+    window.addEventListener("clube-auth-invalid", verify);
+    return () => window.removeEventListener("clube-auth-invalid", verify);
+  }, []);
   useEffect(() => {
     void check();
     const change = () => {
@@ -136,14 +172,19 @@ function App() {
         next = "/";
         history.replaceState(history.state, "", location.pathname + location.search + "#/");
       }
+      if (next === "/") { setHomeFeedReady(false); setNoticesReady(false); setSocialReady(false); }
       if (previous === "/") homeScroll.current = window.scrollY;
       activeRoute.current = next;
       setRoute(next);
-      requestAnimationFrame(() => window.scrollTo(0, next === "/" ? homeScroll.current : 0));
     };
     window.addEventListener("hashchange", change);
     return () => window.removeEventListener("hashchange", change);
   }, []);
+  useEffect(() => {
+    if (route === "/" && !homeFeedReady) return;
+    const frame = requestAnimationFrame(() => window.scrollTo(0, route === "/" ? homeScroll.current : 0));
+    return () => cancelAnimationFrame(frame);
+  }, [route, homeFeedReady]);
   useEffect(() => {
     if (!toast) return;
     const timer = setTimeout(() => setToast(null), 4500);
@@ -152,11 +193,11 @@ function App() {
   useEffect(() => {
     document.title = "Clube dos Gamers";
   }, [route]);
-  const playFeedback = (cue: FeedbackCue) => feedback(cue, appearance);
-  const notify = (message: string, expression?: Expression, cue?: FeedbackCue, achievement?: string) => {
+  const playFeedback = useCallback((cue: FeedbackCue) => feedback(cue, appearance), [appearance]);
+  const notify = useCallback((message: string, expression?: Expression, cue?: FeedbackCue, achievement?: string) => {
     setToast({ message, expression, achievement });
     playFeedback(cue ?? (expression === "celebrate" ? "celebrate" : "confirm"));
-  };
+  }, [playFeedback]);
   async function logout() {
     setLoggingOut(true);
     try {
@@ -170,10 +211,14 @@ function App() {
       }
       await api("/auth/sign-out", "POST", {});
       clearRequests();
-      if (member) clearCatalogNavigation(member.id);
+      if (member) {
+        await clearFeedCache(member.id);
+        void import("./catalog").then((module) => module.clearCatalogNavigation(member.id));
+      }
       setMember(null);
       setComposer(null);
       setToast(null);
+      setHomeFeedReady(false); setNoticesReady(false); setSocialReady(false);
       setAppearanceOverride(undefined);
       location.hash = "/";
       if ("serviceWorker" in navigator)
@@ -185,6 +230,11 @@ function App() {
       setLoggingOut(false);
     }
   }
+  const compose = useCallback((meeting?: number, externalGame?: { provider: "igdb"; id: number; title: string }) =>
+    setComposer({ meeting, externalGame }), []);
+  const clubValue = useMemo(() => member ? ({
+    member, people: directory.data ?? [], games: games.data ?? [], version, refresh, notify, playFeedback, compose,
+  }) : null, [member, directory.data, games.data, version, refresh, notify, playFeedback, compose]);
   if (checking)
     return (
       <main className="auth">
@@ -225,7 +275,8 @@ function App() {
         </section>
       </main>
     );
-  const person = directory.data?.find((p) => p.id === member.id),
+  const person: Person = { id: member.id, name: member.name ?? "Meu perfil", nickname: member.nickname ?? null,
+      profile: member.profile ?? "{}", avatar: member.avatar ?? null, cover: member.cover ?? null, character: member.character ?? null },
     parts = route.split("?")[0].split("/").filter(Boolean),
     section = parts[0] ?? "",
     routeParams = new URLSearchParams(route.split("?")[1]),
@@ -284,19 +335,8 @@ function App() {
     </nav>
   );
   return (
-    <Club.Provider
-      value={{
-        member,
-        people: directory.data ?? [],
-        games: games.data ?? [],
-        version,
-        refresh,
-        notify,
-        playFeedback,
-        compose: (meeting, externalGame) => setComposer({ meeting, externalGame }),
-      }}
-    >
-      <CelebrationCenter />
+    <Club.Provider value={clubValue!}>
+      {socialReady && <Suspense fallback={null}><CelebrationCenter /></Suspense>}
       <a
         className="skip-link"
         href="#main-content"
@@ -397,27 +437,23 @@ function App() {
                 const delta = (event.changedTouches[0]?.clientY ?? 0) - (touchStart.current ?? 0);
                 touchStart.current = null;
                 if (!section && window.scrollY <= 0 && delta > 72 && !refreshingHome) {
-                  setRefreshingHome(true); refresh(); window.setTimeout(() => setRefreshingHome(false), 700);
+                  setRefreshingHome(true); requestFeedRefresh(); window.setTimeout(() => setRefreshingHome(false), 700);
                 }
               }}
               onClickCapture={(event) => {
                 if (event.target instanceof Element && event.target.closest(".tabs a, .tabs button")) playFeedback("select");
               }}>
-              <ErrorBox error={directory.error} retry={directory.retry} />
-              <ErrorBox
-                error={games.error}
-                retry={games.retry}
-              />
+              {section !== "" && <ErrorBox error={directory.error} retry={directory.retry} />}
+              {section !== "" && <ErrorBox error={games.error} retry={games.retry} />}
               {paused ? <Empty>Este recurso está pausado. <a href="#/">Voltar ao início</a></Empty> : section === "" ? (
                 <>
                   <h1 className="sr-only">Início do Clube dos Gamers</h1>
                   <div className="row between feed-heading">
                     <h2>FEED DO CLUBE</h2>
                     <button className="text-button feed-refresh" disabled={refreshingHome} onClick={() => {
-                      setRefreshingHome(true); refresh(); window.setTimeout(() => setRefreshingHome(false), 700);
+                      setRefreshingHome(true); requestFeedRefresh(); window.setTimeout(() => setRefreshingHome(false), 700);
                     }}>{refreshingHome ? "Atualizando…" : "Atualizar"}</button>
                   </div>
-                  <PlayingNow />
                   <button
                     className="composer-prompt"
                     onClick={() => setComposer({})}
@@ -427,31 +463,27 @@ function App() {
                     <Icon name="plus" />
                   </button>
                   {refreshingHome && <p className="refresh-status" role="status">Atualizando o feed…</p>}
-                  <Feed focus={focus} focusComment={focusComment} />
-                  <section className="home-highlights" aria-label="Jogo do mês e encontros">
-                    <h2>Jogo e encontros</h2>
-                    <CurrentGame compact />
-                    <NextMeeting />
-                  </section>
+                  <Feed focus={focus} focusComment={focusComment} onReady={() => setHomeFeedReady(true)} />
+                  {homeFeedReady && <Suspense fallback={null}><HomeHighlights /></Suspense>}
                 </>
               ) : section === "jogos" ? (
-                <GamesPage tab={parts[1] ?? "explorar"} />
+                <Suspense fallback={<Loading />}><GamesPage tab={parts[1] ?? "explorar"} /></Suspense>
               ) : section === "salvos" ? (
                 <><h1>Publicações salvas</h1><Feed filter="saved=1" focus={focus} focusComment={focusComment} /></>
               ) : section === "jogo" || section === "ciclo" ? (
-                <GamePage
+                <Suspense fallback={<Loading />}><GamePage
                   key={route}
                   id={parts[1]}
                   cycle={section === "ciclo"}
-                />
+                /></Suspense>
               ) : section === "encontros" ? (
-                <MeetingsPage />
+                <Suspense fallback={<Loading />}><MeetingsPage /></Suspense>
               ) : section === "clube" ? (
-                <ClubPage />
+                <Suspense fallback={<Loading />}><ClubPage /></Suspense>
               ) : section === "encontro" ? (
-                <MeetingPage key={route} id={parts[1]} />
+                <Suspense fallback={<Loading />}><MeetingPage key={route} id={parts[1]} /></Suspense>
               ) : section === "perfil" ? (
-                <ProfilePage key={parts.slice(1).join("/")} id={parts[1] ?? member.id} journey={parts[2] === "jornada"} />
+                <Suspense fallback={<Loading />}><ProfilePage key={parts.slice(1).join("/")} id={parts[1] ?? member.id} journey={parts[2] === "jornada"} /></Suspense>
               ) : section === "retrospectiva" ? (
                 <Suspense fallback={<Loading />}><Retrospective /></Suspense>
               ) : section === "memorias" ? (
@@ -489,20 +521,14 @@ function App() {
                 </Empty>
               )}
             </main>
-            {!section && (
-              <aside className="right-sidebar">
-                <MemberPanel />
-                <ActivePoll />
-                <Welcome />
-              </aside>
-            )}
+            {!section && wideLayout && homeFeedReady && <aside className="right-sidebar"><Suspense fallback={<Loading label="Carregando painel do clube" />}><HomeSidebar /></Suspense></aside>}
           </div>
         </div>
       </div>
       {navigation(true)}
       {quickActions && <QuickActions close={() => setQuickActions(false)} compose={() => { setQuickActions(false); setComposer({}); }} />}
       {composer && (
-        <Composer meeting={composer.meeting} externalGame={composer.externalGame} close={() => setComposer(null)} />
+        <Suspense fallback={null}><Composer meeting={composer.meeting} externalGame={composer.externalGame} close={() => setComposer(null)} /></Suspense>
       )}
       {toast && (
         <div className="toast" role="status">
@@ -725,62 +751,6 @@ function Auth({ onLogin, resetToken }: { onLogin: () => Promise<void>; resetToke
       </section>
     </main>
   );
-}
-function MemberPanel() {
-  const { people } = useContextClub();
-  return (
-    <section className="card">
-      <div className="row between">
-        <h3>Gente do clube</h3>
-        <span className="badge">{people.length}</span>
-      </div>
-      {people.slice(0, 5).map((p) => (
-        <a className="member-link row" href={"#/perfil/" + p.id} key={p.id}>
-          <Avatar person={p} />
-          <div>
-            <strong>{p.name}</strong>
-            <small>
-              {p.nickname ? "@" + p.nickname : "Integrante do clube"}
-            </small>
-          </div>
-        </a>
-      ))}
-      {people.length > 5 && (
-        <details>
-          <summary>Ver todos os integrantes</summary>
-          {people.slice(5).map((p) => (
-            <a className="member-link row" key={p.id} href={"#/perfil/" + p.id}>
-              <Avatar person={p} />
-              {p.name}
-            </a>
-          ))}
-        </details>
-      )}
-    </section>
-  );
-}
-function ActivePoll() {
-  const { version } = useContextClub(),
-    polls = useQuery<Poll[]>("/polls", version);
-  const p = polls.data?.find((p) => p.closes > Date.now() / 1000);
-  return p ? <PollCard poll={p} compact /> : null;
-}
-function NextMeeting() {
-  const { version } = useContextClub(), meetings = usePaged<Meeting>("/meetings", version);
-  const next = meetings.data.filter((meeting) => meeting.starts >= Date.now() / 1000)
-    .sort((a, b) => a.starts - b.starts)[0];
-  return next ? <MeetingCard meeting={next} /> : <a className="next-meeting-empty" href="#/clube">Veja os próximos encontros do clube →</a>;
-}
-function Welcome() {
-  const { version } = useContextClub(),
-    settings = useQuery<{ key: string; value: string }[]>("/settings", version);
-  const welcome = settings.data?.find((s) => s.key === "welcome")?.value;
-  return welcome ? (
-    <section className="card">
-      <small className="eyebrow">RECADO DO CLUBE</small>
-      <p className="prose">{welcome}</p>
-    </section>
-  ) : null;
 }
 import { useClub as useContextClub } from "./context";
 function Notifications() {
