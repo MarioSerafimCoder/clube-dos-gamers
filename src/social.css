@@ -1,0 +1,113 @@
+.celebration-toast {
+  --celebration-accent: var(--light-green);
+  position: fixed;
+  z-index: 140;
+  right: max(18px, env(safe-area-inset-right));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) 32px;
+  align-items: center;
+  gap: 12px;
+  width: min(420px, calc(100vw - 32px));
+  padding: 14px 14px 18px;
+  overflow: hidden;
+  border: 1px solid var(--celebration-accent);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: 0 12px 40px #0009, inset 0 0 20px color-mix(in srgb, var(--celebration-accent) 12%, transparent);
+  cursor: pointer;
+  animation: celebration-enter .24s ease-out both;
+}
+.celebration-rarity-uncommon { --celebration-accent: #78c98f; }
+.celebration-rarity-rare { --celebration-accent: #77c2f2; }
+.celebration-rarity-epic { --celebration-accent: #c491f2; }
+.celebration-rarity-legendary { --celebration-accent: #f4c75e; }
+.celebration-art { display: grid; place-items: center; min-width: 0; }
+.celebration-copy { display: grid; gap: 3px; min-width: 0; }
+.celebration-copy > small { color: var(--celebration-accent); font: 11px var(--display); letter-spacing: .06em; }
+.celebration-copy > strong { font: 17px var(--display); overflow-wrap: anywhere; }
+.celebration-copy > span { color: var(--muted); font-size: 12px; }
+.celebration-copy > b { color: var(--light-green); font: 13px var(--display); }
+.celebration-close { align-self: start; }
+.celebration-duration { position: absolute; height: 3px; bottom: 0; left: 0; width: 100%; transform-origin: left; background: var(--celebration-accent); animation: celebration-duration 4.5s linear both; }
+@keyframes celebration-enter { from { opacity: 0; transform: translateY(12px) scale(.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes celebration-duration { to { transform: scaleX(0); } }
+
+.playing-now { margin-block: 12px 18px; padding: 14px; }
+.playing-now h2 { margin: 0; font-size: 16px; }
+.playing-now-list { display: flex; gap: 10px; overflow-x: auto; padding: 10px 2px 3px; scrollbar-width: thin; }
+.playing-now-person { display: flex; align-items: center; gap: 8px; flex: 0 0 min(260px, 78vw); min-width: 0; padding: 9px; border: 1px solid var(--border); border-radius: 6px; background: var(--black); }
+.playing-now-copy { display: grid; gap: 4px; min-width: 0; }
+.playing-now-member, .playing-now-game > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.playing-now-member { font-weight: 700; }
+.playing-now-game { display: flex; align-items: center; gap: 7px; min-width: 0; color: var(--light-green); font-size: 12px; }
+.playing-now-cover { display: grid; place-items: center; width: 34px; height: 38px; flex: 0 0 34px; color: var(--light-green); }
+.playing-now-cover > .game-cover { width: 34px; height: 38px; min-height: 0; aspect-ratio: auto; border-radius: 3px; }
+.playing-now-cover > .game-cover img { height: 100%; }
+
+.social-preferences { margin-block: 16px; }
+.social-preferences h2 { margin-top: 0; }
+.social-preference { display: flex; align-items: flex-start; gap: 11px; padding: 12px 2px; border-top: 1px solid var(--border); cursor: pointer; }
+.social-preference input { width: 19px; height: 19px; flex: 0 0 auto; accent-color: var(--green); }
+.social-preference > span { display: grid; gap: 3px; }
+.social-preference small { color: var(--muted); }
+
+.activity-banner { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; padding: 10px 12px; border-left: 3px solid var(--light-green); background: color-mix(in srgb, var(--green) 20%, var(--surface)); }
+.activity-banner[data-activity-kind="achievement"] { border-color: #e8b74e; }
+.activity-banner[data-activity-kind="mission"] { border-color: #78c98f; }
+.activity-banner[data-activity-kind="challenge"] { border-color: #e37b61; }
+.activity-sprite { display: grid; place-items: center; width: 38px; height: 38px; flex: 0 0 auto; }
+.activity-banner > span:last-child { display: grid; gap: 2px; }
+.activity-banner small { color: var(--muted); }
+.post-save { margin-left: auto; }
+.reaction-picker { position: relative; }
+.reaction-picker > summary { display: inline-flex; align-items: center; gap: 5px; min-height: 38px; padding: 5px 7px; cursor: pointer; list-style: none; }
+.reaction-picker > summary::-webkit-details-marker { display: none; }
+.reaction-picker > summary small { color: var(--muted); }
+.reaction-glyph { width: 16px; height: 16px; flex: 0 0 auto; fill: currentColor; stroke: none; image-rendering: pixelated; vertical-align: middle; }
+.reaction-glyph-nostalgia { color: #d39567; }
+.reaction-glyph-masterpiece { color: #f3c657; }
+.reaction-glyph-respect { color: #92b5e6; }
+.reaction-glyph-challenge { color: #e17e64; }
+.reaction-options { position: absolute; z-index: 12; bottom: calc(100% + 6px); left: 0; display: grid; gap: 3px; min-width: 174px; padding: 7px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); box-shadow: 0 8px 24px #0007; }
+.reaction-options button { display: flex; justify-content: flex-start; align-items: center; gap: 8px; min-height: 38px; padding: 5px 8px; text-align: left; }
+.reaction-options button[aria-pressed="true"] { border-color: var(--light-green); color: var(--light-green); }
+.reaction-options button small { margin-left: auto; color: var(--muted); }
+
+.comment-thread { margin-block: 12px; }
+.comment-reply { margin-left: clamp(26px, 8vw, 54px); padding-left: 12px; border-left: 2px solid var(--border); }
+.comment-share { margin-right: 8px; }
+.comment-thread .reaction-picker { margin-top: 4px; }
+.comments-heading { display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 2; padding: 8px 0; background: var(--surface); }
+.comments-heading h3 { margin: 0; font: 17px var(--display); }
+.comments-backdrop { display: none; }
+.replying-to { display: flex; align-items: center; gap: 8px; }
+.mention-suggestions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.mention-suggestions button { min-height: 36px; padding: 5px 10px; border: 1px solid var(--border); border-radius: 5px; color: var(--light-green); background: var(--surface); }
+
+.post-footer > button, .post-footer > .reaction-picker, .social-preference input, .mention-suggestions button,
+.reaction-options button, .playing-now-person { transition: transform .14s ease, border-color .14s ease, background-color .14s ease; }
+.post-footer > button:active, .reaction-options button:active, .mention-suggestions button:active { transform: scale(.96); }
+
+@media (max-width: 640px) {
+  .celebration-toast { right: 10px; bottom: calc(78px + env(safe-area-inset-bottom)); width: min(420px, calc(100vw - 20px)); }
+  :root:has(.celebration-toast) .toast { bottom: calc(220px + env(safe-area-inset-bottom)); }
+  .post-footer { flex-wrap: wrap; }
+  .post-save { margin-left: 0; }
+  .comments-backdrop { display: block; position: fixed; z-index: 1001; inset: 0; width: 100%; height: 100%; border: 0; border-radius: 0; background: #08090caa; }
+  .comments { position: fixed; z-index: 1011; inset: auto 0 0; max-height: min(84dvh, 740px); overflow-y: auto; overscroll-behavior: contain; padding: 12px max(16px, env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); border: 1px solid var(--border); border-bottom: 0; border-radius: 14px 14px 0 0; background: var(--surface); box-shadow: 0 -12px 40px #0008; animation: comments-up .2s ease-out both; }
+  @keyframes comments-up { from { transform: translateY(18px); opacity: .7; } to { transform: translateY(0); opacity: 1; } }
+}
+@media (prefers-reduced-motion: reduce) {
+  .celebration-toast, .celebration-duration, .post-footer > button, .reaction-options button, .mention-suggestions button, .playing-now-person { animation: none !important; transition: none !important; }
+  .celebration-duration { transform: none; width: 100%; }
+  .comments { animation: none !important; }
+}
+:root[data-reduced-motion="true"] .celebration-toast,
+:root[data-reduced-motion="true"] .celebration-duration,
+:root[data-reduced-motion="true"] .post-footer > button,
+:root[data-reduced-motion="true"] .reaction-options button,
+:root[data-reduced-motion="true"] .mention-suggestions button,
+:root[data-reduced-motion="true"] .playing-now-person,
+:root[data-reduced-motion="true"] .comments { animation: none !important; transition: none !important; }
+:root[data-reduced-motion="true"] .celebration-duration { transform: none; width: 100%; }

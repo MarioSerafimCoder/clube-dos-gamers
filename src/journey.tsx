@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { bezelLevel, crownLevel, rarityNames, type PlayerProgress, type Rarity } from "../shared/progression";
 import type { MissionProgress } from "../shared/missions";
 import { api, date, invalidateQueries, useQuery } from "./api";
@@ -6,13 +6,12 @@ import { useClub } from "./context";
 import { Empty, ErrorBox, Loading, Modal } from "./ui";
 import { AchievementSprite } from "./achievement-icon";
 import { AchievementDetails } from "./achievement-details";
-import { achievementIcon } from "../shared/achievement-icons";
 
 type AchievementSort = "recent" | "rarity" | "progress";
 const rarityOrder: Rarity[] = ["common", "uncommon", "rare", "epic", "legendary"];
 
 export default function Journey() {
-  const { version, notify, member } = useClub();
+  const { version, member } = useClub();
   const progress = useQuery<PlayerProgress>("/progression", version);
   const missions = useQuery<{ now: number; items: MissionProgress[] }>("/missions", version);
   const [tab, setTab] = useState<"badges" | "missions" | "history">("badges");
@@ -23,26 +22,12 @@ export default function Journey() {
   const [selected, setSelected] = useState<PlayerProgress["badges"][number] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const lastLevel = useRef<number | null>(null);
-  useEffect(() => {
-    if (!progress.data) return;
-    const reached = progress.data.level.level;
-    const previous = lastLevel.current;
-    lastLevel.current = reached;
-    if (previous === null || reached <= previous) return;
-    const unlocked = (previous < crownLevel && reached >= crownLevel) || (previous < bezelLevel && reached >= bezelLevel);
-    notify(unlocked ? "Novo item cosmético disponível!" : "Você chegou ao nível " + reached, "celebrate", unlocked ? "item" : "level");
-  }, [progress.data]);
-
   useEffect(() => {
     const controller = new AbortController();
     api<{ unlocked: string[]; missions: string[] }>("/progression/sync", "POST", {}, controller.signal)
       .then(({ unlocked, missions }) => {
         if (unlocked.length || missions.length) {
           invalidateQueries("/progression", "/missions", "/progression/cosmetics");
-          const badge = unlocked.length ? achievementIcon(unlocked[0]) : undefined;
-          notify(missions.length ? "Missão concluída!" : badge ? `${badge.title} · +${badge.xp} XP` : "Conquista desbloqueada!",
-            "celebrate", missions.length ? "mission" : "achievement", missions.length ? undefined : unlocked[0]);
         }
       })
       .catch((failure) => {

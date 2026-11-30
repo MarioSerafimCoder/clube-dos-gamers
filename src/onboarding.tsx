@@ -9,8 +9,8 @@ import { AchievementSprite } from "./achievement-icon";
 
 const steps = [
   "Comece sua jornada", "Escolha seu nickname", "Monte seu personagem", "Escolha seus consoles",
-  "Quais gêneros você mais joga?", "Lembre seus jogos favoritos", "Conheça o jogo do mês",
-  "Descubra conquistas e missões", "Leve o clube com você", "Primeira conquista",
+  "Quais gêneros você mais joga?", "Registre seu primeiro jogo", "Conheça o jogo do mês",
+  "Descubra conquistas e missões", "Faça sua primeira publicação", "Primeira conquista",
 ];
 
 const split = (value: FormDataEntryValue | null, limit: number) =>
@@ -42,13 +42,14 @@ export default function Onboarding({ onProgress }: { onProgress: (step: number) 
     <p className="muted">Etapa {step + 1} de {steps.length}</p>
     <progress value={step + 1} max={steps.length} aria-label="Progresso da introdução" />
     <h1>{steps[step]}</h1>
-    {step === 0 && <p>Explore jogos retrô, deixe o personagem com a sua cara e descubra o que os amigos estão jogando.</p>}
+    {step === 0 && <p>Explore jogos retrô, deixe o personagem com a sua cara e descubra o que os amigos estão jogando. Esta introdução é opcional; você pode voltar a qualquer momento.</p>}
     {step === 2 && !member.disabled?.includes("characters") && <button type="button" className="secondary" onClick={() => setEditing(true)}>
       {person.data.character ? "Editar personagem" : "Criar personagem"}
     </button>}
     {step === 6 && <CurrentGame />}
     {step === 7 && <p>Na aba Minha jornada do perfil você acompanha missões da semana, XP e conquistas.</p>}
-    {step === 8 && <p>No Android, procure Instalar aplicativo no menu do navegador. No iPhone, abra no Safari e toque em Compartilhar e Adicionar à Tela de Início.</p>}
+    {step === 8 && <><p>Compartilhe uma lembrança, uma recomendação ou uma conquista com o clube. A publicação é opcional.</p>
+      <a className="button secondary" href="#/?compose=1">Abrir o feed para publicar</a></>}
     {step === 9 && <div className="onboarding-achievement"><AchievementSprite code="registered-1" size={64} />
       <p>Player One é a conquista de cadastro. Confira as próximas na sua jornada.</p></div>}
     <ActionForm key={step} label={step === 9 ? "Entrar no clube" : "Continuar"} submit={async (data) => {
@@ -68,7 +69,8 @@ export default function Onboarding({ onProgress }: { onProgress: (step: number) 
       {step === 1 && <Field label="Nickname" name="nickname" defaultValue={person.data.nickname ?? ""} minLength={2} maxLength={32} />}
       {step === 3 && <Field label="Consoles favoritos" name="favoriteConsole" defaultValue={preferences.favoriteConsole} maxLength={120} />}
       {step === 4 && <Field label="Gêneros separados por vírgulas" name="genres" defaultValue={preferences.genres?.join(", ")} maxLength={500} />}
-      {step === 5 && <Field label="Jogos separados por vírgulas" name="games" defaultValue={preferences.games?.join(", ")} maxLength={600} />}
+      {step === 5 && <><Field label="Jogos favoritos" name="games" defaultValue={preferences.games?.join(", ")} maxLength={600} />
+        <p className="muted">Você também pode registrar um jogo no seu acervo.</p><a className="button secondary" href="#/jogos/explorar">Explorar e registrar um jogo</a></>}
     </ActionForm>
     <div className="row">
       {step > 0 && <button type="button" className="text-button" onClick={() => setStep(step - 1)}>Voltar</button>}

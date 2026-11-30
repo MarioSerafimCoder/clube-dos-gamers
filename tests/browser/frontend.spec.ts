@@ -5,6 +5,7 @@ test("Fluxos do clube, APIs reais e sete larguras", async ({
   context,
 }, testInfo) => {
   test.setTimeout(240000);
+  page.setDefaultTimeout(10000);
   const screenshots = testInfo.project.name ? ".local/screenshots/" + testInfo.project.name : ".local/screenshots";
   mkdirSync(screenshots, { recursive: true });
   let requests: string[] = [];
@@ -138,6 +139,19 @@ test("Fluxos do clube, APIs reais e sete larguras", async ({
       { path, body, method },
     );
   }
+  let celebrationCaptured = false;
+  async function dismissCelebrations() {
+    const close = page.getByRole("button", { name: "Fechar celebração", exact: true });
+    for (let attempt = 0; attempt < 40 && await close.isVisible().catch(() => false); attempt++) {
+      if (!celebrationCaptured) {
+        await page.locator(".celebration-toast").screenshot({ path: screenshots + "/celebration-390.png", animations: "disabled" });
+        celebrationCaptured = true;
+      }
+      await close.click();
+      await page.waitForTimeout(40);
+    }
+    await expect(page.locator(".celebration-toast")).toHaveCount(0);
+  }
   const game = await api("/games", {
     title: "Aventura da Ilha",
     platform: "16 bits",
@@ -199,6 +213,7 @@ test("Fluxos do clube, APIs reais e sete larguras", async ({
   await page.getByRole("link", { name: /Registrar jogo/ }).click();
   await expect(page.getByRole("dialog").getByRole("heading", { name: "Registrar sessão" })).toBeVisible();
   await page.getByRole("dialog").getByRole("button", { name: "Fechar" }).click();
+  await expect(page.locator(".quick-actions-dialog")).toHaveCount(0);
   if (testInfo.project.name.includes("webkit"))
     await quickActionTrigger.evaluate((button) => (button as HTMLButtonElement).click());
   else await quickActionTrigger.click();
@@ -213,6 +228,7 @@ test("Fluxos do clube, APIs reais e sete larguras", async ({
   await expect(page.getByRole("heading", { name: "O Clube", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Integrantes", exact: true })).toBeVisible();
   await page.goto("/#/");
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("button", { name: "Compartilhe sua gameplay…" }).click();
   await page.getByLabel("O que você anda jogando?").fill("Rascunho local que deve permanecer.");
   await page.getByRole("dialog").getByRole("button", { name: "Fechar" }).click();
@@ -257,6 +273,17 @@ test("Fluxos do clube, APIs reais e sete larguras", async ({
   await page.reload();
   await expect(page.locator("article.post").first().getByRole("button", {name: /Curtidas/})).toHaveAttribute("aria-pressed", "true");
   await sample("reabrir home");
+  const socialPost = page.locator("article.post").filter({ hasText: "O melhor da partida é ter uma história para compartilhar." }).first();
+  await socialPost.locator(".reaction-picker summary").click();
+  await socialPost.getByRole("button", { name: /Nostalgia/ }).click();
+  await expect(socialPost.locator(".reaction-picker summary")).toContainText("Nostalgia");
+  await socialPost.getByRole("button", { name: "Salvar publicação", exact: true }).click();
+  await expect(socialPost.getByRole("button", { name: "Remover dos salvos", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await socialPost.screenshot({ path: screenshots + "/social-post-390.png", animations: "disabled" });
+  await page.goto("/#/salvos");
+  await expect(page.getByRole("heading", { name: "Publicações salvas" })).toBeVisible();
+  await expect(page.getByText("O melhor da partida é ter uma história para compartilhar.", { exact: true })).toBeVisible();
+  await page.goto("/#/");
   await expect(page.locator("article.post").first().locator("img[src^='/api/images/']")).toHaveCount(2);
   await page
     .locator("article.post")
@@ -270,6 +297,14 @@ test("Fluxos do clube, APIs reais e sete larguras", async ({
     page.getByText("Bora jogar juntos!", { exact: true }),
   ).toBeVisible();
   await sample("comentar");
+  const rootComment = page.locator(".comment").filter({ hasText: "Bora jogar juntos!" }).first();
+  await rootComment.getByRole("button", { name: "Responder" }).click();
+  await page.getByLabel("Seu comentário").fill("Resposta em conversa.");
+  await page.locator(".comments form").getByRole("button", { name: "Responder", exact: true }).click();
+  await expect(page.getByText("Resposta em conversa.", { exact: true })).toBeVisible();
+  await expect(page.locator(".comment-reply")).toContainText("Resposta em conversa.");
+  await page.locator(".comments").screenshot({ path: screenshots + "/social-comments-390.png", animations: "disabled" });
+  await page.locator(".comments-heading").getByRole("button", { name: "Fechar comentários" }).click();
   await page.getByRole("button", { name: "Ampliar foto 1" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.getByRole("button", { name: "Fechar", exact: true }).click();
@@ -296,6 +331,9 @@ test("Fluxos do clube, APIs reais e sete larguras", async ({
   await sample("votar");
   await page.reload();
   await expect(page.getByRole("button", { name: "Voto enviado" })).toBeVisible();
+  await dismissCelebrations();
+  const messageClose = page.getByRole("button", { name: "Fechar mensagem", exact: true });
+  if (await messageClose.isVisible()) await messageClose.click();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.evaluate(() => Object.defineProperty(window, "IntersectionObserver", { configurable: true, value: undefined }));
   await page.goto("/#/jogos");
@@ -328,7 +366,12 @@ test("Fluxos do clube, APIs reais e sete larguras", async ({
   await page.screenshot({ path: screenshots + "/explore-empty-390.png", fullPage: true });
   await searchInput.fill("");
   await expect(page.getByRole("link", { name: /Jogo retrô fictício/ })).toBeVisible();
-  await page.getByRole("button", { name: "Carregar mais jogos" }).click();
+  // Earlier real API actions can enqueue mission rewards; clear the interactive
+  // celebration overlay before exercising the mobile catalog pagination.
+  await dismissCelebrations();
+  const loadMore = page.getByRole("button", { name: "Carregar mais jogos" });
+  await loadMore.evaluate((button) => button.scrollIntoView({ block: "center", behavior: "instant" }));
+  await loadMore.click();
   await expect(page.getByRole("link", { name: /Outro jogo/ })).toBeVisible();
   await expect.poll(() => browseRequests.some((value) => new URL(value).searchParams.get("offset") === "24")).toBeTruthy();
   await page.getByRole("link", { name: /Jogo retrô fictício/ }).click();
@@ -506,7 +549,7 @@ test("Fluxos do clube, APIs reais e sete larguras", async ({
   await expect(page.getByRole("button", { name: "Criar personagem", exact: true })).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   const toastClose = page.getByRole("button", { name: "Fechar mensagem", exact: true });
-  if (await toastClose.count()) await toastClose.click();
+  if (await toastClose.isVisible()) await toastClose.click();
   const profileAchievements = page.getByRole("region", { name: "Conquistas" });
   await expect(profileAchievements).toBeVisible();
   await expect(profileAchievements.locator(".achievement-icon img").first()).toHaveAttribute("src", "/assets/achievements/character-1.png");
@@ -534,7 +577,6 @@ test("Fluxos do clube, APIs reais e sete larguras", async ({
   await achievementFilters.locator("select").nth(2).selectOption("all");
   await achievementFilters.locator("select").nth(1).selectOption("all");
   await page.evaluate(() => {
-    document.querySelectorAll(".bottom-nav, .topbar, .skip-link").forEach((node) => node.remove());
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
   });
   await page.locator(".card").filter({ has: page.getByRole("heading", { name: "Suas conquistas" }) })
@@ -558,6 +600,8 @@ test("Fluxos do clube, APIs reais e sete larguras", async ({
   await page.getByRole("button", { name: "Voltar", exact: true }).click();
   await expect(page.getByRole("textbox", { name: "Nickname" })).toHaveValue("retomado");
   await page.goto("/#/diario");
+  const quickActionsDialog = page.locator(".quick-actions-dialog");
+  if (await quickActionsDialog.count()) await quickActionsDialog.getByRole("button", { name: "Fechar", exact: true }).click();
   await page.getByRole("button", { name: "Registrar sessão", exact: true }).click();
   const journalDialog = page.getByRole("dialog");
   await journalDialog.getByRole("textbox", { name: "Jogo", exact: true }).fill("Sessão no diário");

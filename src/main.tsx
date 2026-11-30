@@ -38,11 +38,13 @@ import { ProfilePage } from "./profile";
 import { clearCatalogNavigation } from "./catalog";
 import { AchievementIcon } from "./achievement-icon";
 import { ClubPage } from "./club";
+import { CelebrationCenter, PlayingNow, SocialPrivacySettings } from "./social";
 
 import "./style.css";
 import "./experience.css";
 import "./home.css";
 import "./evolution06.css";
+import "./social.css";
 const Admin = lazy(() => import("./admin"));
 const Onboarding = lazy(() => import("./onboarding"));
 const Journal = lazy(() => import("./journal"));
@@ -127,7 +129,13 @@ function App() {
   useEffect(() => {
     void check();
     const change = () => {
-      const previous = activeRoute.current, next = location.hash.slice(1) || "/";
+      const previous = activeRoute.current;
+      let next = location.hash.slice(1) || "/";
+      if (new URLSearchParams(next.split("?")[1]).get("compose") === "1") {
+        setComposer({});
+        next = "/";
+        history.replaceState(history.state, "", location.pathname + location.search + "#/");
+      }
       if (previous === "/") homeScroll.current = window.scrollY;
       activeRoute.current = next;
       setRoute(next);
@@ -220,8 +228,9 @@ function App() {
   const person = directory.data?.find((p) => p.id === member.id),
     parts = route.split("?")[0].split("/").filter(Boolean),
     section = parts[0] ?? "",
-    focus =
-      Number(new URLSearchParams(route.split("?")[1]).get("post")) || undefined;
+    routeParams = new URLSearchParams(route.split("?")[1]),
+    focus = Number(routeParams.get("post")) || undefined,
+    focusComment = Number(routeParams.get("comment")) || undefined;
   const feature = pageFeature(route);
   const paused = feature && member.disabled?.includes(feature);
   const nav = [
@@ -287,6 +296,7 @@ function App() {
         compose: (meeting, externalGame) => setComposer({ meeting, externalGame }),
       }}
     >
+      <CelebrationCenter />
       <a
         className="skip-link"
         href="#main-content"
@@ -407,6 +417,7 @@ function App() {
                       setRefreshingHome(true); refresh(); window.setTimeout(() => setRefreshingHome(false), 700);
                     }}>{refreshingHome ? "Atualizando…" : "Atualizar"}</button>
                   </div>
+                  <PlayingNow />
                   <button
                     className="composer-prompt"
                     onClick={() => setComposer({})}
@@ -416,7 +427,7 @@ function App() {
                     <Icon name="plus" />
                   </button>
                   {refreshingHome && <p className="refresh-status" role="status">Atualizando o feed…</p>}
-                  <Feed focus={focus} />
+                  <Feed focus={focus} focusComment={focusComment} />
                   <section className="home-highlights" aria-label="Jogo do mês e encontros">
                     <h2>Jogo e encontros</h2>
                     <CurrentGame compact />
@@ -425,6 +436,8 @@ function App() {
                 </>
               ) : section === "jogos" ? (
                 <GamesPage tab={parts[1] ?? "explorar"} />
+              ) : section === "salvos" ? (
+                <><h1>Publicações salvas</h1><Feed filter="saved=1" focus={focus} focusComment={focusComment} /></>
               ) : section === "jogo" || section === "ciclo" ? (
                 <GamePage
                   key={route}
@@ -794,10 +807,15 @@ function Notifications() {
     const period = day === today ? "Hoje" : age <= 7 ? "Últimos 7 dias" : "Anteriores";
     periods.set(period, [...(periods.get(period) ?? []), item]);
   }
-  const destination = (item: Notice) => ["like", "comment", "mention"].includes(item.kind) ? "#/?post=" + item.ref
-    : item.kind === "cycles" ? "#/ciclo/" + item.ref : item.kind === "meetings" ? "#/encontro/" + item.ref
-    : item.kind === "polls" ? "#/jogos/votacoes" : item.kind === "challenge" ? "#/desafios/" + item.ref
-    : ["achievement", "mission"].includes(item.kind) ? "#/perfil/" + member.id + "/jornada" : "#/";
+  const destination = (item: Notice) => {
+    if (["like", "comment", "mention"].includes(item.kind)) {
+      const [post, comment] = item.ref.split(":");
+      return /^\d+$/.test(post) ? "#/?post=" + post + (comment && /^\d+$/.test(comment) ? "&comment=" + comment : "") : "#/";
+    }
+    return item.kind === "cycles" ? "#/ciclo/" + item.ref : item.kind === "meetings" ? "#/encontro/" + item.ref
+      : item.kind === "polls" ? "#/jogos/votacoes" : item.kind === "challenge" ? "#/desafios/" + item.ref
+      : ["achievement", "mission"].includes(item.kind) ? "#/perfil/" + member.id + "/jornada" : "#/";
+  };
   return <>
     <h1>Novidades do clube</h1>
     <ErrorBox error={query.error ?? error} retry={query.retry} />
@@ -874,7 +892,7 @@ function Settings({
           Encerrar sessão neste dispositivo
         </button>
       </section>
-      <Suspense fallback={<Loading />}><AppearanceSettings appearance={appearance} update={updateAppearance} />{!member.disabled?.includes("social") && <AffinityPreference />}{!member.disabled?.includes("webPush") && <PushSettings />}</Suspense>
+      <Suspense fallback={<Loading />}><AppearanceSettings appearance={appearance} update={updateAppearance} />{!member.disabled?.includes("social") && <><SocialPrivacySettings /><AffinityPreference /></>}{!member.disabled?.includes("webPush") && <PushSettings />}</Suspense>
       <section className="card">
         <h2>Acessibilidade</h2>
         <label className="check">

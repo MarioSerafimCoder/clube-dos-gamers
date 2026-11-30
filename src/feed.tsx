@@ -17,12 +17,19 @@ import {
 import { CatalogSearch } from "./catalog";
 import type { Game } from "./api";
 import { compressImage, sendImage } from "./images";
+import { ReactionPicker } from "./social";
+import type { ReactionKind } from "../shared/social";
+import { AchievementSprite } from "./achievement-icon";
 type Page = { items: FeedPost[]; next: string | null };
 interface Comment {
   id: number;
   author: string;
   body: string;
   created: number;
+  parent: number | null;
+  myReaction: ReactionKind | null;
+  reactionCounts: Record<string, number>;
+  reactionMembers: { kind: string; name: string; member: string }[];
 }
 export async function upload(file: FormDataEntryValue | null, progress?: (amount: number) => void) {
   if (!(file instanceof File) || !file.size) return undefined;
@@ -242,7 +249,7 @@ function Gallery({ images }: { images: number[] }) {
     </>
   );
 }
-function Comments({ postId }: { postId: number }) {
+function Comments({ postId, focusComment, onClose }: { postId: number; focusComment?: number; onClose: () => void }) {
   const { people, member, version } = useClub(),
     query = useQuery<Comment[]>("/posts/" + postId + "/comments", version);
   const refresh = () => invalidateQueries("/posts", "/posts/" + postId + "/comments");
@@ -251,119 +258,99 @@ function Comments({ postId }: { postId: number }) {
     [error, setError] = useState(""),
     [loading, setLoading] = useState(false),
     [edit, setEdit] = useState<Comment | null>(null),
-    [remove, setRemove] = useState<Comment | null>(null);
+    [remove, setRemove] = useState<Comment | null>(null),
+    [replyTo, setReplyTo] = useState<Comment | null>(null),
+    [commentText, setCommentText] = useState(""),
+    [mentionSearch, setMentionSearch] = useState<string | null>(null),
+    [mentionIds, setMentionIds] = useState<string[]>([]);
   const comments = [
     ...(query.data ?? []),
     ...older.filter((c) => !query.data?.some((n) => n.id === c.id)),
   ];
-  return (
-    <div className="comments">
-      <ErrorBox error={query.error} retry={query.retry} />
-      {query.loading && <Loading />}
-      {comments.map((c) => (
-        <div className="comment" key={c.id}>
-          <Avatar person={people.find((p) => p.id === c.author)} />
-          <div>
-            <strong>
-              {people.find((p) => p.id === c.author)?.name ?? "Integrante"}
-            </strong>
-            <p>{c.body}</p>
-            <small>{date(c.created)}</small>
-            {c.author === member.id && (
-              <button className="text-button" onClick={() => setEdit(c)}>
-                Editar comentário
-              </button>
-            )}
-            {(c.author === member.id || member.role === "admin") && (
-              <button className="text-button" onClick={() => setRemove(c)}>
-                Excluir comentário
-              </button>
-            )}
-          </div>
-        </div>
-      ))}
-      {(query.data?.length === 30 || older.length > 0) && before !== 0 && (
-        <button
-          className="secondary"
-          disabled={loading}
-          onClick={async () => {
-            setLoading(true);
-            try {
-              const tail = comments.at(-1);
-              const page = await api<Comment[]>(
-                "/posts/" + postId + "/comments?before=" + (before ?? tail?.id),
-              );
-              setOlder((v) => [...v, ...page]);
-              setBefore(page.length === 30 ? page.at(-1)!.id : 0);
-            } catch (e) {
-              setError((e as Error).message);
-            } finally {
-              setLoading(false);
-            }
-          }}
-        >
-          Comentários anteriores
-        </button>
-      )}
-      <ErrorBox error={error} />
-      <ActionForm
-        label="Comentar"
-        done={refresh}
-        submit={async (d) => {
-          await api("/posts/" + postId + "/comments", "POST", {
-            body: d.get("body"),
-          });
-        }}
-      >
-        <TextArea label="Seu comentário" name="body" required rows={2} />
-      </ActionForm>
-      {edit && (
-        <Modal title="Editar comentário" close={() => setEdit(null)}>
-          <ActionForm
-            done={() => {
-              setEdit(null);
-              refresh();
-            }}
-            submit={(d) =>
-              api("/comments/" + edit.id, "PATCH", { body: d.get("body") })
-            }
-          >
-            <TextArea
-              label="Comentário"
-              name="body"
-              required
-              defaultValue={edit.body}
-            />
-          </ActionForm>
-        </Modal>
-      )}
-      {remove && (
-        <Modal title="Excluir comentário?" close={() => setRemove(null)}>
-          <p>O comentário será removido da conversa.</p>
-          <ActionForm
-            label="Excluir comentário"
-            done={() => {
-              setRemove(null);
-              refresh();
-            }}
-            submit={() => api("/comments/" + remove.id, "DELETE")}
-          />
-        </Modal>
-      )}
+  useEffect(() => {
+    if (focusComment && comments.some((comment) => comment.id === focusComment))
+      document.getElementById("comment-" + focusComment)?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [focusComment, comments]);
+  const roots = comments.filter((comment) => !comment.parent);
+  const candidates = mentionSearch === null ? [] : people.filter((person) => person.id !== member.id &&
+    (person.nickname ?? person.name).toLocaleLowerCase("pt-BR").startsWith(mentionSearch.toLocaleLowerCase("pt-BR"))).slice(0, 5);
+  const renderComment = (comment: Comment, nested = false) => <div className={"comment" + (nested ? " comment-reply" : "")} key={comment.id} id={"comment-" + comment.id}>
+    <Avatar person={people.find((person) => person.id === comment.author)} />
+    <div>
+      <strong>{people.find((person) => person.id === comment.author)?.name ?? "Integrante"}</strong>
+      <p>{comment.body}</p>
+      <small>{date(comment.created)}</small>
+      {!nested && <button className="text-button" onClick={() => setReplyTo(comment)}>Responder</button>}
+      {(comment.author === member.id || member.role === "admin") && <button className="text-button" onClick={() => setEdit(comment)}>Editar comentário</button>}
+      {(comment.author === member.id || member.role === "admin") && <button className="text-button" onClick={() => setRemove(comment)}>Excluir comentário</button>}
+      <button className="text-button comment-share" aria-label="Compartilhar comentário" onClick={() => {
+        navigator.clipboard.writeText(location.origin + "/#/?post=" + postId + "&comment=" + comment.id)
+          .then(() => setError("Link do comentário copiado"), () => setError("Não foi possível copiar o link"));
+      }}>Compartilhar</button>
+      <ReactionPicker selected={comment.myReaction} counts={comment.reactionCounts ?? {}} members={comment.reactionMembers ?? []}
+        onSelect={async (reaction) => {
+          try {
+            if (reaction) await api("/comments/" + comment.id + "/reaction", "PUT", { reaction });
+            else await api("/comments/" + comment.id + "/reaction", "DELETE");
+            refresh();
+          } catch (failure) { setError((failure as Error).message); }
+        }} />
     </div>
-  );
+  </div>;
+  return <div className="comments" role="region" aria-label="Comentários">
+    <header className="comments-heading"><h3>Conversa</h3><button type="button" className="icon-button" aria-label="Fechar comentários" onClick={onClose}><Icon name="close" /></button></header>
+    <ErrorBox error={query.error} retry={query.retry} />
+    {query.loading && <Loading />}
+    {roots.map((root) => <section className="comment-thread" key={root.id}>
+      {renderComment(root)}
+      {comments.filter((comment) => comment.parent === root.id).map((reply) => renderComment(reply, true))}
+    </section>)}
+    {(query.data?.length === 30 || older.length > 0) && before !== 0 && <button className="secondary" disabled={loading} onClick={async () => {
+      setLoading(true);
+      try {
+        const tail = comments.at(-1), page = await api<Comment[]>("/posts/" + postId + "/comments?before=" + (before ?? tail?.id));
+        setOlder((current) => [...current, ...page]); setBefore(page.length === 30 ? page.at(-1)!.id : 0);
+      } catch (failure) { setError((failure as Error).message); } finally { setLoading(false); }
+    }}>Comentários anteriores</button>}
+    <ErrorBox error={error} />
+    {replyTo && <p className="muted replying-to">Respondendo a {people.find((person) => person.id === replyTo.author)?.name ?? "um integrante"} <button className="text-button" type="button" onClick={() => setReplyTo(null)}>Cancelar</button></p>}
+    <ActionForm label={replyTo ? "Responder" : "Comentar"} done={() => { refresh(); setCommentText(""); setMentionIds([]); setMentionSearch(null); setReplyTo(null); }} submit={async (data) => {
+      await api("/posts/" + postId + "/comments", "POST", { body: data.get("body"), parent: replyTo?.id ?? null, mentions: mentionIds });
+    }}>
+      <TextArea label="Seu comentário" name="body" required rows={2} value={commentText} onChange={(event) => {
+        const value = event.currentTarget.value; setCommentText(value);
+        const match = value.match(/(?:^|\s)@([\w-]*)$/u); setMentionSearch(match ? match[1] : null);
+      }} />
+      {candidates.length > 0 && <div className="mention-suggestions" role="listbox" aria-label="Integrantes para mencionar">
+        {candidates.map((person) => <button type="button" key={person.id} onClick={() => {
+          setCommentText((value) => value.replace(/@[\w-]*$/u, "@" + (person.nickname ?? person.name) + " "));
+          setMentionIds((ids) => ids.includes(person.id) ? ids : [...ids, person.id]); setMentionSearch(null);
+        }}>@{person.nickname ?? person.name}</button>)}
+      </div>}
+    </ActionForm>
+    {edit && <Modal title="Editar comentário" close={() => setEdit(null)}><ActionForm done={() => { setEdit(null); refresh(); }} submit={(data) => api("/comments/" + edit.id, "PATCH", { body: data.get("body") })}>
+      <TextArea label="Comentário" name="body" required defaultValue={edit.body} />
+    </ActionForm></Modal>}
+    {remove && <Modal title="Excluir comentário?" close={() => setRemove(null)}><p>O comentário e suas respostas serão removidos da conversa.</p><ActionForm label="Excluir comentário" done={() => { setRemove(null); refresh(); }} submit={() => api("/comments/" + remove.id, "DELETE")} /></Modal>}
+  </div>;
 }
-function PostCard({ post: p }: { post: FeedPost }) {
+function PostCard({ post: p, focusComment }: { post: FeedPost; focusComment?: number }) {
   const { people, games, member, notify } = useClub();
-  const [comments, setComments] = useState(false),
+  const [comments, setComments] = useState(Boolean(focusComment)),
     [edit, setEdit] = useState(false),
     [remove, setRemove] = useState(false),
     [busy, setBusy] = useState(false),
+    [saveBusy, setSaveBusy] = useState(false),
     [error, setError] = useState(""),
-    [optimistic, setOptimistic] = useState<{ liked: boolean; count: number } | null>(null);
+    [optimistic, setOptimistic] = useState<{ liked: boolean; count: number } | null>(null),
+    [saved, setSaved] = useState(Boolean(p.savedByMe)),
+    [customReaction, setCustomReaction] = useState<ReactionKind | null>(p.myReaction ?? null),
+    [reactionBusy, setReactionBusy] = useState(false);
   const liked = optimistic?.liked ?? p.likedByMe;
   const count = optimistic?.count ?? p.likes;
   useEffect(() => { setOptimistic(null); }, [p.likedByMe, p.likes]);
+  useEffect(() => { setSaved(Boolean(p.savedByMe)); }, [p.savedByMe]);
+  useEffect(() => { setCustomReaction(p.myReaction ?? null); }, [p.myReaction]);
   const person = people.find((n) => n.id === p.author),
     game = games.find((g) => g.id === p.game);
   async function like() {
@@ -374,6 +361,7 @@ function PostCard({ post: p }: { post: FeedPost }) {
     try {
       const result = await api<{ likes: number; likedByMe: boolean }>("/posts/" + p.id + "/like", liked ? "DELETE" : "PUT");
       setOptimistic({ liked: result.likedByMe, count: result.likes });
+      setCustomReaction(null);
       invalidateQueries("/posts");
     } catch (e) {
       setOptimistic(null);
@@ -382,6 +370,44 @@ function PostCard({ post: p }: { post: FeedPost }) {
       setBusy(false);
     }
   }
+  async function react(reaction: ReactionKind | null) {
+    if (reactionBusy) return;
+    const previous = customReaction;
+    setCustomReaction(reaction); setReactionBusy(true); setError("");
+    try {
+      if (reaction) await api("/posts/" + p.id + "/reaction", "PUT", { reaction });
+      else await api("/posts/" + p.id + "/reaction", "DELETE");
+      invalidateQueries("/posts");
+    } catch (failure) { setCustomReaction(previous); setError((failure as Error).message); }
+    finally { setReactionBusy(false); }
+  }
+  async function toggleSaved() {
+    if (saveBusy) return;
+    const previous = saved; setSaved(!saved); setSaveBusy(true); setError("");
+    try {
+      await api("/posts/" + p.id + "/save", saved ? "DELETE" : "PUT");
+      invalidateQueries("/posts");
+    } catch (failure) { setSaved(previous); setError((failure as Error).message); }
+    finally { setSaveBusy(false); }
+  }
+  const reactionCounts = { ...(p.reactionCounts ?? {}) };
+  if (customReaction !== (p.myReaction ?? null)) {
+    if (p.myReaction) reactionCounts[p.myReaction] = Math.max(0, (reactionCounts[p.myReaction] ?? 1) - 1);
+    if (customReaction) reactionCounts[customReaction] = (reactionCounts[customReaction] ?? 0) + 1;
+  }
+  const activityLabels: Record<string, string> = {
+    "catalog.playing": "Começou a jogar", "catalog.finished": "Jogo zerado", "cycle.played": "Jogo do mês iniciado",
+    "cycle.finished": "Jogo do mês concluído", achievement: "Conquista desbloqueada", mission: "Missão concluída",
+    challenge: "Desafio", level: "Nível novo", list: "Lista compartilhada", meeting: "Presença confirmada", recommendation: "Recomendação de jogo",
+  };
+  const activityReference = p.activityRef?.split(":").at(-1);
+  const activityDestination = p.activityKind === "meeting" && p.meeting ? "#/encontro/" + p.meeting
+    : p.activityKind === "list" && activityReference ? "#/listas/" + activityReference
+      : p.activityKind === "challenge" && activityReference ? "#/desafios/" + activityReference
+        : p.activityKind === "cycle.played" || p.activityKind === "cycle.finished" ? "#/ciclo/" + activityReference
+          : ["catalog.playing", "catalog.finished", "recommendation"].includes(p.activityKind ?? "")
+            ? "#/jogo/" + (p.externalGameId != null ? "igdb-" + p.externalGameId : p.game)
+            : ["achievement", "mission", "level"].includes(p.activityKind ?? "") ? "#/perfil/" + p.author + "/jornada" : undefined;
   const content = (
     <>
       <p className="post-body">{p.body}</p>
@@ -410,6 +436,13 @@ function PostCard({ post: p }: { post: FeedPost }) {
           <Icon name="pin" /> Fixado no clube
         </div>
       )}
+      {p.activityKind && <div className="activity-banner" data-activity-kind={p.activityKind}>
+        <span className="activity-sprite">{p.activityKind === "achievement" && p.activityRef
+          ? <AchievementSprite code={p.activityRef.split(":").at(-1)!} size={38} recent />
+          : <Icon name={p.activityKind === "mission" || p.activityKind === "cycle.finished" || p.activityKind === "catalog.finished" ? "check" : p.activityKind === "challenge" ? "shield" : p.activityKind === "level" ? "people" : "game"} />}</span>
+        <span>{activityDestination ? <a href={activityDestination}><strong>{activityLabels[p.activityKind] ?? "Atividade do clube"}</strong>{p.activityTitle && <small>{p.activityTitle}</small>}</a>
+          : <><strong>{activityLabels[p.activityKind] ?? "Atividade do clube"}</strong>{p.activityTitle && <small>{p.activityTitle}</small>}</>}</span>
+      </div>}
       <header className="row">
         <a href={"#/perfil/" + p.author} className="row author">
           <Avatar person={person} />
@@ -506,6 +539,7 @@ function PostCard({ post: p }: { post: FeedPost }) {
         >
           <Icon name="heart" /> {count} <span>Curtidas</span>
         </button>
+        <ReactionPicker selected={customReaction} counts={reactionCounts} members={p.reactionMembers ?? []} disabled={reactionBusy} onSelect={(reaction) => void react(reaction)} />
         <button
           className="text-button"
           onClick={() => setComments((v) => !v)}
@@ -513,6 +547,11 @@ function PostCard({ post: p }: { post: FeedPost }) {
           aria-expanded={comments}
         >
           <Icon name="comment" /> {p.comments} <span>Comentários</span>
+        </button>
+        <button className={saved ? "selected text-button post-save" : "text-button post-save"}
+          aria-label={saved ? "Remover dos salvos" : "Salvar publicação"} title={saved ? "Remover dos salvos" : "Salvar publicação"}
+          aria-pressed={saved} disabled={saveBusy} onClick={() => void toggleSaved()}>
+          <Icon name="pin" /> <span>{saved ? "Salvo" : "Salvar"}</span>
         </button>
         <button
           className="icon-button"
@@ -536,7 +575,7 @@ function PostCard({ post: p }: { post: FeedPost }) {
         </button>
       </footer>
       <ErrorBox error={error} />
-      {comments && <Comments postId={p.id} />}
+      {comments && <><button type="button" className="comments-backdrop" aria-label="Fechar comentários" onClick={() => setComments(false)} /><Comments postId={p.id} focusComment={focusComment} onClose={() => setComments(false)} /></>}
       {edit && (
         <Modal title={p.isReview ? "Editar resenha" : "Editar publicação"} close={() => setEdit(false)}>
           <ActionForm
@@ -586,9 +625,11 @@ function PostCard({ post: p }: { post: FeedPost }) {
 export function Feed({
   filter = "",
   focus,
+  focusComment,
 }: {
   filter?: string;
   focus?: number;
+  focusComment?: number;
 }) {
   const { version } = useClub(),
     query = useQuery<Page>("/posts" + (filter ? "?" + filter : ""), version),
@@ -663,7 +704,7 @@ export function Feed({
         </Empty>
       )}
       {posts.map((p) => (
-        <PostCard key={p.id} post={p} />
+        <PostCard key={p.id} post={p} focusComment={p.id === focus ? focusComment : undefined} />
       ))}
       <ErrorBox error={error} />
       {next && (

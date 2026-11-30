@@ -7,6 +7,7 @@ export default function Recommendations() {
   const [related, setRelated] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
+  const [shared, setShared] = useState<string | null>(null);
   const [hidden, setHidden] = useState<Recommendation>();
   const query = useQuery<{ groups: RecommendationGroup[]; hasRelated: boolean }>("/recommendations" + (related ? "?related=1" : ""));
   const key = (game: Recommendation) => game.provider + ":" + game.game;
@@ -23,6 +24,14 @@ export default function Recommendations() {
     } finally {
       setBusy("");
     }
+  }
+  async function share(game: Recommendation) {
+    const id = key(game); setBusy(id); setError(""); setShared(null);
+    try {
+      await api("/recommendations/share", "POST", { provider: game.provider, game: game.game });
+      setShared(id); invalidateQueries("/posts");
+    } catch (reason) { setError((reason as Error).message); }
+    finally { setBusy(""); }
   }
   return <>
     <h2>Para jogar em seguida</h2>
@@ -45,6 +54,7 @@ export default function Recommendations() {
         <div className="row journal-actions">
           <button type="button" className="text-button" aria-pressed={!!game.liked} disabled={!!busy}
             onClick={() => void feedback(game, game.liked ? null : "like")}>{game.liked ? "Curti" : "Curtir sugestão"}</button>
+          <button type="button" className="text-button" disabled={!!busy} onClick={() => void share(game)}>{shared === key(game) ? "Recomendado no feed" : "Recomendar ao clube"}</button>
           <button type="button" className="text-button" disabled={!!busy} onClick={() => void feedback(game, "hide")}>Ocultar</button>
         </div>
       </article>)}</div>
