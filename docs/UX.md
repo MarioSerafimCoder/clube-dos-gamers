@@ -1,6 +1,6 @@
 # Experiência do Clube dos Gamers
 
-O mobile mostra o jogo do mês e o encontro antes do feed. Início, Jogos, Publicar, Encontros e Perfil ficam na navegação inferior. Desktop com espaço usa navegação à esquerda, feed central e encontro, integrantes, votação e recado à direita. Abaixo de 1200 px, o encontro volta para a coluna principal.
+A página inicial prioriza o feed. O jogo do mês e o próximo encontro aparecem em cartões compactos abaixo das publicações. A navegação principal usa Início, Jogos, Criar, Clube e Perfil. O Clube reúne encontros, calendário, memórias, votações, desafios e integrantes.
 
 O compositor comprime fotos antes do envio e exibe prévias removíveis. Publicações podem associar jogo, encontro, link, spoiler e menções. A galeria amplia fotos em dialog e permite deslizar para trocar. Spoilers ocultam texto, links e fotos. Comentários, edição, exclusão e fixação usam as permissões do backend. Compartilhamento usa um link privado. Links para publicações antigas percorrem a paginação até localizar o item.
 
@@ -44,3 +44,14 @@ No catálogo, o título introdutório foi reduzido, a ordenação fica junto da 
 # Evolução 05
 
 A seção Diagnóstico da administração consulta indicadores apenas quando aberta e separa valores medidos, recursos configurados e informações indisponíveis. As notificações Push abrem a votação, o ciclo, o encontro ou o desafio correspondente quando o destino é válido; outros tipos abrem a central de notificações. O aplicativo exige autenticação antes de mostrar conteúdo privado.
+
+
+## Evolução 07 · Social & Game Feel
+
+O feed usa ordem cronológica e apresenta atividades associadas às funções existentes. Jogando agora é voluntário: integrantes desligados não aparecem. Os compartilhamentos automáticos começam desligados e cada categoria é configurável em Privacidade. Recomendações são publicadas manualmente pelo integrante.
+
+Cada pessoa pode escolher uma reação temática ou uma curtida por publicação/comentário e guardar publicações em Salvos. Comentários aceitam resposta em um nível, edição, remoção, menções e abertura por notificação. Em telas estreitas, a conversa usa uma folha inferior; em desktop continua embutida na publicação.
+
+Conquistas, missões, desafios e mudanças de nível são enfileirados no servidor. A fila é global à conta, evita repetição entre dispositivos e só marca o evento como visto após a animação ser concluída ou dispensada. O feedback utiliza recursos já presentes no app e respeita a configuração de movimento reduzido e de áudio.
+
+Testes automatizados cobrem opt-in, deduplicação, fila/reivindicação em múltiplas sessões, reações, salvos, respostas, menções, notificação contextual e Jogando agora. O áudio/vibração do navegador em aparelho real ainda precisa de homologação.

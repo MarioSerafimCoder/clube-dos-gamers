@@ -206,3 +206,22 @@ O trabalho está isolado a esta evolução. A validação usa dados fictícios l
 
 
 Validação local final: `pnpm typecheck` concluído; `pnpm test` passou com 33 testes; `pnpm test:ui` passou com 10 testes e verificação de overflow nas larguras de 320, 360, 390, 430, 768, 1024 e 1440 px. O teste móvel de toque e navegação também passou isoladamente em Chromium e WebKit. `pnpm build` e `wrangler deploy --dry-run` passaram. A homologação em aparelhos físicos e com teclado virtual permanece pendente. As capturas antes/depois foram guardadas em `.local/screenshots/evolution06-before/` e `.local/screenshots/evolution06-after/`.
+
+## Evolução 07 · Social & Game Feel · validação local
+
+A linha do tempo agora recebe atividades com referências estáveis e deduplicação. O compartilhamento automático fica desligado por tipo para todas as contas e só publica eventos futuros após adesão individual. O endpoint Jogando agora mostra no máximo um jogo por integrante que optou por isso. Respostas, menções e reações têm referências contextuais; comentários aceitam uma camada de resposta. Publicações podem ser salvas.
+
+Conquistas, missões, desafios e novos níveis alimentam uma fila persistente por integrante. Uma reserva temporária impede que duas sessões exibam a mesma celebração; o evento só é confirmado como visto ao fechar ou concluir a animação. A migração `0023_social_gamefeel.sql` é aditiva, preserva as tabelas anteriores e inclui índices únicos para evitar duplicação.
+
+A interface reutiliza os avatares, sprites de conquistas, preferências de movimento, áudio sintetizado e vibração existentes. Sons e movimento respeitam as configurações individuais. Não foram adicionadas bibliotecas ou serviços pagos. A home faz duas consultas de leitura adicionais (`/celebrations` e `/playing-now`); a fila de celebrações é consultada a cada 30 segundos enquanto a página está visível. A publicação depende de aplicar a migration no D1 antes do Worker.
+
+Validação local: `pnpm typecheck`, `pnpm test` (34 testes incluindo integração de D1), auditoria de dependências sem vulnerabilidades conhecidas, build e Wrangler dry-run concluídos. A validação Playwright de ponta a ponta foi concluída na rodada final descrita abaixo. Benchmark sintético comparativo e publicação/validação de produção serão registrados após sua conclusão; nenhum aparelho físico foi homologado.
+
+
+## Evolução 07 · validação local final · 29/11/2026
+
+TypeScript, build e Wrangler dry-run aprovados. `pnpm test` passou com 34 testes, incluindo a integração D1 da migration; `pnpm audit --prod --audit-level=high` não encontrou vulnerabilidades conhecidas. `pnpm test:ui` passou com 10 testes: fluxo social e catálogo, sete larguras (320, 360, 390, 430, 768, 1024 e 1440 px), navegação móvel e service worker. O fluxo de catálogo móvel encerra as celebrações antes da paginação e desativa a rolagem suave apenas nessa ação do teste, sem clique forçado.
+
+O bundle comparado à base E06 adiciona 5,86 kB gzip somando JS e CSS principais; o JS principal passou de 132,46 para 136,91 kB gzip, e o CSS de 13,43 para 14,84 kB gzip. A primeira carga faz 11 GETs, ante 9 na base. São medidas locais de tamanho e contagem de chamadas; latência e custo real do Cloudflare não foram medidos.
+
+Pré-publicação: exportação de segurança do D1 de produção concluída (1.081.134 bytes). As contagens lidas antes da migration foram 1 usuário, 1 integrante, 1 jogo, 1 publicação, 0 comentários e 1 ciclo. A migration `0023_social_gamefeel.sql` era a única pendente; o dry-run de produção passou. A aplicação, publicação e verificação de produção serão registradas separadamente após sua conclusão. Não houve homologação em aparelho físico.

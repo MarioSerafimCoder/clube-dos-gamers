@@ -166,3 +166,15 @@ O retorno privado de `GET /api/me` inclui `onboardingStep`. Contas anteriores po
 # Evolução 05
 
 `GET /api/admin/diagnostics` exige administrador ativo e retorna contagens medidas de progressão, push e imagens, estado de configuração de IGDB/Push, última migration conhecida e métricas indisponíveis. `GET /api/admin/progression-queue` exige administrador ativo e retorna o total pendente e falhas persistentes limitadas a 20 registros. Nenhuma rota pública de concessão de XP foi criada.
+
+## Social & Game Feel (Evolução 07)
+
+Todas as rotas abaixo exigem sessão ativa. `GET /celebrations` consulta até 30 eventos pendentes da própria conta; `PUT /celebrations/:id/claim` recebe `{client}` (UUID) para reservar o evento por 60 segundos e `PUT /celebrations/:id/ack` recebe o mesmo cliente ao concluir/dispensar a exibição. Uma reserva concorrente retorna `claimed:false`; uma confirmação sem a reserva correta retorna 409.
+
+`GET /activity/preferences` lista compartilhamentos automáticos por categoria. `PUT /activity/preferences` recebe `{kind,enabled}`. Categorias: `catalog.playing`, `catalog.finished`, `cycle.played`, `cycle.finished`, `achievement`, `mission`, `challenge`, `level`, `list` e `meeting`. Os valores iniciais são `false`; a adesão afeta eventos futuros.
+
+`GET /playing-now` lista até 12 integrantes ativos que optaram por `catalog.playing`, cada qual com seu jogo atual mais recente.
+
+No feed, `GET /posts` aceita `saved=1`, retorna ordem cronológica e inclui `activityKind`, `activityRef`, `activityTitle`, `myReaction`, `reactionCounts`, `reactionMembers` e `savedByMe`. `PUT|DELETE /posts/:id/save` salva ou remove uma publicação da própria coleção; `PUT /posts/:id/reaction` recebe `{reaction}` (`nostalgia`, `masterpiece`, `respect`, `challenge`) e substitui a reação; `DELETE` remove-a. Reação temática e curtida são seleções mutuamente exclusivas.
+
+`POST /posts/:id/comments` aceita `{body,parent?,mentions?}`; `parent` deve ser comentário raiz da mesma publicação e `mentions` aceita até oito IDs de integrantes ativos. `GET /posts/:id/comments` inclui `parent`, reação própria, totais e participantes. `PUT|DELETE /comments/:id/reaction` cria/remove uma reação temática. `PATCH|DELETE /comments/:id` edita/exclui comentário com as permissões existentes; excluir uma resposta raiz também remove suas respostas em cascata. Respostas têm somente um nível. Notificações de resposta e menção referenciam a publicação e o comentário para abrir o ponto correto. `POST /recommendations/share` recebe `{provider:"club"|"igdb",game}` e cria uma recomendação direta no feed.

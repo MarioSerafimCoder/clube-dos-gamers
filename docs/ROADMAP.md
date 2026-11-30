@@ -39,7 +39,12 @@ Cache persistente para catálogo, fichas e imagens públicas da IGDB. Os dados p
 
 ## Evolução 07 — Social & Game Feel
 
-- [ ] Validar foco, área segura, teclado virtual, atualização por gesto e animações reduzidas em aparelhos reais.
-- [ ] Explorar reações e conversas contextuais em atividades e jogos, mantendo controles de privacidade e preferências individuais.
-- [ ] Medir fluidez do feed e catálogo em redes lentas antes de alterar limites, cache ou infraestrutura.
-- [ ] Adicionar feedback visual/sonoro opcional sem introduzir custo recorrente ou dependências pesadas.
+- [x] Fila persistente de celebrações com reserva entre sessões, reconhecimento após exibição e deduplicação.
+- [x] Feed cronológico com atividades opt-in, preferência independente por categoria e IDs estáveis.
+- [x] Cartões Jogando agora apenas para integrantes que aderiram.
+- [x] Reações temáticas, salvamento, respostas encadeadas em um nível, menções e notificações contextuais.
+- [x] Recomendações diretas ao feed e integração das atividades já existentes (listas, ciclos, missões, desafios e encontros).
+- [x] Reaproveitar avatares, sprites e feedback audiovisual existentes; respeitar preferências de acessibilidade.
+- [x] Cobrir com testes D1, contratos, regressões de feed, interfaces móveis, build e dry-run.
+- [ ] Homologar área segura, teclado móvel, toque, áudio e vibração em aparelho físico.
+- [ ] Aplicar migration aditiva, publicar e verificar o domínio de produção.
