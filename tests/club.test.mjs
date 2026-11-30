@@ -48,10 +48,10 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
             genres: [{ id: 12, name: "Role-playing (RPG)" }],
             themes: [{ id: 19, name: "Horror" }],
             alternative_names: [{ name: "Título alternativo" }],
-            involved_companies: [{ company: { name: "Estúdio" }, developer: true, publisher: false }],
+            involved_companies: [{ company: 101, developer: true }, { company: { name: "Estúdio" }, developer: true, publisher: false }],
             game_modes: [{ name: "Single player" }],
             screenshots: [{ image_id: "shot123" }], artworks: [{ image_id: "art123" }],
-            similar_games: [{ id: 1971, name: "Outro jogo", first_release_date: 789000000,
+            similar_games: [1972, { id: 1971, name: "Outro jogo", first_release_date: 789000000,
               platforms: [{ id: 19, name: "SNES" }], cover: { image_id: "co124" } }],
             rating: 84, rating_count: 100, aggregated_rating: 78, aggregated_rating_count: 15,
             total_rating: 83, total_rating_count: 115,
@@ -463,7 +463,8 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     const detail = (await call("/catalog/games/1970", "GET", undefined, member)).data;
     assert.equal(detail.personal.status, null);
     assert.equal(detail.externalRating, 84);
-    assert.equal(detail.similar[0].title, "Outro jogo");
+    assert.deepEqual(detail.similar.map((game) => game.title), ["Outro jogo"]);
+    assert.deepEqual(detail.developers, ["Estúdio"]);
     assert.deepEqual(detail.themes, ["Terror"]);
     const publicDetail = (await call("/catalog/games/1970?metadata=1", "GET", undefined, member)).data;
     for (const field of ["personal", "myReview", "experiences", "reviewCount", "ratingAverage"])

@@ -7,44 +7,53 @@ export const catalog = router();
 const name = z.object({ name: z.string() });
 const namedId = name.extend({ id });
 const image = z.object({ image_id: z.string().regex(/^[a-z0-9]+$/) });
+// Expanded references can include entries whose nested records are unavailable.
+function optionalList<T>(schema: z.ZodType<T>) {
+  return z.array(z.unknown()).optional().catch(undefined).transform((entries) =>
+    entries?.flatMap((entry) => {
+      const parsed = schema.safeParse(entry);
+      return parsed.success ? [parsed.data] : [];
+    }),
+  );
+}
 const relatedRecord = z.object({
   id,
   name: z.string(),
-  first_release_date: z.number().int().optional(),
-  platforms: z.array(namedId).optional(),
-  cover: image.optional(),
+  first_release_date: z.number().int().optional().catch(undefined),
+  platforms: optionalList(namedId),
+  cover: image.optional().catch(undefined),
 });
 const record = z.object({
   id,
   name: z.string().min(1),
-  first_release_date: z.number().int().optional(),
-  summary: z.string().optional(),
-  storyline: z.string().optional(),
-  alternative_names: z.array(name).optional(),
-  platforms: z.array(namedId).optional(),
-  genres: z.array(namedId).optional(),
-  themes: z.array(namedId).optional(),
-  franchises: z.array(name).optional(),
-  involved_companies: z.array(z.object({
+  first_release_date: z.number().int().optional().catch(undefined),
+  summary: z.string().optional().catch(undefined),
+  storyline: z.string().optional().catch(undefined),
+  alternative_names: optionalList(name),
+  platforms: optionalList(namedId),
+  genres: optionalList(namedId),
+  themes: optionalList(namedId),
+  franchises: optionalList(name),
+  involved_companies: optionalList(z.object({
     company: name,
     developer: z.boolean().optional(),
     publisher: z.boolean().optional(),
-  })).optional(),
-  game_modes: z.array(name).optional(),
-  game_type: name.extend({ id }).optional(),
-  parent_game: z.object({ id, name: z.string(), first_release_date: z.number().optional() }).optional(),
-  version_parent: z.object({ id, name: z.string() }).optional(),
-  cover: image.optional(),
-  screenshots: z.array(image).optional(),
-  artworks: z.array(image).optional(),
-  similar_games: z.array(relatedRecord).optional(),
-  rating: z.number().optional(),
-  rating_count: z.number().int().optional(),
-  aggregated_rating: z.number().optional(),
-  aggregated_rating_count: z.number().int().optional(),
-  total_rating: z.number().optional(),
-  total_rating_count: z.number().int().optional(),
-  url: z.string().url().refine((url) => new URL(url).origin === "https://www.igdb.com").optional(),
+  })),
+  game_modes: optionalList(name),
+  game_type: name.extend({ id }).optional().catch(undefined),
+  parent_game: z.object({ id, name: z.string(), first_release_date: z.number().optional() }).optional().catch(undefined),
+  version_parent: z.object({ id, name: z.string() }).optional().catch(undefined),
+  cover: image.optional().catch(undefined),
+  screenshots: optionalList(image),
+  artworks: optionalList(image),
+  similar_games: optionalList(relatedRecord),
+  rating: z.number().optional().catch(undefined),
+  rating_count: z.number().int().optional().catch(undefined),
+  aggregated_rating: z.number().optional().catch(undefined),
+  aggregated_rating_count: z.number().int().optional().catch(undefined),
+  total_rating: z.number().optional().catch(undefined),
+  total_rating_count: z.number().int().optional().catch(undefined),
+  url: z.string().url().refine((url) => URL.canParse(url) && new URL(url).origin === "https://www.igdb.com").optional().catch(undefined),
 });
 const gameFields = "id,name,first_release_date,platforms.id,platforms.name,genres.id,genres.name,themes.id,themes.name,cover.image_id,rating,rating_count,total_rating,total_rating_count";
 const detailFields = "id,name,first_release_date,summary,storyline,alternative_names.name,platforms.id,platforms.name,genres.id,genres.name,themes.id,themes.name,franchises.name,involved_companies.company.name,involved_companies.developer,involved_companies.publisher,game_modes.name,game_type.id,game_type.name,parent_game.id,parent_game.name,parent_game.first_release_date,version_parent.id,version_parent.name,cover.image_id,screenshots.image_id,artworks.image_id,similar_games.id,similar_games.name,similar_games.first_release_date,similar_games.platforms.id,similar_games.platforms.name,similar_games.cover.image_id,rating,rating_count,aggregated_rating,aggregated_rating_count,total_rating,total_rating_count,url";
