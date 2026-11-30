@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { note, profile } from "../shared/contracts";
 import { characterSchema, readCharacter } from "../shared/character";
+import { normalizePack, packKinds, packUnlock } from "../shared/avatar-pack";
 import { studioUnlockLevel } from "../shared/avatar-studio";
 import { playerLevel } from "../shared/progression";
 import { playerXp } from "./progression";
@@ -70,7 +71,14 @@ members.put("/profile/character", async (c) => {
   const level = head && studioUnlockLevel(head);
   if (level && readCharacter(previous)?.head !== head && playerLevel(await playerXp(c)).level < level)
     fail(403, "Este acessório é liberado no nível " + level);
-  const value = character && JSON.stringify(character);
+  if (character?.version === 3) {
+    const currentLevel = playerLevel(await playerXp(c)).level;
+    for (const kind of packKinds) {
+      const required = packUnlock(character[kind]);
+      if (required && currentLevel < required) fail(403, "Este item é liberado no nível " + required);
+    }
+  }
+  const value = character && JSON.stringify(character.version === 3 ? normalizePack(character) : character);
   const result = await stmt(c,
     "UPDATE members SET character=? WHERE id=? AND character IS ? RETURNING character",
     value, me(c), previous,

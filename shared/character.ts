@@ -1,3 +1,4 @@
+import { packSchema, type PackCharacter } from "./avatar-pack";
 import { z } from "zod";
 import { studioSchema, type StudioCharacter } from "./avatar-studio";
 import spriteMap from "./avatar-sprites.json";
@@ -21,8 +22,8 @@ const legacySchema = z.strictObject({
 });
 
 export type Character = z.infer<typeof legacySchema>;
-export type SavedCharacter = Character | StudioCharacter;
-export const characterSchema = z.discriminatedUnion("version", [legacySchema, studioSchema]);
+export type SavedCharacter = Character | StudioCharacter | PackCharacter;
+export const characterSchema = z.discriminatedUnion("version", [legacySchema, studioSchema, packSchema]);
 export type CharacterPiece = Exclude<keyof Character, "version">;
 
 export const characterPieces = {

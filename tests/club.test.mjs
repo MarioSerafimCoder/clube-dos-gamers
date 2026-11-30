@@ -838,6 +838,14 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     const emptySession = (await call("/auth/sign-in/email", "POST", { email: emptyEmail, password }, "", 200, studioIP)).cookie;
     for (const head of ["crown", "laurel"])
       await call("/profile/character", "PUT", { character: { ...studio, head }, previous: null }, emptySession, 403, studioIP);
+    const pack = {
+      version: 3, sex: "male", body: "skin_light", hair: "spiky", torso: "cyberjacket", legs: "cyber",
+      head: "none", accessory: "none", cape: "none", offhand: "none", weapon: "none",
+      hairColor: "hair_blue", primary: "cloth_blue", secondary: "cloth_white", animation: "idle_down",
+    };
+    for (const change of [{ head: "circlet" }, { offhand: "energy_shield" }, { weapon: "necro_staff" }])
+      await call("/profile/character", "PUT", { character: { ...pack, ...change }, previous: null }, emptySession, 403, studioIP);
+    await call("/profile/character", "PUT", { character: { ...pack, torso: "missing" }, previous: null }, emptySession, 400, studioIP);
     await db.prepare("DELETE FROM user WHERE email=?").bind(emptyEmail).run();
     await call("/profile/character", "PUT", { character: { ...studio, beard: "unknown" }, previous: saved }, member, 400, studioIP);
     await call("/profile/character", "PUT", { character: { ...studio, expressionSprite: "expression-99" }, previous: saved }, member, 400, studioIP);
@@ -846,7 +854,10 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     assert.deepEqual(JSON.parse(updated), studio);
     assert.equal((await call(path, "GET", undefined, admin, 200, studioIP)).data.character, updated);
     await call("/profile/character", "PUT", { character: studio, previous: saved }, member, 409, studioIP);
-    await call("/profile/character", "PUT", { character, previous: updated }, member, 200, studioIP);
+    const packSaved = (await call("/profile/character", "PUT", { character: pack, previous: updated }, member, 200, studioIP)).data.character;
+    assert.deepEqual(JSON.parse(packSaved), pack);
+    await call("/profile/character", "PUT", { character: pack, previous: updated }, member, 409, studioIP);
+    await call("/profile/character", "PUT", { character, previous: packSaved }, member, 200, studioIP);
     await call("/profile/character", "PUT", { character: null, previous: saved }, member);
     assert.equal((await call(path, "GET", undefined, admin)).data.avatar, before.avatar);
     await call("/profile/character", "PUT", { character, previous: null }, member);

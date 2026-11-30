@@ -1,29 +1,46 @@
-# Estúdio de avatar
+# Estúdio de avatar do Clube dos Gamers
 
-O Estúdio de avatar do Clube dos Gamers usa o novo kit de sprites fornecido para montar os personagens por camadas. A galeria de modelos pré-montados foi removida. A pessoa escolhe corpo e tom de pele, uma entre 40 expressões, um entre 40 penteados, um entre 40 torsos, uma entre 40 partes inferiores, personalidade, animação e fundo. As miniaturas de roupa mostram cada peça inteira. O personagem inicial usa cabelo azul espetado, piscadela, jaqueta universitária azul e calça cargo grafite.
+O editor utiliza exclusivamente as folhas nativas do RPG Pixel Pack, de Jaineil Rana (JaKing). A arte é CC0 e o compositor e a substituição exata de paleta foram adaptados do código MIT de `docs/app.js`. A licença integral acompanha os assets em `/assets/avatar-pack/LICENSE.txt`.
 
-## Recortes e encaixe
+## Referências avaliadas
 
-O script `scripts/crop-avatar-assets.mjs` recorta as cinco folhas em células transparentes de 96 × 96 px e as grava em `public/assets/avatar/`. São 12 sprites de corpo e 40 de cada categoria (cabelo, torso, parte inferior e expressão). A gola ilustrada fornece o pescoço ou o tecido sob o queixo e começa atrás da mandíbula. As mãos vêm do torso e as pernas e os calçados vêm da parte inferior. A composição é desenhada sem suavização para manter as bordas pixeladas.
+- RPG Pixel Pack, commit `7f7c682f49da4a40d7dd4805a27051b76d002950`, fornece a arte e o compositor reaproveitado. A demonstração local abriu sem exceções.
+- Character Creator, commit `e1b3bc852eec3ce8c842fed57cd905857044dc9d`, tem código MIT e starter art CC0. O Studio local foi executado e o resolver e renderer foram analisados. Seus perfis, rigs e arte vetorial do starter usam outro contrato. Sua biblioteca não foi adicionada ao aplicativo.
+- Universal LPC, commit `86a3719ee4a7e2e9fb27c7c152e29a741d3e930a`, foi clonado e usado como referência de organização e atribuições. O código é GPL-3.0 e cada imagem tem suas próprias licenças e créditos. A execução local sem dependências encontrou configuração TypeScript ausente. A demonstração oficial abriu e exibiu Canvas. Nenhum código ou imagem LPC foi incorporado.
 
-O avatar usa coordenadas de 48 × 48 com renderização de 192 × 192 na prévia principal e 96 × 96 nas miniaturas. A parte inferior se alinha pela cintura e pela sola. O torso se alinha pela gola e cobre a borda da cintura. A expressão se alinha pelo queixo e pela largura do rosto na altura das orelhas. Cada penteado tem uma referência própria de abertura da franja para manter os olhos visíveis. Os encaixes acompanham a silhueta e a animação, inclusive no perfil e nas prévias do editor. Os campos antigos e avatares já gravados continuam legíveis para compatibilidade, mas não aparecem como opções de criação.
+## Catálogo real
 
-As cinco folhas PNG publicadas ocupam 2.120.283 bytes (cerca de 2,02 MiB). O editor carrega os arquivos estáticos quando precisa desenhar a nova composição; eles não fazem consultas ao D1 nem chamadas à IGDB. A Cloudflare informa que requisições e armazenamento de Static Assets não têm custo adicional ([faturamento e limites](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/)); continuam valendo os limites do Worker para as rotas dinâmicas. Não foi adicionada dependência ou migration. O contrato existente mantém o limite de 512 caracteres e a gravação protegida pela comparação com a versão anterior. O endpoint do perfil continua exigindo uma sessão de integrante ativo.
+O manifesto `shared/avatar-pack.json` registra origem, licença, animações, ordem, paletas, incompatibilidades e desbloqueios. Há 180 folhas PNG em dois corpos, totalizando 737.806 bytes.
 
-O rascunho, favoritos, desfazer e refazer ficam no dispositivo. A gravação do novo avatar continua explícita no botão Salvar. Avatares v1 e v2 antigos são preservados até a pessoa decidir alterá-los. As regras de coroa de nível 5 e louro de nível 8 permanecem validadas no servidor.
+| Categoria | Estilos por corpo |
+| --- | ---: |
+| Tons de pele | 6 |
+| Cabelo | 12 |
+| Cabelo posterior | 1, acoplado ao longo |
+| Torso | 14 |
+| Calças e calçados conjuntos | 8 |
+| Chapéus e capacetes | 15 |
+| Acessórios, incluindo barba e óculos | 6 |
+| Capas | 2 |
+| Escudos e livros | 6 |
+| Equipamentos | 20 |
 
-## Gerar e revisar os assets
+Cada folha tem 192×576 pixels, com células 32×32. Corpo, roupas e equipamentos usam a mesma origem e o mesmo frame. O editor oferece idle, caminhada e ação frontal. A reação de conquista usa os frames reais de ataque. Não há frames próprios de piscada ou comemoração, nem olhos, boca ou sobrancelhas independentes. O estilo nativo é RPG de baixa resolução, mais simples que a referência chibi do pedido.
 
-Passe, nesta ordem, os caminhos das folhas base, penteados, torsos, parte inferior e expressões:
+## Persistência e segurança
 
-```powershell
-node scripts/crop-avatar-assets.mjs "<base.png>" "<penteados.png>" "<torsos.png>" "<parte-inferior.png>" "<expressoes.png>"
-node scripts/render-avatar-studio.mjs
-node scripts/render-avatar-studio.mjs --check-fit
-```
+O JSON versão 3 guarda identificadores, corpo e três paletas. O perfil continua usando o endpoint com comparação concorrente e autorização existentes. O servidor valida o catálogo, bloqueia itens por nível de XP e normaliza incompatibilidades. Coroa exige nível 5, capuz ancestral, cajado ancestral e escudo de energia exigem nível 8. Capacetes fechados ocultam cabelo e acessórios faciais; armas de duas mãos ocultam o item secundário.
 
-O primeiro comando confere as dimensões das fontes e o número de recortes. Pranchas transparentes de conferência e as pranchas renderizadas ficam em `.local/avatar-studio/`, ignoradas pelo Git. O segundo comando exercita o personagem inicial em `reference.png`, as combinações, as 40 opções de cada peça, as personalidades, as animações e os tamanhos de renderização.
+As versões 1 e 2 são lidas pelo contrato histórico e convertidas para versão 3 na renderização e na abertura do editor. A conversão aproxima a pele e preserva a coroa reconhecida. A aparência antiga muda para o novo kit. O novo JSON só é persistido ao salvar. Receita inválida permite recomeçar pelo avatar padrão. A coluna D1 existente permanece suficiente e não há migration. PNG exportado é um Blob local, sem Base64 no banco.
 
-A opção `--check-fit` renderiza todos os pares de cabelo com expressão, expressão com torso e torso com parte inferior. Também cobre as quatro silhuetas, os 12 tons de pele e as oito personalidades em quadros estáticos e animados. A checagem detecta frestas no pescoço ou na cintura e sprites que tocam a borda do quadro. Para conferir detalhes, como a visibilidade dos olhos, use as pranchas.
+## Renderização e desempenho
 
-A validação automatizada usa navegadores emulados. Encaixe em aparelhos físicos e acessibilidade com zoom/navegação por toque seguem pendentes.
+`avatar-pack-renderer.ts` é o compositor central. O componente Canvas é compartilhado pelo editor e pelo componente global de personagem, usado no perfil, feed e outras superfícies existentes. As folhas são carregadas sob demanda com cache de promessas. O cache retém até 32 imagens e 48 folhas com cores substituídas. A animação pausa fora da tela, em aba oculta, ao desativar movimento e com movimento reduzido. Os PNGs usam os Static Assets existentes, sem API externa ou recursos adicionais.
+
+## Validação
+
+Execute `node scripts/validate-avatar-pack.mjs`, `pnpm typecheck`, `pnpm test` e `pnpm test:ui`. O projeto não possui comando de lint. O validador confere a existência dos 180 arquivos, gera 120 configurações aleatórias, exercita todas as categorias e exporta PNG. Foram 215 receitas e 2.580 frames em aproximadamente 5,1 segundos no ambiente local, com PNG padrão de 3.370 bytes. A prancha dos 100 primeiros fica em `.local/avatar-pack/combinations.png`. O tempo inclui composição e cache local, e não representa medição em celular físico. Os testes de servidor cobrem versão 3, item inexistente, salvamento, concorrência e bloqueios por nível. A validação visual é amostral e não prova todas as combinações possíveis.
+
+Foram removidos os renderizadores procedural e de recortes, o Canvas antigo, os cinco atlas anteriores, a prancha antiga e os scripts exclusivos de recorte e encaixe. Os schemas históricos permanecem apenas para migração. Não há dependências novas de runtime.
+
+A validação isolada da interface cobre 320 px e 1280 px, seleção, desfazer/refazer, requisito da coroa, salvamento, movimento reduzido e ausência de IntersectionObserver. O compositor/Canvas compilado ocupa 3.316 bytes e o editor 6.935 bytes, sem gzip. O conjunto com a licença ocupa 740.142 bytes. A suíte completa de navegador cobre também a integração no perfil, recuperação do rascunho e recarga após salvar.
