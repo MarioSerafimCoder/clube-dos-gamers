@@ -525,7 +525,9 @@ test("Fluxos do clube, APIs reais e sete larguras", async ({
   await expect(preview).toBeVisible();
   const frame = () => preview.evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL());
   await expect(preview).toHaveClass(/studio-moving/);
-  await editor.getByLabel("Animar personagens neste dispositivo").uncheck();
+  await editor.getByRole("button", { name: "Opções", exact: true }).click();
+  await editor.getByRole("button", { name: "Pausar animações", exact: true }).click();
+  await editor.getByRole("button", { name: "Fechar", exact: true }).click();
   await expect(preview).not.toHaveClass(/studio-moving/);
   const before = await frame();
   const choose = (name: string) => editor.getByRole("button", { name, exact: true });
@@ -536,9 +538,10 @@ test("Fluxos do clube, APIs reais e sete larguras", async ({
   await expect.poll(frame).toBe(before);
   await choose("Refazer").click();
   await expect.poll(frame).not.toBe(before);
+  await choose("Opções").click();
   await choose("Restaurar").click();
   await expect.poll(frame).toBe(before);
-  await choose("Chapéus").click();
+  await choose("Extras").click();
   await choose("Boné").click();
   await expect.poll(frame).not.toBe(before);
   await choose("Desfazer").click();
@@ -564,7 +567,9 @@ test("Fluxos do clube, APIs reais e sete larguras", async ({
   await choose("Roupas").click();
   await expect(choose("Jaleco")).toHaveAttribute("aria-pressed", "true");
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await editor.getByLabel("Animar personagens neste dispositivo").check();
+  await choose("Opções").click();
+  await choose("Ativar animações").click();
+  await choose("Fechar").click();
   await expect(preview).not.toHaveClass(/studio-moving/);
   await choose("Voltar").click();
   await page.setViewportSize({ width: 390, height: 844 });
