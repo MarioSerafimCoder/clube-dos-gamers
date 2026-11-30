@@ -29,6 +29,7 @@ import {
 import { Feed } from "./feed";
 import { upload } from "./images";
 import { AchievementCollection } from "./achievement-collection";
+import { ThemeEntry } from "./theme-entry";
 const CharacterEditor = lazy(() => import("./character-editor"));
 const Journey = lazy(() => import("./journey"));
 const AffinityPanel = lazy(() => import("./affinity").then((module) => ({ default: module.AffinityPanel })));
@@ -161,6 +162,9 @@ export function ProfilePage({ id, journey }: { id: string; journey?: boolean }) 
           {!!p.games?.length && (
             <p className="muted">Jogos favoritos · {p.games.join(", ")}</p>
           )}
+          {ownProfile && <ThemeEntry appearance={member.appearance ?? {
+            theme: "retro", consoleTheme: null, mode: "dark", reducedMotion: false, sound: false, volume: 30, haptic: false,
+          }} memberId={member.id} />}
           {ownProfile && <div className="profile-bottom-row">
             <div className="profile-actions">
               {canEditCharacter && <button className="secondary" onClick={() => setCharacterOpen(true)}>

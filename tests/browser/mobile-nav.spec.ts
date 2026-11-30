@@ -22,8 +22,9 @@ test("a navegação inferior continua tocável depois de rolar a home no navegad
       await post("/posts", { body: `Publicação fictícia ${index + 1} para rolar a home.`, link: null, game: null, spoiler: false, mentions: [], images: [] });
   });
   await page.reload();
-  await expect(page.getByText("PRÓXIMO ENCONTRO", { exact: true })).toBeVisible();
   await expect.poll(() => page.locator("article.post").count()).toBeGreaterThanOrEqual(5);
+  await page.locator(".home-highlights").scrollIntoViewIfNeeded();
+  await expect(page.getByText("PRÓXIMO ENCONTRO", { exact: true })).toBeVisible();
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
   const hit = await page.evaluate(() => {

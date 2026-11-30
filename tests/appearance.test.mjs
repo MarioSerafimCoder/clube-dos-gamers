@@ -1,28 +1,54 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFile } from "node:fs/promises";
-import { appearanceSchema, defaultAppearance, themes } from "../shared/appearance.ts";
+import {
+  appearanceInputSchema,
+  appearanceSchema,
+  consoleThemeTokens,
+  consoleThemes,
+  contrastRatio,
+  defaultAppearance,
+  legacyDefaultAppearance,
+} from "../shared/appearance.ts";
 
-function luminance(hex) {
-  const words = hex.match(/../g).map((value) => Number.parseInt(value, 16) / 255);
-  const color = words.map((value) => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
-  return color[0] * 0.2126 + color[1] * 0.7152 + color[2] * 0.0722;
-}
-test("Os cinco temas preservam contraste mínimo de texto e sons começam desligados", async () => {
-  const base = await readFile("src/style.css", "utf8");
-  const options = await readFile("src/experience.css", "utf8");
+test("Cinco identidades e dois modos mantêm contraste WCAG AA", async () => {
+  const generated = await readFile("src/console-theme-tokens.css", "utf8");
+  assert.equal(defaultAppearance.consoleTheme, "gameboy");
+  assert.equal(defaultAppearance.mode, "system");
   assert.equal(defaultAppearance.sound, false);
-  assert.equal(defaultAppearance.haptic, false);
-  assert.equal(appearanceSchema.safeParse({ ...defaultAppearance, theme: "unknown" }).success, false);
-  for (const id of Object.keys(themes)) {
-    const content = id === "retro" ? base.match(/:root\s*\{([^}]+)}/)[1] :
-      options.split(':root[data-theme="' + id + '"] {')[1].split("}")[0];
-    const value = (name) => luminance(content.match(new RegExp("--" + name + ": #([0-9a-f]{6})"))[1]);
-    for (const background of ["bg", "surface"]) {
-      for (const ink of ["text", "muted"]) {
-        const l = [value(background), value(ink)].sort((a, b) => b - a);
-        assert.ok((l[0] + 0.05) / (l[1] + 0.05) >= 4.5, id + " " + ink + "/" + background);
-      }
+  assert.equal(legacyDefaultAppearance.consoleTheme, null);
+  assert.equal(legacyDefaultAppearance.mode, "dark");
+  assert.equal(appearanceSchema.safeParse({ ...defaultAppearance, consoleTheme: "unknown" }).success, false);
+  assert.equal(appearanceInputSchema.safeParse({ theme: "arcade", reducedMotion: false, sound: false, volume: 30, haptic: false }).success, true);
+
+  const names = ["snes", "playstation", "gameboy", "gameboy-color", "megadrive"];
+  assert.deepEqual(Object.keys(consoleThemes), names);
+  for (const id of names) {
+    assert.equal(consoleThemes[id].palette.length, 4);
+    for (const mode of ["light", "dark"]) {
+      assert.match(generated, new RegExp(`data-console-theme="${id}"\\]\\[data-appearance-mode="${mode}"`));
+      const tokens = consoleThemeTokens(id, mode);
+      const requiredPairs = [
+        ["--color-text", "--color-background"],
+        ["--color-text-muted", "--color-background"],
+        ["--color-surface-text", "--color-surface"],
+        ["--color-surface-muted", "--color-surface"],
+        ["--color-primary-contrast", "--color-primary"],
+        ["--color-accent-text", "--color-background"],
+        ["--color-surface-accent-text", "--color-surface"],
+        ["--color-warning-text", "--color-background"],
+        ["--color-surface-warning-text", "--color-surface"],
+        ["--color-icon-active", "--color-background"],
+        ["--color-navigation-active-text", "--color-navigation-active"],
+        ["--color-navigation-text", "--color-navigation"],
+      ];
+      for (const [ink, background] of requiredPairs)
+        assert.ok(contrastRatio(tokens[ink], tokens[background]) >= 4.5, `${id}/${mode}: ${ink} on ${background}`);
     }
   }
+  assert.deepEqual(consoleThemes.snes.palette, ["#292735", "#454152", "#8875B5", "#E2DDE8"]);
+  assert.deepEqual(consoleThemes.playstation.palette, ["#23262D", "#414650", "#7296BA", "#D5D4CF"]);
+  assert.deepEqual(consoleThemes.gameboy.palette, ["#303832", "#879B69", "#B6C28B", "#F1E8CA"]);
+  assert.deepEqual(consoleThemes["gameboy-color"].palette, ["#29243D", "#77649E", "#BED68A", "#F0EDE4"]);
+  assert.deepEqual(consoleThemes.megadrive.palette, ["#191C23", "#303B4C", "#BC4C45", "#E4E0D8"]);
 });

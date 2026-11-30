@@ -782,12 +782,26 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
   await t.test("Temas e feedback persistem somente para o dono da conta", async () => {
     const initial = (await call("/appearance", "GET", undefined, member)).data;
     assert.equal(initial.theme, "retro");
+    assert.equal(initial.consoleTheme, "gameboy");
+    assert.equal(initial.mode, "system");
     assert.equal(initial.sound, false);
-    await call("/appearance", "PUT", { ...initial, theme: "arcade", reducedMotion: true }, member);
-    assert.equal((await call("/appearance", "GET", undefined, member)).data.theme, "arcade");
-    assert.equal((await call("/appearance", "GET", undefined, admin)).data.theme, "retro");
+    await call("/appearance", "PUT", { ...initial, theme: "arcade", consoleTheme: "megadrive", mode: "light", reducedMotion: true }, member);
+    let saved = (await call("/appearance", "GET", undefined, member)).data;
+    assert.equal(saved.theme, "arcade");
+    assert.equal(saved.consoleTheme, "megadrive");
+    assert.equal(saved.mode, "light");
+    assert.equal((await call("/appearance", "GET", undefined, admin)).data.consoleTheme, "gameboy");
+    await call("/appearance", "PUT", { theme: "monochrome", reducedMotion: true, sound: false, volume: 30, haptic: false }, member);
+    saved = (await call("/appearance", "GET", undefined, member)).data;
+    assert.equal(saved.theme, "monochrome");
+    assert.equal(saved.consoleTheme, "megadrive");
+    assert.equal(saved.mode, "light");
     await call("/appearance", "PUT", { ...initial, volume: 200 }, member, 400);
     await call("/appearance", "GET", undefined, "", 401);
+    await db.prepare("DELETE FROM appearance_preferences WHERE member=?").bind(memberId).run();
+    const existingWithoutSavedRow = (await call("/appearance", "GET", undefined, member)).data;
+    assert.equal(existingWithoutSavedRow.consoleTheme, null);
+    assert.equal(existingWithoutSavedRow.mode, "dark");
   });
   await t.test("Governança só permite à administração pausar módulos e audita a mudança", async () => {
     await call("/admin/social", "GET", undefined, member, 403);

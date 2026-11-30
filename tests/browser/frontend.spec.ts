@@ -803,14 +803,112 @@ test("Fluxos do clube, APIs reais e sete larguras", async ({
     path: screenshots + "/encontro-390.png",
     fullPage: true,
   });
+  const currentMemberId = await page.evaluate(async () => (await (await fetch("/api/me")).json()).id as string);
+  const consoleThemes = [
+    { id: "snes", name: "Super Nintendo", year: "1990" },
+    { id: "playstation", name: "PlayStation", year: "1994" },
+    { id: "gameboy", name: "Game Boy", year: "1989" },
+    { id: "gameboy-color", name: "Game Boy Color", year: "1998" },
+    { id: "megadrive", name: "Mega Drive", year: "1988" },
+  ];
+  await page.goto("/#/perfil/" + currentMemberId);
+  await expect(page.locator(".theme-entry")).toBeVisible();
+  await page.locator(".theme-entry").click();
+  await expect(page.getByRole("heading", { name: "Escolha seu tema" })).toBeVisible();
+  for (const theme of consoleThemes) {
+    await page.goto("/#/perfil/" + currentMemberId + "/temas");
+    await expect(page.getByRole("heading", { name: "Escolha seu tema" })).toBeVisible();
+    const card = page.getByRole("button", { name: new RegExp(theme.name + ", " + theme.year) });
+    requests = [];
+    await card.click();
+    await expect(page.locator("html")).toHaveAttribute("data-console-theme", theme.id);
+    expect(requests).toEqual([]);
+    if (theme.id === "snes") {
+      await page.getByRole("button", { name: "Automático", exact: true }).click();
+      await page.emulateMedia({ colorScheme: "dark" });
+      await expect(page.locator("html")).toHaveAttribute("data-appearance-mode", "dark");
+      await page.emulateMedia({ colorScheme: "light" });
+      await expect(page.locator("html")).toHaveAttribute("data-appearance-mode", "light");
+      await page.getByRole("button", { name: "Claro", exact: true }).click();
+    }
+    await page.getByRole("button", { name: "Aplicar tema" }).click();
+    await expect(page.getByRole("button", { name: "✓ Tema aplicado" })).toBeVisible();
+    expect(requests.filter((request) => request.includes("/api/posts"))).toEqual([]);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.screenshot({ path: screenshots + "/theme-" + theme.id + "-selector.png", fullPage: true });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.evaluate(() => window.scrollTo(0, 0));
+
+    await page.goto("/#/");
+    await expect(page.locator(".post").first()).toBeVisible();
+    await expect(page.locator(".composer-prompt")).toHaveCSS(
+      "color",
+      await page.locator(".post small").first().evaluate((element) => getComputedStyle(element).color),
+    );
+    await page.screenshot({ path: screenshots + "/theme-" + theme.id + "-feed.png" });
+
+    await page.goto("/#/perfil/" + currentMemberId);
+    await expect(page.locator(".theme-entry")).toBeVisible();
+    await page.screenshot({ path: screenshots + "/theme-" + theme.id + "-profile.png" });
+    await page.getByRole("button", { name: /personagem/i }).first().click();
+    await expect(page.getByRole("heading", { name: "Meu personagem" })).toBeVisible();
+    await page.screenshot({ path: screenshots + "/theme-" + theme.id + "-avatar-studio.png" });
+    await page.getByRole("button", { name: "Voltar", exact: true }).click();
+
+    await page.goto("/#/perfil/" + currentMemberId + "/jornada");
+    await expect(page.getByRole("heading", { name: "Suas conquistas" })).toBeVisible();
+    await page.screenshot({ path: screenshots + "/theme-" + theme.id + "-achievements.png" });
+    await page.goto("/#/jogos/explorar");
+    await expect(page.locator(".games-intro")).toBeVisible();
+    await page.screenshot({ path: screenshots + "/theme-" + theme.id + "-games.png" });
+  }
+
+  for (const width of [320, 360, 390, 430, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: width >= 768 ? 900 : 844 });
+    await page.goto("/#/perfil/" + currentMemberId + "/temas");
+    await expect(page.getByRole("heading", { name: "Escolha seu tema" })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+    await page.screenshot({ path: screenshots + "/theme-selector-" + width + ".png" });
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  const otherTab = await context.newPage();
+  await otherTab.goto("/#/perfil/" + currentMemberId + "/temas");
+  await expect(otherTab.getByRole("heading", { name: "Escolha seu tema" })).toBeVisible();
+  await otherTab.getByRole("button", { name: /PlayStation, 1994/ }).click();
+  await otherTab.getByRole("button", { name: "Aplicar tema" }).click();
+  await expect(otherTab.locator("html")).toHaveAttribute("data-console-theme", "playstation");
+  await expect(page.locator("html")).toHaveAttribute("data-console-theme", "playstation");
+  await otherTab.close();
+
+  await page.goto("/#/perfil/" + currentMemberId + "/temas");
+  await expect(page.getByRole("heading", { name: "Escolha seu tema" })).toBeVisible();
+  await context.setOffline(true);
+  await page.getByRole("button", { name: /Game Boy, 1989/ }).click();
+  await page.getByRole("button", { name: "Aplicar tema" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-console-theme", "gameboy");
+  await expect.poll(() => page.evaluate((id) => localStorage.getItem("clube-appearance-pending:" + id), currentMemberId)).not.toBeNull();
+  await context.setOffline(false);
+  await expect.poll(() => page.evaluate((id) => localStorage.getItem("clube-appearance-pending:" + id), currentMemberId)).toBeNull();
+  await expect.poll(async () => page.evaluate(async () => (await (await fetch("/api/appearance")).json()).consoleTheme)).toBe("gameboy");
+
   await page.goto("/#/configuracoes");
-  await page.getByRole("button", { name: "Arcade", exact: true }).click();
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "arcade");
   await page.getByRole("checkbox", { name: "Reduzir movimento", exact: true }).check();
   await page.getByRole("button", { name: "Salvar aparência", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("data-reduced-motion", "true");
+  await page.addInitScript(() => {
+    const original = window.fetch.bind(window);
+    Object.defineProperty(window, "__themeBeforeMe", { configurable: true, value: "" });
+    window.fetch = (input, init) => {
+      if (String(input) === "/api/me")
+        Object.defineProperty(window, "__themeBeforeMe", { configurable: true, value: document.documentElement.dataset.consoleTheme ?? "" });
+      return original(input, init);
+    };
+  });
   await page.reload();
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "arcade");
+  await expect(page.locator("html")).toHaveAttribute("data-console-theme", "gameboy");
+  expect(await page.evaluate(() => (window as Window & { __themeBeforeMe?: string }).__themeBeforeMe)).toBe("gameboy");
   const affinity = page.getByRole("checkbox", { name: "Participar de comparações com outros integrantes" });
   await affinity.click();
   await expect(affinity).toBeChecked();

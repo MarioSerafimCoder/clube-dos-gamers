@@ -956,7 +956,7 @@ progress::-moz-progress-bar {
   overflow: hidden;
   position: relative;
   isolation: isolate;
-  box-shadow: 0 5px 16px #0003;
+  box-shadow: 0 5px 16px color-mix(in srgb, var(--color-shadow, #000) 20%, transparent);
 }
 .profile-body {
   position: relative;
@@ -1023,7 +1023,7 @@ progress::-moz-progress-bar {
   border: 1px solid var(--border);
   border-radius: 11px;
   background: var(--deep-green);
-  box-shadow: inset 0 0 0 1px #ffffff08;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-surface-text, #fff) 3%, transparent);
 }
 .profile-avatar-button {
   transition: transform .16s ease, border-color .16s ease, background .16s ease;
@@ -1384,7 +1384,7 @@ dialog {
   max-height: 90dvh;
 }
 dialog::backdrop {
-  background: rgba(0, 0, 0, 0.78);
+  background: color-mix(in srgb, var(--color-shadow, #000) 78%, transparent);
 }
 .modal-inner {
   padding: 24px;
@@ -1467,7 +1467,7 @@ dialog::backdrop {
   max-width: calc(100% - 30px);
   width: max-content;
   z-index: 20;
-  box-shadow: 0 5px 20px #0004;
+  box-shadow: 0 5px 20px color-mix(in srgb, var(--color-shadow, #000) 25%, transparent);
 }
 .back {
   display: inline-flex;
@@ -2071,22 +2071,22 @@ dialog::backdrop {
 .explore-game > strong { font-size: 13px; line-height: 1.25; margin: 6px 0 3px; }
 .explore-game > small { color: var(--muted); font-size: 11px; }
 .explore-cover { position: relative; }
-.explore-cover .game-cover { aspect-ratio: 2 / 3; border-radius: 5px; box-shadow: 0 5px 14px #0005; transition: transform .18s ease, box-shadow .18s ease; }
-.explore-game:hover .game-cover { transform: translateY(-3px); box-shadow: 0 10px 22px #0008; }
+.explore-cover .game-cover { aspect-ratio: 2 / 3; border-radius: 5px; box-shadow: 0 5px 14px color-mix(in srgb, var(--color-shadow, #000) 30%, transparent); transition: transform .18s ease, box-shadow .18s ease; }
+.explore-game:hover .game-cover { transform: translateY(-3px); box-shadow: 0 10px 22px color-mix(in srgb, var(--color-shadow, #000) 45%, transparent); }
 .explore-cover .game-cover img { object-fit: cover; }
 .game-markers { position: absolute; left: 5px; right: 5px; bottom: 5px; display: flex; align-items: end; justify-content: space-between; gap: 4px; pointer-events: none; }
-.favorite-mark { color: #ff6e67; font-size: 18px; text-shadow: 0 2px 6px #000; }
-.status-mark { background: #151318df; color: var(--text); padding: 3px 5px; border-radius: 3px; font-size: 9px; }
+.favorite-mark { color: var(--color-accent, var(--red)); font-size: 18px; text-shadow: 0 2px 6px var(--color-shadow, #000); }
+.status-mark { background: color-mix(in srgb, var(--color-shadow, #151318) 87%, transparent); color: var(--text); padding: 3px 5px; border-radius: 3px; font-size: 9px; }
 .game-skeleton .skeleton { aspect-ratio: 2 / 3; border-radius: 5px; }
 .game-skeleton .skeleton.title { width: 80%; height: 12px; aspect-ratio: auto; margin-top: 8px; }
 .external-game-detail { display: grid; gap: 16px; }
 .external-game-hero { position: relative; min-height: 340px; overflow: hidden; border-radius: 10px; background: var(--deep-green); }
 .external-game-hero > img { position: absolute; width: 100%; height: 100%; inset: 0; object-fit: cover; opacity: .55; }
 .hero-placeholder { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; color: var(--light-green); font-family: var(--display); }
-.hero-shade { position: absolute; inset: 0; background: linear-gradient(90deg, #17151aef 0%, #17151a9c 54%, #17151a12 100%), linear-gradient(0deg, #17151a9c, transparent 62%); }
+.hero-shade { position: absolute; inset: 0; background: linear-gradient(90deg, color-mix(in srgb,var(--color-shadow,#17151a) 93%,transparent) 0%, color-mix(in srgb,var(--color-shadow,#17151a) 61%,transparent) 54%, color-mix(in srgb,var(--color-shadow,#17151a) 7%,transparent) 100%), linear-gradient(0deg, color-mix(in srgb,var(--color-shadow,#17151a) 61%,transparent), transparent 62%); }
 .hero-info { position: absolute; inset: auto 26px 24px; z-index: 1; display: flex; align-items: end; gap: 20px; }
 .external-cover { flex: 0 0 118px; }
-.external-cover .game-cover { aspect-ratio: 2 / 3; border: 1px solid #ffffff42; box-shadow: 0 8px 28px #0009; }
+.external-cover .game-cover { aspect-ratio: 2 / 3; border: 1px solid color-mix(in srgb,var(--color-surface-text,#fff) 26%,transparent); box-shadow: 0 8px 28px color-mix(in srgb,var(--color-shadow,#000) 56%,transparent); }
 .hero-info h1 { margin: 5px 0 8px; font-size: clamp(26px, 5vw, 44px); }
 .hero-info p { color: var(--text); margin: 4px 0; }
 .game-detail-actions { flex-wrap: wrap; justify-content: flex-start; }
@@ -2094,7 +2094,7 @@ dialog::backdrop {
 .personal-state-actions { display: flex; flex-wrap: wrap; gap: 7px; }
 .personal-state-actions button, .personal-toggle-actions button { min-height: 42px; }
 .personal-toggle-actions { flex-wrap: wrap; }
-.favorite-toggle { color: #ff766f !important; }
+.favorite-toggle { color: var(--color-accent, var(--red)) !important; }
 .personal-rating { justify-content: flex-start; flex-wrap: wrap; border-top: 1px solid var(--border); padding-top: 12px; }
 .personal-rating > div:first-child { display: grid; gap: 3px; margin-right: auto; }
 .star-picker { display: flex; align-items: center; gap: 2px; }

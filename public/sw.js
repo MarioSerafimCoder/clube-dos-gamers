@@ -77,7 +77,7 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(fetch(request).catch(() => caches.match("/offline")));
     return;
   }
-  if (!/^\/(assets\/|design\/|icon|offline\.)/.test(url.pathname)) return;
+  if (!/^\/(assets\/|design\/|icon|offline\.|theme-bootstrap\.js$)/.test(url.pathname)) return;
   event.respondWith(
     caches.match(request).then(
       (cached) =>

@@ -1,0 +1,119 @@
+import { useEffect, useMemo, useState } from "react";
+import { appearanceModes, consoleThemes, consoleThemeTokens, type Appearance, type AppearanceMode, type ConsoleTheme } from "../shared/appearance";
+import { api, invalidateQueries } from "./api";
+import { useClub } from "./context";
+import { applyAppearance, queueAppearance } from "./appearance-client";
+import { ErrorBox, Icon } from "./ui";
+
+const themeIds = Object.keys(consoleThemes) as ConsoleTheme[];
+const silhouette: Record<ConsoleTheme, string> = {
+  snes: "M4 6h16v12H4zM7 3h10v3H7zM7 9h2v2H7zm0 4h2v2H7zm8-3h3v3h-3zm0 4h3v2h-3z",
+  playstation: "M10 3v18l-3-1V5zm2 2 4 1c2 .6 3 2 3 4v6l-3-1V9l-4-1zM7 15l-3 1v2l6-1v-2l-3 1zm7 3 6 1v-2l-6-1z",
+  gameboy: "M7 2h10v20H7zM9 4h6v6H9zm1 9v5m-2.5-2.5h5M14 14h.1m1.5 2h.1",
+  "gameboy-color": "M6 2h12v20H6zM8 4h8v7H8zm1 10v4m-2-2h4m5-2h.1m1.5 2h.1",
+  megadrive: "M3 6h18v12H3zM6 3h12v3H6zm3 7v5m-2.5-2.5h5m4-2h3v3h-3z",
+};
+
+function ConsoleIcon({ theme }: { theme: ConsoleTheme }) {
+  return <svg className="theme-console-icon" viewBox="0 0 24 24" aria-hidden="true" shapeRendering="crispEdges"><path fill="currentColor" d={silhouette[theme]} /></svg>;
+}
+
+function ThemePreview({ theme, mode }: { theme: ConsoleTheme; mode: AppearanceMode }) {
+  const dark = mode === "dark" || mode === "system" && matchMedia("(prefers-color-scheme: dark)").matches;
+  const tokens = consoleThemeTokens(theme, dark ? "dark" : "light");
+  return <div className="theme-mini" style={tokens as React.CSSProperties} aria-hidden="true">
+    <div className="theme-mini-top">CLUBE DOS GAMERS</div>
+    <div className="theme-mini-post"><strong>Uma aventura começa</strong><small>Publicação do clube</small><span className="theme-mini-button">Ver mais</span></div>
+    <div className="theme-mini-nav"><span>Início</span><b>Jogos</b><span>Perfil</span></div>
+  </div>;
+}
+
+export default function ConsoleThemeSettings({ appearance, update }: { appearance: Appearance; update: (next: Appearance) => void }) {
+  const { member, playFeedback } = useClub();
+  const [draftTheme, setDraftTheme] = useState<ConsoleTheme>(appearance.consoleTheme ?? "gameboy");
+  const [draftMode, setDraftMode] = useState<AppearanceMode>(appearance.mode);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [status, setStatus] = useState("");
+  const [confirmation, setConfirmation] = useState(false);
+  const changed = appearance.consoleTheme !== draftTheme || appearance.mode !== draftMode;
+  const draft = useMemo(() => ({ ...appearance, consoleTheme: draftTheme, mode: draftMode }), [appearance, draftMode, draftTheme]);
+
+  useEffect(() => { setDraftTheme(appearance.consoleTheme ?? "gameboy"); setDraftMode(appearance.mode); }, [appearance]);
+  useEffect(() => { applyAppearance(member.id, draft); }, [member.id, draft]);
+  useEffect(() => () => { applyAppearance(member.id, appearance); }, [member.id, appearance]);
+
+  function selectTheme(theme: ConsoleTheme) {
+    setDraftTheme(theme);
+    playFeedback("select");
+  }
+
+  async function save() {
+    setBusy(true); setError("");
+    const next: Appearance = { ...appearance, consoleTheme: draftTheme, mode: draftMode };
+    let offline = !navigator.onLine;
+    try {
+      let saved = next;
+      if (navigator.onLine) {
+        try { saved = await api<Appearance>("/appearance", "PUT", next); }
+        catch (reason) {
+          if (!(reason instanceof TypeError)) throw reason;
+          offline = true;
+          queueAppearance(member.id, next);
+        }
+      } else {
+        queueAppearance(member.id, next);
+      }
+      update(saved);
+      invalidateQueries("/appearance");
+      setStatus(offline ? "Tema salvo neste dispositivo. Será sincronizado ao reconectar." : "Tema aplicado.");
+      playFeedback("confirm");
+      setConfirmation(true);
+      window.setTimeout(() => setConfirmation(false), 900);
+    } catch (reason) {
+      setError((reason as Error).message);
+    } finally { setBusy(false); }
+  }
+
+  function cancel() {
+    applyAppearance(member.id, appearance);
+    location.hash = "/perfil/" + encodeURIComponent(member.id);
+  }
+
+  return <section className="theme-picker" aria-labelledby="theme-picker-title">
+    <div className="theme-picker-heading">
+      <div><a href={"#/perfil/" + encodeURIComponent(member.id)} className="text-button"><Icon name="arrow" /> Voltar ao perfil</a>
+        <h1 id="theme-picker-title">Escolha seu tema</h1>
+        <p className="muted">Cinco consoles clássicos para deixar o clube com a sua cara.</p></div>
+    </div>
+    <ErrorBox error={error} />
+    {status && <p className="theme-feedback" role="status">{status}</p>}
+    <div className="theme-grid" role="group" aria-label="Temas de console">
+      {themeIds.map((id) => {
+        const theme = consoleThemes[id];
+        return <button type="button" className="theme-choice" key={id} aria-pressed={draftTheme === id}
+          aria-label={theme.name + ", " + theme.year + ", " + theme.generation} onClick={() => selectTheme(id)}>
+          <span className="theme-choice-title"><span><ConsoleIcon theme={id} /> {theme.name}</span><small>{theme.year}</small></span>
+          <ThemePreview theme={id} mode={draftMode} />
+          <span className="theme-swatches" aria-label="Quatro cores principais">{theme.palette.map((color) => <i key={color} style={{ backgroundColor: color }} />)}</span>
+          <span className="theme-choice-description">{theme.generation} · {theme.description}</span>
+          {draftTheme === id && <strong aria-live="polite">{appearance.consoleTheme === id ? "Tema atual" : "Selecionado para prévia"}</strong>}
+        </button>;
+      })}
+    </div>
+    <section className="card" aria-labelledby="theme-mode-title">
+      <h2 id="theme-mode-title">Luminosidade</h2>
+      <p>Escolha como as cores do console aparecem no seu dispositivo.</p>
+      <div className="theme-mode" role="group" aria-label="Modo de luminosidade">
+        {(Object.entries(appearanceModes) as [AppearanceMode, string][]).map(([mode, label]) =>
+          <button className="secondary" type="button" key={mode} aria-pressed={draftMode === mode} onClick={() => setDraftMode(mode)}>{label}</button>)}
+      </div>
+    </section>
+    <div className="theme-actions">
+      <button className="secondary" type="button" disabled={busy} onClick={cancel}>Cancelar</button>
+      <button className={"primary " + (confirmation ? "theme-confirmation" : "")} type="button" disabled={busy || !changed} onClick={() => void save()}>
+        {busy ? "Aplicando…" : confirmation ? "✓ Tema aplicado" : "Aplicar tema"}
+      </button>
+    </div>
+  </section>;
+}

@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
-import { themes, type Appearance, type Theme } from "../shared/appearance";
+import type { Appearance } from "../shared/appearance";
 import { api, invalidateQueries } from "./api";
 import { feedback, prepareFeedback } from "./feedback";
 import { ErrorBox } from "./ui";
+import { useClub } from "./context";
+import { ThemeEntry } from "./theme-entry";
 
 export default function AppearanceSettings({ appearance, update }: {
   appearance: Appearance; update: (next: Appearance) => void;
@@ -10,14 +12,8 @@ export default function AppearanceSettings({ appearance, update }: {
   const [draft, setDraft] = useState(appearance);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const { member } = useClub();
   useEffect(() => { setDraft(appearance); }, [appearance]);
-
-  function choose(theme: Theme) {
-    setDraft((current) => ({ ...current, theme }));
-    document.documentElement.dataset.theme = theme;
-    feedback("select", draft);
-  }
-  useEffect(() => () => { document.documentElement.dataset.theme = appearance.theme; }, [appearance.theme]);
 
   async function save() {
     setBusy(true); setError("");
@@ -32,10 +28,7 @@ export default function AppearanceSettings({ appearance, update }: {
   return <section className="card">
     <h2>Aparência e feedback</h2>
     <ErrorBox error={error} />
-    <div className="tabs" aria-label="Temas">
-      {Object.entries(themes).map(([id, title]) => <button key={id} type="button" aria-pressed={draft.theme === id}
-        onClick={() => choose(id as Theme)}>{title}</button>)}
-    </div>
+    <ThemeEntry appearance={appearance} memberId={member.id} />
     <label className="check"><input type="checkbox" checked={draft.reducedMotion}
       onChange={(event) => setDraft({ ...draft, reducedMotion: event.currentTarget.checked })} /> Reduzir movimento</label>
     <label className="check"><input type="checkbox" checked={draft.sound}
@@ -53,7 +46,7 @@ export default function AppearanceSettings({ appearance, update }: {
     <div className="row journal-actions">
       <button type="button" className="primary" disabled={busy} onClick={() => void save()}>Salvar aparência</button>
       <button type="button" className="text-button" disabled={busy} onClick={() => {
-        setDraft(appearance); document.documentElement.dataset.theme = appearance.theme;
+        setDraft(appearance);
       }}>Restaurar prévia</button>
     </div>
   </section>;

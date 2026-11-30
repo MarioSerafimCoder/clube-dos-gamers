@@ -14,7 +14,9 @@ Erros de domínio retornam `{error}` e, em validação, `fields`. Better Auth ta
 | POST /auth/sign-out | Objeto vazio. Invalida a sessão. |
 | POST /google | Objeto vazio. Navegar para `url` retornada pelo Better Auth. Exige provedor configurado. |
 | GET /auth/callback/google | Retorno do Google com state e code. Gerenciado pelo Better Auth. |
-| GET /me | `{id,role,status}` e, quando ativo, nome, nickname, avatar, capa e personagem do próprio integrante. Pode ser consultado enquanto aguarda aprovação. |
+| GET /me | `{id,role,status}` e, quando ativo, nome, nickname, avatar, capa, personagem e `appearance` do próprio integrante. Pode ser consultado enquanto aguarda aprovação. |
+| GET /appearance | Preferências visuais do integrante ativo da sessão: tema legado, `consoleTheme`, `mode`, movimento, som, volume e vibração. |
+| PUT /appearance | Atualiza as preferências da própria sessão. `consoleTheme` aceita `snes`, `playstation`, `gameboy`, `gameboy-color`, `megadrive` ou `null`; `mode` aceita `system`, `light` ou `dark`. Clientes antigos podem omitir os dois campos novos e o servidor preserva os valores atuais. |
 
 ## Feed e imagens
 

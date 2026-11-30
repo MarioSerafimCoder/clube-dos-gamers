@@ -23,4 +23,6 @@ As migrations 0015–0017 acrescentam consentimento de afinidade, convites e reg
 
 As migrations 0018–0021 adicionam coleções de fotos por referência, eventos de calendário, adesão ao aniversário, preferências de aparência e trilha de auditoria dos módulos pausados. O estado dos módulos usa a tabela de configurações existente.
 
+A migration 0025 cria um gatilho que salva o tema Game Boy em novos integrantes com preferência de luminosidade automática. O gatilho só roda em novos `INSERT` de `members`; não reescreve integrantes, preferências ou dados existentes.
+
 A migration 0024 adiciona o índice cronológico `posts(created DESC,id DESC)` e remove o índice não utilizado `feed_order`. `images.cache_token` fornece versão para ETag sem alterar bytes existentes. `feed_state` e `feed_changes` guardam a revisão e um histórico limitado para sincronização incremental; gatilhos registram criação, edição, exclusão e mudanças públicas de contagens/autor dentro da mesma transação. A limpeza conserva no máximo 5.000 eventos recentes e elimina eventos com mais de 30 dias. Os posts, imagens e interações existentes são preservados.

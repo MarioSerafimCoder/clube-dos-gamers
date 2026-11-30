@@ -14,7 +14,8 @@ import {
   type Person,
 } from "./api";
 import { Club } from "./context";
-import { defaultAppearance, type Appearance } from "../shared/appearance";
+import { defaultAppearance, legacyDefaultAppearance, type Appearance } from "../shared/appearance";
+import { applyAppearance, broadcastAppearance, clearActiveAppearance, clearAppearanceForLogout, clearQueuedAppearance, readQueuedAppearance, saveAppearanceCache, subscribeAppearance } from "./appearance-client";
 import { pageFeature } from "../shared/features";
 import { feedback, prepareFeedback, type FeedbackCue } from "./feedback";
 import { setCharacterMotion, useCharacterMotion, type Expression } from "./character";
@@ -40,6 +41,7 @@ import "./experience.css";
 import "./home.css";
 import "./evolution06.css";
 import "./social.css";
+import "./console-themes.css";
 const Admin = lazy(() => import("./admin"));
 const Onboarding = lazy(() => import("./onboarding"));
 const Journal = lazy(() => import("./journal"));
@@ -50,6 +52,7 @@ const Retrospective = lazy(() => import("./retrospective"));
 const Memories = lazy(() => import("./memories"));
 const Calendar = lazy(() => import("./calendar"));
 const AppearanceSettings = lazy(() => import("./appearance-settings"));
+const ConsoleThemeSettings = lazy(() => import("./console-theme-settings"));
 const AffinityPreference = lazy(() => import("./affinity").then((module) => ({ default: module.AffinityPreference })));
 const Composer = lazy(() => import("./feed-composer").then((module) => ({ default: module.Composer })));
 const GamesPage = lazy(() => import("./games").then((module) => ({ default: module.GamesPage })));
@@ -87,11 +90,14 @@ function App() {
     ? appearanceOverride?.id === member.id ? appearanceOverride.settings : member.appearance ?? defaultAppearance
     : defaultAppearance;
   useEffect(() => {
-    const root = document.documentElement;
-    root.dataset.theme = appearance.theme;
-    root.dataset.reducedMotion = String(appearance.reducedMotion);
-    root.dispatchEvent(new Event("clube-motion-change"));
-  }, [appearance]);
+    if (member?.status !== "active") return;
+    applyAppearance(member.id, appearance);
+    if (appearance.mode !== "system") return;
+    const system = matchMedia("(prefers-color-scheme: dark)");
+    const change = () => applyAppearance(member.id, appearance);
+    system.addEventListener("change", change);
+    return () => system.removeEventListener("change", change);
+  }, [member?.id, member?.status, appearance]);
   useEffect(() => {
     if (!appearance.sound) return;
     const arm = () => prepareFeedback(appearance);
@@ -100,6 +106,23 @@ function App() {
     return () => { window.removeEventListener("pointerdown", arm); window.removeEventListener("keydown", arm); };
   }, [appearance]);
   const refresh = useCallback(() => setVersion((v) => v + 1), []);
+  const updateAppearance = useCallback((next: Appearance) => {
+    if (!member || member.status !== "active") return;
+    setMember((current) => current?.id === member.id ? { ...current, appearance: next } : current);
+    setAppearanceOverride({ id: member.id, settings: next });
+    applyAppearance(member.id, next);
+    saveAppearanceCache(member.id, next);
+    broadcastAppearance(member.id, next);
+  }, [member?.id, member?.status]);
+  useEffect(() => {
+    if (member?.status !== "active") return;
+    return subscribeAppearance((id, next) => {
+      if (id !== member.id) return;
+      setMember((current) => current?.id === id ? { ...current, appearance: next } : current);
+      setAppearanceOverride({ id, settings: next });
+      applyAppearance(id, next);
+    });
+  }, [member?.id, member?.status]);
   const routeSection = route.split("?")[0].split("/").filter(Boolean)[0] ?? "";
   const loadDirectory = member?.status === "active" && (routeSection !== "" || composer !== null || wideLayout && homeFeedReady);
   const loadGames = member?.status === "active" && (routeSection !== "" || composer !== null || wideLayout && homeFeedReady);
@@ -146,9 +169,19 @@ function App() {
     try {
       const current = await api<Member>("/me");
       if (member?.id && member.id !== current.id) await clearFeedCache(member.id);
-      setMember(current);
+      setAppearanceOverride(undefined);
+      if (current.status === "active") {
+        const resolved = readQueuedAppearance(current.id) ?? current.appearance ?? defaultAppearance;
+        setMember({ ...current, appearance: resolved });
+        saveAppearanceCache(current.id, resolved);
+        applyAppearance(current.id, resolved);
+      } else setMember(current);
     } catch (e) {
-      if (member?.id && e instanceof ApiError && (e.status === 401 || e.status === 403)) await clearFeedCache(member.id);
+      if (member?.id && e instanceof ApiError && (e.status === 401 || e.status === 403)) {
+        await clearFeedCache(member.id);
+        clearAppearanceForLogout(member.id);
+      } else if (e instanceof ApiError && (e.status === 401 || e.status === 403)) clearActiveAppearance();
+      applyAppearance("guest", legacyDefaultAppearance);
       setMember(null);
       if (!(e instanceof ApiError && e.status === 401))
         setSessionError((e as Error).message);
@@ -198,6 +231,25 @@ function App() {
     setToast({ message, expression, achievement });
     playFeedback(cue ?? (expression === "celebrate" ? "celebrate" : "confirm"));
   }, [playFeedback]);
+  useEffect(() => {
+    if (member?.status !== "active") return;
+    const sync = async () => {
+      const queued = readQueuedAppearance(member.id);
+      if (!queued) return;
+      try {
+        const saved = await api<Appearance>("/appearance", "PUT", queued);
+        clearQueuedAppearance(member.id);
+        updateAppearance(saved);
+        invalidateQueries("/appearance");
+        notify("Tema sincronizado", undefined, "confirm");
+      } catch (reason) {
+        if (reason instanceof ApiError && [401, 403].includes(reason.status)) clearAppearanceForLogout(member.id);
+      }
+    };
+    void sync();
+    window.addEventListener("online", sync);
+    return () => window.removeEventListener("online", sync);
+  }, [member?.id, member?.status, updateAppearance, notify]);
   async function logout() {
     setLoggingOut(true);
     try {
@@ -214,7 +266,9 @@ function App() {
       if (member) {
         await clearFeedCache(member.id);
         void import("./catalog").then((module) => module.clearCatalogNavigation(member.id));
+        clearAppearanceForLogout(member.id);
       }
+      applyAppearance("guest", legacyDefaultAppearance);
       setMember(null);
       setComposer(null);
       setToast(null);
@@ -233,8 +287,8 @@ function App() {
   const compose = useCallback((meeting?: number, externalGame?: { provider: "igdb"; id: number; title: string }) =>
     setComposer({ meeting, externalGame }), []);
   const clubValue = useMemo(() => member ? ({
-    member, people: directory.data ?? [], games: games.data ?? [], version, refresh, notify, playFeedback, compose,
-  }) : null, [member, directory.data, games.data, version, refresh, notify, playFeedback, compose]);
+    member, people: directory.data ?? [], games: games.data ?? [], version, refresh, notify, playFeedback, compose, updateAppearance,
+  }) : null, [member, directory.data, games.data, version, refresh, notify, playFeedback, compose, updateAppearance]);
   if (checking)
     return (
       <main className="auth">
@@ -482,6 +536,9 @@ function App() {
                 <Suspense fallback={<Loading />}><ClubPage /></Suspense>
               ) : section === "encontro" ? (
                 <Suspense fallback={<Loading />}><MeetingPage key={route} id={parts[1]} /></Suspense>
+              ) : section === "perfil" && parts[2] === "temas" ? (
+                parts[1] === member.id ? <Suspense fallback={<Loading />}><ConsoleThemeSettings appearance={appearance} update={updateAppearance} /></Suspense>
+                  : <Empty>As preferências de aparência são privadas. <a href={"#/perfil/" + member.id}>Voltar ao meu perfil</a></Empty>
               ) : section === "perfil" ? (
                 <Suspense fallback={<Loading />}><ProfilePage key={parts.slice(1).join("/")} id={parts[1] ?? member.id} journey={parts[2] === "jornada"} /></Suspense>
               ) : section === "retrospectiva" ? (
@@ -509,7 +566,7 @@ function App() {
                 <Notifications />
               ) : section === "configuracoes" ? (
                 <Settings logout={logout} busy={loggingOut} appearance={appearance}
-                  updateAppearance={(settings) => setAppearanceOverride({ id: member.id, settings })} />
+                  updateAppearance={updateAppearance} />
               ) : section === "admin" ? (
                 <Suspense fallback={<Loading />}>
                   <Admin />
