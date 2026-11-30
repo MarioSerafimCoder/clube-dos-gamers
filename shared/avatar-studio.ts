@@ -56,7 +56,7 @@ export type StudioPiece = keyof typeof studioOptions;
 
 export const studioDefault: StudioCharacter = {
   version: 2, shape: "compact", skin: "peach", hairStyle: "crop", hairColor: "coffee",
-  hairSprite: "hair-01", torsoSprite: "torso-01", bottomSprite: "bottom-01", expressionSprite: "expression-02",
+  hairSprite: "hair-06", torsoSprite: "torso-09", bottomSprite: "bottom-02", expressionSprite: "expression-06",
   eyes: "soft", iris: "brown", brow: "flat", nose: "small", mouth: "smile", beard: "none",
   glasses: "none", head: "none", top: "arcade", bottom: "jeans", shoes: "sneakers",
   gear: "none", personality: "calm", animation: "breathe", backdrop: "plain",

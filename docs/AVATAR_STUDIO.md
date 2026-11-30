@@ -1,12 +1,12 @@
 # Estúdio de avatar
 
-O Estúdio de avatar do Clube dos Gamers usa o novo kit de sprites fornecido para montar os personagens por camadas. A galeria de modelos pré-montados foi removida. A pessoa escolhe corpo e tom de pele, uma entre 40 expressões, um entre 40 penteados, um entre 40 torsos, uma entre 40 partes inferiores, personalidade, animação e fundo. As miniaturas de torso e parte inferior têm recortes aproximados próprios para facilitar a comparação.
+O Estúdio de avatar do Clube dos Gamers usa o novo kit de sprites fornecido para montar os personagens por camadas. A galeria de modelos pré-montados foi removida. A pessoa escolhe corpo e tom de pele, uma entre 40 expressões, um entre 40 penteados, um entre 40 torsos, uma entre 40 partes inferiores, personalidade, animação e fundo. As miniaturas de roupa mostram cada peça inteira. O personagem inicial usa cabelo azul espetado, piscadela, jaqueta universitária azul e calça cargo grafite.
 
 ## Recortes e encaixe
 
-O script `scripts/crop-avatar-assets.mjs` recorta as cinco folhas em células transparentes de 96 × 96 px e as grava em `public/assets/avatar/`. São 12 sprites de corpo e 40 de cada categoria: cabelo, torso, parte inferior e expressão. O corpo frontal é a base compartilhada; cabelos, expressões, roupas e calças ficam alinhados com a área visível dessa base. A composição é desenhada sem suavização para manter as bordas pixeladas.
+O script `scripts/crop-avatar-assets.mjs` recorta as cinco folhas em células transparentes de 96 × 96 px e as grava em `public/assets/avatar/`. São 12 sprites de corpo e 40 de cada categoria (cabelo, torso, parte inferior e expressão). Do corpo frontal, a composição usa o recorte do pescoço. As mãos vêm do torso e as pernas e os calçados vêm da parte inferior. A composição é desenhada sem suavização para manter as bordas pixeladas.
 
-O avatar usa coordenadas de 48 × 48 antes da escala para 96 × 96. As posições das camadas (x, y, largura, altura) são: parte inferior `(14, 34, 20, 12)`, torso `(11, 25.5, 26, 18)`, expressão `(10, -0.5, 28, 36)` e cabelo `(8, -4, 32, 38)`. As roupas são desenhadas da cintura para cima depois da calça; rosto e cabelo ficam por cima. Os campos antigos e avatares já gravados continuam legíveis para compatibilidade, mas não aparecem como opções de criação.
+O avatar usa coordenadas de 48 × 48 antes da escala para 96 × 96. A parte inferior se alinha pela cintura e pela sola. O torso se alinha pela gola e cobre a borda da cintura. A expressão se alinha pelo queixo e pela largura do rosto na altura das orelhas. Cada penteado tem uma referência própria de abertura da franja para manter os olhos visíveis. Os encaixes acompanham a silhueta e a animação, inclusive no perfil e nas prévias do editor. Os campos antigos e avatares já gravados continuam legíveis para compatibilidade, mas não aparecem como opções de criação.
 
 As cinco folhas PNG publicadas ocupam 2.120.283 bytes (cerca de 2,02 MiB). O editor carrega os arquivos estáticos quando precisa desenhar a nova composição; eles não fazem consultas ao D1 nem chamadas à IGDB. A Cloudflare informa que requisições e armazenamento de Static Assets não têm custo adicional ([faturamento e limites](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/)); continuam valendo os limites do Worker para as rotas dinâmicas. Não foi adicionada dependência ou migration. O contrato existente mantém o limite de 512 caracteres e a gravação protegida pela comparação com a versão anterior. O endpoint do perfil continua exigindo uma sessão de integrante ativo.
 
@@ -21,6 +21,6 @@ node scripts/crop-avatar-assets.mjs "<base.png>" "<penteados.png>" "<torsos.png>
 node scripts/render-avatar-studio.mjs
 ```
 
-O primeiro comando confere as dimensões das fontes e o número de recortes. Pranchas transparentes de conferência e as pranchas renderizadas ficam em `.local/avatar-studio/`, ignoradas pelo Git. O segundo comando exercita as combinações, as 40 opções de cada peça, as personalidades, as animações e os tamanhos de renderização.
+O primeiro comando confere as dimensões das fontes e o número de recortes. Pranchas transparentes de conferência e as pranchas renderizadas ficam em `.local/avatar-studio/`, ignoradas pelo Git. O segundo comando exercita o personagem inicial em `reference.png`, as combinações, as 40 opções de cada peça, as personalidades, as animações e os tamanhos de renderização.
 
 A validação automatizada usa navegadores emulados. Encaixe em aparelhos físicos e acessibilidade com zoom/navegação por toque seguem pendentes.

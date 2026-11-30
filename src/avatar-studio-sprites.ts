@@ -31,9 +31,20 @@ export function usesStudioSprites(character: StudioCharacter) {
     character.bottomSprite !== "legacy" || character.expressionSprite !== "legacy";
 }
 
-const tileCache = new Map<string, HTMLCanvasElement>();
+const cell = 96;
+type SpriteKind = keyof StudioSpriteAtlases;
+type SpriteTile = { canvas: HTMLCanvasElement; pixels: ImageData };
+type Box = { x: number; y: number; width: number; height: number };
+const tileCache = new WeakMap<HTMLImageElement, Map<number, SpriteTile>>();
+const tintCache = new WeakMap<SpriteTile, Map<number, HTMLCanvasElement>>();
+const fitCache = new WeakMap<SpriteTile, Box>();
 const skinTones = ["#ffe0d0", "#f9d4ac", "#fabb9c", "#eeb084", "#cfab77", "#d49466", "#bf8953", "#ad6a4f", "#935d42", "#7d493f", "#613837", "#4e3033"];
 const skies = ["#34314b", "#423058", "#344940", "#2c355c", "#573949", "#24454b", "#805063", "#4b4968"];
+// Inclusive scan lines around exposed skin in the illustrated pants.
+const bottomSkinRows: Readonly<Partial<Record<number, readonly [number, number]>>> = {
+  2: [54, 63], 5: [34, 48], 9: [52, 62], 18: [48, 56],
+  20: [65, 86], 34: [57, 86], 39: [34, 64],
+};
 
 function spriteIndex(value: string, fallback: string) {
   const selected = value === "legacy" ? fallback : value;
@@ -45,40 +56,129 @@ function colorize(source: number, target: number, channel: number) {
   return Math.max(0, Math.min(255, Math.round(source * target / reference)));
 }
 
-function tintedTile(atlas: HTMLImageElement, kind: "body" | "torso" | "bottom" | "expression", index: number, skinIndex: number) {
-  const key = `${kind}:${index}:${skinIndex}`;
-  const cached = tileCache.get(key);
+function spriteTile(atlas: HTMLImageElement, index: number): SpriteTile {
+  let tiles = tileCache.get(atlas);
+  if (!tiles) tileCache.set(atlas, tiles = new Map());
+  const cached = tiles.get(index);
   if (cached) return cached;
-  const tile = document.createElement("canvas");
-  tile.width = tile.height = 96;
-  const ctx = tile.getContext("2d", { willReadFrequently: true })!;
-  ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(atlas, index % 8 * 96, Math.floor(index / 8) * 96, 96, 96, 0, 0, 96, 96);
-  const pixels = ctx.getImageData(0, 0, 96, 96);
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = cell;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+  ctx.drawImage(atlas, index % 8 * cell, Math.floor(index / 8) * cell, cell, cell, 0, 0, cell, cell);
+  const tile = { canvas, pixels: ctx.getImageData(0, 0, cell, cell) };
+  tiles.set(index, tile);
+  return tile;
+}
+
+function tintedTile(tile: SpriteTile, kind: SpriteKind, skinIndex: number, skinRows?: readonly [number, number]) {
+  const neutralSkin = studioOptions.skin.indexOf("peach");
+  if (skinIndex === neutralSkin) return tile.canvas;
+  let variants = tintCache.get(tile);
+  if (!variants) tintCache.set(tile, variants = new Map());
+  const cached = variants.get(skinIndex);
+  if (cached) return cached;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = cell;
+  const ctx = canvas.getContext("2d")!;
+  const pixels = new ImageData(new Uint8ClampedArray(tile.pixels.data), cell, cell);
   const target = skinTones[skinIndex] ?? skinTones[2];
   const rgb = [1, 3, 5].map((offset) => parseInt(target.slice(offset, offset + 2), 16));
-  for (let y = 0; y < 96; y++) for (let x = 0; x < 96; x++) {
-    const at = (y * 96 + x) * 4;
+  for (let y = 0; y < cell; y++) for (let x = 0; x < cell; x++) {
+    const at = (y * cell + x) * 4;
     if (pixels.data[at + 3] < 128) continue;
     const r = pixels.data[at], g = pixels.data[at + 1], b = pixels.data[at + 2];
-    const skinPixel = kind === "body" || (kind !== "bottom" && (
-      r > 105 && r - g > 7 && g - b > 4 && r - g < 100 && g - b < 90 &&
-      (kind === "expression" || (y <= 26 && x >= 32 && x <= 64) || (y >= 36 && y <= 70 && (x <= 26 || x >= 70)))
-    ));
-    if (!skinPixel) continue;
+    const peach = r > 105 && r - g > 7 && g - b > 4 && r - g < 92 && g >= r * 0.66 && b >= r * 0.48;
+    const exposed = kind === "torso"
+      ? (y <= 28 && x >= 31 && x <= 65) || (y >= 48 && (x <= 23 || x >= 73))
+      : kind === "hair"
+        ? y >= 49 && x >= 55
+        : kind === "bottom"
+          ? skinRows && y >= skinRows[0] && y <= skinRows[1] && (x < 43 || x > 54)
+          : true;
+    if (!peach || !exposed) continue;
     pixels.data[at] = colorize(r, rgb[0], 0);
     pixels.data[at + 1] = colorize(g, rgb[1], 1);
     pixels.data[at + 2] = colorize(b, rgb[2], 2);
   }
   ctx.putImageData(pixels, 0, 0);
-  tileCache.set(key, tile);
-  return tile;
+  variants.set(skinIndex, canvas);
+  return canvas;
 }
 
-function drawTile(ctx: CanvasRenderingContext2D, atlas: HTMLImageElement, index: number, x: number, y: number, width: number, height: number, tint?: HTMLCanvasElement) {
-  const image = tint ?? atlas;
-  if (tint) ctx.drawImage(image, x, y, width, height);
-  else ctx.drawImage(image, index % 8 * 96, Math.floor(index / 8) * 96, 96, 96, x, y, width, height);
+function hasPixel(tile: SpriteTile, x: number, y: number) {
+  return tile.pixels.data[(y * cell + x) * 4 + 3] >= 128;
+}
+
+function rowBounds(tile: SpriteTile, y: number) {
+  let left = 0, right = cell - 1;
+  while (left <= right && !hasPixel(tile, left, y)) left++;
+  while (right >= left && !hasPixel(tile, right, y)) right--;
+  return { x: left, width: right - left + 1 };
+}
+
+// Measure the seam through the middle of the piece. Detached emoji, raised
+// armor shoulders and long sleeves do not set the neck, chin or waist height.
+function fitBounds(tile: SpriteTile, kind: "bottom" | "torso" | "expression"): Box {
+  const cached = fitCache.get(tile);
+  if (cached) return cached;
+  const middle = kind === "bottom" ? [39, 47, 55] : [42, 47, 52];
+  const tops = middle.map((x) => {
+    let y = 0;
+    while (y < cell && !hasPixel(tile, x, y)) y++;
+    return y;
+  });
+  const top = Math.max(...tops);
+  let bottom = cell - 1;
+  while (bottom > top && !(kind === "bottom" ? rowBounds(tile, bottom).width : middle.some((x) => hasPixel(tile, x, bottom)))) bottom--;
+  const probe = kind === "bottom" ? top + 5
+    : kind === "torso" ? top + 6
+    : top + Math.round((bottom - top) * 0.70);
+  const { x, width } = rowBounds(tile, probe);
+  const box = { x, y: top, width, height: bottom - top + 1 };
+  fitCache.set(tile, box);
+  return box;
+}
+
+const chin = 23.45;
+const waist = 33.25;
+const sole = 45.5;
+
+function fitSprite(source: Box, centerX: number, top: number, width: number, height: number): Box {
+  const scaleX = width / source.width;
+  const scaleY = height / source.height;
+  return {
+    x: centerX - (source.x + source.width / 2) * scaleX,
+    y: top - source.y * scaleY,
+    width: cell * scaleX,
+    height: cell * scaleY,
+  };
+}
+
+// The opening above the eyes is the reference, not the center of the atlas
+// cell. A side ponytail, bun or hat brim can extend well beyond that opening.
+const hairFits = [
+  [48, 65, 21.4], [47, 65, 21.4], [48, 66, 21.4], [48, 64, 21.4],
+  [49, 65, 21.4], [48, 65, 21.4], [48, 65, 21.4], [48, 65, 21.4],
+  [48, 62, 20.8], [48, 64, 20.8], [48, 64, 20.8], [48, 62, 20.8],
+  [48, 64, 20.8], [48, 62, 20.8], [48, 62, 20.8], [47, 60, 21.2],
+  [48, 60, 21.2], [48, 56, 21.2], [47, 56, 20.8], [40, 49, 20.4],
+  [43, 51, 20.2], [48, 64, 20.6], [48, 46, 20.6], [48, 61, 21.4],
+  [40, 55, 20.6], [45, 51, 21.0], [48, 59, 21.2], [48, 54, 21.2],
+  [48, 61, 21.2], [48, 63, 21.2], [48, 64, 21.2], [48, 62, 21.2],
+  [48, 62, 21.0], [48, 64, 21.0], [44, 59, 21.0], [48, 64, 21.0],
+  [48, 59, 21.0], [49, 61, 21.6], [44, 55, 21.0], [45, 56, 21.0],
+] as const;
+const exposedHair = new Set([18, 24, 28, 29, 30, 31]);
+
+function drawBox(ctx: CanvasRenderingContext2D, image: HTMLCanvasElement, box: Box) {
+  ctx.drawImage(image, box.x, box.y, box.width, box.height);
+}
+
+function drawDetail(ctx: CanvasRenderingContext2D, tile: SpriteTile, image: HTMLCanvasElement, kind: "torso" | "bottom") {
+  const { y, height } = fitBounds(tile, kind);
+  const scale = 78 / Math.max(82, height);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(image, 48 - cell * scale / 2, 48 - (y + height / 2) * scale, cell * scale, cell * scale);
 }
 
 function polygon(ctx: CanvasRenderingContext2D, color: string, points: readonly (readonly [number, number])[]) {
@@ -99,15 +199,23 @@ export function drawStudioSpriteCharacter(
   face = false,
   detail?: "torso" | "bottom",
 ) {
-  const scale = face ? 3 : detail ? 4 : 2;
   ctx.resetTransform();
   ctx.imageSmoothingEnabled = false;
   ctx.clearRect(0, 0, 96, 96);
-  const offsetX = face ? -24 : detail ? -48 : 0;
-  const offsetY = face ? -3 : detail === "torso" ? -96 : detail === "bottom" ? -116 : 0;
-  ctx.setTransform(scale, 0, 0, scale, offsetX, offsetY);
-
   const skinIndex = studioOptions.skin.indexOf(c.skin);
+  const bottomIndex = spriteIndex(c.bottomSprite, "bottom-01");
+  const bottom = spriteTile(atlases.bottom, bottomIndex);
+  const skinRows = bottomSkinRows[bottomIndex];
+  const bottomImage = skinRows ? tintedTile(bottom, "bottom", skinIndex, skinRows) : bottom.canvas;
+  const torso = spriteTile(atlases.torso, spriteIndex(c.torsoSprite, "torso-01"));
+  const torsoImage = tintedTile(torso, "torso", skinIndex);
+  if (detail) {
+    drawDetail(ctx, detail === "torso" ? torso : bottom, detail === "torso" ? torsoImage : bottomImage, detail);
+    return;
+  }
+
+  const scale = face ? 3.5 : 2;
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
   const bg = skies[studioOptions.backdrop.indexOf(c.backdrop)] ?? skies[0];
   if (c.backdrop !== "plain") {
     ctx.fillStyle = bg;
@@ -123,8 +231,11 @@ export function drawStudioSpriteCharacter(
     ctx.fillStyle = "#00000028";
     ctx.fillRect(0, 42, 48, 6);
   }
-  ctx.fillStyle = "#00000040";
-  ctx.fillRect(13, 44, 22, 2);
+  if (!face && c.backdrop !== "plain") {
+    ctx.fillStyle = "#00000040";
+    ctx.fillRect(17, sole, 14, 1);
+  }
+  if (face) ctx.translate(48 / scale - 24, -0.4);
 
   const move = action ?? c.animation;
   const step = Math.floor(time / 150);
@@ -138,7 +249,7 @@ export function drawStudioSpriteCharacter(
     { tilt: 0.02, x: -1, y: 0 }, { tilt: 0.045, x: 0, y: 1 },
   ][moodIndex]!;
   const widths = [1, 0.92, 1.1, 0.94];
-  const heights = [0.98, 1, 0.94, 1.05];
+  const heights = [1, 1.015, 0.95, 1.035];
   const shapeIndex = studioOptions.shape.indexOf(c.shape);
   ctx.save();
   ctx.translate(sway, -bounce);
@@ -149,19 +260,18 @@ export function drawStudioSpriteCharacter(
   ctx.scale(widths[shapeIndex]!, heights[shapeIndex]!);
   ctx.translate(-24, -46);
 
-  const body = tintedTile(atlases.body, "body", 0, skinIndex);
-  drawTile(ctx, atlases.body, 0, 0, 0, 48, 48, body);
-  const bottomIndex = spriteIndex(c.bottomSprite, "bottom-01");
-  const torsoIndex = spriteIndex(c.torsoSprite, "torso-01");
   const faceIndex = spriteIndex(c.expressionSprite, "expression-02");
   const hairIndex = spriteIndex(c.hairSprite, "hair-01");
-  const bottom = tintedTile(atlases.bottom, "bottom", bottomIndex, skinIndex);
-  const torso = tintedTile(atlases.torso, "torso", torsoIndex, skinIndex);
-  const expression = tintedTile(atlases.expression, "expression", faceIndex, skinIndex);
-  // The base body is 48×48 logical pixels. Anchor the waist and neck by their
-  // visible bounds, since the source clothing sprites have different padding.
-  drawTile(ctx, atlases.bottom, bottomIndex, 14, 34, 20, 12, bottom);
-  drawTile(ctx, atlases.torso, torsoIndex, 11, 25.5, 26, 18, torso);
+  const collar = fitBounds(torso, "torso");
+  // Collars vary in depth and shape. Center on the opening, while keeping the
+  // published atlas scale for the shoulders and hands.
+  drawBox(ctx, bottomImage, fitSprite(fitBounds(bottom, "bottom"), 24, waist, 10.25, sole - waist));
+  const torsoFit = fitSprite({ ...collar, x: collar.x + collar.width / 2 - 41, width: 82 }, 24, chin, 16, waist - chin + 1.15);
+  const body = tintedTile(spriteTile(atlases.body, 0), "body", skinIndex);
+  // Only reuse the neck. The torso supplies the hands and the bottom supplies
+  // the legs and shoes, so a full base would leave extra outlines at the seams.
+  ctx.drawImage(body, 42, 50, 12, 5, 22.25, chin - 0.75, 3.5, 1.9);
+  drawBox(ctx, torsoImage, torsoFit);
 
   const blinkFrame = move === "blink" && time % 850 > 680;
   let shownExpression = faceIndex;
@@ -169,9 +279,36 @@ export function drawStudioSpriteCharacter(
   else if (time && move === "surprise") shownExpression = 8;
   else if (blinkFrame) shownExpression = 27;
   else if (move === "dance" && time) shownExpression = 4;
-  const faceTile = shownExpression === faceIndex ? expression : tintedTile(atlases.expression, "expression", shownExpression, skinIndex);
-  drawTile(ctx, atlases.expression, shownExpression, 10, -0.5, 28, 36, faceTile);
-  drawTile(ctx, atlases.hair, hairIndex, 8, -4, 32, 38);
+  const expression = spriteTile(atlases.expression, shownExpression);
+  const faceFit = fitSprite(fitBounds(expression, "expression"), 24, chin - 14.8, 15.7, 14.8);
+  const faceImage = tintedTile(expression, "expression", skinIndex);
+  if (shownExpression === 3) {
+    // This expression has a separate emphasis mark above the right temple.
+    ctx.drawImage(faceImage, 0, 0, 65, 33, faceFit.x, faceFit.y, faceFit.width * 65 / cell, faceFit.height * 33 / cell);
+    ctx.drawImage(faceImage, 0, 33, cell, 63, faceFit.x, faceFit.y + faceFit.height * 33 / cell, faceFit.width, faceFit.height * 63 / cell);
+    // Preserve the right corner of the head without the diagonal rays.
+    ctx.drawImage(faceImage, 65, 25, 7, 8, faceFit.x + faceFit.width * 65 / cell, faceFit.y + faceFit.height * 25 / cell, faceFit.width * 7 / cell, faceFit.height * 8 / cell);
+  } else {
+    drawBox(ctx, faceImage, faceFit);
+  }
+
+  const hair = spriteTile(atlases.hair, hairIndex);
+  const [hairlineX, hairlineY, hairWidth] = hairFits[hairIndex];
+  const hairScaleX = hairWidth / 82;
+  const hairScaleY = hairScaleX * 0.90;
+  const hairImage = exposedHair.has(hairIndex) ? tintedTile(hair, "hair", skinIndex) : hair.canvas;
+  drawBox(ctx, hairImage, {
+    x: 24 - hairlineX * hairScaleX,
+    y: 14.9 - hairlineY * hairScaleY,
+    width: cell * hairScaleX,
+    height: cell * hairScaleY,
+  });
+  if (shownExpression === 3 || shownExpression === 5) {
+    const { canvas: rays } = spriteTile(atlases.expression, 3);
+    // The rays are foreground decoration, independent of the hair silhouette.
+    ctx.drawImage(rays, 66, 7, 23, 18, 31.7, 3.3, 4.7, 3.7);
+    ctx.drawImage(rays, 76, 25, 13, 8, 33.75, 7, 2.65, 1.65);
+  }
   ctx.restore();
   ctx.resetTransform();
 }

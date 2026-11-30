@@ -17,7 +17,7 @@ try {
     body: '<!doctype html><meta charset="utf-8"><main id="sheet"></main>',
   }));
   await page.goto(url + "/__avatar-sheet");
-  const sheets = ["combinations", "hair", "torso", "bottom", "expressions", "silhouettes", "sizes", "personalities", "animations"];
+  const sheets = ["reference", "combinations", "hair", "torso", "bottom", "expressions", "silhouettes", "sizes", "personalities", "animations"];
   for (const sheet of sheets) {
     const stats = await page.evaluate(async (sheet) => {
       const source = "/src/avatar-studio-art.ts";
@@ -48,6 +48,12 @@ try {
         return canvas.toDataURL();
       };
       const frames = [];
+      if (sheet === "reference") {
+        draw("", {}, { size: 480 });
+        const canvas = root.querySelector("canvas");
+        root.replaceChildren(canvas);
+        root.style.cssText = "width:480px;background:#faf5f1";
+      }
       if (sheet === "combinations") for (let i = 0; i < 12; i++) frames.push(draw("Montagem " + String(i + 1).padStart(2, "0"), {
         hairSprite: studioOptions.hairSprite[1 + i * 3 % 40],
         torsoSprite: studioOptions.torsoSprite[1 + i * 7 % 40],
