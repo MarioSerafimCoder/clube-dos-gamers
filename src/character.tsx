@@ -1,6 +1,6 @@
-import { useEffect, useRef, useSyncExternalStore } from "react";
+import { lazy, Suspense, useEffect, useRef, useSyncExternalStore } from "react";
 import spriteMap from "../shared/avatar-sprites.json";
-import type { Character, CharacterPiece } from "../shared/character";
+import type { Character, CharacterPiece, SavedCharacter } from "../shared/character";
 
 const { categories, columns, size } = spriteMap;
 type Layer = keyof typeof categories;
@@ -50,7 +50,7 @@ function loadAtlas() {
   return atlas;
 }
 
-export function PixelCharacter({ character, expression }: { character: Character; expression?: Expression }) {
+function LegacyCharacter({ character, expression }: { character: Character; expression?: Expression }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const enabled = useCharacterMotion();
   useEffect(() => {
@@ -137,4 +137,18 @@ export function PixelCharacter({ character, expression }: { character: Character
     };
   }, [character, enabled, expression]);
   return <canvas ref={ref} className="pixel-character" width={size} height={size} aria-hidden="true" />;
+}
+
+
+const StudioCanvas = lazy(() => import("./avatar-studio-canvas"));
+
+export function PixelCharacter({ character, expression, face = false }: {
+  character: SavedCharacter;
+  expression?: Expression;
+  face?: boolean;
+}) {
+  if (character.version === 1) return <LegacyCharacter character={character} expression={expression} />;
+  return <Suspense fallback={null}><StudioCanvas character={character} face={face}
+    action={expression === "celebrate" ? "cheer" : expression === "surprised" ? "surprise" : undefined}
+  /></Suspense>;
 }

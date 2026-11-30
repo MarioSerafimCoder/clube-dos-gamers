@@ -1,3 +1,4 @@
+import { studioUnlockLevels } from "../shared/avatar-studio";
 import { z } from "zod";
 import { badgeCatalog, crownLevel, playerLevel, playerLevels, type BadgeProgress, type Metric, type PlayerProgress } from "../shared/progression";
 import { type C, admin, body, fail, me, router, stmt } from "./core";
@@ -183,5 +184,5 @@ progression.get("/members/:id/featured", async (c) => {
 
 progression.get("/progression/cosmetics", async (c) => {
   const level = playerLevel(await playerXp(c));
-  return c.json({ crown: level.level >= crownLevel });
+  return c.json({ crown: level.level >= crownLevel, level: level.level, laurel: level.level >= studioUnlockLevels.laurel });
 });

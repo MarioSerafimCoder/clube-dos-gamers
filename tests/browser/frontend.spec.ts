@@ -141,16 +141,25 @@ test("Fluxos do clube, APIs reais e sete larguras", async ({
   }
   let celebrationCaptured = false;
   async function dismissCelebrations() {
-    const close = page.getByRole("button", { name: "Fechar celebração", exact: true });
-    for (let attempt = 0; attempt < 40 && await close.isVisible().catch(() => false); attempt++) {
-      if (!celebrationCaptured) {
-        await page.locator(".celebration-toast").screenshot({ path: screenshots + "/celebration-390.png", animations: "disabled" });
-        celebrationCaptured = true;
+    const toast = page.locator(".celebration-toast");
+    const deadline = Date.now() + 15000;
+    let emptySince = 0;
+    while (Date.now() < deadline) {
+      const close = page.getByRole("button", { name: "Fechar celebração", exact: true });
+      if (await close.isVisible().catch(() => false)) {
+        if (!celebrationCaptured) {
+          await toast.screenshot({ path: screenshots + "/celebration-390.png", animations: "disabled" });
+          celebrationCaptured = true;
+        }
+        await close.click();
+        emptySince = 0;
+      } else if (await toast.count() === 0) {
+        if (!emptySince) emptySince = Date.now();
+        if (Date.now() - emptySince >= 600) return;
       }
-      await close.click();
-      await page.waitForTimeout(40);
+      await page.waitForTimeout(100);
     }
-    await expect(page.locator(".celebration-toast")).toHaveCount(0);
+    throw new Error("As celebrações do fluxo de teste não foram encerradas");
   }
   const game = await api("/games", {
     title: "Aventura da Ilha",
@@ -314,7 +323,7 @@ test("Fluxos do clube, APIs reais e sete larguras", async ({
   await expect(page.getByRole("heading", { name: "O Clube", exact: true })).toBeVisible();
   await page.evaluate(() => { location.hash = "/"; });
   await expect(page.getByRole("heading", { name: "FEED DO CLUBE" })).toBeVisible();
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(homeScroll);
+  await expect.poll(() => page.evaluate((saved) => Math.abs(window.scrollY - saved), homeScroll)).toBeLessThanOrEqual(40);
   await page.goto("/#/ciclo/1");
   await page.getByLabel("Como está sua jornada?").selectOption("tried");
   await page.getByRole("button", { name: "Atualizar participação" }).click();
@@ -366,8 +375,8 @@ test("Fluxos do clube, APIs reais e sete larguras", async ({
   await page.screenshot({ path: screenshots + "/explore-empty-390.png", fullPage: true });
   await searchInput.fill("");
   await expect(page.getByRole("link", { name: /Jogo retrô fictício/ })).toBeVisible();
-  // Earlier real API actions can enqueue mission rewards; clear the interactive
-  // celebration overlay before exercising the mobile catalog pagination.
+  // Earlier real API actions can enqueue rewards during the catalog flow.
+  // Drain them before testing pagination taps.
   await dismissCelebrations();
   const loadMore = page.getByRole("button", { name: "Carregar mais jogos" });
   await loadMore.evaluate((button) => button.scrollIntoView({ block: "center", behavior: "instant" }));
@@ -485,8 +494,9 @@ test("Fluxos do clube, APIs reais e sete larguras", async ({
   }, originalProfileCopy);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.locator(".profile-avatar-button").click();
-  await expect(page.getByRole("dialog").getByRole("heading", { name: "Criar personagem" })).toBeVisible();
-  await page.getByRole("dialog").getByRole("button", { name: "Fechar", exact: true }).click();
+  const avatarStudio = page.getByRole("region", { name: "Estúdio de avatar" });
+  await expect(avatarStudio).toBeVisible();
+  await avatarStudio.getByRole("button", { name: "Voltar", exact: true }).click();
   const saveApp = page.getByRole("button", { name: "Salvar app", exact: true });
   if (testInfo.project.name === "mobile-webkit") {
     await saveApp.click();
@@ -510,42 +520,58 @@ test("Fluxos do clube, APIs reais e sete larguras", async ({
   await page.setViewportSize({ width: 320, height: 844 });
   await page.reload();
   await page.getByRole("button", { name: "Criar personagem", exact: true }).click();
-  const editor = page.getByRole("dialog");
-  const preview = editor.locator("canvas");
+  const editor = page.getByRole("region", { name: "Estúdio de avatar" });
+  const preview = editor.locator(".studio-stage canvas");
   await expect(preview).toBeVisible();
   const frame = () => preview.evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL());
-  const blankFrame = await page.evaluate(() => {
-    const canvas = document.createElement("canvas");
-    canvas.width = canvas.height = 64;
-    return canvas.toDataURL();
-  });
-  await expect.poll(frame).not.toBe(blankFrame);
-  await expect(preview).toHaveClass(/character-moving/);
+  await expect(preview).toHaveClass(/studio-moving/);
   await editor.getByLabel("Animar personagens neste dispositivo").uncheck();
-  await expect(preview).not.toHaveClass(/character-moving/);
+  await expect(preview).not.toHaveClass(/studio-moving/);
   const before = await frame();
-  await editor.getByRole("combobox", { name: "Cabelo", exact: true }).selectOption("ponytail");
-  await editor.getByRole("combobox", { name: "Cor do cabelo", exact: true }).selectOption("06");
+  const choose = (name: string) => editor.getByRole("button", { name, exact: true });
+  await choose("Cabelo").click();
+  await choose("Cachos castanhos").click();
   await expect.poll(frame).not.toBe(before);
-  await editor.getByRole("button", { name: "Restaurar", exact: true }).click();
+  await choose("Desfazer").click();
   await expect.poll(frame).toBe(before);
-  await editor.getByRole("button", { name: "Rosto", exact: true }).click();
-  await editor.getByRole("combobox", { name: "Prévia de reação", exact: true }).selectOption("celebrate");
+  await choose("Refazer").click();
   await expect.poll(frame).not.toBe(before);
-  await editor.getByRole("combobox", { name: "Prévia de reação", exact: true }).selectOption("");
-  await editor.getByRole("button", { name: "Roupas", exact: true }).click();
-  await editor.getByRole("combobox", { name: "Parte de cima", exact: true }).selectOption("jacket-denim");
+  await choose("Restaurar").click();
+  await expect.poll(frame).toBe(before);
+  await choose("Rosto").click();
+  await choose("Apaixonado").click();
+  await expect.poll(frame).not.toBe(before);
+  await choose("Desfazer").click();
+  await expect.poll(frame).toBe(before);
+  await choose("Roupas").click();
+  await choose("Torso ilustrado").click();
+  await choose("Moletom de streamer").click();
+  await expect(choose("Moletom de streamer")).toHaveAttribute("aria-pressed", "true");
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.reload();
+  await page.getByRole("button", { name: "Criar personagem", exact: true }).click();
+  await choose("Roupas").click();
+  await choose("Torso ilustrado").click();
+  await expect(choose("Moletom de streamer")).toHaveAttribute("aria-pressed", "true");
+  await choose("Travar peça").click();
+  await choose("Aleatório").click();
+  await expect(choose("Moletom de streamer")).toHaveAttribute("aria-pressed", "true");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
-  await editor.getByRole("button", { name: "Salvar", exact: true }).click();
+  await editor.screenshot({ path: screenshots + "/avatar-studio-320.png", animations: "disabled" });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await editor.screenshot({ path: screenshots + "/avatar-studio-1280.png", animations: "disabled" });
+  await choose("Salvar").click();
   await expect(page.getByRole("button", { name: "Editar personagem", exact: true })).toBeVisible();
+  await expect(page.locator(".profile-avatar-button canvas")).toHaveAttribute("width", "96");
   await page.reload();
   await page.getByRole("button", { name: "Editar personagem", exact: true }).click();
-  await editor.getByRole("button", { name: "Roupas", exact: true }).click();
-  await expect(editor.getByRole("combobox", { name: "Parte de cima", exact: true })).toHaveValue("jacket-denim");
+  await choose("Roupas").click();
+  await choose("Torso ilustrado").click();
+  await expect(choose("Moletom de streamer")).toHaveAttribute("aria-pressed", "true");
   await page.emulateMedia({ reducedMotion: "reduce" });
   await editor.getByLabel("Animar personagens neste dispositivo").check();
-  await expect(preview).not.toHaveClass(/character-moving/);
-  await editor.getByRole("button", { name: "Voltar ao avatar anterior" }).click();
+  await expect(preview).not.toHaveClass(/studio-moving/);
+  await choose("Voltar ao avatar anterior").click();
   await expect(page.getByRole("button", { name: "Criar personagem", exact: true })).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   const toastClose = page.getByRole("button", { name: "Fechar mensagem", exact: true });

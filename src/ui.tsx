@@ -92,7 +92,7 @@ export function Avatar({
   return (
     <span className={"avatar " + size}>
       {character && !club?.member.disabled?.includes("characters") ? (
-        <PixelCharacter character={character} expression={expression} />
+        <PixelCharacter character={character} expression={expression} face />
       ) : person?.avatar ? (
         <img src={imageUrl(person.avatar)} alt="" loading="lazy" />
       ) : (

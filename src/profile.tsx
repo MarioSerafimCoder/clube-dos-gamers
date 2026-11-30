@@ -89,6 +89,21 @@ export function ProfilePage({ id, journey }: { id: string; journey?: boolean }) 
     ownProfile = id === member.id,
     canEditCharacter = ownProfile && !member.disabled?.includes("characters"),
     p = json<Partial<ProfileInput>>(person.profile, {});
+  if (characterOpen && canEditCharacter) return (
+    <Suspense fallback={<Loading />}>
+      <CharacterEditor
+        key={id}
+        memberId={id}
+        saved={person.character ?? null}
+        close={() => setCharacterOpen(false)}
+        done={(character) => {
+          setCharacterOpen(false);
+          setCheer(Boolean(character));
+          notify(character ? "Personagem salvo" : "Avatar anterior restaurado");
+        }}
+      />
+    </Suspense>
+  );
   return (
     <>
       <section className="card profile-card" aria-label={"Perfil de " + person.name}>
@@ -228,21 +243,6 @@ export function ProfilePage({ id, journey }: { id: string; journey?: boolean }) 
             <li>Toque em <strong>Adicionar</strong>.</li>
           </ol>
         </Modal>
-      )}
-      {characterOpen && id === member.id && (
-        <Suspense fallback={<Loading />}>
-          <CharacterEditor
-            key={id}
-            memberId={id}
-            saved={person.character ?? null}
-            close={() => setCharacterOpen(false)}
-            done={(character) => {
-              setCharacterOpen(false);
-              setCheer(Boolean(character));
-              notify(character ? "Personagem salvo" : "Avatar anterior restaurado");
-            }}
-          />
-        </Suspense>
       )}
       {edit && (
         <Modal title="Seu espaço no clube" close={() => setEdit(false)}>

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { studioSchema, type StudioCharacter } from "./avatar-studio";
 import spriteMap from "./avatar-sprites.json";
 
 const { categories } = spriteMap;
@@ -6,7 +7,7 @@ const { categories } = spriteMap;
 const piece = (options: Record<string, number>) =>
   z.string().max(32).refine((id) => Object.hasOwn(options, id));
 
-export const characterSchema = z.strictObject({
+const legacySchema = z.strictObject({
   version: z.literal(1),
   body: piece(categories.body),
   hair: piece(categories["hair-front"]),
@@ -19,7 +20,9 @@ export const characterSchema = z.strictObject({
   head: piece(categories["head-accessory"]),
 });
 
-export type Character = z.infer<typeof characterSchema>;
+export type Character = z.infer<typeof legacySchema>;
+export type SavedCharacter = Character | StudioCharacter;
+export const characterSchema = z.discriminatedUnion("version", [legacySchema, studioSchema]);
 export type CharacterPiece = Exclude<keyof Character, "version">;
 
 export const characterPieces = {
@@ -47,7 +50,7 @@ export const defaultCharacter: Character = {
   head: "none",
 };
 
-export function readCharacter(raw?: string | null): Character | null {
+export function readCharacter(raw?: string | null): SavedCharacter | null {
   if (!raw) return null;
   try {
     return characterSchema.safeParse(JSON.parse(raw)).data ?? null;

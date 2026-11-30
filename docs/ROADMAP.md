@@ -48,3 +48,8 @@ Cache persistente para catálogo, fichas e imagens públicas da IGDB. Os dados p
 - [x] Cobrir com testes D1, contratos, regressões de feed, interfaces móveis, build e dry-run.
 - [ ] Homologar área segura, teclado móvel, toque, áudio e vibração em aparelho físico.
 - [x] Aplicar migration aditiva, publicar e verificar o domínio de produção.
+
+## Estúdio de avatar
+
+- [x] Criador dedicado com perfis v1/v2 compatíveis, kit artístico em atlas e oito personalidades; os antigos modelos pré-montados foram removidos.
+- [ ] Validar o encaixe e a navegação do kit em aparelhos físicos. O [catálogo e as medidas de composição](AVATAR_STUDIO.md) registram o estado local.
