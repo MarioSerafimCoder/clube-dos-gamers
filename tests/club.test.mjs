@@ -938,6 +938,92 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     await call("/me", "GET", undefined, admin, 401);
     admin = (await call("/auth/sign-in/email", "POST", { email, password })).cookie;
   });
+  await t.test("Evolução 07: fila global, atividade privada, reações, respostas e salvos", async () => {
+    const adminId = (await call("/me", "GET", undefined, admin)).data.id;
+    const postBoundary = Number((await db.prepare("SELECT coalesce(max(id),0) id FROM posts").first("id")));
+    const initialPrefs = (await call("/activity/preferences", "GET", undefined, admin)).data;
+    assert.ok(initialPrefs.length >= 8 && initialPrefs.every((preference) => preference.enabled === false));
+    await call("/activity/preferences", "PUT", { kind: "cycle.played", enabled: true }, admin);
+
+    const localGame = await db.prepare("INSERT INTO games(title,platform,genre,year,details) VALUES('Jogo social de teste','Arcade','Aventura',1994,'{}') RETURNING id").first("id");
+    const cycle = await db.prepare("INSERT INTO cycles(month,game) VALUES(?,?) RETURNING id").bind("evo07-" + randomBytes(4).toString("hex"), localGame).first("id");
+    await db.prepare("INSERT INTO progress(cycle,member,status) VALUES(?,?,'tried')").bind(cycle, adminId).run();
+    await db.prepare("UPDATE progress SET status='new' WHERE cycle=? AND member=?").bind(cycle, adminId).run();
+    await db.prepare("UPDATE progress SET status='tried' WHERE cycle=? AND member=?").bind(cycle, adminId).run();
+    const feed = (await call("/posts", "GET", undefined, member)).data.items;
+    assert.equal(feed.filter((item) => item.activityKind === "cycle.played" && item.activityTitle === "Jogo social de teste").length, 1);
+
+    const created = (await call("/posts", "POST", { body: "Publicação para interações sociais" }, admin, 201)).data;
+    const socialPost = created.id;
+    await call("/posts/" + socialPost + "/like", "PUT", undefined, member);
+    await call("/posts/" + socialPost + "/reaction", "PUT", { reaction: "nostalgia" }, member);
+    let projection = (await call("/posts", "GET", undefined, admin)).data.items.find((item) => item.id === socialPost);
+    assert.equal(projection.likes, 0);
+    assert.equal(projection.reactionCounts.nostalgia, 1);
+    assert.equal(projection.reactionMembers[0].name, (await call("/members/" + memberId, "GET", undefined, admin)).data.name);
+    await call("/posts/" + socialPost + "/save", "PUT", undefined, member);
+    assert.equal((await call("/posts?saved=1", "GET", undefined, member)).data.items[0].id, socialPost);
+
+    const root = await call("/posts/" + socialPost + "/comments", "POST", { body: "Comentário raiz" }, member);
+    const rootId = root.data.id;
+    const reply = await call("/posts/" + socialPost + "/comments", "POST", { body: "Resposta com menção", parent: rootId, mentions: [memberId] }, admin);
+    const replyId = reply.data.id;
+    await call("/posts/" + socialPost + "/comments", "POST", { body: "Profundidade recusada", parent: replyId }, member, 404);
+    await call("/comments/" + rootId + "/reaction", "PUT", { reaction: "respect" }, admin);
+    const comments = (await call("/posts/" + socialPost + "/comments", "GET", undefined, member)).data;
+    assert.equal(comments.find((item) => item.id === replyId).parent, rootId);
+    assert.equal(comments.find((item) => item.id === rootId).reactionCounts.respect, 1);
+    const mention = (await call("/notifications", "GET", undefined, member)).data.find((item) => item.kind === "mention" && item.ref === socialPost + ":" + replyId);
+    assert.ok(mention);
+
+    const source = await db.prepare("SELECT external_id FROM game_sources WHERE provider='igdb' LIMIT 1").first("external_id");
+    if (source) {
+      await call("/activity/preferences", "PUT", { kind: "catalog.playing", enabled: true }, admin);
+      await db.prepare(`INSERT INTO personal_games(member,provider,external_id,status) VALUES(?,'igdb',?,'playing')
+        ON CONFLICT(member,provider,external_id) DO UPDATE SET status='playing',updated=unixepoch()`).bind(adminId, source).run();
+      assert.ok((await call("/playing-now", "GET", undefined, member)).data.some((item) => item.id === adminId));
+      await call("/activity/preferences", "PUT", { kind: "catalog.playing", enabled: false }, admin);
+      assert.ok(!(await call("/playing-now", "GET", undefined, member)).data.some((item) => item.id === adminId));
+    }
+
+    const before = (await call("/progression/summary", "GET", undefined, admin)).data;
+    await call("/celebrations", "GET", undefined, admin);
+    const badgeCodes = [];
+    const levelAt = (xp) => { let value = 1; while (value < 20 && xp >= 15 * value * (value + 1)) value++; return value; };
+    let earnedXp = 0, ordinal = 0;
+    while (levelAt(before.xp + earnedXp) === before.level && ordinal < 20) {
+      const code = "evo07-test-" + ordinal++;
+      badgeCodes.push(code);
+      await db.prepare("INSERT INTO achievements(code,title) VALUES(?,?)").bind(code, "Conquista social de teste " + ordinal).run();
+      await db.prepare("INSERT INTO badges(member,code,xp) VALUES(?,?,150)").bind(adminId, code).run();
+      earnedXp += 150;
+    }
+    const after = (await call("/progression/summary", "GET", undefined, admin)).data;
+    assert.equal(after.xp, before.xp + earnedXp);
+    assert.ok(after.level > before.level);
+    const pending = (await call("/celebrations", "GET", undefined, admin)).data;
+    const repeated = (await call("/celebrations", "GET", undefined, admin)).data;
+    assert.deepEqual(repeated.map((event) => event.id), pending.map((event) => event.id));
+    assert.ok(pending.some((event) => event.kind === "achievement") && pending.some((event) => event.kind === "level"));
+    const event = pending.find((item) => item.kind === "achievement");
+    const clientA = crypto.randomUUID(), clientB = crypto.randomUUID();
+    assert.equal((await call("/celebrations/" + event.id + "/claim", "PUT", { client: clientA }, admin)).data.claimed, true);
+    assert.equal((await call("/celebrations/" + event.id + "/claim", "PUT", { client: clientB }, admin)).data.claimed, false);
+    await call("/celebrations/" + event.id + "/ack", "PUT", { client: clientB }, admin, 409);
+    await call("/celebrations/" + event.id + "/ack", "PUT", { client: clientA }, admin);
+    assert.ok(!(await call("/celebrations", "GET", undefined, admin)).data.some((item) => item.id === event.id));
+
+    await db.prepare("DELETE FROM posts WHERE id>?").bind(postBoundary).run();
+    await db.prepare("DELETE FROM progress WHERE cycle=?").bind(cycle).run();
+    await db.prepare("DELETE FROM member_activity WHERE member=? AND kind LIKE 'cycle.%' AND subject=?").bind(adminId, cycle).run();
+    await db.prepare("DELETE FROM cycles WHERE id=?").bind(cycle).run();
+    await db.prepare("DELETE FROM games WHERE id=?").bind(localGame).run();
+    await db.prepare("DELETE FROM personal_games WHERE member=? AND provider='igdb' AND external_id=?").bind(adminId, source ?? 0).run();
+    await db.prepare("UPDATE social_activity_preferences SET enabled=0 WHERE member IN (?,?)").bind(adminId, memberId).run();
+    await db.prepare("UPDATE celebration_events SET acknowledged=1,claimant=NULL,claim_until=0 WHERE member IN (?,?)").bind(adminId, memberId).run();
+    await db.prepare("DELETE FROM badges WHERE member=? AND code LIKE 'evo07-test-%'").bind(adminId).run();
+    await db.prepare("DELETE FROM achievements WHERE code LIKE 'evo07-test-%'").run();
+  });
   await t.test(
     "encontros, perfil, revogação e exclusão em cascata",
     async () => {
@@ -983,15 +1069,17 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
         );
       const page = (await call("/posts", "GET", undefined, member)).data;
       assert.equal(page.items.length, 20);
-      assert.equal(page.items[0].id, post);
+      assert.equal(page.items[0].id, (await db.prepare("SELECT max(id) id FROM posts").first("id")));
       const next = (
         await call("/posts?cursor=" + page.next, "GET", undefined, member)
       ).data;
       assert.equal(next.items.length, 2);
+      const allPosts = [...page.items, ...next.items];
       assert.equal(
-        new Set([...page.items, ...next.items].map((p) => p.id)).size,
+        new Set(allPosts.map((p) => p.id)).size,
         22,
       );
+      assert.equal(allPosts.find((item) => item.id === post)?.pinned, 1);
       await call("/posts/" + post, "DELETE", undefined, member);
       await call("/images/" + photo, "GET", undefined, admin, 404);
       await call(

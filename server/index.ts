@@ -24,6 +24,7 @@ import { memories } from "./memories";
 import { calendar } from "./calendar";
 import { appearance, readAppearance } from "./appearance";
 import { disabledFeatures, governance, readDisabledFeatures } from "./governance";
+import { social } from "./social";
 import { apiFeature } from "../shared/features";
 import { imageLimit, media, purge } from "./images";
 const app = router().basePath("/api");
@@ -106,7 +107,7 @@ app.use("*", async (c, next) => {
     if (maySendPush && !flags.includes("webPush")) await deliverPush(c);
   })().catch((error) => console.error("Falha em atualização do clube", error.name)));
 });
-for (const module of [feed, games, catalog, meetings, members, media, progression, achievements, missions, onboarding, journal, gameLists, recommendations, affinity, challenges, push, retrospective, memories, calendar, appearance, governance])
+for (const module of [feed, games, catalog, meetings, members, media, progression, achievements, missions, onboarding, journal, gameLists, recommendations, affinity, challenges, push, retrospective, memories, calendar, appearance, governance, social])
   app.route("/", module);
 app.notFound((c) => c.json({ error: "Rota ausente" }, 404));
 app.onError((err, c) => {

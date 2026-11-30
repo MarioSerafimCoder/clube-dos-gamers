@@ -78,9 +78,12 @@ export async function deliverPush(c: C) {
     if (!preference.categories.includes(item.kind)) return finish();
     const available = afterQuiet(now, preference);
     if (available > now) return stmt(c, `UPDATE push_deliveries SET available=? WHERE notice=? AND subscription=?`, Math.min(available, item.created + validity[item.kind]), notice, subscription).run();
+    const [post, comment] = item.ref.split(":");
     const path = /^\d+$/.test(item.ref) && ['cycles', 'meetings', 'challenge'].includes(item.kind)
       ? `/#/${item.kind === 'cycles' ? 'ciclo' : item.kind === 'meetings' ? 'encontro' : 'desafios'}/${item.ref}`
-      : item.kind === 'polls' ? '/#/jogos/votacoes' : '/#/notificacoes';
+      : ['comment', 'mention'].includes(item.kind) && /^\d+$/.test(post)
+        ? `/#/?post=${post}${comment && /^\d+$/.test(comment) ? '&comment=' + comment : ''}`
+        : item.kind === 'polls' ? '/#/jogos/votacoes' : '/#/notificacoes';
     const status = await sendPush(settings, item, JSON.stringify({
       title: "Clube dos Gamers", body: pushLabels[item.kind] + " · Você tem uma novidade no clube.",
       tag: "club-" + notice, path,

@@ -102,6 +102,9 @@ export interface FeedPost {
   game: number | null;
   gameProvider?: "igdb" | null;
   externalGameId?: number | null;
+  activityKind?: string | null;
+  activityRef?: string | null;
+  activityTitle?: string | null;
   reviewScore?: number | null;
   isReview?: boolean;
   meeting: number | null;
@@ -110,4 +113,8 @@ export interface FeedPost {
   likes: number;
   likedByMe: boolean;
   comments: number;
+  savedByMe?: boolean;
+  myReaction?: "nostalgia" | "masterpiece" | "respect" | "challenge" | null;
+  reactionCounts?: Record<string, number>;
+  reactionMembers?: { kind: string; name: string; member: string }[];
 }
