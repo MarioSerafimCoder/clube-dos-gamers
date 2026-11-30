@@ -19,8 +19,11 @@ Passe, nesta ordem, os caminhos das folhas base, penteados, torsos, parte inferi
 ```powershell
 node scripts/crop-avatar-assets.mjs "<base.png>" "<penteados.png>" "<torsos.png>" "<parte-inferior.png>" "<expressoes.png>"
 node scripts/render-avatar-studio.mjs
+node scripts/render-avatar-studio.mjs --check-fit
 ```
 
 O primeiro comando confere as dimensões das fontes e o número de recortes. Pranchas transparentes de conferência e as pranchas renderizadas ficam em `.local/avatar-studio/`, ignoradas pelo Git. O segundo comando exercita o personagem inicial em `reference.png`, as combinações, as 40 opções de cada peça, as personalidades, as animações e os tamanhos de renderização.
+
+A opção `--check-fit` renderiza todos os pares de cabelo com expressão, expressão com torso e torso com parte inferior. Também cobre as quatro silhuetas, os 12 tons de pele e as oito personalidades em quadros estáticos e animados. A checagem detecta frestas no pescoço ou na cintura e sprites que tocam a borda do quadro. Para conferir detalhes, como a visibilidade dos olhos, use as pranchas.
 
 A validação automatizada usa navegadores emulados. Encaixe em aparelhos físicos e acessibilidade com zoom/navegação por toque seguem pendentes.

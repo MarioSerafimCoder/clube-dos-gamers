@@ -3,8 +3,9 @@ import { resolve } from "node:path";
 import { createServer } from "vite";
 import { chromium } from "@playwright/test";
 
-const output = resolve(process.argv[2] ?? ".local/avatar-studio");
-await mkdir(output, { recursive: true });
+const checkFit = process.argv.includes("--check-fit");
+const output = resolve(process.argv.slice(2).find((arg) => arg !== "--check-fit") ?? ".local/avatar-studio");
+if (!checkFit) await mkdir(output, { recursive: true });
 const server = await createServer({ server: { host: "127.0.0.1", port: 0 }, configFile: false, logLevel: "error" });
 let browser;
 try {
@@ -17,7 +18,76 @@ try {
     body: '<!doctype html><meta charset="utf-8"><main id="sheet"></main>',
   }));
   await page.goto(url + "/__avatar-sheet");
-  const sheets = ["reference", "combinations", "hair", "torso", "bottom", "expressions", "silhouettes", "sizes", "personalities", "animations"];
+  const sheets = checkFit ? [] : ["reference", "combinations", "hair", "torso", "bottom", "expressions", "silhouettes", "sizes", "personalities", "animations"];
+  if (checkFit) {
+    const result = await page.evaluate(async () => {
+      const { drawStudio, loadStudioSpriteAtlases } = await import("/src/avatar-studio-art.ts");
+      const { studioDefault, studioOptions } = await import("/shared/avatar-studio.ts");
+      const atlases = await loadStudioSpriteAtlases();
+      const canvas = document.createElement("canvas");
+      const size = 96;
+      canvas.width = canvas.height = size;
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      let frames = 0;
+      const failures = [];
+      function check(changes, time = 0, action) {
+        const character = { ...studioDefault, ...changes };
+        drawStudio(ctx, character, time, action, false, atlases);
+        frames++;
+        const pixels = ctx.getImageData(0, 0, size, size).data;
+        const opaque = (x, y) => pixels[(y * size + x) * 4 + 3] >= 128;
+        const connected = (start, end) => {
+          for (let y = start; y <= end; y++) {
+            let visible = 0;
+            for (let x = 40; x <= 55; x++) if (opaque(x, y)) visible++;
+            if (visible < 3) return false;
+          }
+          return true;
+        };
+        let clipped = false;
+        for (let i = 0; i < size; i++) {
+          if (opaque(i, 0) || opaque(i, size - 1) || opaque(0, i) || opaque(size - 1, i)) {
+            clipped = true;
+            break;
+          }
+        }
+        const errors = [
+          !connected(40, 52) && "fresta no pescoço",
+          !connected(62, 70) && "fresta na cintura",
+          clipped && "sprite chega à borda",
+        ].filter(Boolean);
+        if (errors.length) failures.push({ changes, time, action, errors });
+      }
+
+      const { hairSprite, torsoSprite, bottomSprite, expressionSprite, shape, skin, personality } = studioOptions;
+      for (const hair of hairSprite.slice(1)) for (const expression of expressionSprite.slice(1)) {
+        check({ hairSprite: hair, expressionSprite: expression });
+      }
+      for (const torso of torsoSprite.slice(1)) for (const bottom of bottomSprite.slice(1)) {
+        check({ torsoSprite: torso, bottomSprite: bottom });
+      }
+      for (const expression of expressionSprite.slice(1)) for (const torso of torsoSprite.slice(1)) {
+        check({ expressionSprite: expression, torsoSprite: torso });
+      }
+      for (let i = 1; i <= 40; i++) {
+        for (const bodyShape of shape) for (const mood of personality) {
+          const outfit = {
+            hairSprite: hairSprite[i], torsoSprite: torsoSprite[i],
+            bottomSprite: bottomSprite[i], expressionSprite: expressionSprite[i],
+            shape: bodyShape, personality: mood, skin: skin[(i - 1) % skin.length],
+          };
+          check(outfit);
+          check(outfit, 1950, "dance");
+        }
+      }
+      return { frames, failures };
+    });
+    if (result.failures.length) {
+      console.error(result.failures.slice(0, 16));
+      throw new Error(`${result.failures.length} de ${result.frames} quadros com problemas de encaixe`);
+    }
+    console.log(`${result.frames} quadros conferidos sem frestas no pescoço ou cintura e sem tocar nas bordas`);
+  }
   for (const sheet of sheets) {
     const stats = await page.evaluate(async (sheet) => {
       const source = "/src/avatar-studio-art.ts";
