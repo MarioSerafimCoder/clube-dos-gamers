@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { api, ApiError } from "./api";
+import { api, ApiError, type CatalogGame } from "./api";
 import { catalogValidity } from "../shared/catalog-cache";
 
 type Entry = { key: string; value: unknown; until: number; accessed: number; bytes: number };
@@ -35,12 +35,22 @@ async function keyFor(path: string) {
 function safeGame(game: Game) {
   return Object.fromEntries(Object.entries(game).filter(([key]) => gamesFields.has(key)));
 }
-export async function readCatalog<T>(path: string): Promise<{ data: T; fresh: boolean } | undefined> {
+let selectedSummary: Game | undefined;
+
+export function rememberCatalogGame(game: CatalogGame | CatalogGame["similar"][number]) {
+  selectedSummary = { ...safeGame(game as Game), id: game.id };
+}
+
+export async function readCatalog<T>(path: string): Promise<{ data: T; fresh: boolean; limited?: boolean } | undefined> {
   try {
     const key = await keyFor(path);
     const tx = (await database()).transaction("entries", "readwrite");
     const store = tx.objectStore("entries");
     const root = await read<Entry | undefined>(store.get(key));
+    if (!root && kind(path) === "detail") {
+      const summary = await read<Entry | undefined>(store.get(key.replace("detail:", "summary:")));
+      if (summary) return { data: summary.value as T, fresh: false, limited: true };
+    }
     if (!root) return;
     if (kind(path) !== "page" && kind(path) !== "search") {
       store.put({ ...root, accessed: Date.now() });
@@ -93,7 +103,7 @@ async function saveCatalog(path: string, data: unknown) {
 export async function fetchCatalog<T>(path: string, signal: AbortSignal): Promise<T> {
   const data = await api<T>(path + (path.includes("?") ? "&" : "?") + "metadata=1", "GET", undefined, signal);
   signal.throwIfAborted();
-  void saveCatalog(path, data);
+  if (!(kind(path) === "detail" && (data as CatalogGame).limited)) void saveCatalog(path, data);
   return data;
 }
 function subscribeConnection(update: () => void) {
@@ -106,16 +116,20 @@ function subscribeConnection(update: () => void) {
 }
 export const useCatalogOnline = () => useSyncExternalStore(subscribeConnection, () => navigator.onLine);
 export function useCatalogQuery<T>(path: string | null) {
-  const [state, set] = useState<{ path: string; data?: T; error?: string; loading: boolean }>();
+  const [state, set] = useState<{ path: string; data?: T; error?: string; loading: boolean; limited?: boolean }>();
   const [retry, setRetry] = useState<{ path: string | null }>();
   useEffect(() => {
     if (!path) return;
     const controller = new AbortController();
     const signal = controller.signal;
     async function load(key: string, refresh = false) {
-      const hit = await readCatalog<T>(key);
+      const cached = await readCatalog<T>(key);
+      const selection = selectedSummary;
+      const hit = cached ?? (selection && key === "/catalog/games/" + selection.id
+        ? { data: selection as T, fresh: false, limited: true }
+        : undefined);
       if (signal.aborted) return;
-      if (hit) set({ path: key, data: hit.data, loading: false });
+      if (hit) set({ path: key, data: hit.data, loading: false, limited: hit.limited });
       if ((hit?.fresh && !refresh) || !navigator.onLine) {
         if (!hit) set({ path: key, error: "Sem conexão e sem dados armazenados para esta consulta.", loading: false });
         return;
@@ -126,7 +140,7 @@ export function useCatalogQuery<T>(path: string | null) {
       } catch (error) {
         if (signal.aborted) return;
         const denied = error instanceof ApiError && [401, 403, 404].includes(error.status);
-        set({ path: key, data: denied ? undefined : hit?.data, error: hit && !denied ? undefined : (error as Error).message, loading: false });
+        set({ path: key, data: denied ? undefined : hit?.data, limited: denied ? undefined : hit?.limited, error: hit && !denied ? undefined : (error as Error).message, loading: false });
       }
     }
     const reconnect = () => void load(path);

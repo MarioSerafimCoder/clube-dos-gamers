@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { api, date, invalidateQueries, useQuery, type CatalogFilters, type CatalogGame, type CatalogPage, type Game, type Poll } from "./api";
 import { useClub } from "./context";
 import { ActionForm, Empty, ErrorBox, GameCover, Icon, Loading, Modal, TextArea } from "./ui";
-import { fetchCatalog, readCatalog, useCatalogOnline, useCatalogQuery } from "./catalog-cache";
+import { fetchCatalog, readCatalog, rememberCatalogGame, useCatalogOnline, useCatalogQuery } from "./catalog-cache";
 import { normalizeCatalogTerm } from "../shared/catalog-cache";
 import { Feed } from "./feed";
 const AddToGameList = lazy(() => import("./game-lists").then((module) => ({ default: module.AddToGameList })));
@@ -252,7 +252,7 @@ export function CatalogExplorer() {
       {results.loading && !results.data ? <div className="game-grid explore-grid" aria-label="Carregando jogos">
         {Array.from({ length: 12 }, (_, index) => <div className="game-skeleton" key={index}><div className="skeleton" /><div className="skeleton title" /></div>)}
       </div> : items.length ? <div className="game-grid explore-grid">
-        {items.map((game, index) => { const personal = online ? states.data?.[game.id] : undefined; return <a className="explore-game" href={"#/jogo/igdb-" + game.id} key={game.id} onClick={savePosition}>
+        {items.map((game, index) => { const personal = online ? states.data?.[game.id] : undefined; return <a className="explore-game" href={"#/jogo/igdb-" + game.id} key={game.id} onClick={() => { rememberCatalogGame(game); savePosition(); }}>
           <div className="explore-cover"><GameCover cover={game.cover} title={game.title} priority={index < 3} />
             <span className="game-markers">{personal?.favorite && <span className="favorite-mark" aria-label="Favorito">♥</span>}{personal?.status && <span className="status-mark">{personal?.status === "finished" ? "Zerado" : personal?.status === "playing" ? "Jogando" : personal?.status === "want" ? "Quero jogar" : personal?.status === "played" ? "Já joguei" : personal?.status === "paused" ? "Em pausa" : "Abandonei"}</span>}</span>
           </div>
@@ -385,7 +385,7 @@ export function ExternalGamePage({ id }: { id: string }) {
   const { version, notify, compose } = useClub();
   const externalId = Number(id);
   const path = Number.isSafeInteger(externalId) && externalId > 0 ? "/catalog/games/" + externalId : null;
-  const query = useCatalogQuery<CatalogGame>(path);
+  const query = useCatalogQuery<Pick<CatalogGame, "id" | "title"> & Partial<CatalogGame>>(path);
   const privateQuery = useQuery<Pick<CatalogGame, "personal" | "ratingAverage" | "ratingCount" | "reviewCount" | "myReview" | "experiences">>(path && online ? path + "?personal=1" : null, version);
   const polls = useQuery<Poll[]>("/polls", version);
   const [personal, setPersonal] = useState<CatalogGame["personal"] | null>(null);
@@ -396,7 +396,12 @@ export function ExternalGamePage({ id }: { id: string }) {
   const [nominateOpen, setNominateOpen] = useState(false);
   const [galleryIndex, setGalleryIndex] = useState<number | null>(null);
   const privateData = online ? privateQuery.data : undefined;
-  const game = query.data && { ...query.data, ...privateData };
+  const game = query.data && {
+    artworks: [], screenshots: [], alternatives: [], platforms: [], genres: [], themes: [],
+    developers: [], publishers: [], franchises: [], modes: [], similar: [],
+    externalRatingCount: 0, criticRatingCount: 0,
+    ...query.data, ...privateData,
+  };
   useEffect(() => setPersonal(privateData?.personal ?? null), [path, privateData]);
   const activePersonal = personal ?? privateData?.personal ?? { status: null, wishlist: false, favorite: false, rating: null };
   const review = game?.myReview ?? null;
@@ -413,7 +418,10 @@ export function ExternalGamePage({ id }: { id: string }) {
   }, [galleryIndex, gallery.length]);
   if (!path) return <ErrorBox error="Identificador de jogo inválido." />;
   if (query.loading && !game) return <Loading />;
-  if (query.error) return <ErrorBox error={query.error} retry={query.retry} />;
+  if (query.error) return <>
+    <a className="back" href="#/jogos">← Explorar jogos</a>
+    <ErrorBox error={query.error} retry={query.retry} />
+  </>;
   if (!game) return <Loading />;
 
   const refreshGame = () => invalidateQueries("/catalog/games/" + externalId, "/catalog/personal", "/posts");
@@ -429,7 +437,7 @@ export function ExternalGamePage({ id }: { id: string }) {
       if (experience === "finished") notify("Jogo finalizado!", "celebrate");
       refreshGame();
     } catch (exception) {
-      setPersonal(game.personal);
+      setPersonal(game.personal ?? null);
       setError((exception as Error).message);
     } finally {
       setBusy(false);
@@ -443,7 +451,7 @@ export function ExternalGamePage({ id }: { id: string }) {
       await api("/catalog/games/" + externalId + "/rating", previous === score ? "DELETE" : "PUT", previous === score ? undefined : { score });
       refreshGame();
     } catch (exception) {
-      setPersonal(game.personal);
+      setPersonal(game.personal ?? null);
       setError((exception as Error).message);
     } finally {
       setBusy(false);
@@ -470,6 +478,9 @@ export function ExternalGamePage({ id }: { id: string }) {
     <>
       <a className="back" href="#/jogos">← Explorar jogos</a>
       <article className="external-game-detail">
+        {online && (query.limited || game.limited) && <p className="muted small" role="status">
+          Alguns detalhes da IGDB estão indisponíveis. <button className="text-button" onClick={query.retry}>Atualizar detalhes</button>
+        </p>}
         {!online && <p className="muted small" role="status">Sem conexão · ficha da IGDB armazenada.</p>}
         <section className="external-game-hero">
           {game.artworks[0] ? <img src={game.artworks[0]} crossOrigin="anonymous" alt={"Arte promocional de " + game.title} fetchPriority="high" referrerPolicy="no-referrer" /> : <div className="hero-placeholder"><Icon name="game" width="52" height="52" /><span>Clube dos Gamers</span></div>}
@@ -534,7 +545,7 @@ export function ExternalGamePage({ id }: { id: string }) {
           {review && <div className="review-owner-actions"><span>Sua resenha{review.score ? " · " + "★".repeat(review.score) : ""}</span><button className="text-button" onClick={() => setReviewDelete(true)}>Excluir</button></div>}
           {privateData && <Feed filter={"provider=igdb&externalGame=" + externalId + "&reviewsOnly=1"} />}
         </section>
-        {game.similar.length > 0 && <section className="card related-games"><h2>Jogos semelhantes na IGDB</h2><div className="related-game-grid">{game.similar.map((related) => <a className="explore-game" href={"#/jogo/igdb-" + related.id} key={related.id}><div className="explore-cover"><GameCover cover={related.cover} title={related.title} /></div><strong>{related.title}</strong><small>{related.year} · {related.platforms.slice(0, 2).join(" · ")}</small></a>)}</div></section>}
+        {game.similar.length > 0 && <section className="card related-games"><h2>Jogos semelhantes na IGDB</h2><div className="related-game-grid">{game.similar.map((related) => <a className="explore-game" href={"#/jogo/igdb-" + related.id} key={related.id} onClick={() => rememberCatalogGame(related)}><div className="explore-cover"><GameCover cover={related.cover} title={related.title} /></div><strong>{related.title}</strong><small>{related.year} · {related.platforms.slice(0, 2).join(" · ")}</small></a>)}</div></section>}
       </article>
       <a className="secondary" href={"#/diario?igdb=" + externalId + "&titulo=" + encodeURIComponent(game.title)}>Registrar no diário</a>
       <Suspense fallback={null}><AddToGameList game={{ provider: "igdb", game: externalId, title: game.title, cover: game.cover ?? null }} /></Suspense>

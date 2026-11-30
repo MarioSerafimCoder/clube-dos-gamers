@@ -1,3 +1,4 @@
+import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 import { id, note, personalGameStatus, short } from "../shared/contracts";
 import { admin, body, digest, fail, me, one, router, stmt, type C } from "./core";
@@ -90,6 +91,11 @@ async function upstream(url: string, options: RequestInit) {
     fail(503, "IGDB temporariamente indisponível");
   }
 }
+class FailedIgdbQuery extends HTTPException {
+  constructor() {
+    super(503, { message: "IGDB temporariamente indisponível" });
+  }
+}
 type Endpoint = "games" | "platforms" | "genres" | "themes" | "multiquery" | "popularity_primitives";
 async function query<T>(c: C, endpoint: Endpoint, request: string, schema: z.ZodType<T>, fresh = false): Promise<T> {
   if (!enabled(c)) fail(503, "IGDB ainda não configurada");
@@ -133,7 +139,11 @@ async function query<T>(c: C, endpoint: Endpoint, request: string, schema: z.Zod
       response = await fetchData(value);
     }
     if (response.status === 429) fail(429, "IGDB está limitando as buscas. Tente novamente em instantes.");
-    if (!response.ok) fail(503, "IGDB temporariamente indisponível");
+    if (!response.ok) {
+      console.warn(JSON.stringify({ event: "igdb_query_failed", endpoint, status: response.status }));
+      if (response.status === 400 || response.status === 422 || response.status >= 500) throw new FailedIgdbQuery();
+      fail(503, "IGDB temporariamente indisponível");
+    }
     const parsed = schema.safeParse(await response.json().catch(() => null));
     if (!parsed.success) fail(503, "Resposta inesperada do catálogo");
     if (queries.size >= 96) queries.delete(queries.keys().next().value!);
@@ -228,6 +238,16 @@ async function detail(c: C, game: number, fresh = false) {
   const [row] = await query(c, "games", `fields ${detailFields}; where id = ${game} & ${retro(c)}; limit 1;`, z.array(record), fresh);
   if (!row) fail(404, "Jogo fora do recorte ou indisponível");
   return item(row);
+}
+async function displayDetail(c: C, game: number) {
+  try {
+    return await detail(c, game);
+  } catch (error) {
+    if (!(error instanceof FailedIgdbQuery)) throw error;
+    const [row] = await query(c, "games", `fields ${gameFields},summary,storyline,url; where id = ${game} & ${retro(c)}; limit 1;`, z.array(record));
+    if (!row) fail(404, "Jogo fora do recorte ou indisponível");
+    return { ...item(row), limited: true };
+  }
 }
 export async function relatedCatalogGames(c: C, id: number) {
   const { title, similar } = await detail(c, id);
@@ -385,8 +405,8 @@ catalog.get("/catalog/personal", async (c) => {
 });
 catalog.get("/catalog/games/:id", async (c) => {
   const idValue = id.parse(Number(c.req.param("id")));
-  if (c.req.query("metadata") === "1") return c.json(await detail(c, idValue));
-  const entry = c.req.query("personal") === "1" ? undefined : await detail(c, idValue);
+  if (c.req.query("metadata") === "1") return c.json(await displayDetail(c, idValue));
+  const entry = c.req.query("personal") === "1" ? undefined : await displayDetail(c, idValue);
   const [stateRows, ratings, aggregates, reviews, myReview, experiences] = await c.env.DB.batch<Record<string, unknown>>([
     stmt(c, "SELECT status,wishlist,favorite,updated FROM personal_games WHERE member=? AND provider='igdb' AND external_id=?", me(c), idValue),
     stmt(c, "SELECT score FROM game_ratings WHERE member=? AND provider='igdb' AND external_id=?", me(c), idValue),

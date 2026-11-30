@@ -43,6 +43,10 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
             { id: 501, game_id: 1970, value: 0.92 },
             { id: 502, game_id: 1971, value: 0.81 },
           ]);
+          if (query.includes("where id = 1980 &")) {
+            if (query.includes("similar_games")) return Response.json({ error: "Consulta detalhada rejeitada" }, { status: 400 });
+            return Response.json([{ id: 1980, name: "Ficha básica", first_release_date: 789000000 }]);
+          }
           return Response.json([{ id: 1970, name: "Jogo fictício de catálogo",
             first_release_date: 789000000, platforms: [{ id: 19, name: "SNES" }],
             genres: [{ id: 12, name: "Role-playing (RPG)" }],
@@ -412,6 +416,15 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     assert.equal(first.id, again.id);
     assert.equal(tokenRequests, 1);
     assert.equal((await call("/games/" + first.id, "GET", undefined, member)).data.title, found.title);
+  });
+  await t.test("Ficha abre com consulta básica quando a IGDB rejeita a consulta completa", async () => {
+    const path = "/catalog/games/1980?metadata=1";
+    await call(path, "GET", undefined, "", 401);
+    await new Promise((resolve) => setTimeout(resolve, 1050));
+    const { data } = await call(path, "GET", undefined, member);
+    assert.equal(data.title, "Ficha básica");
+    assert.equal(data.limited, true);
+    assert.deepEqual(data.similar, []);
   });
   await t.test("Exploração combinada, ficha e registros pessoais ficam privados e persistem", async () => {
     await new Promise((resolve) => setTimeout(resolve, 1050));

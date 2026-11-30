@@ -208,6 +208,7 @@ export interface GameDetails {
   combinedRatingCount?: number;
 }
 export interface CatalogGame {
+  limited?: boolean;
   id: number;
   title: string;
   year?: number;

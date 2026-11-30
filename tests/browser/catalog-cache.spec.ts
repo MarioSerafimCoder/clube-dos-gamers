@@ -64,6 +64,41 @@ test("limita o IndexedDB e exibe a ficha vencida durante falha e recuperação",
   await expect.poll(() => inspect("count")).toBe(450);
 });
 
+test("clique no catálogo abre a ficha durante indisponibilidade da IGDB", async ({ page }) => {
+  let status = 503;
+  let detailRequests = 0;
+  const summary = { id: 42, title: "Jogo do catálogo", year: 1998, platforms: ["PlayStation"], platformIds: [7] };
+  await page.route("**/api/**", async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname === "/api/me") return route.fulfill({ json: { id: "catalog-test", name: "Integrante", role: "member", status: "active" } });
+    if (url.pathname === "/api/catalog") return route.fulfill({ json: { enabled: true, maxYear: 2006 } });
+    if (url.pathname === "/api/catalog/filters") return route.fulfill({ json: { platforms: [], genres: [], themes: [] } });
+    if (url.pathname === "/api/catalog/personal") return route.fulfill({ json: {} });
+    if (url.pathname === "/api/catalog/explore") return route.fulfill({ json: { items: [summary], next: null } });
+    if (url.pathname === "/api/catalog/games/42" && url.searchParams.has("metadata")) {
+      detailRequests++;
+      return route.fulfill({ status, json: status === 200
+        ? { ...summary, synopsis: "Sinopse carregada" }
+        : { error: "IGDB temporariamente indisponível" } });
+    }
+    if (url.searchParams.has("personal")) return route.fulfill({ json: { personal: { status: null, wishlist: false, favorite: false, rating: null } } });
+    return route.fulfill({ json: [] });
+  });
+  await page.goto("/#/jogos");
+  await page.getByRole("link", { name: /Jogo do catálogo/ }).click();
+  await expect.poll(() => detailRequests).toBe(1);
+  await expect(page.getByRole("heading", { name: summary.title })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Lista Quero jogar/ })).toBeEnabled();
+
+  await page.reload();
+  await expect.poll(() => detailRequests).toBe(2);
+  await expect(page.getByRole("heading", { name: summary.title })).toBeVisible();
+  status = 200;
+  await page.getByRole("button", { name: "Atualizar detalhes" }).click();
+  await expect(page.getByText("Sinopse carregada")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Atualizar detalhes" })).toHaveCount(0);
+});
+
 test("capas IGDB recuperam falha CORS e variante pequena indisponível", async ({ page }) => {
   const cdn = "https://images.igdb.com/igdb/image/upload/";
   const cover = (id: string) => cdn + "t_cover_big/" + id + ".jpg";
