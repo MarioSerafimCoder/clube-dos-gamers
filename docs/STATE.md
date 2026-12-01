@@ -308,3 +308,16 @@ Validação final: `pnpm typecheck`, `pnpm test` (35/35), `pnpm test:ui` (11/11 
 O D1 exclusivo `clube-dos-gamers-prod` manteve 70 tabelas e 1.265.664 bytes. Antes da migration registrou 333.676 linhas lidas e 153 escritas nas últimas 24 horas; depois, 334.498 lidas e 153 escritas. A migration cria apenas um trigger que grava a preferência padrão na inserção de novos integrantes; não fez backfill. A conta permaneceu abaixo dos limites diários atuais do Workers Free para D1 (5 milhões de linhas lidas e 100 mil escritas) ([preços do D1](https://developers.cloudflare.com/d1/platform/pricing/)). Nenhum banco, serviço pago ou dependência foi acrescentado. O backup remoto prévio, de 1.099.657 bytes, está em `.local/performance-backups/pre-0025-console-themes.sql` e não é versionado.
 
 A migration remota `0025_console_themes.sql` foi aplicada e a listagem confirmou zero migrations pendentes. A `main` e o checkpoint `codex/console-themes-checkpoint-1a5ca69` foram enviados ao GitHub. O Worker `clube-dos-gamers` foi publicado no domínio oficial na versão `d9b1f5d7-0435-4bfa-95f3-86b3936d5165`. Home, manifesto, service worker, bootstrap do tema e módulo do seletor responderam HTTP 200. `/api/me` e `/api/appearance` sem sessão responderam HTTP 401 com `Cache-Control: private, no-store`. A homologação autenticada por integrante e em aparelhos físicos permanece pendente.
+
+
+## Evolução 08 · O ciclo do Clube · 01/12/2026
+
+O commit `3aebc8f` foi enviado à `main`. A migration aditiva `0027_monthly_club.sql` foi aplicada no D1 dedicado `clube-dos-gamers-prod`; Wrangler confirmou zero migrations pendentes. O backup prévio está em `.local/performance-backups/pre-0027-monthly-club.sql` (1.100.912 bytes, não versionado).
+
+O Worker dedicado `clube-dos-gamers` foi publicado em `https://clubedosgamers.marioserafim.com.br`, versão `5b1c9b04-3bfe-4d29-9278-046fb2de1fd5`, startup reportado de 126 ms. Home, manifesto e `/sw.js` responderam 200. `/api/posts` e `/api/club/month` sem sessão responderam 401 com `Cache-Control: no-store, private`.
+
+O D1 manteve Chrono Trigger como ciclo ativo `2026-11`; nenhum ciclo de dezembro foi criado. A enquete de janeiro de 2027 está aberta e fecha em 2 de janeiro à meia-noite de Fortaleza. O trigger `*/15 * * * *` entrega Web Push agendado, executa limpezas periódicas e só avalia o sorteio no dia 02 local após o fechamento. Conforme autorização, foi removido apenas o horário `lastro-api */5 * * * *`; os outros dois horários do Lastro e os demais triggers da conta foram preservados, mantendo cinco triggers no total. Nenhuma data ou local de encontro foi definido em código.
+
+Validação: `pnpm typecheck` aprovado; `pnpm test` passou 37/37; `pnpm test:ui` passou 11/11 nos oito tamanhos de tela; Wrangler build e deploy aprovados; `git diff --check` passou. O benchmark de feed sintético e sua ressalva sobre páginas de tamanhos distintos constam em `docs/EVOLUTION08.md`.
+
+Política de custo zero verificada antes do deploy no painel da conta: Workers Free, 1.280/100.000 requisições Worker no dia; D1 agregado com 1,96M/5M linhas lidas, 4,44k/100k linhas escritas, 24,42 MB/5 GB e 10/10 bancos; conta abaixo do marco de alerta de 70%. O banco do Clube ficou em 1.282.048 bytes após a migration; nenhum D1, serviço, dependência ou plano pago foi adicionado. Detalhes funcionais e de custo em `docs/EVOLUTION08.md`.

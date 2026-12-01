@@ -18,9 +18,11 @@ Em dezembro de 2026, o ciclo existente de Chrono Trigger permanece intacto. A ro
 
 ## Dados e custo
 
-A migration aditiva `0027_monthly_club.sql` registra mês, finalistas, estado e instante das enquetes, e opções de planejamento dos encontros. Índices parciais garantem um único sorteio por mês e um único planejamento mensal. Gatilhos publicam as atividades oficiais e notificam a administração quando não houver candidatos. A aplicação usa o Worker e o D1 dedicado já existentes; não cria banco, serviço, dependência ou plano pago.
+A migration aditiva `0027_monthly_club.sql` registra mês, finalistas, estado e instante das enquetes, e opções de planejamento dos encontros. Índices parciais garantem um único sorteio por mês e um único planejamento mensal. Gatilhos publicam as atividades oficiais e notificam a administração quando não houver candidatos. A aplicação usa o Worker e o D1 dedicado já existentes; não cria banco, serviço, dependência ou plano pago. Verificação do painel da conta em 01/12/2026: plano Workers Free; 1.280/100.000 requisições Worker no dia; D1 agregado em 1,96M/5M linhas lidas, 4,44k/100k linhas escritas e 24,42 MB/5 GB; limite de bancos D1 em 10/10. O projeto usa seu D1 dedicado existente, e nenhum banco novo será criado. A conta está abaixo do marco de alerta de 70% da política de custo zero.
 
-A agenda do clube substitui o Cron Trigger `lastro-api` de `*/5 * * * *`, conforme autorizado, e mantém os outros horários de Lastro intactos. O novo trigger do clube é `*/15 * * * *`.
+A agenda do clube substitui o Cron Trigger `lastro-api` de `*/5 * * * *`, conforme autorizado, e mantém os outros horários de Lastro intactos. O novo trigger do clube é `*/15 * * * *`, até 96 invocações programadas por dia (0,096% da franquia diária de 100.000 requisições Worker), sem aumentar os cinco slots Cron já ocupados. Cada execução agenda no máximo quatro entregas Web Push; a fila tenta cada entrega até cinco vezes com espera exponencial. A cota gratuita é confirmada como Workers Free e, tanto para Workers quanto para D1, o excedente gratuito é bloqueado pelo fornecedor em vez de cobrado. O estado observado e as consultas do projeto ficam abaixo da franquia; os limites D1 são agregados por conta.
+
+Referências oficiais: [limites do Workers](https://developers.cloudflare.com/workers/platform/limits/), [preços/limites do D1](https://developers.cloudflare.com/d1/platform/pricing/) e [Cron Triggers](https://developers.cloudflare.com/workers/configuration/cron-triggers/).
 
 ## Validação local
 
@@ -32,4 +34,10 @@ A agenda do clube substitui o Cron Trigger `lastro-api` de `*/5 * * * *`, confor
 
 ## Publicação
 
-Os detalhes do commit, da migration remota, do Worker e das verificações no domínio oficial serão registrados após a publicação.
+O commit `3aebc8f` está na `main`. A migration `0027_monthly_club.sql` foi aplicada ao D1 dedicado; Wrangler confirmou zero migrations pendentes. O backup pré-migration está em `.local/performance-backups/pre-0027-monthly-club.sql` (1.100.912 bytes, ignorado pelo Git).
+
+O Worker dedicado `clube-dos-gamers` foi publicado no domínio oficial em 01/12/2026, versão `5b1c9b04-3bfe-4d29-9278-046fb2de1fd5`, startup reportado de 126 ms. Home, manifesto e service worker responderam HTTP 200. `/api/posts` e `/api/club/month` sem sessão responderam HTTP 401 com `Cache-Control: no-store, private`.
+
+O D1 continua com um único ciclo ativo: `2026-11`, Chrono Trigger; nenhum ciclo de dezembro foi criado. A enquete `2027-01` está aberta e fecha em 02/01/2027 às 03:00 UTC (00:00 em Fortaleza). Nenhuma data ou local de encontro foi inventado. O Worker do Clube executa `*/15 * * * *`; o cron autorizado `lastro-api */5 * * * *` foi removido e seus outros dois horários foram preservados. A conta continua com cinco triggers.
+
+Após a migration e o smoke test, o banco do Clube reportou 1.282.048 bytes, 256.190 linhas lidas e 75 escritas nas últimas 24 h. A leitura agregada pré-publicação do painel da conta foi 1,96M/5M linhas lidas, 4,44k/100k escritas e 24,42 MB/5 GB; Workers Free estava em 1.280/100.000 requisições do dia. O deploy não criou D1, plano, serviço ou dependência pagos.
