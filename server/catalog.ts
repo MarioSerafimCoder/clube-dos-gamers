@@ -511,11 +511,24 @@ catalog.post("/catalog/import", async (c) => {
   if (existing) return c.json(existing);
   const entry = await detail(c, externalId);
   if (!entry.year || entry.year < 1950) fail(409, "Jogo sem ano de lançamento válido");
+  const platform = entry.platforms[0]?.slice(0, 120) ?? "";
+  if (platform) {
+    const equivalent = await stmt(c, `SELECT g.id FROM games g WHERE lower(trim(g.title))=lower(trim(?))
+      AND g.year=? AND lower(trim(g.platform))=lower(trim(?))
+      AND NOT EXISTS(SELECT 1 FROM game_sources s WHERE s.game=g.id) LIMIT 1`,
+      entry.title.slice(0, 120), entry.year, platform).first<{ id: number }>();
+    if (equivalent) {
+      await stmt(c, `INSERT INTO game_sources(provider,external_id,game)
+        VALUES('igdb',?,?) ON CONFLICT DO NOTHING`, externalId, equivalent.id).run();
+      const linked = await stmt(c, lookup, externalId).first();
+      if (linked) return c.json(linked);
+    }
+  }
   const metadata = JSON.stringify({ ...entry, syncSource: "IGDB", developer: entry.developers.join(", ").slice(0, 120) });
   const result = await c.env.DB.batch([
     stmt(c, `INSERT INTO games(title,platform,genre,year,details)
       SELECT ?,?,?,?,? WHERE NOT EXISTS (${lookup})`,
-      entry.title.slice(0, 120), entry.platforms[0]?.slice(0, 120) ?? "", entry.genres[0]?.slice(0, 120) ?? "", entry.year, metadata, externalId),
+      entry.title.slice(0, 120), platform, entry.genres[0]?.slice(0, 120) ?? "", entry.year, metadata, externalId),
     stmt(c, "INSERT INTO game_sources SELECT 'igdb',?,last_insert_rowid() WHERE changes()=1", externalId),
     stmt(c, lookup, externalId),
   ]);

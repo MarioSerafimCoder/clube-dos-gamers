@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { afterQuiet, pushDefaults, pushLabels, pushPreference, type PushCategory, type PushPreference } from "../shared/push";
 import { body, fail, me, router, stmt, type C } from "./core";
-import { allowedPushEndpoint, pushConfig, sendPush, validatePushKeys, type PushSubscriptionRow } from "./web-push";
+import { allowedPushEndpoint, pushConfig, sendPush, validatePushKeys, type PushConfig, type PushSubscriptionRow } from "./web-push";
 
 export const push = router();
 type PrefRow = Omit<PushPreference, "categories"> & { categories: string | null };
@@ -57,13 +57,22 @@ const validity: Record<PushCategory, number> = {
 export async function deliverPush(c: C) {
   const settings = config(c);
   if (!settings) return;
+  await deliverPushJobs(c.env.DB, settings);
+}
+export async function deliverScheduledPush(env: { DB: D1Database; WEB_PUSH_PRIVATE_JWK?: string; ORIGIN: string }) {
+  const settings = pushConfig(env.WEB_PUSH_PRIVATE_JWK, env.ORIGIN);
+  if (!settings) return;
+  await deliverPushJobs(env.DB, settings);
+}
+async function deliverPushJobs(db: D1Database, settings: PushConfig) {
   const now = Math.floor(Date.now() / 1000);
-  const { results } = await stmt(c, `UPDATE push_deliveries SET available=?1+45
+  const prepare = (sql: string, ...args: unknown[]) => db.prepare(sql).bind(...args);
+  const { results } = await prepare(`UPDATE push_deliveries SET available=?1+45
     WHERE (notice,subscription) IN (
       SELECT notice,subscription FROM push_deliveries WHERE available<=?1 ORDER BY available LIMIT 4
     ) RETURNING notice,subscription`, now).all<{ notice: number; subscription: number }>();
   if (!results.length) return;
-  const jobs = await c.env.DB.batch<Job>(results.map(({ notice, subscription }) => stmt(c,
+  const jobs = await db.batch<Job>(results.map(({ notice, subscription }) => prepare(
     `SELECT n.id notice,d.subscription,d.attempts,n.kind,n.ref,n.created,s.endpoint,s.p256dh,s.auth,
       p.categories,p.quiet_start quietStart,p.quiet_end quietEnd,p.offset
       FROM push_deliveries d JOIN push_subscriptions s ON s.id=d.subscription
@@ -71,13 +80,13 @@ export async function deliverPush(c: C) {
       LEFT JOIN push_preferences p ON p.member=m.id WHERE d.notice=? AND d.subscription=?`, notice, subscription)));
   await Promise.all(jobs.map(async (job, index) => {
     const { notice, subscription } = results[index];
-    const finish = () => stmt(c, "DELETE FROM push_deliveries WHERE notice=? AND subscription=?", notice, subscription).run();
+    const finish = () => prepare("DELETE FROM push_deliveries WHERE notice=? AND subscription=?", notice, subscription).run();
     const item = job.results[0];
     if (!item || item.created + validity[item.kind] <= now || item.attempts >= 5) return finish();
     const preference = applyPrefs(item);
     if (!preference.categories.includes(item.kind)) return finish();
     const available = afterQuiet(now, preference);
-    if (available > now) return stmt(c, `UPDATE push_deliveries SET available=? WHERE notice=? AND subscription=?`, Math.min(available, item.created + validity[item.kind]), notice, subscription).run();
+    if (available > now) return prepare(`UPDATE push_deliveries SET available=? WHERE notice=? AND subscription=?`, Math.min(available, item.created + validity[item.kind]), notice, subscription).run();
     const [post, comment] = item.ref.split(":");
     const path = /^\d+$/.test(item.ref) && ['cycles', 'meetings', 'challenge'].includes(item.kind)
       ? `/#/${item.kind === 'cycles' ? 'ciclo' : item.kind === 'meetings' ? 'encontro' : 'desafios'}/${item.ref}`
@@ -88,10 +97,10 @@ export async function deliverPush(c: C) {
       title: "Clube dos Gamers", body: pushLabels[item.kind] + " · Você tem uma novidade no clube.",
       tag: "club-" + notice, path,
     })).catch((error) => { console.error("Push falhou", (error as Error).name); return 503; });
-    if (status === 404 || status === 410) return stmt(c, "DELETE FROM push_subscriptions WHERE id=? AND endpoint=? AND auth=?",
+    if (status === 404 || status === 410) return prepare("DELETE FROM push_subscriptions WHERE id=? AND endpoint=? AND auth=?",
       subscription, item.endpoint, item.auth).run();
     if (status >= 200 && status < 300) return finish();
-    return stmt(c, "UPDATE push_deliveries SET attempts=attempts+1,available=? WHERE notice=? AND subscription=?",
+    return prepare("UPDATE push_deliveries SET attempts=attempts+1,available=? WHERE notice=? AND subscription=?",
       now + Math.min(3600, 60 * 2 ** item.attempts), notice, subscription).run();
   }));
 }

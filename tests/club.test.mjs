@@ -122,10 +122,9 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
           : JSON.stringify(data),
     });
     const raw = await res.text();
-    assert.equal(
-      res.status,
-      status,
-      method + " " + path + " " + raw.slice(0, 180),
+    assert.ok(
+      (Array.isArray(status) ? status : [status]).includes(res.status),
+      method + " " + path + " returned " + res.status + ": " + raw.slice(0, 180),
     );
     const cookies = res.headers
       .getSetCookie()
@@ -135,6 +134,7 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
       data: res.headers.get("content-type")?.includes("json")
         ? JSON.parse(raw)
         : raw,
+      status: res.status,
       cookie: cookies,
       headers: { cacheControl: res.headers.get("cache-control"), etag: res.headers.get("etag") },
     };
@@ -435,10 +435,15 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     const found = (await call("/catalog/search?q=Jogo", "GET", undefined, member)).data[0];
     assert.equal(found.id, 1970);
     assert.deepEqual(found.platforms, ["SNES"]);
+    const duplicate = (await call("/games", "POST", {
+      title: found.title, platform: found.platforms[0], genre: "RPG", year: found.year,
+      details: { developer: "Clube", synopsis: "Registro local existente", legal: "Manual", trivia: "" },
+    }, admin)).data;
     const payload = { externalId: found.id };
     const first = (await call("/catalog/import", "POST", payload, member)).data;
     const again = (await call("/catalog/import", "POST", payload, admin)).data;
     assert.equal(first.id, again.id);
+    assert.equal(first.id, duplicate.id, "IGDB import should link to an exact local duplicate");
     assert.equal(tokenRequests, 1);
     assert.equal((await call("/games/" + first.id, "GET", undefined, member)).data.title, found.title);
   });
@@ -1233,4 +1238,134 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
       await call("/posts", "GET", undefined, admin, 401);
     },
   );
+
+  await t.test("ciclo mensal agendado, indicações e sorteio idempotente", async () => {
+    await db.prepare("UPDATE members SET status='active' WHERE id=?").bind(memberId).run();
+    admin = (await call("/auth/sign-in/email", "POST", { email, password })).cookie;
+    member = (await call("/auth/sign-in/email", "POST", { email: "membro@example.test", password })).cookie;
+    const decemberCycle = await db.prepare("SELECT game FROM cycles WHERE month='2026-12'").first("game");
+    const worker = await mf.getWorker();
+    const scheduled = (month) => worker.scheduled({
+      cron: "*/15 * * * *",
+      scheduledTime: new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)) - 1, 2, 3)),
+    });
+
+    await scheduled("2026-12");
+    assert.equal(await db.prepare("SELECT game FROM cycles WHERE month='2026-12'").first("game"), decemberCycle);
+    const january = await db.prepare("SELECT id FROM polls WHERE month='2027-01'").first("id");
+    assert.ok(january, "December's scheduled run opens January nominations");
+    const now = Math.floor(Date.now() / 1000);
+    await db.prepare("UPDATE polls SET opens=?,closes=? WHERE id=?")
+      .bind(now - 60, Date.UTC(2027, 0, 2, 3) / 1000, january).run();
+
+    const makeGame = async (title) => (await call("/games", "POST", {
+      title, platform: "SNES", genre: "Aventura", year: 1995,
+      details: { developer: "Clube", synopsis: title, legal: "Manual", trivia: "" },
+    }, admin)).data.id;
+    const games = await Promise.all(["Evo08 A", "Evo08 B", "Evo08 C", "Evo08 D"].map(makeGame));
+    let januaryCycleBefore = await db.prepare("SELECT game FROM cycles WHERE month='2027-01'").first("game");
+    if (!januaryCycleBefore) {
+      await db.prepare("INSERT INTO cycles(game,month) VALUES(?,'2027-01')").bind(games[3]).run();
+      januaryCycleBefore = games[3];
+    }
+    const nominationIds = [];
+    for (const game of games.slice(0, 3))
+      nominationIds.push((await call(`/polls/${january}/nominations`, "POST", { game }, member)).data.id);
+    await call(`/polls/${january}/nominations`, "POST", { game: games[3] }, member, 409);
+    await call(`/polls/${january}/nominations/${nominationIds[2]}`, "PUT", { game: games[3] }, member);
+    await call(`/polls/${january}/nominations/${nominationIds[0]}`, "DELETE", undefined, member);
+    const restored = (await call(`/polls/${january}/nominations`, "POST", { game: games[0] }, member)).data.id;
+    await call(`/polls/${january}/nominations`, "POST", { game: games[2] }, admin);
+    await call(`/polls/${january}/nominations`, "POST", { game: games[0] }, admin, 409);
+    await call(`/polls/${january}/vote`, "PUT", { nomination: restored }, member);
+
+    await scheduled("2027-01");
+    const drawn = await db.prepare("SELECT winner,finalists,drawn_at,draw_state FROM polls WHERE id=?").bind(january).first();
+    assert.equal(drawn.draw_state, "preserved");
+    assert.ok(drawn.drawn_at);
+    assert.deepEqual(JSON.parse(drawn.finalists), []);
+    assert.equal(drawn.winner, januaryCycleBefore);
+    const januaryCycle = await db.prepare("SELECT game FROM cycles WHERE month='2027-01'").first("game");
+    assert.equal(januaryCycle, januaryCycleBefore);
+    await scheduled("2027-01");
+    assert.equal(await db.prepare("SELECT game FROM cycles WHERE month='2027-01'").first("game"), januaryCycle);
+    assert.equal(await db.prepare("SELECT count(*) count FROM cycles WHERE month='2027-01'").first("count"), 1);
+
+    const february = await db.prepare("SELECT id FROM polls WHERE month='2027-02'").first("id");
+    assert.ok(february, "January's run opens February nominations");
+    await db.prepare("UPDATE polls SET opens=? WHERE id=?").bind(now - 60, february).run();
+    await call(`/polls/${february}/nominations`, "POST", { game: games[1] }, member);
+    await call(`/polls/${february}/nominations`, "POST", { game: games[2] }, member);
+    await call(`/polls/${february}/nominations`, "POST", { game: games[3] }, admin);
+    await scheduled("2027-02");
+    const febDraw = await db.prepare("SELECT draw_state,finalists,winner FROM polls WHERE id=?").bind(february).first();
+    assert.equal(febDraw.draw_state, "complete");
+    assert.deepEqual(JSON.parse(febDraw.finalists), [games[1], games[2], games[3]]);
+    assert.ok(JSON.parse(febDraw.finalists).includes(febDraw.winner));
+
+    const march = await db.prepare("SELECT id FROM polls WHERE month='2027-03'").first("id");
+    assert.ok(march, "February's run opens March nominations");
+    await db.prepare("UPDATE polls SET opens=?,closes=? WHERE id=?").bind(now - 120, now - 60, march).run();
+    await scheduled("2027-03");
+    assert.equal(await db.prepare("SELECT draw_state FROM polls WHERE id=?").bind(march).first("draw_state"), "needs_admin");
+    assert.equal(await db.prepare("SELECT count(*) count FROM cycles WHERE month='2027-03'").first("count"), 0);
+    await call(`/polls/${march}/winner`, "PUT", { game: games[2] }, admin);
+    assert.equal(await db.prepare("SELECT game FROM cycles WHERE month='2027-03'").first("game"), games[2]);
+    assert.equal(await db.prepare("SELECT count(*) count FROM notices WHERE kind='admin' AND ref=?").bind(String(march)).first("count"), 1);
+
+    const april = await db.prepare("SELECT id FROM polls WHERE month='2027-04'").first("id");
+    assert.ok(april, "March's run opens April nominations");
+    await db.prepare("UPDATE polls SET opens=?,closes=? WHERE id=?").bind(now - 120, now - 60, april).run();
+    await db.prepare("INSERT INTO cycles(game,month) VALUES(?,'2027-04')").bind(games[3]).run();
+    await scheduled("2027-04");
+    const preserved = await db.prepare("SELECT winner,draw_state FROM polls WHERE id=?").bind(april).first();
+    assert.equal(preserved.winner, games[3]);
+    assert.equal(preserved.draw_state, "preserved");
+    assert.equal(await db.prepare("SELECT game FROM cycles WHERE month='2027-04'").first("game"), games[3]);
+
+    const may = await db.prepare("SELECT id FROM polls WHERE month='2027-05'").first("id");
+    assert.ok(may, "April's run opens May nominations");
+    await db.prepare("UPDATE polls SET opens=? WHERE id=?").bind(now - 60, may).run();
+    const mayNominations = [];
+    for (const game of games.slice(0, 3))
+      mayNominations.push((await call(`/polls/${may}/nominations`, "POST", { game }, member)).data.id);
+    await call(`/polls/${may}/nominations`, "POST", { game: games[3] }, admin);
+    await call(`/polls/${may}/vote`, "PUT", { nomination: mayNominations[0] }, member);
+    await scheduled("2027-05");
+    const mayDraw = await db.prepare("SELECT draw_state,finalists,winner FROM polls WHERE id=?").bind(may).first();
+    assert.equal(mayDraw.draw_state, "complete");
+    assert.equal(JSON.parse(mayDraw.finalists).length, 4, "the top-three cutoff expands to include tied candidates");
+    assert.ok(JSON.parse(mayDraw.finalists).includes(mayDraw.winner));
+  });
+
+  await t.test("planejamento do encontro e disponibilidade aparecem antes do mês", async () => {
+    const local = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "America/Fortaleza", year: "numeric", month: "2-digit",
+    }).formatToParts(new Date());
+    const parts = Object.fromEntries(local.map(({ type, value }) => [type, value]));
+    const nextMonthDate = new Date(Date.UTC(Number(parts.year), Number(parts.month), 15, 16));
+    const targetMonth = `${nextMonthDate.getUTCFullYear()}-${String(nextMonthDate.getUTCMonth() + 1).padStart(2, "0")}`;
+    const slotTimes = [15, 20].map((day) => Math.floor(Date.UTC(nextMonthDate.getUTCFullYear(), nextMonthDate.getUTCMonth(), day, 16) / 1000));
+    await call("/meetings/planning", "POST", { title: "Encontro mensal", month: targetMonth, slots: slotTimes }, member, 403);
+    const plan = (await call("/meetings/planning", "POST", {
+      title: "Encontro mensal", month: targetMonth, slots: slotTimes,
+    }, admin, 201)).data;
+    await call(`/meetings/${plan.id}/attendance`, "PUT", { status: "yes" }, member, 404);
+    const details = (await call(`/meetings/${plan.id}`, "GET", undefined, member)).data;
+    assert.equal(details.planning, 1);
+    assert.equal(details.slots.length, 2);
+    await call(`/slots/${details.slots[0].id}/availability`, "PUT", undefined, member);
+    const summary = (await call("/club/month", "GET", undefined, member)).data;
+    assert.equal(summary.meeting.id, plan.id);
+    assert.equal(summary.meeting.availabilityCount, 1);
+    const close = slotTimes[0];
+    await call(`/meetings/${plan.id}`, "PATCH", {
+      title: "Encontro confirmado", starts: close, location: "Sede", address: "Rua de teste",
+      maps: null, description: "Data escolhida",
+    }, admin);
+    const confirmed = (await call(`/meetings/${plan.id}`, "GET", undefined, member)).data;
+    assert.equal(confirmed.planning, 0);
+    assert.equal(confirmed.starts, close);
+    assert.ok(await db.prepare("SELECT 1 FROM posts WHERE activity_ref=?").bind(`meeting-confirmed:${plan.id}`).first());
+  });
 });

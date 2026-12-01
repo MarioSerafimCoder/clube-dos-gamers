@@ -75,12 +75,14 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
   let chronoPreviewEnabled = false, previewMemberId = "";
   await page.route("**/api/**", async (route) => {
     const url = new URL(route.request().url()), path = url.pathname, method = route.request().method();
-    if (path === "/api/cycles/current" && method === "GET" && chronoPreviewEnabled)
-      return route.fulfill({ json: {
+    if (path === "/api/club/month" && method === "GET" && chronoPreviewEnabled) {
+      const response = await route.fetch(), monthly = await response.json() as Record<string, unknown>;
+      return route.fulfill({ response, json: { ...monthly, cycle: {
         id: 1, month: "2026-11", game: 1, title: "Chrono Trigger", platform: "Super Nintendo", year: 1995,
         genre: "RPG", details: JSON.stringify({ cover: chronoCover }), rating: 4.5, participants: 1,
-        activeMembers: 1, participation: JSON.stringify({ playing: 1 }),
-      } });
+        activeMembers: 1, participation: JSON.stringify({ playing: 1 }), myProgress: "playing", myRating: 5,
+      } } });
+    }
     if (path === "/api/cycles/1/participants" && method === "GET" && chronoPreviewEnabled)
       return route.fulfill({ json: [{ member: previewMemberId, status: "playing", score: 5 }] });
     if (path === "/api/catalog" && method === "GET") return route.fulfill({ json: { enabled: true, maxYear: 2006 } });
@@ -207,10 +209,10 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
       legal: "Dados fictícios para desenvolvimento.",
     },
   });
-  const now = new Date(),
-    month = now
-      .toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" })
-      .slice(0, 7);
+  const currentMonth = Object.fromEntries(new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Fortaleza", year: "numeric", month: "2-digit",
+  }).formatToParts(new Date()).map(({ type, value }) => [type, value]));
+  const month = `${currentMonth.year}-${currentMonth.month}`;
   await api("/cycles", { game: game.id, month });
   const meeting = await api("/meetings", {
     title: "Uma noite de jogos",
@@ -296,9 +298,9 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
   })).toBeTruthy();
   await expect(page.locator(".month-card footer")).toHaveCount(0);
   await expect(page.locator(".mobile-meeting, .home-journey")).toHaveCount(0);
-  await expect(page.locator(".home-highlights .meeting-card")).toBeVisible();
+  await expect(page.locator(".monthly-club-cards .monthly-club-meeting")).toBeVisible();
   await expect(page.getByText("Minha jornada", { exact: true })).toHaveCount(0);
-  await expect(page.getByText("PRÓXIMO ENCONTRO", { exact: true })).toHaveCount(1);
+  await expect(page.getByText("ENCONTRO CONFIRMADO", { exact: true })).toHaveCount(1);
   await page.setViewportSize({ width: 390, height: 844 });
   const quickActionTrigger = page.getByRole("button", { name: "Criar", exact: true });
   if (testInfo.project.name.includes("webkit"))
@@ -816,7 +818,7 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
     await page.locator(".home-highlights").scrollIntoViewIfNeeded();
     await expect(page.getByRole("heading", { name: "FEED DO CLUBE" })).toBeVisible();
     await expect(page.locator(".mobile-meeting, .home-journey")).toHaveCount(0);
-    await expect(page.locator(".home-highlights .meeting-card")).toBeVisible();
+    await expect(page.locator(".monthly-club-cards .monthly-club-meeting")).toBeVisible();
     await page.evaluate(() => window.scrollTo(0, 0));
     expect(
       await page.evaluate(

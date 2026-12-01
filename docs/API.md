@@ -48,14 +48,17 @@ A tela deve ocultar texto, link e fotos de posts com spoiler até o clique. Vinc
 | GET /games ou /games/:id | Lista paginada por before ou ficha individual. |
 | POST /games ou PUT /games/:id | Administrador envia GameInput com ficha manual. |
 | POST /cycles | Administrador envia `{game,month:"YYYY-MM"}`. |
-| GET /cycles/current ou /cycles/:id | Ciclo mais recente cujo mês já começou em horário de Brasília, mantido ativo até a administração registrar o próximo, ou ciclo por ID. Inclui dados do jogo, média e participantes. |
+| GET /cycles/current ou /cycles/:id | Ciclo mais recente cujo mês já começou em `America/Fortaleza`, mantido ativo até registrar o próximo, ou ciclo por ID. Inclui dados do jogo, média e participantes. |
 | GET /archive | Filtros platform, genre, year, before. Até 30 ciclos. |
 | GET /cycles/:id/participants | Membro, progresso e nota quando disponível. |
 | PUT /cycles/:id/progress | `{status}` em new, playing, tried, finished, skip. |
 | PUT /cycles/:id/rating | `{score}`, inteiro de 1 a 5. |
+| GET /club/month | Projeção mensal do ciclo atual, próxima votação mensal aberta e enquete de disponibilidade ou encontro confirmado, com progresso e participação da própria sessão. Requer integrante ativo. |
 | GET ou POST /polls | Lista por before. Administrador cria com `{title,opens,closes}`. |
 | GET /nominations | Banco histórico de indicações, paginado por before. |
-| POST /polls/:id/nominations | `{game,reason}`, até o encerramento. |
+| POST /polls/:id/nominations | `{game,reason?}`, até o encerramento; no máximo três indicações próprias e um uso por jogo no ciclo. `reason` é opcional. |
+| PUT /polls/:id/nominations/:nomination | Substitui uma indicação própria antes do encerramento. |
+| DELETE /polls/:id/nominations/:nomination | Remove uma indicação própria antes do encerramento. |
 | PUT /polls/:id/vote | `{nomination}`. Substitui o voto durante a janela [opens,closes). |
 | GET /polls/:id/results | Indicações com total, ordenadas por votos. |
 | PUT /polls/:id/winner | Administrador confirma `{game}` após o prazo. Apenas um dos líderes pode vencer. A escolha registrada é definitiva. |
@@ -66,6 +69,7 @@ A tela deve ocultar texto, link e fotos de posts com spoiler até o clique. Vinc
 |---|---|
 | GET /meetings | Histórico e próximos encontros, paginados por before. |
 | POST /meetings | Administrador envia MeetingInput com slots opcionais. HTTP 201. |
+| POST /meetings/planning | Administrador envia `{title,month:"YYYY-MM",slots:[unixSeconds...]}` para abrir uma enquete com 1–12 horários futuros dentro do mês. |
 | GET /meetings/:id | Dados do encontro, disponibilidade por horário/membro, presenças e contribuições. |
 | PATCH /meetings/:id | Administrador envia dados do encontro, exceto slots. |
 | PUT /meetings/:id/attendance | `{status}` em yes, maybe, no. |
@@ -73,6 +77,10 @@ A tela deve ocultar texto, link e fotos de posts com spoiler até o clique. Vinc
 | POST /meetings/:id/contributions | `{item}`. |
 | DELETE /contributions/:id | Próprio integrante ou administrador. |
 | GET /members ou /members/:id | Diretório ou perfil. |
+
+O cron do Worker usa `*/15 * * * *` em UTC para processar a fila de Web Push e tarefas de limpeza. O sorteio mensal só é executado quando a data local é dia 02 em `America/Fortaleza`; a votação fecha à meia-noite local. Os três primeiros na classificação participam, incluindo todos os empatados na última vaga. Sem votos, todas as indicações são elegíveis. Sem candidatos, `draw_state=needs_admin` mantém o resultado em aberto para decisão administrativa. O resultado, horário e finalistas ficam em `polls`; a inclusão do vencedor em `cycles` é idempotente e nunca substitui um ciclo existente.
+
+`GET /polls/:id` inclui `month`, `finalists`, `drawn_at` e `draw_state` nas votações mensais. `PUT /polls/:id/winner` permite decisão administrativa em uma votação mensal somente quando o agendamento marcou `needs_admin`; nos demais casos mensais, o sorteio é definitivo. Dezembro de 2026 é preservado sem sorteio; o primeiro ciclo automatizado ocorre em 02/01/2027.
 | PUT /profile | ProfileInput. Substitui o perfil próprio. avatar e cover recebem IDs de uploads privados próprios. |
 | GET /members/:id/history ou /members/:id/meetings | Participação individual em ciclos ou encontros. Publicações via GET /posts?author=ID. |
 | GET /settings | Configurações do clube. |

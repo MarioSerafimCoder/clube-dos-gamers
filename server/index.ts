@@ -18,7 +18,8 @@ import { gameLists } from "./game-lists";
 import { recommendations } from "./recommendations";
 import { affinity } from "./affinity";
 import { challenges } from "./challenges";
-import { deliverPush, push } from "./push";
+import { deliverPush, deliverScheduledPush, push } from "./push";
+import { runMonthlyCycle } from "./monthly-cycle";
 import { retrospective } from "./retrospective";
 import { memories } from "./memories";
 import { calendar } from "./calendar";
@@ -135,7 +136,7 @@ app.onError((err, c) => {
 export default {
   fetch: app.fetch,
   async scheduled(
-    _event: ScheduledController,
+    event: ScheduledController,
     env: import("./core").Env["Bindings"],
   ) {
     await env.DB.batch(
@@ -145,5 +146,7 @@ export default {
         "DELETE FROM limits WHERE bucket < unixepoch()/60-2",
       ].map((sql) => env.DB.prepare(sql)),
     );
+    await runMonthlyCycle(env, event.scheduledTime);
+    await deliverScheduledPush(env);
   },
 };

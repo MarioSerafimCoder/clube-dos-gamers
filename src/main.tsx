@@ -50,7 +50,6 @@ const PushSettings = lazy(() => import("./push-settings"));
 const Memories = lazy(() => import("./memories"));
 const Calendar = lazy(() => import("./calendar"));
 const AppearanceSettings = lazy(() => import("./appearance-settings"));
-const CurrentGame = lazy(() => import("./current-game").then((module) => ({ default: module.CurrentGame })));
 const ConsoleThemeSettings = lazy(() => import("./console-theme-settings"));
 const AffinityPreference = lazy(() => import("./affinity").then((module) => ({ default: module.AffinityPreference })));
 const Composer = lazy(() => import("./feed-composer").then((module) => ({ default: module.Composer })));
@@ -64,6 +63,7 @@ const CelebrationCenter = lazy(() => import("./social").then((module) => ({ defa
 const SocialPrivacySettings = lazy(() => import("./social").then((module) => ({ default: module.SocialPrivacySettings })));
 const HomeSidebar = lazy(() => import("./home-widgets").then((module) => ({ default: module.HomeSidebar })));
 const HomeHighlights = lazy(() => import("./home-widgets").then((module) => ({ default: module.HomeHighlights })));
+const MonthlyClubCards = lazy(() => import("./home-widgets").then((module) => ({ default: module.MonthlyClubCards })));
 function App() {
   const [member, setMember] = useState<Member | null>(null),
     [checking, setChecking] = useState(true),
@@ -491,7 +491,16 @@ function App() {
               </a>
             </div>
           </header>
-          <div className={"content-grid " + (section ? "single-page" : "")}>
+          <div className={"content-grid " + (section ? "single-page" : "home-grid")}>
+            {!section && <div className="home-monthly">
+              <div className="row between feed-heading">
+                <h2>FEED DO CLUBE</h2>
+                <button className="text-button feed-refresh" disabled={refreshingHome} onClick={() => {
+                  setRefreshingHome(true); requestFeedRefresh(); window.setTimeout(() => setRefreshingHome(false), 700);
+                }}>{refreshingHome ? "Atualizando…" : "Atualizar"}</button>
+              </div>
+              <Suspense fallback={<Loading />}><MonthlyClubCards /></Suspense>
+            </div>}
             <main id="main-content" tabIndex={-1} className="route-content" key={section}
               onTouchStart={(event) => { touchStart.current = event.touches[0]?.clientY ?? null; }}
               onTouchEnd={(event) => {
@@ -509,13 +518,6 @@ function App() {
               {paused ? <Empty>Este recurso está pausado. <a href="#/">Voltar ao início</a></Empty> : section === "" ? (
                 <>
                   <h1 className="sr-only">Início do Clube dos Gamers</h1>
-                  <div className="row between feed-heading">
-                    <h2>FEED DO CLUBE</h2>
-                    <button className="text-button feed-refresh" disabled={refreshingHome} onClick={() => {
-                      setRefreshingHome(true); requestFeedRefresh(); window.setTimeout(() => setRefreshingHome(false), 700);
-                    }}>{refreshingHome ? "Atualizando…" : "Atualizar"}</button>
-                  </div>
-                  <Suspense fallback={null}><CurrentGame compact /></Suspense>
                   <button
                     className="composer-prompt"
                     onClick={() => setComposer({})}

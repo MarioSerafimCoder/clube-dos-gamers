@@ -23,8 +23,8 @@ test("a navegação inferior continua tocável depois de rolar a home no navegad
   });
   await page.reload();
   await expect.poll(() => page.locator("article.post").count()).toBeGreaterThanOrEqual(5);
-  await page.locator(".home-highlights").scrollIntoViewIfNeeded();
-  await expect(page.getByText("PRÓXIMO ENCONTRO", { exact: true })).toBeVisible();
+  await page.locator(".monthly-club-cards").scrollIntoViewIfNeeded();
+  await expect(page.locator(".monthly-club-meeting")).toBeVisible();
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
   const hit = await page.evaluate(() => {

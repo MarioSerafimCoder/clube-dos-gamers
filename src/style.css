@@ -382,6 +382,8 @@ button:active,
   gap: 28px;
   align-items: start;
 }
+.content-grid.home-grid > .home-monthly { grid-column: 1 / -1; min-width: 0; }
+.home-monthly > .feed-heading { margin-bottom: 8px; }
 .content-grid > main {
   min-width: 0;
   outline: none;
@@ -1943,6 +1945,83 @@ dialog::backdrop {
     transition: none !important;
     scroll-behavior: auto !important;
   }
+}
+
+.monthly-club-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 8px 0 22px;
+  align-items: start;
+}
+.monthly-club-cards > *,
+.monthly-club-cards .card,
+.monthly-club-cards .month-card { min-width: 0; height: auto; margin: 0; }
+.monthly-club-cards .month-card { grid-template-columns: minmax(0, 1fr) 100px; grid-template-rows: minmax(180px, auto); min-height: 0; padding: 14px; gap: 8px; }
+.monthly-club-cards .month-card > .game-cover { width: 100px; height: 133px; min-height: 0; align-self: center; }
+.monthly-club-cards .month-content h2,
+.monthly-club-cards .card h2 { font-size: 17px; line-height: 1.2; }
+.monthly-club-cards .month-content .button,
+.monthly-club-cards .card .button { min-height: 38px; padding: 8px 10px; }
+.monthly-club-cards .month-progress { font-size: 11px; }
+.monthly-club-poll { display: flex; flex-direction: column; align-items: flex-start; }
+.monthly-club-meeting { display: flex; flex-direction: column; align-items: stretch; }
+.monthly-club-meeting h2 { margin: 8px 0; }
+.compact-choices { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.compact-choices button { min-height: 36px; padding: 7px 10px; }
+.compact-availability { min-height: 48px; margin: 6px 0; padding: 8px 10px; font-size: 11px; }
+.compact-availability span:last-child { font-size: 10px; }
+.meeting-planner { display: grid; gap: 12px; margin-top: 12px; }
+.meeting-planner fieldset { display: grid; gap: 10px; min-width: 0; border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+.meeting-planner fieldset label { display: grid; gap: 6px; }
+.meeting-planner input { width: 100%; }
+.meeting-planner.compact { gap: 9px; }
+.availability-option { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.availability-option .availability { margin: 5px 0; }
+.meeting-planning-card .date-badge { width: 62px; }
+.club-planner { margin: 18px 0; }
+.club-secondary-links { margin: 18px 0; border-top: 1px solid var(--border); padding-top: 14px; }
+.club-secondary-links > summary { cursor: pointer; color: var(--muted); font-weight: 700; }
+.club-secondary-links .club-hub-grid { margin-top: 12px; }
+.poll-candidate { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.poll-candidate .game-cover { width: 48px; aspect-ratio: 2/3; flex: 0 0 auto; }
+.poll-candidate .game-cover span { padding: 0 2px; font-size: 8px; line-height: 1; }
+.poll-candidate > div { min-width: 0; display: grid; gap: 4px; }
+.poll-candidate a { overflow: hidden; text-overflow: ellipsis; }
+.poll-candidate small { font-size: 10px; }
+.poll-option.poll-finalist { border-inline-start: 3px solid var(--color-accent, var(--green)); padding-inline-start: 10px; }
+.poll-option.poll-winner { border-radius: 8px; background: color-mix(in srgb, var(--color-accent, var(--green)) 12%, transparent); padding: 10px; }
+.poll-actions { gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.poll-month-counts { font-size: 12px; font-weight: 700; }
+.poll-full-link { margin-top: auto; padding-top: 12px; }
+.poll-admin-resolution { border: 1px solid var(--border); border-radius: 8px; padding: 12px; margin: 12px 0; }
+.poll-admin-resolution .row { align-items: end; gap: 8px; flex-wrap: wrap; }
+.winner-reveal { display: grid; justify-items: center; gap: 6px; padding: 14px; border: 1px solid var(--color-accent, var(--green)); border-radius: 9px; animation: winner-pop .55s ease-out both; }
+.winner-reveal span { font-size: 10px; letter-spacing: .18em; }
+.winner-reveal strong { text-align: center; font-size: 20px; }
+@keyframes winner-pop { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: scale(1); } }
+.nominate-action { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.nominate-action.compact { display: grid; justify-items: start; gap: 4px; margin-top: 6px; }
+.nominate-action.compact button { min-height: 34px; padding: 6px 8px; font-size: 10px; }
+.nominate-action select { max-width: 100%; min-height: 38px; }
+.game-tile-link { display: block; color: inherit; text-decoration: none; }
+.explore-game { min-width: 0; color: var(--text); }
+.explore-game-link { display: block; color: inherit; text-decoration: none; }
+.explore-game-link > strong, .explore-game-link > small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.explore-game-link > strong { font-size: 13px; line-height: 1.25; margin: 6px 0 3px; }
+.explore-game-link > small { color: var(--muted); font-size: 11px; }
+.catalog-search-result { min-width: 0; display: grid; gap: 7px; }
+
+@media (max-width: 767px) {
+  .monthly-club-cards { grid-template-columns: 1fr; gap: 10px; margin-top: 10px; }
+  .monthly-club-cards > * { height: auto; }
+  .monthly-club-cards .month-card { grid-template-columns: minmax(0, 1fr) 84px; grid-template-rows: minmax(150px, auto); min-height: 0; }
+  .monthly-club-cards .month-card > .game-cover { width: 84px; height: 112px; }
+  .monthly-club-poll, .monthly-club-meeting, .monthly-club-cards .month-card { min-height: 0; }
+  .availability-option { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .winner-reveal { animation: none; }
 }
 
 .month-card > .game-cover {

@@ -28,6 +28,7 @@ import {
   TextArea,
 } from "./ui";
 import { Feed } from "./feed";
+import { NominateGame } from "./nomination";
 const Recommendations = lazy(() => import("./recommendations"));
 const AddToGameList = lazy(() => import("./game-lists").then((module) => ({ default: module.AddToGameList })));
 export { CurrentGame };
@@ -127,22 +128,16 @@ function GameTile({
 }) {
   const d = json<GameDetails>(g.details, {});
   return (
-    <a
-      className="card game-tile"
-      href={"#/" + (cycle ? "ciclo/" : "jogo/") + g.id}
-    >
-      <GameCover cover={d.cover} title={g.title} />
-      <div>
-        {cycle && <small className="eyebrow">{g.month}</small>}
-        <h3>{g.title}</h3>
-        <p className="muted">
-          {g.platform} · {g.year}
-        </p>
-        {g.rating != null && (
-          <span className="badge">★ {g.rating.toFixed(1)} / 5</span>
-        )}
-      </div>
-    </a>
+    <article className="card game-tile">
+      <a className="game-tile-link" href={"#/" + (cycle ? "ciclo/" : "jogo/") + g.id}>
+        <GameCover cover={d.cover} title={g.title} />
+        <div>{cycle && <small className="eyebrow">{g.month}</small>}<h3>{g.title}</h3>
+          <p className="muted">{g.platform} · {g.year}</p>
+          {g.rating != null && <span className="badge">★ {g.rating.toFixed(1)} / 5</span>}
+        </div>
+      </a>
+      <NominateGame game={{ provider: "club", id: g.game ?? g.id }} compact />
+    </article>
   );
 }
 export function GamePage({
@@ -201,6 +196,7 @@ function LocalGamePage({
       <Suspense fallback={null}>
         <AddToGameList game={{ provider: "club", game: cycle ? g.game : g.id, title: g.title, cover: null }} />
       </Suspense>
+      <NominateGame game={{ provider: "club", id: cycle ? g.game : g.id }} />
       {cycle && (
         <section className="card">
           <h2>Cada um no seu ritmo</h2>
@@ -212,7 +208,7 @@ function LocalGamePage({
             key={my?.status}
             label="Atualizar participação"
             done={() => {
-              invalidateQueries("/cycles/" + id, "/cycles/current", "/cycles/" + id + "/participants", "/archive", "/members/" + member.id + "/history");
+              invalidateQueries("/cycles/" + id, "/cycles/current", "/cycles/" + id + "/participants", "/archive", "/club/month", "/members/" + member.id + "/history");
             }}
             submit={async (d) => {
               const status = d.get("status");
@@ -236,7 +232,7 @@ function LocalGamePage({
             key={"rating" + my?.score}
             label="Salvar avaliação"
             done={() => {
-              invalidateQueries("/cycles/" + id, "/cycles/current", "/cycles/" + id + "/participants", "/archive", "/members/" + member.id + "/history");
+              invalidateQueries("/cycles/" + id, "/cycles/current", "/cycles/" + id + "/participants", "/archive", "/club/month", "/members/" + member.id + "/history");
               notify("Avaliação salva");
             }}
             submit={(d) =>

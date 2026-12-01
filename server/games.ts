@@ -87,6 +87,28 @@ games.get("/cycles/:id/participants", (c) =>
     c.req.param("id"),
   ),
 );
+games.get("/club/month", async (c) => {
+  const [cycle, poll, meeting] = await c.env.DB.batch<Record<string, unknown>>([
+    stmt(c, archive.replace("FROM cycles c", `,
+      (SELECT status FROM progress WHERE cycle=c.id AND member=?) myProgress,
+      (SELECT score FROM ratings WHERE cycle=c.id AND member=?) myRating FROM cycles c`)
+      + " WHERE c.month<=strftime('%Y-%m','now','-3 hours') ORDER BY c.month DESC LIMIT 1", me(c), me(c)),
+    stmt(c, `SELECT p.*,
+      (SELECT count(*) FROM nominations n WHERE n.poll=p.id) nominations,
+      (SELECT count(*) FROM nominations n WHERE n.poll=p.id AND n.member=?) myNominations,
+      (SELECT count(*) FROM nominations n JOIN votes v ON v.poll=n.poll AND v.nomination=n.id WHERE n.poll=p.id) votes
+      FROM polls p WHERE p.opens<=unixepoch() AND p.closes>unixepoch()
+      ORDER BY CASE WHEN p.month IS NULL THEN 1 ELSE 0 END,p.month,p.id LIMIT 1`, me(c)),
+    stmt(c, `SELECT m.*,
+      (SELECT count(*) FROM slots s WHERE s.meeting=m.id) slotCount,
+      (SELECT count(*) FROM availability a JOIN slots s ON s.id=a.slot WHERE s.meeting=m.id) availabilityCount,
+      (SELECT status FROM attendance WHERE meeting=m.id AND member=?) myAttendance
+      FROM meetings m WHERE (m.planning=1 AND (m.planning_month>=strftime('%Y-%m','now','-3 hours') OR m.planning_month IS NULL))
+        OR (m.planning=0 AND m.starts>=unixepoch())
+      ORDER BY m.planning DESC,m.starts,m.id LIMIT 1`, me(c)),
+  ]);
+  return c.json({ cycle: cycle.results[0] ?? null, poll: poll.results[0] ?? null, meeting: meeting.results[0] ?? null });
+});
 games.put("/cycles/:id/progress", async (c) =>
   run(
     c,
@@ -136,15 +158,58 @@ games.get("/nominations", (c) =>
   ),
 );
 games.post("/polls/:id/nominations", async (c) => {
-  const p = await body(c, z.object({ game: id, reason: note.min(1) }));
-  return one(
-    c,
-    "INSERT INTO nominations(poll,game,member,reason) SELECT id,?,?,? FROM polls WHERE id=? AND closes>unixepoch() RETURNING id",
-    p.game,
-    me(c),
-    p.reason,
-    c.req.param("id"),
-  );
+  const p = await body(c, z.object({ game: id, reason: note.optional().default("") }));
+  const poll = c.req.param("id"), member = me(c);
+  const available = await stmt(c, `SELECT p.opens<=unixepoch() AND p.closes>unixepoch() open,
+      (SELECT count(*) FROM nominations WHERE poll=p.id AND member=?) mine,
+      EXISTS(SELECT 1 FROM nominations WHERE poll=p.id AND game=?) sameGame,
+      EXISTS(SELECT 1 FROM games WHERE id=?) validGame
+    FROM polls p WHERE p.id=?`, member, p.game, p.game, poll).first<{
+      open: number; mine: number; sameGame: number; validGame: number;
+    }>();
+  if (!available || !available.validGame) fail(404, "Jogo ausente");
+  if (available.sameGame) {
+    const owner = await stmt(c, "SELECT member FROM nominations WHERE poll=? AND game=?", poll, p.game).first<{ member: string }>();
+    if (owner?.member !== member) fail(409, "Este jogo já foi indicado por outro integrante para o próximo sorteio. Escolha outro jogo.");
+    fail(409, "Você já indicou este jogo para o próximo sorteio.");
+  }
+  if (!available.open) fail(409, "As indicações deste ciclo estão encerradas.");
+  if (available.mine >= 3) fail(409, "Você já utilizou suas três indicações neste ciclo.");
+  const result = await stmt(c, `INSERT INTO nominations(poll,game,member,reason)
+    SELECT p.id,?,?,? FROM polls p WHERE p.id=? AND p.opens<=unixepoch() AND p.closes>unixepoch()
+      AND (SELECT count(*) FROM nominations WHERE poll=p.id AND member=?)<3
+      AND NOT EXISTS(SELECT 1 FROM nominations WHERE poll=p.id AND game=?)
+    ON CONFLICT(poll,game) DO NOTHING RETURNING id`, p.game, member, p.reason, poll, member, p.game).first();
+  if (!result) {
+    const owner = await stmt(c, "SELECT member FROM nominations WHERE poll=? AND game=?", poll, p.game).first<{ member: string }>();
+    if (owner && owner.member !== member) fail(409, "Este jogo já foi indicado por outro integrante para o próximo sorteio. Escolha outro jogo.");
+    fail(409, "A indicação mudou ao mesmo tempo. Atualize e tente novamente.");
+  }
+  return c.json(result);
+});
+games.delete("/polls/:id/nominations/:nomination", async (c) => {
+  const result = await stmt(c, `DELETE FROM nominations WHERE id=? AND poll=? AND member=?
+    AND EXISTS(SELECT 1 FROM polls WHERE id=? AND closes>unixepoch()) RETURNING id`,
+    c.req.param("nomination"), c.req.param("id"), me(c), c.req.param("id")).first();
+  if (!result) fail(409, "A indicação não pode mais ser removida.");
+  return c.json(result);
+});
+games.put("/polls/:id/nominations/:nomination", async (c) => {
+  const p = await body(c, z.object({ game: id }));
+  const poll = c.req.param("id"), nomination = c.req.param("nomination"), member = me(c);
+  const existing = await stmt(c, "SELECT id FROM nominations WHERE id=? AND poll=? AND member=?", nomination, poll, member).first();
+  if (!existing) fail(404, "Indicação ausente");
+  const result = await stmt(c, `UPDATE nominations SET game=?,reason=''
+    WHERE id=? AND poll=? AND member=? AND EXISTS(SELECT 1 FROM games WHERE id=?)
+      AND EXISTS(SELECT 1 FROM polls WHERE id=? AND opens<=unixepoch() AND closes>unixepoch())
+      AND NOT EXISTS(SELECT 1 FROM nominations n WHERE n.poll=? AND n.game=? AND n.id<>?)
+    RETURNING id`, p.game, nomination, poll, member, p.game, poll, poll, p.game, nomination).first();
+  if (!result) {
+    const owner = await stmt(c, "SELECT member FROM nominations WHERE poll=? AND game=?", poll, p.game).first<{ member: string }>();
+    if (owner && owner.member !== member) fail(409, "Este jogo já foi indicado por outro integrante para o próximo sorteio. Escolha outro jogo.");
+    fail(409, "A indicação não pode mais ser substituída.");
+  }
+  return c.json(result);
 });
 games.put("/polls/:id/vote", async (c) => {
   const p = await body(c, z.object({ nomination: id }));
@@ -157,7 +222,12 @@ games.put("/polls/:id/vote", async (c) => {
   );
 });
 const scores =
-  "SELECT n.*,count(v.member) total FROM nominations n LEFT JOIN votes v ON v.poll=n.poll AND v.nomination=n.id WHERE n.poll=? GROUP BY n.id";
+  `SELECT n.*,count(v.member) total,g.title,g.platform,g.year,g.details,
+    s.external_id externalId,m.nickname memberNickname,u.name memberName
+    FROM nominations n JOIN games g ON g.id=n.game
+    JOIN members m ON m.id=n.member JOIN user u ON u.id=m.id
+    LEFT JOIN game_sources s ON s.game=g.id AND s.provider='igdb'
+    LEFT JOIN votes v ON v.poll=n.poll AND v.nomination=n.id WHERE n.poll=? GROUP BY n.id`;
 games.get("/polls/:id/results", (c) =>
   list(c, scores + " ORDER BY total DESC,n.id", c.req.param("id")),
 );
@@ -186,13 +256,37 @@ games.put("/polls/:id/winner", async (c) => {
   admin(c);
   const p = await body(c, z.object({ game: id }));
   const poll = c.req.param("id");
-  return one(
+  const election = await stmt(c, "SELECT month,draw_state,drawn_at,closes FROM polls WHERE id=?", poll)
+    .first<{ month: string | null; draw_state: string | null; drawn_at: number | null; closes: number }>();
+  if (!election) fail(404, "Votação ausente");
+  if (election.closes > Date.now() / 1000) fail(409, "A votação ainda está aberta.");
+  if (!election.month) return one(
     c,
-    `WITH totals AS (${scores}) UPDATE polls SET winner=? WHERE id=? AND closes<=unixepoch() AND (winner IS NULL OR winner=?) AND EXISTS(SELECT 1 FROM totals WHERE game=? AND total>0 AND total=(SELECT max(total) FROM totals)) RETURNING winner`,
-    poll,
-    p.game,
-    poll,
-    p.game,
-    p.game,
+    `WITH totals AS (${scores}) UPDATE polls SET winner=? WHERE id=? AND (winner IS NULL OR winner=?)
+      AND EXISTS(SELECT 1 FROM totals WHERE game=? AND total>0 AND total=(SELECT max(total) FROM totals)) RETURNING winner`,
+    poll, p.game, poll, p.game, p.game,
   );
+  if (election.drawn_at !== null) fail(409, "O resultado deste ciclo já foi registrado.");
+  const existingCycle = await stmt(c, "SELECT id FROM cycles WHERE month=?", election.month).first();
+  if (existingCycle) fail(409, "Este ciclo já possui jogo oficial e não será substituído.");
+  if (election.draw_state !== "needs_admin") {
+    const leader = await stmt(c, `WITH totals AS (${scores}) SELECT 1 FROM totals
+      WHERE game=? AND total>0 AND total=(SELECT max(total) FROM totals)`, poll, p.game).first();
+    if (!leader) fail(409, "Escolha um dos jogos mais votados.");
+  }
+  const finalists = await stmt(c, `SELECT n.game FROM nominations n LEFT JOIN votes v
+    ON v.poll=n.poll AND v.nomination=n.id WHERE n.poll=? GROUP BY n.id
+    ORDER BY count(v.member) DESC,n.id LIMIT 3`, poll).all<{ game: number }>();
+  const [updated] = await c.env.DB.batch([
+    stmt(c, `UPDATE polls SET winner=?,finalists=?,drawn_at=unixepoch(),draw_state='complete'
+      WHERE id=? AND month=? AND closes<=unixepoch() AND drawn_at IS NULL AND winner IS NULL
+      AND NOT EXISTS(SELECT 1 FROM cycles WHERE month=?) RETURNING id,winner,month`,
+      p.game, JSON.stringify(finalists.results.map((item) => item.game)), poll, election.month, election.month),
+    stmt(c, `INSERT INTO cycles(game,month)
+      SELECT winner,month FROM polls WHERE id=? AND winner=? AND drawn_at IS NOT NULL
+        AND NOT EXISTS(SELECT 1 FROM cycles WHERE month=polls.month)
+      ON CONFLICT(month) DO NOTHING`, poll, p.game),
+  ]);
+  if (!updated.results.length) fail(409, "O resultado mudou simultaneamente. Atualize a votação.");
+  return c.json(updated.results[0]);
 });

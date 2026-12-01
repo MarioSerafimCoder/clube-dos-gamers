@@ -179,6 +179,8 @@ export interface Cycle extends Game {
   participants: number;
   activeMembers: number;
   participation: string;
+  myProgress?: "new" | "playing" | "tried" | "finished" | "skip" | null;
+  myRating?: number | null;
 }
 export interface GameDetails {
   synopsis?: string;
@@ -263,6 +265,11 @@ export interface Meeting {
   address: string;
   maps: string | null;
   description: string;
+  planning?: 0 | 1;
+  planning_month?: string | null;
+  slotCount?: number;
+  availabilityCount?: number;
+  myAttendance?: "yes" | "maybe" | "no" | null;
 }
 export interface MeetingFull extends Meeting {
   slots: { id: number; starts: number; member: string | null }[];
@@ -275,6 +282,14 @@ export interface Poll {
   opens: number;
   closes: number;
   winner: number | null;
+  month?: string | null;
+  finalists?: string | null;
+  drawnAt?: number | null;
+  drawn_at?: number | null;
+  draw_state?: "complete" | "needs_admin" | "preserved" | null;
+  nominations?: number;
+  myNominations?: number;
+  votes?: number;
 }
 export interface Nomination {
   id: number;
@@ -283,6 +298,13 @@ export interface Nomination {
   member: string;
   reason: string;
   total: number;
+  title: string;
+  platform: string;
+  year: number;
+  details: string;
+  externalId: number | null;
+  memberName: string;
+  memberNickname: string | null;
 }
 export interface PollDetails extends Poll {
   options: Nomination[];
@@ -290,6 +312,11 @@ export interface PollDetails extends Poll {
   totalVotes: number;
   myVote: number | null;
   tied: boolean;
+}
+export interface ClubMonth {
+  cycle: Cycle | null;
+  poll: Poll | null;
+  meeting: Meeting | null;
 }
 export interface Notice {
   id: number;

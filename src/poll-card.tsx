@@ -1,7 +1,8 @@
-import { lazy, Suspense, useState } from "react";
-import { api, date, invalidateQueries, useQuery, type Game, type Poll, type PollDetails } from "./api";
+import { lazy, Suspense, useEffect, useState } from "react";
+import { api, date, invalidateQueries, json, useQuery, type Game, type Poll, type PollDetails } from "./api";
 import { useClub } from "./context";
-import { ActionForm, Empty, ErrorBox, Field, GameCover, Loading, Modal, TextArea } from "./ui";
+import { ActionForm, Empty, ErrorBox, Field, GameCover, Loading, Modal } from "./ui";
+import { NominateGame } from "./nomination";
 const CatalogSearch = lazy(() => import("./catalog").then((module) => ({ default: module.CatalogSearch })));
 export function PollCard({
   poll: p,
@@ -15,6 +16,7 @@ export function PollCard({
     results = useQuery<PollDetails>(path, version),
     [nominate, setNominate] = useState(false), [catalogOpen, setCatalogOpen] = useState(false),
     [nominee, setNominee] = useState<Game | null>(null),
+    [manualGame, setManualGame] = useState(""), [revealing, setRevealing] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const now = Date.now() / 1000,
@@ -23,6 +25,18 @@ export function PollCard({
     total = results.data?.totalVotes ?? 0,
     selected = results.data?.myVote,
     winner = results.data?.winner ?? p.winner;
+  const finalists = json<number[]>(results.data?.finalists ?? "[]", []);
+  useEffect(() => {
+    if (!p.month || !results.data?.winner || !results.data.drawn_at) return;
+    const key = "club-election-revealed:" + p.id + ":" + results.data.winner;
+    try {
+      if (sessionStorage.getItem(key)) return;
+      sessionStorage.setItem(key, "1");
+      setRevealing(true);
+      const timer = window.setTimeout(() => setRevealing(false), 2600);
+      return () => window.clearTimeout(timer);
+    } catch { /* The persisted result remains available without session storage. */ }
+  }, [p.id, p.month, results.data?.winner, results.data?.drawn_at]);
   async function vote(n: number) {
     if (busy) return;
     setError("");
@@ -40,26 +54,49 @@ export function PollCard({
   return (
     <section className="card poll-card">
       <small className="eyebrow">
-        {closed
+        {compact && p.month ? "PRÓXIMO SORTEIO"
+          : results.data?.draw_state === "complete" ? "RESULTADO DO SORTEIO"
+          : results.data?.draw_state === "needs_admin" ? "INTERVENÇÃO ADMINISTRATIVA"
+          : closed
           ? "VOTAÇÃO ENCERRADA"
           : open
             ? "VOTAÇÃO ABERTA"
             : "PRÓXIMA VOTAÇÃO"}
       </small>
-      <h2>{p.title}</h2>
+      <h2>{compact && p.month ? p.month.slice(5) + "/" + p.month.slice(0, 4) : p.title}</h2>
       <p className="muted small">
-        {closed ? "Encerrada" : "Encerra"} em {date(p.closes)}
+        {compact ? "Prazo para indicar e votar: " : closed ? "Encerrada em " : "Encerra em "}{date(p.closes)}
       </p>
+      {compact && <p className="poll-month-counts">{results.data?.options.length ?? p.nominations ?? 0} candidatos · Indicações utilizadas {results.data?.options.filter((item) => item.member === member.id).length ?? p.myNominations ?? 0}/3</p>}
       {closed && results.data?.tied && !winner && <p>Empate. A administração confirma o vencedor.</p>}
       <ErrorBox error={results.error} retry={results.retry} />
       <ErrorBox error={error} />
       {results.loading && <Loading />}
-      {results.data?.options.map((n) => (
-        <div className="poll-option" key={n.id}>
+      {p.month && !compact && <p className="muted small">Indicações utilizadas: {results.data?.options.filter((item) => item.member === member.id).length ?? 0}/3</p>}
+      {revealing && <div className="winner-reveal" role="status"><span>JOGO DO MÊS</span><strong>{games.find((game) => game.id === winner)?.title ?? ""}</strong></div>}
+      {results.data?.draw_state === "needs_admin" && <section className="poll-admin-resolution">
+        <p>Não houve candidatos para este sorteio. A administração precisa escolher o jogo do mês.</p>
+        {member.role === "admin" && <div className="row">
+          <label>Jogo do mês<select value={manualGame} onChange={(event) => setManualGame(event.target.value)}>
+            <option value="">Escolher no catálogo do clube</option>{games.map((game) => <option key={game.id} value={game.id}>{game.title}</option>)}
+          </select></label>
+          <button className="secondary" disabled={busy || !manualGame} onClick={async () => {
+            setBusy(true); setError("");
+            try { await api("/polls/" + p.id + "/winner", "PUT", { game: Number(manualGame) }); invalidateQueries(path, "/polls", "/cycles/current", "/club/month"); }
+            catch (cause) { setError((cause as Error).message); }
+            finally { setBusy(false); }
+          }}>Registrar jogo</button>
+        </div>}
+      </section>}
+      {(compact ? results.data?.options.slice(0, 3) : results.data?.options)?.map((n, index) => (
+        <div className={"poll-option " + (winner === n.game ? "poll-winner " : "") + (finalists.includes(n.game) ? "poll-finalist" : "")} key={n.id}>
           <div className="row between">
-            <a href={"#/jogo/" + n.game}>
-              {games.find((g) => g.id === n.game)?.title ?? "Jogo #" + n.game}
-            </a>
+            <div className="poll-candidate">
+              <GameCover cover={json<{cover?: string}>(n.details, {}).cover} title={n.title} />
+              <div><a href={"#/jogo/" + n.game}><strong>{index + 1}. {n.title ?? games.find((g) => g.id === n.game)?.title ?? "Jogo #" + n.game}</strong></a>
+                <small className="muted">Indicado por {n.memberNickname ? "@" + n.memberNickname : n.memberName}</small>
+              </div>
+            </div>
             <strong>
               {n.total} {n.total === 1 ? "voto" : "votos"}
             </strong>
@@ -72,20 +109,20 @@ export function PollCard({
             max={Math.max(1, total)}
             value={n.total}
           />
-          {!compact && <p className="muted">{n.reason}</p>}
+          {compact && finalists.includes(n.game) && <span className="badge">Finalista do sorteio</span>}
           {open && (
-            <button
+            <div className="row poll-actions"><button
               className={selected === n.id ? "confirmed" : "secondary"}
               disabled={busy}
               onClick={() => vote(n.id)}
             >
               {selected === n.id ? "Voto enviado" : "Votar neste jogo"}
-            </button>
+            </button><NominateGame game={{ provider: "club", id: n.game }} compact /></div>
           )}
           {winner === n.game && (
             <span className="badge">Escolhido pelo clube</span>
           )}
-          {closed &&
+          {closed && !p.month &&
             !winner &&
             n.total > 0 &&
             member.role === "admin" &&
@@ -123,6 +160,7 @@ export function PollCard({
           Indicar um jogo
         </button>
       )}
+      {compact && <a className="text-button poll-full-link" href="#/jogos/votacoes">Ver candidaturas, classificação e votação →</a>}
       {nominate && (
         <Modal
           title="Qual será a próxima aventura?"
@@ -141,7 +179,6 @@ export function PollCard({
             submit={(d) =>
               api("/polls/" + p.id + "/nominations", "POST", {
                 game: Number(d.get("game")),
-                reason: d.get("reason"),
               })
             }
           >
@@ -157,12 +194,8 @@ export function PollCard({
                 ))}
               </select>
             </label>
-            <TextArea label="Por que jogar?" required name="reason" />
           </ActionForm>
-          <p className="muted">
-            Se o jogo ainda não está no catálogo, peça o cadastro à
-            administração.
-          </p>
+          <p className="muted">Você pode indicar até três jogos e alterar suas escolhas até o encerramento.</p>
         </Modal>
       )}
     </section>

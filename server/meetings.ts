@@ -1,11 +1,14 @@
 import { z } from "zod";
-import { meeting, attendanceStatus, short } from "../shared/contracts";
-import { admin, before, body, list, me, one, router, run, stmt } from "./core";
+import { meeting, attendanceStatus, short, id } from "../shared/contracts";
+import { admin, before, body, fail, list, me, one, router, run, stmt } from "./core";
 export const meetings = router();
 meetings.get("/meetings", (c) =>
   list(
     c,
-    "SELECT * FROM meetings WHERE id<? ORDER BY id DESC LIMIT 30",
+    `SELECT m.*,
+      (SELECT count(*) FROM slots s WHERE s.meeting=m.id) slotCount,
+      (SELECT count(*) FROM availability a JOIN slots s ON s.id=a.slot WHERE s.meeting=m.id) availabilityCount
+      FROM meetings m WHERE m.id<? ORDER BY m.id DESC LIMIT 30`,
     before(c),
   ),
 );
@@ -56,14 +59,31 @@ meetings.post("/meetings", async (c) => {
   ]);
   return c.json(results[0].results[0], 201);
 });
+meetings.post("/meetings/planning", async (c) => {
+  admin(c);
+  const p = await body(c, z.object({
+    title: short,
+    month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
+    slots: z.array(id).min(1).max(12),
+  }).refine((v) => new Set(v.slots).size === v.slots.length, "Horários duplicados"));
+  const monthOf = (seconds: number) => new Date(seconds * 1000)
+    .toLocaleDateString("en-CA", { timeZone: "America/Fortaleza", year: "numeric", month: "2-digit" });
+  if (p.slots.some((slot) => slot <= Date.now() / 1000 || monthOf(slot) !== p.month))
+    fail(400, "Escolha opções futuras dentro do mês planejado.");
+  const results = await c.env.DB.batch([
+    stmt(c, `INSERT INTO meetings(title,starts,location,address,maps,description,planning,planning_month)
+      VALUES(?,0,'','',NULL,'',1,?) RETURNING id`, p.title, p.month),
+    stmt(c, `INSERT INTO slots(meeting,starts)
+      SELECT (SELECT max(id) FROM meetings),value FROM json_each(?)`, JSON.stringify(p.slots)),
+  ]);
+  return c.json(results[0].results[0], 201);
+});
 meetings.put("/meetings/:id/attendance", async (c) =>
-  run(
-    c,
-    "INSERT INTO attendance VALUES(?,?,?) ON CONFLICT(meeting,member) DO UPDATE SET status=excluded.status",
-    c.req.param("id"),
-    me(c),
-    (await body(c, z.object({ status: attendanceStatus }))).status,
-  ),
+  one(c,
+    `INSERT INTO attendance(meeting,member,status)
+      SELECT id,?,? FROM meetings WHERE id=? AND planning=0
+      ON CONFLICT(meeting,member) DO UPDATE SET status=excluded.status RETURNING status`,
+    me(c), (await body(c, z.object({ status: attendanceStatus }))).status, c.req.param("id")),
 );
 meetings.put("/slots/:id/availability", (c) =>
   run(
@@ -102,15 +122,16 @@ meetings.delete("/contributions/:id", (c) =>
 meetings.patch("/meetings/:id", async (c) => {
   admin(c);
   const p = await body(c, meeting.omit({ slots: true }));
-  return one(
-    c,
-    "UPDATE meetings SET title=?,starts=?,location=?,address=?,maps=?,description=? WHERE id=? RETURNING id",
-    p.title,
-    p.starts,
-    p.location,
-    p.address,
-    p.maps ?? null,
-    p.description,
-    c.req.param("id"),
-  );
+  const id = c.req.param("id");
+  const [updated] = await c.env.DB.batch([
+    stmt(c, `UPDATE meetings SET title=?,starts=?,location=?,address=?,maps=?,description=?,planning=0,planning_month=NULL
+      WHERE id=? RETURNING id`, p.title, p.starts, p.location, p.address, p.maps ?? null, p.description, id),
+    stmt(c, `INSERT INTO notices(member,kind,ref,message)
+      SELECT id,'meetings',?,'O encontro foi confirmado ou teve seus detalhes alterados.'
+      FROM members WHERE status='active' AND NOT EXISTS(
+        SELECT 1 FROM notices WHERE member=members.id AND kind='meetings' AND ref=? AND created>=unixepoch()-600
+      )`, id, id),
+  ]);
+  if (!updated.results.length) return c.json({ error: "Registro ausente" }, 404);
+  return c.json(updated.results[0]);
 });
