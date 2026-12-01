@@ -1,5 +1,17 @@
 # Estado do Clube dos Gamers
 
+## UI Cleanup — Simplificação e Refinamento · 01/12/2026
+
+O perfil reúne identidade, indicadores, vitrine de até seis conquistas, acesso compacto aos temas e ações de edição. Criar oferece publicação, foto, avaliação e desafio. Diário Gamer e Retrospectiva saíram do frontend. As sessões compartilhadas já associadas a desafios continuam acessíveis no detalhe do desafio, pelos endpoints autorizados existentes. Nenhuma migration acompanha esta entrega.
+
+Validação local: `pnpm typecheck`, `pnpm themes:check`, `pnpm test` (35/35), `pnpm test:ui` (11/11 em Chromium desktop e móvel Android emulado) e fluxo principal em WebKit/iPhone emulado. Capturas comparativas estão em `.local/ui-cleanup/`. Aparelhos físicos não foram homologados.
+
+## Correção pontual do Jogo do Mês · 01/12/2026
+
+A causa da regressão era o card dentro de `HomeHighlights`, abaixo das publicações e condicionado à interseção com o fim do feed. O `CurrentGame` agora carrega isoladamente antes das publicações, mostra progresso/nota do integrante, atualiza o ciclo em segundo plano e também aparece na seção Clube. `/cycles/current` mantém o ciclo mais recente cujo mês já começou em Brasília até a administração registrar o próximo; o card muda para esse novo ciclo sem fixar um título no frontend.
+
+A leitura remota confirmou que o registro existente de Chrono Trigger (Super Nintendo, 1995) é o jogo do único ciclo registrado (`2026-11`), com um registro de participação e sem avaliações. O D1 não tinha ciclo de dezembro. A migration `0026_chrono_trigger_igdb_cover.sql` troca somente a capa em `games.details` desse registro, sem inserir jogo, ciclo, participante ou avaliação. A capa `co3plw` e o jogo IGDB ID `1802` correspondem ao cadastro de [Chrono Trigger na IGDB](https://www.igdb.com/games/chrono-trigger/); o arquivo da capa respondeu HTTP 200.
+
 ## Evolução 08 · Feed First e cache · 30/11/2026
 
 O feed agora carrega a primeira página cronológica com cursor, hidrata do IndexedDB isolado por conta e sincroniza mudanças incrementais. O Worker armazena somente a projeção pública da primeira página global por 30 segundos e acrescenta as interações depois da leitura compartilhada. Consultas salvas e outras listas pessoais não entram nesse cache. Widgets, composer, catálogo, notificações e módulos secundários são carregados sob demanda; imagens privadas validam ETag depois de autorizar o integrante. A interface mantém ações locais por publicação e restaura a rolagem da home depois que o feed hidrata.

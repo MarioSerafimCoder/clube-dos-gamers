@@ -67,7 +67,7 @@ games.get("/archive", (c) => {
   );
 });
 games.get("/cycles/current", (c) =>
-  one(c, archive + " WHERE c.month=strftime('%Y-%m','now','-3 hours')"),
+  one(c, archive + " WHERE c.month<=strftime('%Y-%m','now','-3 hours') ORDER BY c.month DESC LIMIT 1"),
 );
 games.get("/cycles/:id", (c) =>
   one(c, archive + " WHERE c.id=?", c.req.param("id")),

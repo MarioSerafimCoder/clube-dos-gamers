@@ -21,7 +21,6 @@ export default function HomeJourney() {
     <div className="home-journey-links">
       <a href={"#/perfil/" + member.id + "/jornada"}>Ver minha jornada</a>
       <a href="#/desafios">Desafios</a>
-      <a href="#/diario">Diário gamer</a>
     </div>
   </details>;
 }

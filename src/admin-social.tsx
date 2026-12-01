@@ -12,7 +12,7 @@ type RecordSet = {
   history: { member: string; detail: string; created: number }[];
   rewards: { crownLevel: number; bezelLevel: number; challengeXp: number; challengeLimitPerWeek: number };
 };
-const usages: Record<string, string> = { members: "Integrantes ativos", badges: "Conquistas atribuídas", diary: "Sessões do diário",
+const usages: Record<string, string> = { members: "Integrantes ativos", badges: "Conquistas atribuídas",
   lists: "Listas de jogos", challenges: "Desafios", devices: "Dispositivos com Push", deliveries: "Notificações em fila", albums: "Álbuns",
   imageBytes: "Imagens (MiB)" };
 export function AdminSocial() {
@@ -42,7 +42,7 @@ export function AdminSocial() {
       </details>
     </section>
     <section className="card"><h2>Utilização</h2>
-      {Object.entries(data.usage).map(([key, value]) => <div className="list-row row between" key={key}>
+      {Object.entries(data.usage).filter(([key]) => key !== "diary").map(([key, value]) => <div className="list-row row between" key={key}>
         <span>{usages[key] ?? key}</span><strong>{key === "imageBytes" ? (value / 1048576).toFixed(2) : value}</strong>
       </div>)}
     </section>

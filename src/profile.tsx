@@ -110,11 +110,7 @@ export function ProfilePage({ id, journey }: { id: string; journey?: boolean }) 
     <>
       <section className="card profile-card" aria-label={"Perfil de " + person.name}>
         <div className="profile-body">
-          <div className="profile-card-art" aria-hidden="true">
-            {person.cover && <img className="profile-card-cover-thumb" src={imageUrl(person.cover)} alt="" />}
-            <img className="profile-card-crt" src="/design/retro-crt.svg" alt="" />
-          </div>
-          <div className="profile-identity">
+          <div className={"profile-identity" + (person.cover ? " profile-identity-with-cover" : "")}>
             {canEditCharacter ? <button type="button" className="profile-avatar-button" aria-label="Abrir editor de personagem" title="Abrir editor de personagem" onClick={() => setCharacterOpen(true)}>
               <Avatar person={person} size="large" expression={cheer ? "celebrate" : undefined} />
             </button> : <div className="profile-avatar-frame">
@@ -123,11 +119,12 @@ export function ProfilePage({ id, journey }: { id: string; journey?: boolean }) 
             <div className="profile-identity-copy">
               {person.nickname && <p className="profile-nickname">@{person.nickname}</p>}
               <h1>{person.name}</h1>
-              <p className="prose profile-bio">{p.bio || "Um integrante, muitas histórias para compartilhar."}</p>
-              <ProfileProgressStats data={progress.data} loading={progress.loading} />
-              {progress.error && <p className="profile-progress-error" role="status">Indicadores indisponíveis.</p>}
+              <p className="prose profile-bio">{p.bio}</p>
             </div>
+            {person.cover && <img className="profile-cover-thumb" src={imageUrl(person.cover)} alt="Foto de capa" />}
           </div>
+          <ProfileProgressStats data={progress.data} loading={progress.loading} />
+          {progress.error && <small className="muted" role="status">Indicadores indisponíveis.</small>}
           <ErrorBox error={achievements.error} retry={achievements.retry} />
           {achievements.loading && !achievements.data && <Loading label="Carregando conquistas" />}
           {achievements.data && <AchievementCollection badges={achievements.data} name={person.name} compact />}
@@ -165,23 +162,21 @@ export function ProfilePage({ id, journey }: { id: string; journey?: boolean }) 
           {ownProfile && <ThemeEntry appearance={member.appearance ?? {
             theme: "retro", consoleTheme: null, mode: "dark", reducedMotion: false, sound: false, volume: 30, haptic: false,
           }} memberId={member.id} />}
-          {ownProfile && <div className="profile-bottom-row">
-            <div className="profile-actions">
-              {canEditCharacter && <button className="secondary" onClick={() => setCharacterOpen(true)}>
-                <Icon name="user" /><span>{person.character ? "Editar personagem" : "Criar personagem"}</span>
-              </button>}
-              <button className="secondary" onClick={() => setEdit(true)}>
-                <Icon name="gear" /><span>Editar perfil</span>
-              </button>
-              {ios && !standalone && <button type="button" className="secondary profile-install" onClick={() => setInstall(true)}>
-                <Icon name="plus" /><span>Salvar app</span>
-              </button>}
-            </div>
+          {ownProfile && <div className="profile-actions">
+            {canEditCharacter && <button className="secondary" onClick={() => setCharacterOpen(true)}>
+              <Icon name="user" /><span>{person.character ? "Editar personagem" : "Criar personagem"}</span>
+            </button>}
+            <button className="secondary" onClick={() => setEdit(true)}>
+              <Icon name="edit" /><span>Editar perfil</span>
+            </button>
+            {ios && !standalone && <button type="button" className="secondary profile-install" onClick={() => setInstall(true)}>
+              <Icon name="plus" /><span>Salvar app</span>
+            </button>}
           </div>}
         </div>
       </section>
       {id !== member.id && <Suspense fallback={null}><AffinityPanel memberId={id} /></Suspense>}
-      <div className="tabs">
+      <div className="tabs profile-tabs" role="group" aria-label="Seções do perfil">
         <button aria-pressed={tab === "posts"} onClick={() => setTab("posts")}>
           Publicações
         </button>
@@ -194,10 +189,8 @@ export function ProfilePage({ id, journey }: { id: string; journey?: boolean }) 
         {id === member.id && <button aria-pressed={tab === "journey"} onClick={() => setTab("journey")}>Minha jornada</button>}
       </div>
       {id === member.id && <nav className="profile-shortcuts" aria-label="Atalhos do perfil">
-        <a className="secondary" href="#/diario"><Icon name="clock" /><span>Diário gamer</span></a>
         <a className="secondary" href="#/listas"><Icon name="game" /><span>Listas de jogos</span></a>
         <a className="secondary" href="#/desafios"><Icon name="people" /><span>Desafios</span></a>
-        <a className="secondary" href="#/retrospectiva"><Icon name="check" /><span>Retrospectiva</span></a>
       </nav>}
       {tab === "posts" ? (
         <Feed filter={"author=" + id} />

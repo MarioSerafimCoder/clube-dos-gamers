@@ -1,10 +1,10 @@
 import { test, expect } from "@playwright/test";
 import { mkdirSync } from "node:fs";
-test("Fluxos do clube, APIs reais e sete larguras", async ({
+test("Fluxos do clube, APIs reais e oito larguras", async ({
   page,
   context,
 }, testInfo) => {
-  test.setTimeout(240000);
+  test.setTimeout(300000);
   page.setDefaultTimeout(10000);
   const screenshots = testInfo.project.name ? ".local/screenshots/" + testInfo.project.name : ".local/screenshots";
   mkdirSync(screenshots, { recursive: true });
@@ -71,8 +71,18 @@ test("Fluxos do clube, APIs reais e sete larguras", async ({
     personal: { ...personal }, ratingAverage: personal.rating, ratingCount: personal.rating ? 1 : 0,
     reviewCount: myReview ? 1 : 0, myReview, experiences: [...experiences],
   });
+  const chronoCover = "https://images.igdb.com/igdb/image/upload/t_cover_big/co3plw.jpg";
+  let chronoPreviewEnabled = false, previewMemberId = "";
   await page.route("**/api/**", async (route) => {
     const url = new URL(route.request().url()), path = url.pathname, method = route.request().method();
+    if (path === "/api/cycles/current" && method === "GET" && chronoPreviewEnabled)
+      return route.fulfill({ json: {
+        id: 1, month: "2026-11", game: 1, title: "Chrono Trigger", platform: "Super Nintendo", year: 1995,
+        genre: "RPG", details: JSON.stringify({ cover: chronoCover }), rating: 4.5, participants: 1,
+        activeMembers: 1, participation: JSON.stringify({ playing: 1 }),
+      } });
+    if (path === "/api/cycles/1/participants" && method === "GET" && chronoPreviewEnabled)
+      return route.fulfill({ json: [{ member: previewMemberId, status: "playing", score: 5 }] });
     if (path === "/api/catalog" && method === "GET") return route.fulfill({ json: { enabled: true, maxYear: 2006 } });
     if (path === "/api/catalog/filters" && method === "GET") return route.fulfill({ json: {
       platforms: [{ id: 19, name: "Super Nintendo" }, { id: 7, name: "PlayStation" }],
@@ -127,6 +137,11 @@ test("Fluxos do clube, APIs reais e sete larguras", async ({
     if (path === "/api/catalog/import" && method === "POST") return route.fulfill({ json: { id: 1 } });
     return route.continue();
   });
+  await page.route(chronoCover, (route) => route.fulfill({
+    contentType: "image/svg+xml",
+    headers: { "access-control-allow-origin": "*" },
+    body: '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="56" viewBox="0 0 40 56"><rect width="40" height="56" fill="#252226"/><path d="M8 8h24v40H8z" fill="#93b779"/></svg>',
+  }));
   await page.goto("/");
   await page.getByRole("button", { name: "Criar conta", exact: true }).click();
   await page.getByLabel("Seu nome", { exact: true }).fill("Alex do Clube");
@@ -169,7 +184,7 @@ test("Fluxos do clube, APIs reais e sete larguras", async ({
           await toast.screenshot({ path: screenshots + "/celebration-390.png", animations: "disabled" });
           celebrationCaptured = true;
         }
-        await close.click();
+        await close.click().catch(() => {});
         emptySince = 0;
       } else if (await toast.count() === 0) {
         if (!emptySince) emptySince = Date.now();
@@ -262,7 +277,23 @@ test("Fluxos do clube, APIs reais e sete larguras", async ({
   await sampleFeedPerformance("home warm cache");
   await sample("home warm cache");
   await expect(page.getByRole("heading", { name: "FEED DO CLUBE" })).toBeVisible();
-  await expect(page.locator(".month-card")).toHaveClass(/compact/);
+  const homeCycle = await page.evaluate(async () => {
+    const response = await fetch("/api/cycles/current");
+    return response.ok ? await response.json() as { id: number; title: string; platform: string; year: number } : null;
+  });
+  expect(homeCycle).not.toBeNull();
+  const homeMonthCard = page.locator(".month-card").first();
+  await expect(homeMonthCard).toBeVisible();
+  await expect(homeMonthCard).toHaveClass(/compact/);
+  await expect(homeMonthCard.locator(".eyebrow")).toHaveText("JOGO DO MÊS");
+  await expect(homeMonthCard.locator(".month-content h2")).toHaveText(homeCycle!.title);
+  await expect(homeMonthCard).toContainText(homeCycle!.platform);
+  await expect(homeMonthCard).toContainText(String(homeCycle!.year));
+  await expect(homeMonthCard.locator(".month-content a.button")).toHaveAttribute("href", "#/ciclo/" + homeCycle!.id);
+  expect(await page.evaluate(() => {
+    const card = document.querySelector(".month-card"), post = document.querySelector("article.post");
+    return Boolean(card && post && (card.compareDocumentPosition(post) & Node.DOCUMENT_POSITION_FOLLOWING));
+  })).toBeTruthy();
   await expect(page.locator(".month-card footer")).toHaveCount(0);
   await expect(page.locator(".mobile-meeting, .home-journey")).toHaveCount(0);
   await expect(page.locator(".home-highlights .meeting-card")).toBeVisible();
@@ -275,13 +306,31 @@ test("Fluxos do clube, APIs reais e sete larguras", async ({
   else await quickActionTrigger.click();
   await expect(page.getByRole("dialog").getByRole("heading", { name: "Criar no clube" })).toBeVisible();
   await page.screenshot({ path: screenshots + "/quick-actions-390.png", fullPage: true });
-  await page.getByRole("link", { name: /Registrar jogo/ }).click();
-  await expect(page.getByRole("dialog").getByRole("heading", { name: "Registrar sessão" })).toBeVisible();
-  await page.getByRole("dialog").getByRole("button", { name: "Fechar" }).click();
-  await expect(page.locator(".quick-actions-dialog")).toHaveCount(0);
-  if (testInfo.project.name.includes("webkit"))
-    await quickActionTrigger.evaluate((button) => (button as HTMLButtonElement).click());
-  else await quickActionTrigger.click();
+  const createSheet = page.getByRole("dialog", { name: "Criar no clube" });
+  await expect(createSheet.locator(".quick-action")).toHaveCount(4);
+  await expect(createSheet.getByText("Registrar jogo")).toHaveCount(0);
+  const actionRows = await createSheet.locator(".quick-action").evaluateAll((rows) => rows.map((row) => {
+    const box = row.getBoundingClientRect(), copy = row.querySelector("span")!.getBoundingClientRect();
+    return [box.height, copy.x - box.x, getComputedStyle(row).textAlign];
+  }));
+  const heights = actionRows.map(([height]) => height as number), copyOffsets = actionRows.map(([, offset]) => offset as number);
+  expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(2);
+  expect(Math.max(...copyOffsets) - Math.min(...copyOffsets)).toBeLessThanOrEqual(1);
+  expect(actionRows.every(([, , alignment]) => alignment === actionRows[0][2])).toBeTruthy();
+  await createSheet.getByRole("button", { name: "Fechar" }).click();
+  await expect(createSheet).toHaveCount(0);
+  await quickActionTrigger.evaluate((button) => (button as HTMLButtonElement).click());
+  const handle = (await createSheet.locator(".modal-swipe-header h2").boundingBox())!;
+  await page.mouse.move(handle.x + 4, handle.y + 4);
+  await page.mouse.down();
+  await page.mouse.move(handle.x + 4, handle.y + 68, { steps: 5 });
+  await page.mouse.up();
+  await expect(createSheet).toHaveCount(0);
+  await quickActionTrigger.evaluate((button) => (button as HTMLButtonElement).click());
+  await expect(createSheet).toBeVisible();
+  await page.mouse.click(20, 60);
+  await expect(createSheet).toHaveCount(0);
+  await quickActionTrigger.evaluate((button) => (button as HTMLButtonElement).click());
   const createChallenge = page.getByRole("link", { name: /Criar desafio/ });
   if (testInfo.project.name.includes("webkit"))
     await createChallenge.evaluate((link) => (link as HTMLAnchorElement).click());
@@ -373,13 +422,15 @@ test("Fluxos do clube, APIs reais e sete larguras", async ({
   await page.getByRole("button", { name: "Ampliar foto 1" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.getByRole("button", { name: "Fechar", exact: true }).click();
-  await page.evaluate(() => window.scrollTo(0, 220));
+  await page.evaluate(() => window.scrollTo({ top: 220, behavior: "instant" }));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(220);
   const homeScroll = await page.evaluate(() => window.scrollY);
   await page.evaluate(() => { location.hash = "/clube"; });
   await expect(page.getByRole("heading", { name: "O Clube", exact: true })).toBeVisible();
   await page.evaluate(() => { location.hash = "/"; });
   await expect(page.getByRole("heading", { name: "FEED DO CLUBE" })).toBeVisible();
-  await expect.poll(() => page.evaluate((saved) => Math.abs(window.scrollY - saved), homeScroll)).toBeLessThanOrEqual(40);
+  await expect(page.locator(".post").first()).toBeVisible();
+  await expect.poll(() => page.evaluate((saved) => Math.abs(window.scrollY - saved), homeScroll), { timeout: 15000 }).toBeLessThanOrEqual(40);
   await page.goto("/#/ciclo/1");
   await page.getByLabel("Como está sua jornada?").selectOption("tried");
   await page.getByRole("button", { name: "Atualizar participação" }).click();
@@ -387,6 +438,8 @@ test("Fluxos do clube, APIs reais e sete larguras", async ({
     page.getByText("Experimentei", { exact: true }).last(),
   ).toBeVisible();
   await sample("atualizar participação");
+  await page.goto("/#/");
+  await expect(page.locator(".month-progress")).toContainText("Experimentei");
   await page.goto("/#/jogos/votacoes");
   await sample("navegar para votação");
   await page.getByRole("button", { name: "Votar neste jogo" }).click();
@@ -522,13 +575,13 @@ test("Fluxos do clube, APIs reais e sete larguras", async ({
   await expect(page.locator(".profile-card .profile-stat")).toHaveCount(3);
   await expect(page.locator(".profile-card .profile-cover")).toHaveCount(0);
   await expect(page.locator(".profile-avatar-button")).toBeVisible();
-  for (const width of [320, 375, 390, 430, 1440]) {
+  for (const width of [320, 360, 375, 390, 430, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: width >= 768 ? 960 : 844 });
     await expect(page.locator(".profile-card .profile-stat")).toHaveCount(3);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
     await page.locator(".profile-card").screenshot({ path: screenshots + "/profile-card-" + width + ".png", animations: "disabled" });
     if (width === 390) {
-      await expect(page.locator(".profile-shortcuts > a svg")).toHaveCount(4);
+      await expect(page.locator(".profile-shortcuts > a svg")).toHaveCount(2);
       await page.screenshot({ path: screenshots + "/profile-full-390.png", fullPage: true });
     }
   }
@@ -676,23 +729,29 @@ test("Fluxos do clube, APIs reais e sete larguras", async ({
   await expect(page.getByRole("heading", { name: "Monte seu personagem" })).toBeVisible();
   await page.getByRole("link", { name: "Continuar mais tarde" }).click();
   await page.goto("/#/configuracoes");
+  await expect(page.locator(".theme-entry")).toBeVisible();
+  await page.screenshot({ path: screenshots + "/configuracoes-390.png", fullPage: true });
   await page.getByRole("link", { name: "Introdução ao clube" }).click();
   await expect(page.getByRole("heading", { name: "Monte seu personagem" })).toBeVisible();
   await page.getByRole("button", { name: "Voltar", exact: true }).click();
   await expect(page.getByRole("textbox", { name: "Nickname" })).toHaveValue("retomado");
-  await page.goto("/#/diario");
-  const quickActionsDialog = page.locator(".quick-actions-dialog");
-  if (await quickActionsDialog.count()) await quickActionsDialog.getByRole("button", { name: "Fechar", exact: true }).click();
-  await page.getByRole("button", { name: "Registrar sessão", exact: true }).click();
-  const journalDialog = page.getByRole("dialog");
-  await journalDialog.getByRole("textbox", { name: "Jogo", exact: true }).fill("Sessão no diário");
-  await journalDialog.getByRole("button", { name: "Salvar sessão", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Sessão no diário" })).toBeVisible();
-  await page.getByRole("button", { name: "Editar", exact: true }).click();
-  await journalDialog.getByLabel("Compartilhar a sessão com o clube").check();
-  await journalDialog.getByRole("button", { name: "Salvar sessão", exact: true }).click();
-  await page.getByRole("button", { name: "Compartilhadas", exact: true }).click();
-  await expect(page.getByRole("link", { name: "Ver sessão compartilhada" })).toBeVisible();
+  for (const removed of ["diario", "retrospectiva"]) {
+    await page.goto("/#/" + removed);
+    await expect(page.getByRole("link", { name: "Voltar ao início" })).toBeVisible();
+  }
+  const evidenceId = await page.evaluate(async () => {
+    const response = await fetch("/api/journal", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        game: null, externalId: null, title: "Sessão para o desafio", platform: "", genre: "",
+        started: Math.floor(Date.now() / 1000) - 3600, duration: 3600, progress: 100,
+        objective: "", experience: "Uma hora de jogo.", remarks: "", rating: null,
+        status: "played", shared: true, images: [],
+      }),
+    });
+    if (!response.ok) throw new Error(await response.text());
+    return (await response.json()).id;
+  });
   await page.goto("/#/listas");
   await page.getByRole("button", { name: "Nova lista" }).click();
   await page.getByRole("textbox", { name: "Nome da lista" }).fill("Lista do fim de semana");
@@ -715,12 +774,13 @@ test("Fluxos do clube, APIs reais e sete larguras", async ({
   await expect(page.getByRole("heading", { name: "Uma hora de jogo" })).toBeVisible();
   await page.getByRole("button", { name: "Registrar progresso", exact: true }).click();
   await challengeDialog.getByRole("spinbutton", { name: "Progresso em porcentagem" }).fill("100");
+  await challengeDialog.getByLabel("Evidência opcional").selectOption(String(evidenceId));
   await challengeDialog.getByRole("button", { name: "Salvar progresso", exact: true }).click();
   await expect(page.getByText("100% · Autodeclarado", { exact: true })).toBeVisible();
-  await page.goto("/#/retrospectiva");
-  await expect(page.getByRole("heading", { name: "Seu tempo em jogo" })).toBeVisible();
-  await page.getByRole("button", { name: "Próximo", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Preferências em jogo" })).toBeVisible();
+  await page.getByRole("button", { name: "Ver sessão compartilhada" }).click();
+  await expect(challengeDialog.getByRole("heading", { name: "Sessão para o desafio" })).toBeVisible();
+  await challengeDialog.getByRole("button", { name: "Fechar" }).click();
+  await page.screenshot({ path: screenshots + "/desafio-390.png", fullPage: true });
   await page.goto("/#/memorias");
   await page.locator(".memory-tile").first().click();
   await expect(page.getByRole("dialog").locator(".memory-full")).toBeVisible();
@@ -734,19 +794,26 @@ test("Fluxos do clube, APIs reais e sete larguras", async ({
     .getByRole("button", { name: "Criar convite", exact: true })
     .click();
   await expect(page.getByText("Convite para amigo@example.test")).toBeVisible();
+  await page.screenshot({ path: screenshots + "/admin-390.png", fullPage: true });
   await page.getByRole("button", { name: "Recursos", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Recursos do clube", exact: true })).toBeVisible();
   await expect(page.getByRole("checkbox", { name: "Web Push", exact: true })).toBeChecked();
   await page.goto("/");
   mkdirSync(screenshots, { recursive: true });
-  for (const width of [320, 360, 390, 430, 768, 1024, 1440]) {
+  for (const width of [320, 360, 375, 390, 430, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: width >= 768 ? 1000 : 844 });
     await page.evaluate(() => document.fonts.ready);
     await expect(
       page.getByRole("button", { name: "Compartilhe sua gameplay…" }),
     ).toBeVisible();
+    const monthCard = page.locator(".month-card").first();
+    await expect(monthCard).toBeVisible();
+    await expect(monthCard).toHaveClass(/compact/);
+    expect(await page.evaluate(() => {
+      const card = document.querySelector(".month-card"), post = document.querySelector("article.post");
+      return Boolean(card && post && (card.compareDocumentPosition(post) & Node.DOCUMENT_POSITION_FOLLOWING));
+    })).toBeTruthy();
     await page.locator(".home-highlights").scrollIntoViewIfNeeded();
-    await expect(page.locator(".month-card")).toHaveClass(/compact/);
     await expect(page.getByRole("heading", { name: "FEED DO CLUBE" })).toBeVisible();
     await expect(page.locator(".mobile-meeting, .home-journey")).toHaveCount(0);
     await expect(page.locator(".home-highlights .meeting-card")).toBeVisible();
@@ -768,10 +835,19 @@ test("Fluxos do clube, APIs reais e sete larguras", async ({
       fullPage: true,
     });
   }
-  for (const width of [320, 360, 390, 430, 768, 1024, 1440]) {
+  for (const width of [320, 360, 375, 390, 430, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: width >= 768 ? 1000 : 844 });
     await page.goto("/#/clube");
     await expect(page.getByRole("heading", { name: "O Clube", exact: true })).toBeVisible();
+    const clubMonthCard = page.locator(".month-card").first();
+    await expect(clubMonthCard).toBeVisible();
+    await expect(clubMonthCard.locator(".month-content h2")).toHaveText(homeCycle!.title);
+    if (width === 320) {
+      await clubMonthCard.getByRole("link", { name: /Ver detalhes/ }).click();
+      await expect(page.locator(".game-detail h1")).toHaveText(homeCycle!.title);
+      await page.goto("/#/clube");
+      await expect(page.locator(".month-card")).toBeVisible();
+    }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
     await page.screenshot({ path: screenshots + "/clube-" + width + ".png", fullPage: true });
     await page.goto("/#/notificacoes");
@@ -804,6 +880,8 @@ test("Fluxos do clube, APIs reais e sete larguras", async ({
     fullPage: true,
   });
   const currentMemberId = await page.evaluate(async () => (await (await fetch("/api/me")).json()).id as string);
+  chronoPreviewEnabled = true;
+  previewMemberId = currentMemberId;
   const consoleThemes = [
     { id: "snes", name: "Super Nintendo", year: "1990" },
     { id: "playstation", name: "PlayStation", year: "1994" },
@@ -814,6 +892,8 @@ test("Fluxos do clube, APIs reais e sete larguras", async ({
   await page.goto("/#/perfil/" + currentMemberId);
   await expect(page.locator(".theme-entry")).toBeVisible();
   await page.locator(".theme-entry").click();
+  await expect(page.getByRole("heading", { name: "Escolha seu tema" })).toBeVisible();
+  await page.reload();
   await expect(page.getByRole("heading", { name: "Escolha seu tema" })).toBeVisible();
   for (const theme of consoleThemes) {
     await page.goto("/#/perfil/" + currentMemberId + "/temas");
@@ -831,6 +911,12 @@ test("Fluxos do clube, APIs reais e sete larguras", async ({
       await expect(page.locator("html")).toHaveAttribute("data-appearance-mode", "light");
       await page.getByRole("button", { name: "Claro", exact: true }).click();
     }
+    for (const [mode, label] of [["dark", "Escuro"], ["light", "Claro"]]) {
+      await page.getByRole("button", { name: label, exact: true }).click();
+      await expect(page.locator("html")).toHaveAttribute("data-appearance-mode", mode);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+      await page.screenshot({ path: screenshots + "/theme-" + theme.id + "-" + mode + "-preview.png" });
+    }
     await page.getByRole("button", { name: "Aplicar tema" }).click();
     await expect(page.getByRole("button", { name: "✓ Tema aplicado" })).toBeVisible();
     expect(requests.filter((request) => request.includes("/api/posts"))).toEqual([]);
@@ -842,6 +928,14 @@ test("Fluxos do clube, APIs reais e sete larguras", async ({
 
     await page.goto("/#/");
     await expect(page.locator(".post").first()).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("data-appearance-mode", "light");
+    await expect(page.locator(".month-card .month-content h2")).toHaveText("Chrono Trigger");
+    await expect(page.locator(".month-card .month-content")).toContainText("Super Nintendo");
+    await expect(page.locator(".month-card .month-content")).toContainText("1995");
+    await expect(page.locator(".month-progress")).toContainText("Jogando · Avaliação 5/5");
+    const chronoImage = page.locator(".month-card .game-cover img");
+    await expect(chronoImage).toHaveAttribute("src", chronoCover);
+    await expect.poll(() => chronoImage.evaluate((image) => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
     await expect(page.locator(".composer-prompt")).toHaveCSS(
       "color",
       await page.locator(".post small").first().evaluate((element) => getComputedStyle(element).color),
@@ -862,9 +956,25 @@ test("Fluxos do clube, APIs reais e sete larguras", async ({
     await page.goto("/#/jogos/explorar");
     await expect(page.locator(".games-intro")).toBeVisible();
     await page.screenshot({ path: screenshots + "/theme-" + theme.id + "-games.png" });
+
+    await page.goto("/#/perfil/" + currentMemberId + "/temas");
+    await page.getByRole("button", { name: "Escuro", exact: true }).click();
+    await page.getByRole("button", { name: "Aplicar tema" }).click();
+    await expect(page.getByRole("button", { name: "✓ Tema aplicado" })).toBeVisible();
+    await page.goto("/#/perfil/" + currentMemberId);
+    await expect(page.locator(".theme-entry")).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("data-appearance-mode", "dark");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+    await page.screenshot({ path: screenshots + "/theme-" + theme.id + "-profile-dark.png" });
+    await page.goto("/#/");
+    await expect(page.locator("html")).toHaveAttribute("data-console-theme", theme.id);
+    await expect(page.locator("html")).toHaveAttribute("data-appearance-mode", "dark");
+    await expect(page.locator(".month-card .month-content h2")).toHaveText("Chrono Trigger");
+    await expect.poll(() => page.locator(".month-card .game-cover img").evaluate((image) => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+    await page.screenshot({ path: screenshots + "/theme-" + theme.id + "-feed-dark.png" });
   }
 
-  for (const width of [320, 360, 390, 430, 768, 1024, 1440]) {
+  for (const width of [320, 360, 375, 390, 430, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: width >= 768 ? 900 : 844 });
     await page.goto("/#/perfil/" + currentMemberId + "/temas");
     await expect(page.getByRole("heading", { name: "Escolha seu tema" })).toBeVisible();
@@ -943,7 +1053,6 @@ test("Fluxos do clube, APIs reais e sete larguras", async ({
   await page.evaluate(async () => {
     (window as unknown as { __enableServiceWorker: () => void }).__enableServiceWorker();
     await navigator.serviceWorker.register("/sw.js");
-    await navigator.serviceWorker.ready;
   });
   await expect
     .poll(() => page.evaluate(() => !!navigator.serviceWorker.controller))

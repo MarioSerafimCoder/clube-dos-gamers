@@ -93,7 +93,7 @@ dialog[open] .modal-inner { animation: club-appear var(--motion-normal) var(--mo
 details[open] > :not(summary) { animation: club-appear var(--motion-quick) var(--motion-ease); }
 button, .button { transition: color var(--motion-quick), background-color var(--motion-quick), transform var(--motion-quick); }
 button:active:not(:disabled), .button:active { transform: translateY(1px); }
-.journey-level, .retrospective-story { animation: club-appear var(--motion-normal) var(--motion-ease); }
+.journey-level { animation: club-appear var(--motion-normal) var(--motion-ease); }
 .journey-frame, .toast { animation: club-reward var(--motion-reward) var(--motion-ease); }
 progress::-webkit-progress-value { transition: width var(--motion-reward) var(--motion-ease); }
 :root[data-reduced-motion="true"] { scroll-behavior: auto; }

@@ -5,7 +5,6 @@ import { usePaged } from "./paged";
 import { useClub } from "./context";
 import { Avatar, Loading } from "./ui";
 const PollCard = lazy(() => import("./poll-card").then((module) => ({ default: module.PollCard })));
-const CurrentGame = lazy(() => import("./current-game").then((module) => ({ default: module.CurrentGame })));
 const MeetingCard = lazy(() => import("./meetings").then((module) => ({ default: module.MeetingCard })));
 const PlayingNow = lazy(() => import("./social").then((module) => ({ default: module.PlayingNow })));
 
@@ -44,7 +43,7 @@ export function HomeHighlights() {
   return <section ref={ref} className="home-highlights" aria-label="Jogo e encontros">
     <h2>Jogo e encontros</h2>
     {visible && <Suspense fallback={<Loading label="Carregando informações do clube" />}>
-      <PlayingNow /><CurrentGame compact />
+      <PlayingNow />
       {next ? <MeetingCard meeting={next} /> : !meetings.loading && <a className="next-meeting-empty" href="#/clube">Veja os próximos encontros do clube →</a>}
     </Suspense>}
   </section>;

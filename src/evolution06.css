@@ -97,53 +97,46 @@ button,
   color: var(--muted);
 }
 
-.quick-actions-dialog {
-  width: 520px;
+.quick-actions-dialog { width: 440px; }
+.quick-actions-dialog .modal-inner { padding: var(--space-3) var(--space-4); }
+.quick-actions-dialog .modal-swipe-header {
+  touch-action: none;
+  margin-bottom: var(--space-2);
 }
-
-.quick-actions-grid {
+.quick-actions-dialog .modal-swipe-header h2 { font-size: 20px; }
+.quick-actions-dialog .modal-swipe-header .icon-button {
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.quick-actions-grid { display: grid; grid-auto-rows: 1fr; gap: var(--space-1); }
+.quick-actions-grid .quick-action {
   display: grid;
-  gap: 8px;
-  margin-top: 18px;
-}
-
-.quick-action {
-  display: flex;
+  grid-template-columns: 24px minmax(0, 1fr);
   align-items: center;
-  gap: 14px;
+  justify-items: start;
+  gap: var(--space-3);
   width: 100%;
-  min-height: 66px;
-  padding: 12px 14px;
+  min-height: 52px;
+  padding: var(--space-2) var(--space-3);
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 8px;
   color: var(--text);
-  background: var(--bg);
+  background: var(--surface);
+  font-family: var(--font);
   text-align: left;
 }
-
-.quick-action:hover,
-.quick-action:focus-visible {
+.quick-actions-grid .quick-action:hover,
+.quick-actions-grid .quick-action:focus-visible {
   border-color: var(--light-green);
-  color: var(--text);
-  background: var(--deep-green);
+  background: color-mix(in srgb, var(--text) 8%, var(--surface));
 }
-
-.quick-action > svg {
-  color: var(--light-green);
-}
-
-.quick-action > span {
-  display: grid;
-  gap: 2px;
-}
-
-.quick-action strong {
-  font-size: 14px;
-}
-
-.quick-action small {
-  font-size: 12px;
-}
+.quick-action > svg { width: 20px; height: 20px; color: var(--light-green); }
+.quick-action > span { display: grid; min-width: 0; }
+.quick-action strong { color: var(--text); font-size: 14px; }
+.quick-action small { color: var(--muted); font-size: 12px; }
 
 .composer-dialog {
   width: min(680px, calc(100% - 32px));
@@ -372,7 +365,7 @@ button,
 .club-hub-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  gap: var(--space-2);
 }
 
 .club-hub-card {
@@ -380,8 +373,8 @@ button,
   grid-template-columns: 38px minmax(0, 1fr) 20px;
   align-items: center;
   gap: 12px;
-  min-height: 98px;
-  padding: 14px;
+  min-height: 96px;
+  padding: var(--space-3);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
@@ -493,23 +486,23 @@ button,
     inset: auto 0 0;
     width: 100%;
     max-width: 100%;
-    max-height: min(82dvh, 720px);
+    max-height: min(88dvh, 720px);
     margin: 0;
-    border-radius: 18px 18px 0 0;
-    padding-bottom: env(safe-area-inset-bottom);
+    border-radius: 16px 16px 0 0;
   }
-
   .quick-actions-dialog .modal-inner {
-    padding: 18px 16px 16px;
+    padding: var(--space-2) max(16px, env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
   }
-
-  .quick-actions-grid {
-    gap: 6px;
-  }
-
-  .quick-action {
-    min-height: 58px;
-    padding: 9px 11px;
+  .quick-actions-dialog .modal-swipe-header::before {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: 32px;
+    height: 4px;
+    border-radius: 4px;
+    background: var(--border);
+    transform: translateX(-50%);
+    content: "";
   }
 
   .composer-dialog {

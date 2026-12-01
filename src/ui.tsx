@@ -13,6 +13,9 @@ import { Club } from "./context";
 import { defaultCharacter, readCharacter } from "../shared/character";
 import { PixelCharacter, type Expression } from "./character";
 export const paths = {
+  edit: "M4 20h4L20 8l-4-4L4 16v4zM13 7l4 4",
+  palette: "M12 3a9 9 0 1 0 0 18h2a2 2 0 0 0 2-2c0-1-1-1-1-2s1-2 2-2h2a2 2 0 0 0 2-2 9 9 0 0 0-9-10zM7 12h1m1-4h1m4-1h1m2 3h1",
+
   home: "M3 10 12 3l9 7v11h-6v-7H9v7H3z",
   game: "M6 8h12l3 11h-4l-3-3h-4l-3 3H3z M6 11h5m-2.5-2.5v5M16 11h.01m2 2h.01",
   plus: "M12 4v16M4 12h16",
@@ -166,14 +169,17 @@ export function Modal({
   close,
   className,
   headerAction,
+  swipeToClose = false,
 }: {
   title: string;
   children: ReactNode;
   close: () => void;
   className?: string;
   headerAction?: ReactNode;
+  swipeToClose?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const swipe = useRef<{ id: number; x: number; y: number } | null>(null);
   useEffect(() => {
     const dialog = ref.current!,
       previous = document.activeElement as HTMLElement;
@@ -187,13 +193,26 @@ export function Modal({
     <dialog
       ref={ref}
       className={className}
+      aria-label={title}
       onCancel={close}
       onClick={(e) => {
         if (e.target === e.currentTarget) close();
       }}
     >
       <div className="modal-inner">
-        <header className="row between">
+        <header className={"row between" + (swipeToClose ? " modal-swipe-header" : "")}
+          onPointerDown={swipeToClose ? (event) => {
+            if (!event.isPrimary || event.button !== 0 || (event.target as Element).closest("button, a")) return;
+            swipe.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
+            event.currentTarget.setPointerCapture(event.pointerId);
+          } : undefined}
+          onPointerCancel={() => { swipe.current = null; }}
+          onPointerUp={(event) => {
+            const start = swipe.current;
+            swipe.current = null;
+            if (start?.id === event.pointerId && event.clientY - start.y >= 48 &&
+                event.clientY - start.y > Math.abs(event.clientX - start.x)) close();
+          }}>
           <div className="row composer-modal-heading"><h2>{title}</h2>{headerAction}</div>
           <button
             type="button"
@@ -320,16 +339,6 @@ export function AchievementCard() {
       <p className="muted">
         As conquistas de participação estarão disponíveis em uma próxima
         atualização.
-      </p>
-    </section>
-  );
-}
-export function RetrospectiveCard() {
-  return (
-    <section className="card">
-      <h3>Nossas memórias</h3>
-      <p className="muted">
-        As retrospectivas vão reunir os jogos e encontros que vivemos juntos.
       </p>
     </section>
   );

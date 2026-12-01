@@ -10,9 +10,9 @@ Inter Variable atende texto, controles e leitura. Pixelify Sans Variable atende 
 
 ## Componentes
 
-src/ui.tsx fornece ícones, avatar, campos, formulário com feedback, modal nativo, estados vazio/erro/carregando, capa e estruturas futuras de conquistas e retrospectivas. As telas usam cards, seletores nativos, progress, details e dialog. O modal mantém o foco e retorna ao controle de origem. No mobile, ele ocupa a base da tela.
+src/ui.tsx fornece ícones, avatar, campos, formulário com feedback, modal nativo, estados vazio/erro/carregando, capa e controles de conquistas. As telas usam cards, seletores nativos, progress, details e dialog. O modal mantém o foco e retorna ao controle de origem. No mobile, ele ocupa a base da tela.
 
-Controles de navegação e botões têm área mínima de 44 px. O foco usa contorno laranja. O contraste de texto principal e secundário atende a leitura sobre fundo e superfície. Verde militar funciona como preenchimento ou contorno. Feedback destrutivo usa vermelho. Animações respeitam prefers-reduced-motion. Safe areas são aplicadas ao rodapé e aos modais.
+Controles de navegação e botões usam áreas de toque de 44 px. As ações compactas do perfil e os sprites usam 40 px, com espaçamento de 4 ou 8 px entre alvos. O foco usa contorno laranja. O contraste de texto principal e secundário atende a leitura sobre fundo e superfície. Verde militar funciona como preenchimento ou contorno. Feedback destrutivo usa vermelho. Animações respeitam prefers-reduced-motion. Safe areas são aplicadas ao rodapé e aos modais.
 
 ## Personagens do clube
 

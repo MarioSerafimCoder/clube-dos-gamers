@@ -37,6 +37,8 @@
 :root[data-console-theme] .month-card,
 :root[data-console-theme] .empty,
 :root[data-console-theme] .meeting-card,
+:root[data-console-theme] .club-hub-card,
+:root[data-console-theme] .external-game-hero,
 :root[data-console-theme] .modal-inner,
 :root[data-console-theme] dialog {
   background-color: var(--color-surface);
@@ -68,6 +70,10 @@
 :root[data-console-theme] .secondary,
 :root[data-console-theme] .icon-button,
 :root[data-console-theme] .text-button { color: var(--color-text); }
+:root[data-console-theme] .card .text-button,
+:root[data-console-theme] .modal-inner .text-button,
+:root[data-console-theme] .modal-inner > header .icon-button,
+:root[data-console-theme] .profile-achievements-heading .text-button { color: var(--color-surface-text); }
 :root[data-console-theme] .secondary { background: var(--color-button-secondary); border-color: var(--color-border); color: var(--color-button-secondary-text); }
 :root[data-console-theme] .secondary:hover { background: var(--color-secondary); }
 :root[data-console-theme] .confirmed { background: var(--color-navigation-active); border-color: var(--color-accent); color: var(--color-navigation-active-text); }
@@ -83,8 +89,23 @@
 :root[data-console-theme] select { background: var(--color-input); border-color: var(--color-border); color: var(--color-text); color-scheme: inherit; }
 :root[data-console-theme] input::placeholder,
 :root[data-console-theme] textarea::placeholder { color: var(--color-text-muted); }
+:root[data-console-theme="gameboy"][data-appearance-mode="light"] :is(input, textarea, select) { color: var(--color-surface-text); }
+:root[data-console-theme="gameboy"][data-appearance-mode="light"] :is(input, textarea)::placeholder { color: var(--color-surface-muted); }
+:root[data-console-theme] .club-hub-card:hover,
+:root[data-console-theme] .club-hub-feature {
+  background-color: var(--color-surface-elevated);
+  color: var(--color-surface-text);
+}
+:root[data-console-theme] .notice-kind-icon {
+  background: var(--color-navigation-active);
+  color: var(--color-navigation-active-text);
+}
 :root[data-console-theme] input[type="checkbox"] { accent-color: var(--color-accent); }
 :root[data-console-theme] :focus-visible { outline-color: var(--color-focus); }
+:root[data-console-theme] .game-cover {
+  background: var(--color-navigation-active);
+  color: var(--color-navigation-active-text);
+}
 :root[data-console-theme] .avatar { background: var(--color-surface-elevated); color: var(--color-surface-text); }
 :root[data-console-theme] .celebration-toast,
 :root[data-console-theme] .reaction-options,
@@ -119,23 +140,27 @@
 :root[data-console-theme] dialog::backdrop { background: color-mix(in srgb, var(--color-shadow) 76%, transparent); }
 
 .theme-entry {
-  display: flex;
-  width: 100%;
-  justify-content: space-between;
-  gap: 14px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 16px;
   align-items: center;
-  padding: 14px;
-  margin: 10px 0 18px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
+  gap: var(--space-2);
+  min-height: 44px;
+  margin-block: var(--space-2);
+  padding: var(--space-1) var(--space-2);
   color: var(--text);
+  background: transparent;
+  border-radius: 8px;
   text-align: left;
 }
-.theme-entry-copy { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.theme-entry-copy > span { display: grid; gap: 2px; }
-.theme-entry-copy small { color: var(--color-surface-muted); }
-.theme-entry-icon { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 6px; background: var(--deep-green); color: var(--color-navigation-active-text); }
+.profile-card .theme-entry { margin: 0; }
+.theme-entry:hover { background: color-mix(in srgb, var(--text) 8%, var(--surface)); color: var(--text); }
+.theme-entry-copy, .theme-entry-label { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-1) var(--space-2); min-width: 0; }
+.theme-entry-copy { flex-wrap: nowrap; font-size: 13px; }
+.theme-entry-label small { color: var(--muted); }
+.theme-entry-icon { display: grid; place-items: center; flex: 0 0 20px; color: var(--light-green); }
+.theme-entry svg { width: 16px; height: 16px; }
+.theme-entry > .theme-swatches { gap: var(--space-1); }
+.theme-entry > .theme-swatches i { width: 8px; height: 12px; }
 .theme-swatches { display: flex; gap: 3px; flex: 0 0 auto; }
 .theme-swatches i { display: block; width: 12px; height: 20px; border-radius: 2px; }
 .theme-picker { display: grid; gap: 14px; }

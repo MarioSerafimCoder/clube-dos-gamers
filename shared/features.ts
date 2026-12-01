@@ -1,7 +1,7 @@
 import { z } from "zod";
 export const featureLabels = {
-  characters: "Avatares personalizados", journey: "Jornada, conquistas e missões", personal: "Diário, listas e recomendações",
-  social: "Afinidade e desafios", memories: "Calendário, memórias e retrospectivas", webPush: "Web Push",
+  characters: "Avatares personalizados", journey: "Jornada, conquistas e missões", personal: "Listas e recomendações",
+  social: "Afinidade e desafios", memories: "Calendário e memórias", webPush: "Web Push",
 } as const;
 export type Feature = keyof typeof featureLabels;
 export const featureIds = Object.keys(featureLabels) as Feature[];
@@ -20,7 +20,7 @@ export function pageFeature(path: string): Feature | undefined {
   path = path.split("?")[0];
   const [, section, , sub] = path.split("/");
   if (section === "perfil" && sub === "jornada") return "journey";
-  if (["diario", "listas", "introducao"].includes(section) || path === "/jogos/recomendacoes") return "personal";
+  if (["listas", "introducao"].includes(section) || path === "/jogos/recomendacoes") return "personal";
   if (section === "desafios") return "social";
-  if (["memorias", "retrospectiva", "calendario"].includes(section)) return "memories";
+  if (["memorias", "calendario"].includes(section)) return "memories";
 }

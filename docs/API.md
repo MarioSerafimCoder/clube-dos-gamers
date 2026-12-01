@@ -48,7 +48,7 @@ A tela deve ocultar texto, link e fotos de posts com spoiler até o clique. Vinc
 | GET /games ou /games/:id | Lista paginada por before ou ficha individual. |
 | POST /games ou PUT /games/:id | Administrador envia GameInput com ficha manual. |
 | POST /cycles | Administrador envia `{game,month:"YYYY-MM"}`. |
-| GET /cycles/current ou /cycles/:id | Ciclo do mês em horário de Brasília ou ciclo por ID. Inclui dados do jogo, média e participantes. |
+| GET /cycles/current ou /cycles/:id | Ciclo mais recente cujo mês já começou em horário de Brasília, mantido ativo até a administração registrar o próximo, ou ciclo por ID. Inclui dados do jogo, média e participantes. |
 | GET /archive | Filtros platform, genre, year, before. Até 30 ciclos. |
 | GET /cycles/:id/participants | Membro, progresso e nota quando disponível. |
 | PUT /cycles/:id/progress | `{status}` em new, playing, tried, finished, skip. |

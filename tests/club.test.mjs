@@ -302,6 +302,13 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
   await t.test(
     "jogos, votação única, troca, encerramento e acervo",
     async () => {
+      const monthAt = (offset) => {
+        const date = new Date(Date.now() - 3 * 60 * 60 * 1000);
+        date.setUTCDate(1);
+        date.setUTCMonth(date.getUTCMonth() + offset);
+        return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
+      };
+      const previousMonth = monthAt(-1), currentMonth = monthAt(0), futureMonth = monthAt(1);
       const game = await call(
         "/games",
         "POST",
@@ -321,7 +328,11 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
       );
       const gid = game.data.id,
         now = Math.floor(Date.now() / 1000);
-      await call("/cycles", "POST", { game: gid, month: "2026-11" }, admin);
+      await call("/cycles", "POST", { game: gid, month: previousMonth }, admin);
+      const activeBeforeNewMonth = (await call("/cycles/current", "GET", undefined, member)).data;
+      assert.equal(activeBeforeNewMonth.id, 1);
+      assert.equal(activeBeforeNewMonth.month, previousMonth);
+      assert.equal(activeBeforeNewMonth.title, "Ilha");
       await call("/cycles/1/progress", "PUT", { status: "tried" }, member);
       await call("/cycles/1/rating", "PUT", { score: 4 }, member);
       assert.equal(
@@ -407,6 +418,16 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
         { kind: "poll.voted", subject: 1 },
         { kind: "poll.voted", subject: 2 },
       ]);
+      await call("/cycles", "POST", { game: other, month: currentMonth }, admin);
+      await call("/cycles", "POST", { game: gid, month: futureMonth }, admin);
+      const activeAfterAdminChoice = (await call("/cycles/current", "GET", undefined, member)).data;
+      assert.equal(activeAfterAdminChoice.month, currentMonth);
+      assert.equal(activeAfterAdminChoice.game, other);
+      assert.equal(activeAfterAdminChoice.title, "Mar");
+      const preservedCycle = (await call("/cycles/1", "GET", undefined, member)).data;
+      assert.equal(preservedCycle.month, previousMonth);
+      assert.equal(preservedCycle.rating, 4.5);
+      assert.equal((await call("/cycles/1/participants", "GET", undefined, member)).data.length, 2);
     },
   );
   await t.test("IGDB autenticada, deduplicação e importação idempotente", async () => {

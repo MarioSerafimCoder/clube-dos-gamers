@@ -44,14 +44,13 @@ import "./social.css";
 import "./console-themes.css";
 const Admin = lazy(() => import("./admin"));
 const Onboarding = lazy(() => import("./onboarding"));
-const Journal = lazy(() => import("./journal"));
 const GameLists = lazy(() => import("./game-lists"));
 const Challenges = lazy(() => import("./challenges"));
 const PushSettings = lazy(() => import("./push-settings"));
-const Retrospective = lazy(() => import("./retrospective"));
 const Memories = lazy(() => import("./memories"));
 const Calendar = lazy(() => import("./calendar"));
 const AppearanceSettings = lazy(() => import("./appearance-settings"));
+const CurrentGame = lazy(() => import("./current-game").then((module) => ({ default: module.CurrentGame })));
 const ConsoleThemeSettings = lazy(() => import("./console-theme-settings"));
 const AffinityPreference = lazy(() => import("./affinity").then((module) => ({ default: module.AffinityPreference })));
 const Composer = lazy(() => import("./feed-composer").then((module) => ({ default: module.Composer })));
@@ -205,7 +204,6 @@ function App() {
         next = "/";
         history.replaceState(history.state, "", location.pathname + location.search + "#/");
       }
-      if (next === "/") { setHomeFeedReady(false); setNoticesReady(false); setSocialReady(false); }
       if (previous === "/") homeScroll.current = window.scrollY;
       activeRoute.current = next;
       setRoute(next);
@@ -215,8 +213,19 @@ function App() {
   }, []);
   useEffect(() => {
     if (route === "/" && !homeFeedReady) return;
-    const frame = requestAnimationFrame(() => window.scrollTo(0, route === "/" ? homeScroll.current : 0));
-    return () => cancelAnimationFrame(frame);
+    let retry: number | undefined;
+    const target = route === "/" ? homeScroll.current : 0;
+    const deadline = performance.now() + 1500;
+    const restore = () => {
+      window.scrollTo(0, target);
+      if (route === "/" && window.scrollY < target && performance.now() < deadline)
+        retry = window.setTimeout(restore, 32);
+    };
+    const frame = requestAnimationFrame(restore);
+    return () => {
+      cancelAnimationFrame(frame);
+      if (retry !== undefined) window.clearTimeout(retry);
+    };
   }, [route, homeFeedReady]);
   useEffect(() => {
     if (!toast) return;
@@ -456,10 +465,8 @@ function App() {
                         notificacoes: "Notificações",
                         configuracoes: "Configurações",
                         introducao: "Primeiro acesso",
-                        diario: "Diário gamer",
                         listas: "Listas",
                         desafios: "Desafios",
-                        retrospectiva: "Retrospectiva",
                         memorias: "Memórias",
                         calendario: "Calendário",
                         admin: "Administração",
@@ -508,6 +515,7 @@ function App() {
                       setRefreshingHome(true); requestFeedRefresh(); window.setTimeout(() => setRefreshingHome(false), 700);
                     }}>{refreshingHome ? "Atualizando…" : "Atualizar"}</button>
                   </div>
+                  <Suspense fallback={null}><CurrentGame compact /></Suspense>
                   <button
                     className="composer-prompt"
                     onClick={() => setComposer({})}
@@ -541,8 +549,6 @@ function App() {
                   : <Empty>As preferências de aparência são privadas. <a href={"#/perfil/" + member.id}>Voltar ao meu perfil</a></Empty>
               ) : section === "perfil" ? (
                 <Suspense fallback={<Loading />}><ProfilePage key={parts.slice(1).join("/")} id={parts[1] ?? member.id} journey={parts[2] === "jornada"} /></Suspense>
-              ) : section === "retrospectiva" ? (
-                <Suspense fallback={<Loading />}><Retrospective /></Suspense>
               ) : section === "memorias" ? (
                 <Suspense fallback={<Loading />}><Memories key={parts[1]} selected={parts[1]} /></Suspense>
               ) : section === "calendario" ? (
@@ -551,10 +557,6 @@ function App() {
                   <Suspense fallback={<Loading />}><Challenges key={route} selected={parts[1]} quickNew={new URLSearchParams(route.split("?")[1]).get("novo") === "1"} /></Suspense>
               ) : section === "listas" ? (
                 <Suspense fallback={<Loading />}><GameLists key={parts[1]} selected={parts[1]} /></Suspense>
-              ) : section === "diario" ? (
-                <Suspense fallback={<Loading />}>
-                  <Journal key={route} selected={parts[1]} gameId={new URLSearchParams(route.split("?")[1]).get("igdb") ?? undefined} quickNew={new URLSearchParams(route.split("?")[1]).get("novo") === "1"} />
-                </Suspense>
               ) : section === "introducao" ? (
                 <Suspense fallback={<Loading />}>
                   <Onboarding key={member.id} onProgress={(onboardingStep) => {
@@ -605,12 +607,10 @@ function App() {
   );
 }
 function QuickActions({ close, compose }: { close: () => void; compose: () => void }) {
-  return <Modal title="Criar no clube" close={close} className="quick-actions-dialog">
-    <p className="muted">Escolha uma ação. Você poderá completar os detalhes depois.</p>
+  return <Modal title="Criar no clube" close={close} className="quick-actions-dialog" swipeToClose>
     <div className="quick-actions-grid">
       <button className="quick-action" onClick={compose}><Icon name="plus" /><span><strong>Publicar no feed</strong><small>Compartilhe uma ideia ou conquista</small></span></button>
       <button className="quick-action" onClick={compose}><Icon name="photo" /><span><strong>Compartilhar foto</strong><small>Adicione fotos e uma legenda</small></span></button>
-      <a className="quick-action" href="#/diario?novo=1" onClick={close}><Icon name="game" /><span><strong>Registrar jogo</strong><small>Anote uma sessão no diário</small></span></a>
       <a className="quick-action" href="#/jogos/explorar" onClick={close}><Icon name="check" /><span><strong>Avaliar jogo</strong><small>Encontre o jogo e abra sua ficha</small></span></a>
       <a className="quick-action" href="#/desafios?novo=1" onClick={close}><Icon name="calendar" /><span><strong>Criar desafio</strong><small>Convide o clube para jogar</small></span></a>
     </div>

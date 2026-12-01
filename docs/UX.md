@@ -1,6 +1,6 @@
 # Experiência do Clube dos Gamers
 
-A página inicial prioriza o feed. O jogo do mês e o próximo encontro aparecem em cartões compactos abaixo das publicações. A navegação principal usa Início, Jogos, Criar, Clube e Perfil. O Clube reúne encontros, calendário, memórias, votações, desafios e integrantes.
+A página inicial prioriza o feed. O cartão compacto do Jogo do Mês aparece antes das publicações, com capa, plataforma, ano, progresso individual e acesso ao ciclo. O próximo encontro aparece após o feed. A navegação principal usa Início, Jogos, Criar, Clube e Perfil. O Clube reúne encontros, calendário, memórias, votações, desafios e integrantes.
 
 O compositor comprime fotos antes do envio e exibe prévias removíveis. Publicações podem associar jogo, encontro, link, spoiler e menções. A galeria amplia fotos em dialog e permite deslizar para trocar. Spoilers ocultam texto, links e fotos. Comentários, edição, exclusão e fixação usam as permissões do backend. Compartilhamento usa um link privado. Links para publicações antigas percorrem a paginação até localizar o item.
 
@@ -16,11 +16,11 @@ GET /cycles/:id/participants inclui a nota somente quando existe progresso. O fr
 
 As capas de jogos são URLs públicas configuradas pela administração. Elas exigem permissão HTTPS na CSP e usam referrerPolicy=no-referrer. Fotografias do clube continuam na rota privada autenticada. A prévia de link mostra domínio e endereço. Metadados Open Graph dependem de uma futura rota do backend que valide destinos.
 
-Recuperação por e-mail, conquistas e retrospectivas exibem sua disponibilidade real. Google aparece somente com provedor configurado. A aplicação está publicada no domínio oficial. O teste completo OAuth ainda depende das credenciais Google.
+Recuperação por e-mail e conquistas exibem sua disponibilidade real. Google aparece somente com provedor configurado. A aplicação está publicada no domínio oficial. O teste completo OAuth ainda depende das credenciais Google.
 
 ## Verificação
 
-A suíte Playwright usa Worker e D1 locais isolados do desenvolvimento. Chromium verifica cadastro e login, upload, curtida, comentário, galeria, participação, voto, presença, contribuição, perfil, convite administrativo, logout, fallback offline e a exploração IGDB simulada. Emulação iPhone com WebKit verifica o fluxo da exploração, filtros, ficha, acervo, nota, imagens e resenhas. Capturas são geradas em .local/screenshots/ nas larguras 320, 360, 390, 430, 768, 1024 e 1440. Também há capturas de login e encontro em 390 px. Emulação WebKit não equivale a homologação em iPhone físico.
+A suíte Playwright usa Worker e D1 locais isolados do desenvolvimento. Chromium verifica cadastro e login, upload, curtida, comentário, galeria, participação, voto, presença, contribuição, perfil, convite administrativo, logout, fallback offline e a exploração IGDB simulada. Emulação iPhone com WebKit verifica o fluxo da exploração, filtros, ficha, acervo, nota, imagens e resenhas. Capturas são geradas em .local/screenshots/ nas larguras 320, 360, 375, 390, 430, 768, 1024 e 1440. Também há capturas de login e encontro em 390 px. Emulação WebKit não equivale a homologação em iPhone físico.
 
 Os testes automatizados usam Chromium e WebKit em emulação móvel. Testes físicos em Safari iOS e Chrome Android continuam pendentes. Screenshots usam dados fictícios em um banco efêmero.
 
@@ -30,9 +30,9 @@ No próprio perfil, em iPhone ou iPad, o botão **Salvar app** explica como adic
 
 ## Evolução 06 · UX/UI Experience
 
-A página inicial abre pelo feed; o compositor fica no topo da linha do tempo e o jogo do mês e o próximo encontro aparecem em cartões compactos depois das publicações. O retorno da home restaura a posição da rolagem. Atualizar por botão ou puxar a tela no topo invalida as consultas do app. O feed e o catálogo mantêm carregamento paginado.
+A página inicial abre pelo feed; o cartão do jogo do mês fica acima do compositor e das publicações, e o próximo encontro aparece em cartão compacto depois delas. O retorno da home restaura a posição da rolagem. Atualizar por botão ou puxar a tela no topo invalida as consultas do app. O feed e o catálogo mantêm carregamento paginado.
 
-A navegação principal usa Início, Jogos, Criar, Clube e Perfil. Criar abre uma folha de ações para publicação, foto, registro de sessão, avaliação e desafio, encaminhando para as fichas e formulários já existentes. O Clube reúne encontros, calendário, galeria, votações, desafios e integrantes; as rotas anteriores continuam válidas.
+A navegação principal usa Início, Jogos, Criar, Clube e Perfil. Criar abre uma folha compacta para publicação, foto, avaliação e desafio. É possível fechar pelo botão, deslizando o cabeçalho para baixo ou tocando fora. O Clube reúne encontros, calendário, galeria, votações, desafios e integrantes.
 
 O compositor prioriza texto e fotos, esconde os campos opcionais atrás de ferramentas, salva o rascunho no dispositivo e confirma o descarte. As imagens mantêm prévia removível e compressão local. Em telas móveis, o formulário respeita a área segura e mantém ação de publicar disponível no cabeçalho.
 

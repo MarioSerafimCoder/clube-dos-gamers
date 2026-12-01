@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { challengeKinds, type Challenge, type ChallengeParticipant } from "../shared/challenges";
-import type { JournalEntry } from "../shared/journal";
-import { api, date, invalidateQueries, useQuery } from "./api";
+import { journalStatusNames, type JournalEntry } from "../shared/journal";
+import { api, date, imageUrl, invalidateQueries, useQuery } from "./api";
 import { useClub } from "./context";
 import { ActionForm, Empty, ErrorBox, Field, Loading, Modal, TextArea } from "./ui";
 
@@ -15,6 +15,36 @@ function localInput(unix: number) {
 }
 const unix = (value: FormDataEntryValue | null) => Math.floor(new Date(String(value)).getTime() / 1000);
 
+const minutes = (s: number) => Math.max(1, Math.round(s / 60));
+const durationText = (s: number) => s < 3600 ? minutes(s) + " min" :
+  Math.floor(s / 3600) + " h " + Math.floor(s % 3600 / 60) + " min";
+
+function SessionEvidence({ id, close }: { id: number; close: () => void }) {
+  const session = useQuery<JournalEntry>("/journal/" + id);
+  return <Modal title="Sessão compartilhada" close={close}>
+    <ErrorBox error={session.error} retry={session.retry} />
+    {session.loading && <Loading />}
+    {session.data && <SessionEvidenceDetails entry={session.data} />}
+  </Modal>;
+}
+
+function SessionEvidenceDetails({ entry }: { entry: JournalEntry }) {
+  const { member, people } = useClub();
+  return <article className="journal-entry">
+    <small>{date(entry.started)} · {entry.duration ? durationText(entry.duration) : "Em andamento"}</small>
+    <h3>{entry.title}</h3>
+    {entry.owner !== member.id && <p className="muted">{people.find((person) => person.id === entry.owner)?.name ?? "Integrante do clube"}</p>}
+    <p>{[entry.platform, entry.genre, journalStatusNames[entry.status], entry.rating ? entry.rating + "/5" : ""].filter(Boolean).join(" · ")}</p>
+    {entry.progress !== null && <progress value={entry.progress} max={100} aria-label="Progresso do jogo" />}
+    {entry.objective && <p>{entry.objective}</p>}
+    {entry.experience && <p className="prose">{entry.experience}</p>}
+    {entry.remarks && <p className="prose">{entry.remarks}</p>}
+    {!!entry.images.length && <div className="journal-images">{entry.images.map((id) => (
+      <a key={id} href={imageUrl(id)} target="_blank" rel="noreferrer"><img src={imageUrl(id)} loading="lazy" alt="Captura da sessão" /></a>
+    ))}</div>}
+  </article>;
+}
+
 export default function Challenges({ selected, quickNew = false }: { selected?: string; quickNew?: boolean }) {
   const { member, games, people, notify } = useClub();
   const entry = useQuery<Detail>(selected ? "/challenges/" + selected : null);
@@ -22,6 +52,7 @@ export default function Challenges({ selected, quickNew = false }: { selected?: 
   const list = useQuery<Challenge[]>(selected ? null : "/challenges" + (pages.length ? "?before=" + pages.at(-1) : ""));
   const [newChallenge, create] = useState(false);
   useEffect(() => { if (quickNew && !selected) create(true); }, [quickNew, selected]);
+  const [session, setSession] = useState<number>();
   const [reportOpen, report] = useState(false);
   const [cancelOpen, cancel] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -74,7 +105,7 @@ export default function Challenges({ selected, quickNew = false }: { selected?: 
             <progress value={participant.progress} max={100} aria-label="Progresso informado" />
             <small>{participant.progress}% · {participant.confirmedBy ? "Confirmado por outro integrante" : "Autodeclarado"}</small>
             {participant.summary && <p className="prose">{participant.summary}</p>}
-            {participant.evidence && <a href={"#/diario/" + participant.evidence}>Ver sessão compartilhada</a>}
+            {participant.evidence && <button type="button" className="text-button" onClick={() => setSession(participant.evidence ?? undefined)}>Ver sessão compartilhada</button>}
             {canReport && participant.member !== member.id && participant.progress === 100 && !participant.confirmedBy &&
               <button className="secondary" disabled={busy} onClick={() => void setAction("confirm", { member: participant.member }, "Resultado confirmado")}>Confirmar resultado</button>}
           </>}
@@ -121,6 +152,7 @@ export default function Challenges({ selected, quickNew = false }: { selected?: 
         </fieldset>
       </ActionForm>
     </Modal>}
+    {session !== undefined && <SessionEvidence id={session} close={() => setSession(undefined)} />}
     {reportOpen && <Modal title="Registrar progresso" close={() => report(false)}>
       <ActionForm label="Salvar progresso" submit={(data) => api("/challenges/" + selected + "/report", "PUT", {
         progress: Number(data.get("progress")), summary: data.get("summary"), evidence: Number(data.get("evidence")) || null,
@@ -133,7 +165,7 @@ export default function Challenges({ selected, quickNew = false }: { selected?: 
             {evidence.data?.items.filter((item) => item.shared).map((item) => <option key={item.id} value={item.id}>{item.title} · {date(item.started)}</option>)}
           </select>
         </label>
-        <p className="muted">Você pode vincular uma sessão do diário que já compartilhou com o clube.</p>
+        <p className="muted">Selecione uma sessão que você já compartilhou com o clube.</p>
       </ActionForm>
     </Modal>}
     {cancelOpen && <Modal title="Cancelar desafio?" close={() => cancel(false)}>

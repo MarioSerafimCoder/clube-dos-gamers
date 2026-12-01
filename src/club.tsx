@@ -2,6 +2,7 @@ import { useQuery, type Meeting, type Poll } from "./api";
 import { useClub } from "./context";
 import { usePaged } from "./paged";
 import { Avatar, Empty, ErrorBox, Icon, Loading } from "./ui";
+import { CurrentGame } from "./current-game";
 
 export function ClubPage() {
   const { people, version } = useClub();
@@ -17,6 +18,7 @@ export function ClubPage() {
       <h1>O Clube</h1>
       <p className="muted">Encontros, jogos e histórias feitas em conjunto.</p>
     </header>
+    <CurrentGame compact />
     <ErrorBox error={meetings.error ?? polls.error} retry={meetings.error ? meetings.retry : polls.retry} />
     {(meetings.loading || polls.loading) && <Loading />}
     <section className="club-hub-grid" aria-label="Áreas do clube">
