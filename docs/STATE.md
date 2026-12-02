@@ -4,6 +4,8 @@
 
 Removidos das publicações o seletor, os endpoints e os campos de reações temáticas. Curtidas, comentários e reações em comentários continuam disponíveis. Nenhuma tabela, reação histórica ou migration foi removida; as leituras do feed deixaram de consultar a tabela de reações a posts. Testes de API e navegador atualizados.
 
+O commit `ce73d29` foi enviado à `main` e publicado no Worker `clube-dos-gamers`, versão `2db64c8a-8330-4eb1-8241-1e11baed729a`, no domínio oficial. Home, bundle, manifest e service worker responderam HTTP 200; os bytes do bundle publicado conferem com o build local. O feed sem sessão continua HTTP 401 com `private, no-store`. Não houve migration nem recurso adicional.
+
 ## Evolução 09 · Experiência social · 02/12/2026
 
 A Home mostra o jogo do mês compacto imediatamente antes do feed. Criar abre o compositor. A central reúne encontro do mês, indicação, votação, sorteio, integrantes, calendário, memórias e desafios. As fichas de jogos usam um estado de indicações compartilhado, seletor de progresso e menu de compartilhamento. Os cinco temas preservam a identidade pixel art.
