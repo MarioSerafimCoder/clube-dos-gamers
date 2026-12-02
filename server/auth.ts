@@ -42,7 +42,12 @@ function auth(c: C) {
           },
         }
       : {},
-    account: { accountLinking: { enabled: false } },
+    account: {
+      accountLinking: {
+        enabled: true,
+        requireLocalEmailVerified: false,
+      },
+    },
     session: { expiresIn: 60 * 60 * 24 * 14 },
     databaseHooks: {
       user: {

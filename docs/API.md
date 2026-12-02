@@ -12,7 +12,7 @@ Erros de domínio retornam `{error}` e, em validação, `fields`. Better Auth ta
 | POST /register | `{name,email,password,invite}`. Cria sessão e membro pendente. Fundador local fica ativo. |
 | POST /auth/sign-in/email | `{email,password}`. Sessão persistente no cookie. |
 | POST /auth/sign-out | Objeto vazio. Invalida a sessão. |
-| POST /google | Objeto vazio. Navegar para `url` retornada pelo Better Auth. Exige provedor configurado. |
+| POST /google | Objeto vazio. Navegar para `url` retornada pelo Better Auth. Exige provedor configurado. O retorno vincula uma conta existente apenas pelo mesmo e-mail confirmado pelo Google; novos integrantes continuam sujeitos ao convite do banco. |
 | GET /auth/callback/google | Retorno do Google com state e code. Gerenciado pelo Better Auth. |
 | GET /me | `{id,role,status}` e, quando ativo, nome, nickname, avatar, capa, personagem e `appearance` do próprio integrante. Pode ser consultado enquanto aguarda aprovação. |
 | GET /appearance | Preferências visuais do integrante ativo da sessão: tema legado, `consoleTheme`, `mode`, movimento, som, volume e vibração. |
