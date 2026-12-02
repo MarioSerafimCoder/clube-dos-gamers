@@ -1,5 +1,13 @@
 # Estado do Clube dos Gamers
 
+## Acesso aberto pelo Google · 02/12/2026
+
+O cadastro com Google está aberto a qualquer conta Google, sem convite ou aprovação manual. Novos integrantes são ativados no primeiro cadastro; integrantes que estavam pendentes também foram ativados. O cadastro por senha continua desabilitado em produção, e o login por senha de contas existentes permanece. A administração ainda pode bloquear contas. O callback OAuth e o vínculo a uma conta local exigem e-mail verificado pelo Google.
+
+A migration `0029_open_membership.sql` remove os gatilhos de convite, substitui o gatilho de cadastro e ativa membros pendentes. As rotas e telas de convite de acesso foram removidas; convites de desafios são independentes. A produção segue usando o Worker e D1 existentes, sem serviço, plano, dependência ou recurso pago adicional; novos integrantes compartilham as franquias existentes.
+
+`pnpm typecheck` passou e `pnpm test` passou com 38/38 testes. A migration foi aplicada ao D1 de produção e Wrangler confirmou zero migrations pendentes. O commit `92feb51` foi enviado à branch `codex/aplicativo-android`. O Worker `clube-dos-gamers` está publicado no domínio oficial na versão `818c6f7a-0f9d-4e35-87f6-4d619e740bec`. Smoke tests confirmaram Google habilitado, `emailSignup: false`, `/api/register` rejeitando cadastro por senha (404) e `/api/google` iniciando o fluxo OAuth com o callback oficial. O login com uma conta real não foi concluído neste smoke test.
+
 ## Reações em publicações · 02/12/2026
 
 Removidos das publicações o seletor, os endpoints e os campos de reações temáticas. Curtidas, comentários e reações em comentários continuam disponíveis. Nenhuma tabela, reação histórica ou migration foi removida; as leituras do feed deixaram de consultar a tabela de reações a posts. Testes de API e navegador atualizados.
