@@ -179,7 +179,8 @@ feed.get("/posts/updates", async (c) => {
     const claimed = await stmt(c, "UPDATE feed_state SET cleaned_at=unixepoch() WHERE id=1 AND cleaned_at<? RETURNING id", Math.floor(Date.now() / 1000) - 86400).first();
     if (claimed) c.executionCtx.waitUntil(c.env.DB.prepare("DELETE FROM feed_changes WHERE created<unixepoch()-2592000 OR id<(SELECT max(0,revision-5000) FROM feed_state WHERE id=1)").run().catch(() => {}));
   }
-  if (since < floor - 1) {
+  if (since === revision) return c.json({ reset: false, revision, posts: [], deleted: [], hasMore: false });
+  if (since < floor - 1 || since > revision) {
     const selected = await stmt(c, "SELECT id,created FROM posts ORDER BY created DESC,id DESC LIMIT 10").all<{ id: number; created: number }>();
     const last = selected.results.at(-1);
     const page = await sharedPage(c, selected.results.map((row) => row.id), selected.results.length === 10 && last ? last.created + "." + last.id : null, revision);

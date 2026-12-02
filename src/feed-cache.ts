@@ -15,6 +15,14 @@ const databaseName = "clube-feed-v1";
 const maxCachedPosts = 100;
 const maxCachedViews = 8;
 const expiry = 7 * 86400000;
+// Only the global timeline needs a synchronous snapshot for tab navigation.
+let home: { member: string; feed: CachedFeed } | undefined;
+export function currentHomeFeed(member: string) {
+  return home?.member === member ? home.feed : undefined;
+}
+export function invalidateHomeFeed(member: string) {
+  if (home?.member === member) home = undefined;
+}
 const listeners = new Set<(member: string, filter: string) => void>();
 let channel: BroadcastChannel | undefined;
 if (typeof BroadcastChannel !== "undefined") {
@@ -24,6 +32,7 @@ if (typeof BroadcastChannel !== "undefined") {
     if ((value.type !== "updated" && value.type !== "cleared") || typeof value.member !== "string") return;
     const filter = value.type === "cleared" ? "__cleared__" : value.filter;
     if (typeof filter !== "string") return;
+    if (home?.member === value.member && (filter === "__cleared__" || !filter)) home = undefined;
     listeners.forEach((listener) => listener(value.member as string, filter));
   };
 }
@@ -57,15 +66,19 @@ export async function readFeedCache(member: string, filter = ""): Promise<Cached
   } catch { return undefined; }
 }
 export async function writeFeedCache(member: string, filter: string, value: CachedFeed) {
+  const items = value.items.slice(0, maxCachedPosts);
+  const last = items.at(-1);
+  const next = items.length < value.items.length && last ? last.created + "." + last.id : value.next;
+  if (!filter) home = { member, feed: { items, next, revision: value.revision } };
   try {
     const db = await openDatabase();
     await new Promise<void>((resolve, reject) => {
       const transaction = db.transaction("views", "readwrite"), store = transaction.objectStore("views");
       store.put({ key: keyFor(member, filter), member, filter: filter || "", updated: Date.now(),
-        revision: value.revision, next: value.next, items: value.items.slice(0, maxCachedPosts) } satisfies FeedRecord);
-      const all = store.getAll();
+        revision: value.revision, next, items } satisfies FeedRecord);
+      const all = store.index("member").getAll(member);
       all.onsuccess = () => {
-        const records = (all.result as FeedRecord[]).filter((record) => record.member === member)
+        const records = (all.result as FeedRecord[])
           .sort((a, b) => b.updated - a.updated);
         for (const record of records.slice(maxCachedViews)) store.delete(record.key);
       };
@@ -79,6 +92,7 @@ export async function writeFeedCache(member: string, filter: string, value: Cach
   } catch { /* Storage pressure or private browsing must not block the live feed. */ }
 }
 export async function clearFeedCache(member?: string) {
+  if (!member || home?.member === member) home = undefined;
   try {
     const db = await openDatabase();
     await new Promise<void>((resolve, reject) => {

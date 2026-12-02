@@ -15,6 +15,7 @@ test("limita o IndexedDB e exibe a ficha vencida durante falha e recuperação",
         ? { id: 42, title, platforms: [], artworks: [], screenshots: [], alternatives: [], similar: [], genres: [], themes: [], publishers: [], developers: [], franchises: [], modes: [] }
         : { error: "IGDB indisponível" } });
     }
+    if (url.pathname === "/api/posts") return route.fulfill({ json: { items: [], next: null, revision: 0 } });
     if (url.searchParams.has("personal")) return route.fulfill({ json: { personal: { status: null, wishlist: false, favorite: false, rating: null } } });
     return route.fulfill({ json: [] });
   });
@@ -81,6 +82,7 @@ test("clique no catálogo abre a ficha durante indisponibilidade da IGDB", async
         ? { ...summary, synopsis: "Sinopse carregada" }
         : { error: "IGDB temporariamente indisponível" } });
     }
+    if (url.pathname === "/api/posts") return route.fulfill({ json: { items: [], next: null, revision: 0 } });
     if (url.searchParams.has("personal")) return route.fulfill({ json: { personal: { status: null, wishlist: false, favorite: false, rating: null } } });
     return route.fulfill({ json: [] });
   });

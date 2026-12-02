@@ -5,7 +5,19 @@ test("a navegação inferior continua tocável depois de rolar a home no navegad
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   await page.getByRole("button", { name: "Criar conta", exact: true }).click();
-  await page.getByLabel("Seu nome", { exact: true }).fill("Membro de teste móvel");
+  const nameField = page.getByLabel("Seu nome", { exact: true });
+  expect(await nameField.evaluate((field) => parseFloat(getComputedStyle(field).fontSize))).toBeGreaterThanOrEqual(16);
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await nameField.focus();
+    const before = await nameField.boundingBox();
+    await nameField.fill("Membro de teste móvel");
+    const after = await nameField.boundingBox();
+    expect(after?.x).toBe(before?.x);
+    expect(after?.y).toBe(before?.y);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    expect(await page.evaluate(() => visualViewport?.scale ?? 1)).toBe(1);
+  }
   await page.getByLabel("Código do convite").fill("e2e-mobile-nav-invite");
   await page.getByLabel("E-mail", { exact: true }).fill("mobile-nav@example.test");
   await page.getByLabel("Senha", { exact: true }).fill("senha-local-e2e-123456!");
@@ -23,11 +35,29 @@ test("a navegação inferior continua tocável depois de rolar a home no navegad
   });
   await page.reload();
   await expect.poll(() => page.locator("article.post").count()).toBeGreaterThanOrEqual(5);
+  await page.evaluate(() => window.scrollTo(0, 220));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  const previousScroll = await page.evaluate(() => window.scrollY);
+  const loadedPosts = await page.locator("article.post").count();
   const navigation = page.getByRole("navigation", { name: "Navegação principal móvel" });
   await navigation.getByRole("link", { name: "Clube" }).tap().catch(() => navigation.getByRole("link", { name: "Clube" }).click());
   await expect(page.getByRole("heading", { name: "Encontro do mês" })).toBeVisible();
-  await page.goto("/#/");
-  await expect(page.locator("article.post").first()).toBeVisible();
+  let pagesRequested = 0;
+  page.on("request", request => {
+    if (new URL(request.url()).pathname === "/api/posts") pagesRequested++;
+  });
+  let release!: () => void;
+  const waiting = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/api/posts/updates?*", async route => { await waiting; await route.continue(); });
+  const syncing = page.waitForRequest("**/api/posts/updates?*");
+  await navigation.getByRole("link", { name: "Início" }).click();
+  try {
+    await syncing;
+    await expect(page.locator("article.post")).toHaveCount(loadedPosts);
+    await expect(page.getByRole("button", { name: "Atualizar feed" })).toHaveCount(0);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeCloseTo(previousScroll, 0);
+    expect(pagesRequested).toBe(0);
+  } finally { release(); }
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
   const hit = await page.evaluate(() => {

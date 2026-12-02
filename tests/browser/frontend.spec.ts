@@ -365,7 +365,7 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
     .last()
     .click();
   await expect(
-    page.getByText(
+    page.locator("article.post").getByText(
       "O melhor da partida é ter uma história para compartilhar.",
       { exact: true },
     ),
@@ -472,6 +472,9 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
   })).toBeTruthy();
   await page.screenshot({ path: screenshots + "/explore-filtered-390.png", fullPage: true });
   const searchInput = page.getByLabel("Buscar jogos");
+  for (const control of [searchInput, page.locator(".explorer-sort select")]) {
+    expect(await control.evaluate((element) => parseFloat(getComputedStyle(element).fontSize))).toBeGreaterThanOrEqual(16);
+  }
   await searchInput.fill("Jogo retrô");
   await expect.poll(() => browseRequests.some((value) => new URL(value).searchParams.get("q") === "Jogo retrô")).toBeTruthy();
   await expect(page.getByRole("link", { name: /Jogo retrô fictício/ })).toBeVisible();
@@ -902,7 +905,8 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
     requests = [];
     await card.click();
     await expect(page.locator("html")).toHaveAttribute("data-console-theme", theme.id);
-    expect(requests).toEqual([]);
+    // The independent celebration timer can fire while a theme is being previewed.
+    expect(requests.filter(request => request !== "GET /api/celebrations")).toEqual([]);
     if (theme.id === "snes") {
       await page.getByRole("button", { name: "Automático", exact: true }).click();
       await page.emulateMedia({ colorScheme: "dark" });

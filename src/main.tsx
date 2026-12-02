@@ -34,7 +34,7 @@ import { Feed } from "./feed";
 import { Home } from "./home-widgets";
 import { usePaged } from "./paged";
 import { AchievementIcon } from "./achievement-icon";
-import { clearFeedCache } from "./feed-cache";
+import { clearFeedCache, subscribeFeedCache } from "./feed-cache";
 import { requestFeedRefresh } from "./feed-events";
 
 import "./style.css";
@@ -122,7 +122,8 @@ function App() {
   }, [member?.id, member?.status]);
   const routeSection = route.split("?")[0].split("/").filter(Boolean)[0] ?? "";
   const loadDirectory = member?.status === "active" && (routeSection !== "" || composer !== null);
-  const loadGames = member?.status === "active" && (routeSection !== "" && routeSection !== "clube" || composer !== null);
+  const needsGameOptions = ["admin", "desafios", "listas"].includes(routeSection) || route.split("?")[0] === "/jogos/votacoes";
+  const loadGames = member?.status === "active" && (needsGameOptions || composer !== null);
   const directory = useQuery<Person[]>(
       loadDirectory ? "/members" : null,
       version,
@@ -160,7 +161,10 @@ function App() {
     setSessionError("");
     try {
       const current = await api<Member>("/me");
-      if (member?.id && member.id !== current.id) await clearFeedCache(member.id);
+      if (member && (member.id !== current.id || current.status !== "active")) {
+        clearRequests();
+        await clearFeedCache(member.id);
+      }
       setAppearanceOverride(undefined);
       if (current.status === "active") {
         const resolved = readQueuedAppearance(current.id) ?? current.appearance ?? defaultAppearance;
@@ -169,6 +173,7 @@ function App() {
         applyAppearance(current.id, resolved);
       } else setMember(current);
     } catch (e) {
+      clearRequests();
       if (member?.id && e instanceof ApiError && (e.status === 401 || e.status === 403)) {
         await clearFeedCache(member.id);
         clearAppearanceForLogout(member.id);
@@ -182,6 +187,9 @@ function App() {
     }
   }
   sessionCheckRef.current = check;
+  useEffect(() => subscribeFeedCache((account, view) => {
+    if (account === member?.id && view === "__cleared__") void sessionCheckRef.current();
+  }), [member?.id]);
   useEffect(() => {
     const verify = () => { void sessionCheckRef.current(); };
     window.addEventListener("clube-auth-invalid", verify);
@@ -474,9 +482,6 @@ function App() {
               </span>
             </div>
             <div className="row">
-              {!section && <button className="icon-button" aria-label="Atualizar feed" title="Atualizar feed" disabled={refreshingHome} onClick={refreshHome}>
-                <Icon name="reload" />
-              </button>}
               <a
                 className="icon-button notification-button"
                 href="#/notificacoes"

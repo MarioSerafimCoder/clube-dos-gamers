@@ -2265,3 +2265,9 @@ dialog::backdrop {
 .calendar-day { display: grid; min-height: 44px; align-content: center; width: 100%; min-width: 0; padding: 0; color: var(--text); background: var(--surface); }
 .calendar-day span { color: var(--light-green); line-height: .65; }
 .calendar-day[aria-pressed=true] { border-color: var(--light-green); outline: 1px solid var(--light-green); }
+
+@media (max-width: 768px), (pointer: coarse) {
+  :root :is(input:not([type="checkbox"], [type="radio"], [type="file"]), textarea, select) {
+    font-size: max(16px, 1rem);
+  }
+}

@@ -70,7 +70,7 @@ export function Composer({
         }}
       >
         <TextArea
-          autoFocus
+          autoFocus={window.matchMedia("(pointer: fine)").matches}
           label="O que você anda jogando?"
           name="body"
           defaultValue={draft}

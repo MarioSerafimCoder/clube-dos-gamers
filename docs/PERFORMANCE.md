@@ -6,6 +6,12 @@ A home busca primeiro o perfil e a primeira página cronológica do feed. Widget
 
 A migration 0024 acrescenta um índice cronológico e uma trilha pequena de mudanças para invalidar páginas e sincronizar alterações. Triggers acompanham publicações, reações, comentários, imagens, resenhas, menções e alterações de perfil. A trilha é limitada a 2.000 eventos. O endpoint de mídia confere autorização e ETag antes de ler o BLOB.
 
+## Retorno ao Início
+
+Durante a navegação na mesma aba, a home recupera em memória até 100 publicações do integrante e o cursor da próxima página. Ao retornar, exibe essa cópia imediatamente e consulta a revisão em segundo plano. Quando a revisão coincide, o servidor encerra a leitura antes de consultar os eventos individuais. Na abertura de uma nova página, a primeira consulta e a leitura de IndexedDB começam em paralelo. A resposta autorizada do servidor prevalece sobre a cópia local.
+
+O teste de navegação móvel retém a resposta incremental, verifica que as publicações já estão disponíveis e conta as requisições à primeira página durante o retorno. As mudanças usam o Worker e D1 existentes, sem novos serviços, dependências ou migrations.
+
 ## Medição sintética do feed
 
 Executado por `pnpm benchmark:feed`, com D1 em memória via Miniflare, cinco leituras por tamanho e dados sintéticos. A comparação usa a consulta anterior de página de 20 itens com subconsultas correlacionadas contra a nova página de 10 IDs, agregações limitadas a essa página e personalização em consulta separada. Tempo é local e não prevê latência de produção.

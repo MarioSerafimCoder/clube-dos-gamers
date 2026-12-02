@@ -17,7 +17,7 @@ import {
 import type { Person } from "./api";
 import { ReactionPicker } from "./reaction-picker";
 import { AchievementSprite } from "./achievement-icon";
-import { clearFeedCache, readFeedCache, subscribeFeedCache, writeFeedCache, type CachedFeed } from "./feed-cache";
+import { clearFeedCache, currentHomeFeed, invalidateHomeFeed, readFeedCache, subscribeFeedCache, writeFeedCache, type CachedFeed } from "./feed-cache";
 import { announceFeedPost } from "./feed-events";
 type Page = { items: FeedPost[]; next: string | null; revision: number };
 interface Comment {
@@ -118,10 +118,11 @@ function Comments({ postId, focusComment, onClose, onCommentCount }: { postId: n
     ...(query.data ?? []),
     ...older.filter((c) => !query.data?.some((n) => n.id === c.id)),
   ];
+  const hasFocusedComment = comments.some((comment) => comment.id === focusComment);
   useEffect(() => {
-    if (focusComment && comments.some((comment) => comment.id === focusComment))
+    if (focusComment && hasFocusedComment)
       document.getElementById("comment-" + focusComment)?.scrollIntoView({ behavior: "smooth", block: "center" });
-  }, [focusComment, comments]);
+  }, [focusComment, hasFocusedComment]);
   const roots = comments.filter((comment) => !comment.parent);
   const candidates = mentionSearch === null ? [] : people.filter((person) => person.id !== member.id &&
     (person.nickname ?? person.name).toLocaleLowerCase("pt-BR").startsWith(mentionSearch.toLocaleLowerCase("pt-BR"))).slice(0, 5);
@@ -226,6 +227,7 @@ const PostCard = memo(function PostCard({ post: p, focusComment, onChange, onDel
     const previous = saved; setSaved(!saved); setSaveBusy(true); setError("");
     try {
       const result = await api<{ saved: boolean }>("/posts/" + p.id + "/save", saved ? "DELETE" : "PUT");
+      invalidateHomeFeed(member.id);
       onChange(p.id, { savedByMe: result.saved });
     } catch (failure) { setSaved(previous); setError((failure as Error).message); }
     finally { setSaveBusy(false); }
@@ -469,29 +471,35 @@ const feedPageUrl = (filter: string, cursor?: string) => {
 };
 const authorizationFailed = (failure: unknown) => failure instanceof ApiError && (failure.status === 401 || failure.status === 403);
 
-export function Feed({ filter = "", focus, focusComment, onReady }: {
+interface FeedProps {
   filter?: string; focus?: number; focusComment?: number; onReady?: () => void;
-}) {
+}
+export function Feed(props: FeedProps) {
   const { member } = useClub();
-  const [items, setItems] = useState<FeedPost[]>([]), [newPosts, setNewPosts] = useState<FeedPost[]>([]),
-    [target, setTarget] = useState<FeedPost>(), [next, setNext] = useState<string | null>(null),
-    [revision, setRevision] = useState(0), [ready, setReady] = useState(false),
-    [loading, setLoading] = useState(true), [loadingMore, setLoadingMore] = useState(false), [error, setError] = useState("");
+  const normalizedFilter = new URLSearchParams(props.filter).toString();
+  return <FeedView key={member.id + ":" + normalizedFilter} {...props} filter={normalizedFilter} memberId={member.id} />;
+}
+function FeedView({ filter: normalizedFilter = "", focus, focusComment, onReady, memberId }: FeedProps & { memberId: string }) {
+  const globalFeed = !normalizedFilter;
+  const [snapshot] = useState(() => globalFeed ? currentHomeFeed(memberId) : undefined);
+  const [items, setItems] = useState<FeedPost[]>(snapshot?.items ?? []), [newPosts, setNewPosts] = useState<FeedPost[]>([]),
+    [target, setTarget] = useState<FeedPost>(), [next, setNext] = useState<string | null>(snapshot?.next ?? null),
+    [revision, setRevision] = useState(snapshot?.revision ?? 0), [ready, setReady] = useState(!!snapshot),
+    [loading, setLoading] = useState(!snapshot), [loadingMore, setLoadingMore] = useState(false), [error, setError] = useState("");
   const itemsRef = useRef(items), nextRef = useRef(next), revisionRef = useRef(revision), pendingRef = useRef(false),
     loadMoreRef = useRef<() => void>(() => {}), sentinel = useRef<HTMLDivElement>(null),
     readyRef = useRef(false), callbackRef = useRef(onReady), activeController = useRef<AbortController | null>(null);
   itemsRef.current = items; nextRef.current = next; revisionRef.current = revision; callbackRef.current = onReady;
-  const normalizedFilter = new URLSearchParams(filter).toString(), globalFeed = !normalizedFilter;
   const signalReady = useCallback(() => {
     setReady(true); setLoading(false);
     if (!readyRef.current) { readyRef.current = true; callbackRef.current?.(); }
   }, []);
   const clearForUnauthorized = useCallback(async () => {
-    await clearFeedCache(member.id);
+    await clearFeedCache(memberId);
     setItems([]); setNewPosts([]); setTarget(undefined); setNext(null); setRevision(0); setReady(false); setLoading(false);
     setError("Sua sessão ou autorização do clube expirou. Atualize a página para confirmar o acesso.");
     window.dispatchEvent(new Event("clube-auth-invalid"));
-  }, [member.id]);
+  }, [memberId]);
   const updatePost = useCallback((id: number, patch: Partial<FeedPost>) => {
     setItems((current) => current.map((post) => post.id === id ? { ...post, ...patch } : post));
     setNewPosts((current) => current.map((post) => post.id === id ? { ...post, ...patch } : post));
@@ -508,13 +516,23 @@ export function Feed({ filter = "", focus, focusComment, onReady }: {
       setItems(sortPosts(update.posts)); setNewPosts([]); setNext(update.next ?? null);
       setRevision(update.revision); return;
     }
+    if (!update.posts.length && !update.deleted.length) {
+      revisionRef.current = update.revision; setRevision(update.revision); return;
+    }
+    const deleted = new Set(update.deleted);
     const current = itemsRef.current, currentIds = new Set(current.map((post) => post.id));
     const changed = new Map(update.posts.map((post) => [post.id, post]));
-    const updatedCurrent = current.map((post) => changed.get(post.id) ?? post).filter((post) => !update.deleted.includes(post.id));
+    const updatedCurrent = current.map((post) => changed.get(post.id) ?? post).filter((post) => !deleted.has(post.id));
     const newestLoaded = current[0];
     const additions = update.posts.filter((post) => !currentIds.has(post.id) && newerThan(post, newestLoaded));
-    setItems(sortPosts([...updatedCurrent, ...(window.scrollY < 120 ? additions : [])]));
-    if (window.scrollY >= 120 && additions.length) setNewPosts((existing) => sortPosts([...existing, ...additions]));
+    const atTop = window.scrollY < 120;
+    itemsRef.current = sortPosts([...updatedCurrent, ...(atTop ? additions : [])]);
+    setItems(itemsRef.current);
+    setNewPosts((existing) => {
+      const pending = existing.filter((post) => !deleted.has(post.id) && !(atTop && changed.has(post.id)))
+        .map((post) => changed.get(post.id) ?? post);
+      return sortPosts(atTop ? pending : [...pending, ...additions]);
+    });
     revisionRef.current = update.revision;
     setRevision(update.revision);
   }, []);
@@ -523,47 +541,51 @@ export function Feed({ filter = "", focus, focusComment, onReady }: {
     activeController.current?.abort();
     const controller = new AbortController(); activeController.current = controller;
     let active = true;
-    readyRef.current = false;
-    setItems([]); setNewPosts([]); setTarget(undefined); setNext(null); setRevision(0);
-    setReady(false); setLoading(true); setError("");
-    void (async () => {
-      const cached = await readFeedCache(member.id, normalizedFilter);
-      if (!active) return;
-      if (cached) {
+    if (snapshot) {
+      signalReady();
+      return () => controller.abort();
+    }
+    let receivedPage = false;
+    void readFeedCache(memberId, normalizedFilter).then((cached) => {
+      if (active && !receivedPage && cached) {
         setItems(sortPosts(cached.items)); setNext(cached.next); setRevision(cached.revision); signalReady();
       }
+    });
+    void (async () => {
       try {
         const page = await api<Page>(feedPageUrl(normalizedFilter), "GET", undefined, controller.signal);
         if (!active) return;
-        const merged = sortPosts([...page.items, ...(cached?.items ?? [])]);
-        setItems(merged); setNext(cached?.next ?? page.next); setRevision(page.revision); setError(""); signalReady();
+        receivedPage = true;
+        setItems(page.items); setNext(page.next); setRevision(page.revision); setError(""); signalReady();
       } catch (failure) {
         if (!active || (failure as Error).name === "AbortError") return;
-        if (authorizationFailed(failure)) { await clearForUnauthorized(); return; }
+        if (authorizationFailed(failure)) { receivedPage = true; await clearForUnauthorized(); return; }
         setLoading(false); setError((failure as Error).message);
-        if (!cached) setItems([]);
       }
     })();
     return () => { active = false; controller.abort(); };
-  }, [member.id, normalizedFilter, clearForUnauthorized, signalReady]);
+  }, [memberId, normalizedFilter, clearForUnauthorized, signalReady, snapshot]);
 
   useEffect(() => {
     if (!ready) return;
-    const value: CachedFeed = { items, next, revision };
-    void writeFeedCache(member.id, normalizedFilter, value);
-  }, [member.id, normalizedFilter, items, next, revision, ready]);
+    if (items === snapshot?.items && next === snapshot.next && revision === snapshot.revision && !newPosts.length) return;
+    const value: CachedFeed = { items: newPosts.length ? sortPosts([...items, ...newPosts]) : items, next, revision };
+    void writeFeedCache(memberId, normalizedFilter, value);
+  }, [memberId, normalizedFilter, items, newPosts, next, revision, ready, snapshot]);
 
-  const sync = useCallback(async () => {
+  const sync = useCallback(async (signal: AbortSignal) => {
     if (!globalFeed || !readyRef.current || document.hidden || !navigator.onLine) return;
     let more = true;
-    while (more && !document.hidden && navigator.onLine) {
-      const response = await api<FeedUpdate>("/posts/updates?since=" + revisionRef.current);
+    while (more && !signal.aborted && !document.hidden && navigator.onLine) {
+      const response = await api<FeedUpdate>("/posts/updates?since=" + revisionRef.current, "GET", undefined, signal);
+      if (signal.aborted) return;
       applyUpdate(response); more = Boolean(response.hasMore);
     }
   }, [applyUpdate, globalFeed]);
   useEffect(() => {
     if (!ready || !globalFeed) return;
-    let stopped = false, timer: number | undefined, failures = 0;
+    const controller = new AbortController();
+    let running = false, stopped = false, timer: number | undefined, failures = 0;
     const schedule = (immediate = false) => {
       if (timer !== undefined) clearTimeout(timer);
       if (document.hidden || !navigator.onLine) return;
@@ -571,12 +593,14 @@ export function Feed({ filter = "", focus, focusComment, onReady }: {
       timer = window.setTimeout(run, delay);
     };
     const run = async () => {
-      if (stopped || document.hidden || !navigator.onLine) return;
-      try { await sync(); failures = 0; }
+      if (running || stopped || document.hidden || !navigator.onLine) return;
+      running = true;
+      try { await sync(controller.signal); failures = 0; }
       catch (failure) {
         if (authorizationFailed(failure)) { await clearForUnauthorized(); return; }
         failures = Math.min(4, failures + 1);
       }
+      running = false;
       if (!stopped) schedule();
     };
     const visibility = () => { if (!document.hidden) schedule(true); else if (timer !== undefined) clearTimeout(timer); };
@@ -584,20 +608,20 @@ export function Feed({ filter = "", focus, focusComment, onReady }: {
     const refresh = () => { void run(); };
     document.addEventListener("visibilitychange", visibility); window.addEventListener("online", online);
     window.addEventListener("pageshow", online); window.addEventListener("clube-feed-refresh", refresh);
-    schedule();
-    return () => { stopped = true; if (timer !== undefined) clearTimeout(timer); document.removeEventListener("visibilitychange", visibility);
+    schedule(!!snapshot);
+    return () => { controller.abort(); stopped = true; if (timer !== undefined) clearTimeout(timer); document.removeEventListener("visibilitychange", visibility);
       window.removeEventListener("online", online); window.removeEventListener("pageshow", online); window.removeEventListener("clube-feed-refresh", refresh); };
-  }, [ready, globalFeed, sync, clearForUnauthorized]);
+  }, [ready, globalFeed, sync, clearForUnauthorized, snapshot]);
 
   useEffect(() => subscribeFeedCache((account, view) => {
-    if (account !== member.id) return;
-    if (view === "__cleared__") { setItems([]); setNewPosts([]); setReady(false); setError("A sessão foi encerrada."); return; }
+    if (account !== memberId) return;
+    if (view === "__cleared__") return;
     if (view !== normalizedFilter) return;
-    void readFeedCache(member.id, normalizedFilter).then((cached) => {
+    void readFeedCache(memberId, normalizedFilter).then((cached) => {
       if (!cached || cached.revision <= revisionRef.current) return;
       setItems(sortPosts(cached.items)); setNext(cached.next); setRevision(cached.revision);
     });
-  }), [member.id, normalizedFilter]);
+  }), [memberId, normalizedFilter]);
 
   useEffect(() => {
     const announce = async (event: Event) => {
@@ -618,10 +642,14 @@ export function Feed({ filter = "", focus, focusComment, onReady }: {
     return () => window.removeEventListener("clube-feed-post", announce);
   }, [updatePost, clearForUnauthorized, globalFeed]);
 
+  const focusInTimeline = !!focus && items.some((post) => post.id === focus);
   useEffect(() => {
     if (!focus || !ready) { setTarget(undefined); return; }
-    const existing = items.find((post) => post.id === focus);
-    if (existing) { setTarget(undefined); requestAnimationFrame(() => document.getElementById("post-" + focus)?.scrollIntoView()); return; }
+    if (focusInTimeline) {
+      setTarget(undefined);
+      const frame = requestAnimationFrame(() => document.getElementById("post-" + focus)?.scrollIntoView());
+      return () => cancelAnimationFrame(frame);
+    }
     let active = true;
     void api<FeedPost>("/posts/" + focus).then((post) => {
       if (active) { setTarget(post); setError(""); }
@@ -631,15 +659,18 @@ export function Feed({ filter = "", focus, focusComment, onReady }: {
       else setError(failure instanceof ApiError && failure.status === 404 ? "Esta publicação foi removida ou está indisponível." : (failure as Error).message);
     });
     return () => { active = false; };
-  }, [focus, ready, items, clearForUnauthorized]);
+  }, [focus, ready, focusInTimeline, clearForUnauthorized]);
 
   const loadMore = useCallback(async () => {
-    if (!nextRef.current || pendingRef.current) return;
+    const cursor = nextRef.current, signal = activeController.current?.signal;
+    if (!cursor || signal?.aborted || pendingRef.current) return;
     pendingRef.current = true; setLoadingMore(true); setError("");
     try {
-      const page = await api<Page>(feedPageUrl(normalizedFilter, nextRef.current));
-      setItems((current) => sortPosts([...current, ...page.items])); setNext(page.next); setRevision(page.revision);
+      const page = await api<Page>(feedPageUrl(normalizedFilter, cursor), "GET", undefined, signal);
+      if (signal?.aborted || nextRef.current !== cursor) return;
+      setItems((current) => sortPosts([...page.items, ...current])); setNext(page.next);
     } catch (failure) {
+      if (signal?.aborted) return;
       if (authorizationFailed(failure)) await clearForUnauthorized(); else setError((failure as Error).message);
     } finally { pendingRef.current = false; setLoadingMore(false); }
   }, [normalizedFilter, clearForUnauthorized]);
@@ -651,7 +682,7 @@ export function Feed({ filter = "", focus, focusComment, onReady }: {
     observer.observe(node); return () => observer.disconnect();
   }, [ready]);
 
-  const posts = sortPosts(items), hasVisiblePosts = posts.length > 0;
+  const posts = items, hasVisiblePosts = posts.length > 0;
   return <>
     <ErrorBox error={error} />
     {loading && !ready && <div className="feed-skeletons" role="status" aria-label="Carregando publicações">

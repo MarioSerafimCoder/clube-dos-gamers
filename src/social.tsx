@@ -36,7 +36,7 @@ export function CelebrationCenter() {
   }, [query.data]);
   useEffect(() => {
     if (member.status !== "active") return;
-    const poll = () => { if (document.visibilityState === "visible") invalidateQueries("/celebrations"); };
+    const poll = () => { if (navigator.onLine && document.visibilityState === "visible") invalidateQueries("/celebrations"); };
     const timer = window.setInterval(poll, 30000);
     document.addEventListener("visibilitychange", poll);
     return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", poll); };

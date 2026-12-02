@@ -62,7 +62,10 @@ export function useQuery<T>(
   optional = false,
 ) {
   const [state, set] = useState<{ data?: T; error?: string; loading: boolean }>(
-    { loading: true },
+    () => {
+      const hit = path ? cached.get(path) : undefined;
+      return hit && hit.expires >= Date.now() ? { loading: false, data: hit.data as T } : { loading: true };
+    },
   );
   const [retry, setRetry] = useState(0);
   const previousPath = useRef(path);
@@ -76,10 +79,7 @@ export function useQuery<T>(
     const subscribers = listeners.get(path) ?? new Set();
     listeners.set(path, subscribers);
     subscribers.add(reload);
-    set((old) => ({
-      data: previousPath.current === path ? old.data : undefined,
-      loading: true,
-    }));
+    const samePath = previousPath.current === path;
     previousPath.current = path;
     const hit = cached.get(path);
     let request = pending.get(path);
@@ -96,6 +96,7 @@ export function useQuery<T>(
         if (pending.get(path)?.value === value) pending.delete(path);
       }).catch(() => {});
     }
+    if (request) set((old) => ({ data: samePath ? old.data : undefined, loading: true }));
     (request?.value ?? Promise.resolve(hit?.data))
       .then((data) => {
         if (current) set({ loading: false, data: data as T });
@@ -135,6 +136,7 @@ export const date = (seconds: number) =>
     dateStyle: "medium",
     timeStyle: "short",
   });
+const relativeFormatter = new Intl.RelativeTimeFormat("pt-BR", { numeric: "auto" });
 export const relativeDate = (seconds: number) => {
   const delta = seconds - Date.now() / 1000, magnitude = Math.abs(delta);
   if (magnitude < 45) return "agora";
@@ -144,7 +146,7 @@ export const relativeDate = (seconds: number) => {
   let [factor, unit] = units[0];
   for (const current of units) { if (magnitude >= current[0]) [factor, unit] = current; }
   const value = delta / factor;
-  return new Intl.RelativeTimeFormat("pt-BR", { numeric: "auto" }).format(Math.round(value), unit);
+  return relativeFormatter.format(Math.round(value), unit);
 };
 export const imageUrl = (id: number) => "/api/images/" + id;
 export const progressNames = {
