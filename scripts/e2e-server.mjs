@@ -48,7 +48,8 @@ writeFileSync(
   seed,
   "INSERT INTO polls(title,opens,closes,month) SELECT 'Próxima escolha do clube',unixepoch()-60," +
     "unixepoch('now','-3 hours','start of month','+1 month','+1 day','+3 hours')," +
-    "strftime('%Y-%m','now','-3 hours','start of month','+1 month');",
+    "strftime('%Y-%m','now','-3 hours','start of month','+1 month');" +
+    "CREATE TRIGGER e2e_administrators AFTER INSERT ON members WHEN (SELECT email FROM user WHERE id=NEW.id) IN ('mobile-nav@example.test','monthly@example.test') BEGIN UPDATE members SET role='admin' WHERE id=NEW.id; END;",
 );
 exec(["d1", "execute", "DB", "--local", "--file", seed]);
 const worker = spawn(

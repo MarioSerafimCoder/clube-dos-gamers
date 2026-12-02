@@ -362,7 +362,7 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
     .last()
     .click();
   await expect(
-    page.locator("article.post").getByText(
+    page.locator("article.post:visible").getByText(
       "O melhor da partida é ter uma história para compartilhar.",
       { exact: true },
     ),
@@ -370,32 +370,32 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
   await expect(page.locator("article.post time").first()).toHaveAttribute("aria-label", /\d{4}/);
   await sample("publicar");
   await page
-    .locator("article.post")
+    .locator("article.post:visible")
     .first()
     .getByRole("button", { name: /Curtidas/ })
     .click();
   await expect(
     page
-      .locator("article.post")
+      .locator("article.post:visible")
       .first()
       .getByRole("button", { name: /Curtidas/ }),
   ).toContainText("1");
   await sample("curtir");
   await page.reload();
-  await expect(page.locator("article.post").first().getByRole("button", {name: /Curtidas/})).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("article.post:visible").first().getByRole("button", {name: /Curtidas/})).toHaveAttribute("aria-pressed", "true");
   await sample("reabrir home");
-  const socialPost = page.locator("article.post").filter({ hasText: "O melhor da partida é ter uma história para compartilhar." }).first();
+  const socialPost = page.locator("article.post:visible").filter({ hasText: "O melhor da partida é ter uma história para compartilhar." }).first();
   await expect(socialPost.locator(".post-footer .reaction-picker")).toHaveCount(0);
   await socialPost.getByRole("button", { name: "Salvar publicação", exact: true }).click();
   await expect(socialPost.getByRole("button", { name: "Remover dos salvos", exact: true })).toHaveAttribute("aria-pressed", "true");
   await socialPost.screenshot({ path: screenshots + "/social-post-390.png", animations: "disabled" });
   await page.goto("/#/salvos");
   await expect(page.getByRole("heading", { name: "Publicações salvas" })).toBeVisible();
-  await expect(page.getByText("O melhor da partida é ter uma história para compartilhar.", { exact: true })).toBeVisible();
+  await expect(page.getByText("O melhor da partida é ter uma história para compartilhar.", { exact: true }).filter({ visible: true })).toBeVisible();
   await page.goto("/#/");
-  await expect(page.locator("article.post").first().locator("img[src^='/api/images/']")).toHaveCount(2);
+  await expect(page.locator("article.post:visible").first().locator("img[src^='/api/images/']")).toHaveCount(2);
   await page
-    .locator("article.post")
+    .locator("article.post:visible")
     .first()
     .getByRole("button", { name: /Comentários/ })
     .click();

@@ -60,21 +60,21 @@ function ProfileProgressStats({ data, loading }: { data?: ProfileProgress; loadi
 }
 
 export function ProfilePage({ id, journey }: { id: string; journey?: boolean }) {
-  const { version, member, notify } = useClub(),
-    query = useQuery<Person>("/members/" + id, version),
+  const { version, member, notify } = useClub();
+  const [tab, setTab] = useState(journey && id === member.id ? "journey" : "posts");
+  const query = useQuery<Person>("/members/" + id, version),
     progress = useQuery<ProfileProgress>("/members/" + id + "/progress-summary", version),
     achievements = useQuery<EarnedBadge[]>("/members/" + id + "/achievements", version),
     history = useQuery<{ cycle: number; status: keyof typeof progressNames }[]>(
-      "/members/" + id + "/history",
+      tab === "history" ? "/members/" + id + "/history" : null,
       version,
     ),
     meetings = useQuery<
       { meeting: number; status: string; title: string; starts: number }[]
-    >("/members/" + id + "/meetings", version);
+    >(tab === "history" ? "/members/" + id + "/meetings" : null, version);
   const [edit, setEdit] = useState(false),
     [characterOpen, setCharacterOpen] = useState(false),
     [cheer, setCheer] = useState(false),
-    [tab, setTab] = useState(journey && id === member.id ? "journey" : "posts"),
     [install, setInstall] = useState(false);
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
     (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -275,8 +275,12 @@ export function ProfilePage({ id, journey }: { id: string; journey?: boolean }) 
                   .split(",")
                   .map((s) => s.trim())
                   .filter(Boolean);
-              value.avatar = (await upload(d.get("avatar"))) ?? value.avatar;
-              value.cover = (await upload(d.get("cover"))) ?? value.cover;
+              const [avatar, cover] = await Promise.all([
+                upload(d.get("avatar"), undefined, 512),
+                upload(d.get("cover"), undefined, 1280),
+              ]);
+              value.avatar = avatar ?? value.avatar;
+              value.cover = cover ?? value.cover;
               await api("/profile", "PUT", profileSchema.parse(value));
             }}
           >

@@ -19,7 +19,7 @@ export type Env = {
     RESEND_API_KEY?: string;
     RECOVERY_FROM?: string;
   };
-  Variables: { member: Member };
+  Variables: { member: Member; preferences: Record<string, unknown> };
 };
 export type C = Context<Env>;
 export const router = () => new Hono<Env>();

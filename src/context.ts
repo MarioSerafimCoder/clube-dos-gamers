@@ -23,3 +23,9 @@ export const Club = createContext<ClubContext | null>(null);
 export function useClub() {
   return useContext(Club)!;
 }
+
+// Session consumers do not subscribe to directory/game-list updates.
+export const Session = createContext<Pick<ClubContext, "member" | "notify"> | null>(null);
+export function useSession() {
+  return useContext(Session)!;
+}

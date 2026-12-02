@@ -10,6 +10,14 @@ export class ApiError extends Error {
 const pending = new Map<string, { value: Promise<unknown>; controller: AbortController }>();
 const cached = new Map<string, { data: unknown; expires: number }>();
 const listeners = new Map<string, Set<() => void>>();
+// Memory belongs to the current authenticated session and is cleared on logout.
+function freshness(path: string) {
+  if (/^\/(members|games)(\/|$)/.test(path)) return 120000;
+  if (/^\/(settings|providers|appearance)$/.test(path)) return 300000;
+  if (path === "/notifications") return 20000;
+  if (path === "/cycles/current" || path === "/club/month") return 60000;
+  return 30000;
+}
 function forget(path: string) {
   pending.get(path)?.controller.abort();
   pending.delete(path);
@@ -64,11 +72,12 @@ export function useQuery<T>(
   const [state, set] = useState<{ data?: T; error?: string; loading: boolean }>(
     () => {
       const hit = path ? cached.get(path) : undefined;
-      return hit && hit.expires >= Date.now() ? { loading: false, data: hit.data as T } : { loading: true };
+      return hit ? { loading: false, data: hit.data as T } : { loading: true };
     },
   );
   const [retry, setRetry] = useState(0);
   const previousPath = useRef(path);
+  const previousVersion = useRef(version);
   useEffect(() => {
     if (!path) {
       set({ loading: false });
@@ -81,9 +90,11 @@ export function useQuery<T>(
     subscribers.add(reload);
     const samePath = previousPath.current === path;
     previousPath.current = path;
+    const changedVersion = previousVersion.current !== version;
+    previousVersion.current = version;
     const hit = cached.get(path);
     let request = pending.get(path);
-    if (!request && (!hit || hit.expires < Date.now())) {
+    if (!request && (changedVersion || !hit || hit.expires < Date.now())) {
       const controller = new AbortController();
       const value = api<T>(path, "GET", undefined, controller.signal);
       request = { controller, value };
@@ -91,19 +102,25 @@ export function useQuery<T>(
       value.then((data) => {
         if (pending.get(path)?.value !== value) return;
         if (cached.size >= 100) cached.delete(cached.keys().next().value!);
-        cached.set(path, { data, expires: Date.now() + 15000 });
+        cached.set(path, { data, expires: Date.now() + freshness(path) });
       }).finally(() => {
         if (pending.get(path)?.value === value) pending.delete(path);
       }).catch(() => {});
     }
-    if (request) set((old) => ({ data: samePath ? old.data : undefined, loading: true }));
+    if (request) set((old) => ({ data: (hit?.data ?? (samePath ? old.data : undefined)) as T | undefined, loading: !hit && !(samePath && old.data !== undefined) }));
     (request?.value ?? Promise.resolve(hit?.data))
       .then((data) => {
         if (current) set({ loading: false, data: data as T });
       })
       .catch((e) => {
+        if (e instanceof ApiError && [401, 403].includes(e.status)) cached.delete(path);
+        if (e instanceof ApiError && e.status === 401) {
+          clearRequests();
+          window.dispatchEvent(new Event("clube-auth-invalid"));
+        }
         if (current && e.name !== "AbortError")
           set({
+            data: e instanceof ApiError && [401, 403, 404].includes(e.status) ? undefined : hit?.data as T | undefined,
             loading: false,
             error:
               optional && e instanceof ApiError && e.status === 404
@@ -117,7 +134,10 @@ export function useQuery<T>(
       queueMicrotask(() => {
         if (!subscribers.size && listeners.get(path) === subscribers) {
           listeners.delete(path);
-          if (pending.has(path)) forget(path);
+          if (pending.has(path)) {
+            pending.get(path)?.controller.abort();
+            pending.delete(path);
+          }
         }
       });
     };

@@ -13,7 +13,7 @@ import {
   type Notice,
   type Person,
 } from "./api";
-import { Club, type SharedGame } from "./context";
+import { Club, Session, type SharedGame } from "./context";
 import { defaultAppearance, legacyDefaultAppearance, type Appearance } from "../shared/appearance";
 import { applyAppearance, broadcastAppearance, clearActiveAppearance, clearAppearanceForLogout, clearQueuedAppearance, readQueuedAppearance, saveAppearanceCache, subscribeAppearance } from "./appearance-client";
 import { pageFeature } from "../shared/features";
@@ -80,6 +80,7 @@ function App() {
     [quickActions, setQuickActions] = useState(false),
     [refreshingHome, setRefreshingHome] = useState(false),
     [homeFeedReady, setHomeFeedReady] = useState(false),
+    [homeVisited, setHomeVisited] = useState(location.hash === "" || location.hash === "#/"),
     [socialReady, setSocialReady] = useState(false),
     [noticesReady, setNoticesReady] = useState(false),
     [version, setVersion] = useState(0),
@@ -138,7 +139,7 @@ function App() {
     });
   }, [member?.id, member?.status]);
   const routeSection = route.split("?")[0].split("/").filter(Boolean)[0] ?? "";
-  const loadDirectory = member?.status === "active" && (routeSection !== "" || composer !== null);
+  const loadDirectory = member?.status === "active" && (["clube", "ciclo", "jogo", "encontro", "admin", "desafios", "listas"].includes(routeSection) || composer !== null);
   const needsGameOptions = ["admin", "desafios", "listas"].includes(routeSection) || route.split("?")[0] === "/jogos/votacoes";
   const loadGames = member?.status === "active" && (needsGameOptions || composer !== null);
   const directory = useQuery<Person[]>(
@@ -230,20 +231,11 @@ function App() {
     return () => window.removeEventListener("hashchange", change);
   }, []);
   useEffect(() => {
+    if (route === "/") setHomeVisited(true);
     if (route === "/" && !homeFeedReady) return;
-    let retry: number | undefined;
     const target = route === "/" ? homeScroll.current : 0;
-    const deadline = performance.now() + 1500;
-    const restore = () => {
-      window.scrollTo(0, target);
-      if (route === "/" && window.scrollY < target && performance.now() < deadline)
-        retry = window.setTimeout(restore, 32);
-    };
-    const frame = requestAnimationFrame(restore);
-    return () => {
-      cancelAnimationFrame(frame);
-      if (retry !== undefined) window.clearTimeout(retry);
-    };
+    const frame = requestAnimationFrame(() => window.scrollTo(0, target));
+    return () => cancelAnimationFrame(frame);
   }, [route, homeFeedReady]);
   useEffect(() => {
     if (!toast) return;
@@ -277,6 +269,15 @@ function App() {
     window.addEventListener("online", sync);
     return () => window.removeEventListener("online", sync);
   }, [member?.id, member?.status, updateAppearance, notify]);
+  useEffect(() => {
+    if (member?.status !== "active") return;
+    const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+    if (connection?.saveData || connection?.effectiveType === "2g") return;
+    const timer = window.setTimeout(() => {
+      void Promise.allSettled([import("./profile"), import("./games"), import("./club")]);
+    }, 2500);
+    return () => clearTimeout(timer);
+  }, [member?.id, member?.status]);
   async function logout() {
     setLoggingOut(true);
     try {
@@ -299,7 +300,7 @@ function App() {
       setMember(null);
       setComposer(null);
       setToast(null);
-      setHomeFeedReady(false); setNoticesReady(false); setSocialReady(false);
+      setHomeFeedReady(false); setHomeVisited(false); setNoticesReady(false); setSocialReady(false);
       setAppearanceOverride(undefined);
       location.hash = "/";
       if ("serviceWorker" in navigator)
@@ -313,6 +314,7 @@ function App() {
   }
   const compose = useCallback((meeting?: number, game?: SharedGame) =>
     setComposer({ meeting, game }), []);
+  const sessionValue = useMemo(() => member ? { member, notify } : null, [member, notify]);
   const clubValue = useMemo(() => member ? ({
     member, people: directory.data ?? [], games: games.data ?? [], version, refresh, notify, playFeedback, compose, updateAppearance,
   }) : null, [member, directory.data, games.data, version, refresh, notify, playFeedback, compose, updateAppearance]);
@@ -422,7 +424,7 @@ function App() {
     </nav>
   );
   return (
-    <Club.Provider value={clubValue!}>
+    <Club.Provider value={clubValue!}><Session.Provider value={sessionValue}>
       {socialReady && <Suspense fallback={null}><CelebrationCenter /></Suspense>}
       <a
         className="skip-link"
@@ -515,7 +517,17 @@ function App() {
             </div>
           </header>
           <div className={"content-grid " + (section ? "single-page" : "home-grid")}>
-            <main id="main-content" tabIndex={-1} className="route-content" key={section}
+            {homeVisited && <main id={section ? undefined : "main-content"} tabIndex={-1} className="route-content" hidden={!!section}
+              onTouchStart={(event) => { touchStart.current = event.touches[0]?.clientY ?? null; }}
+              onTouchEnd={(event) => {
+                const delta = (event.changedTouches[0]?.clientY ?? 0) - (touchStart.current ?? 0);
+                touchStart.current = null;
+                if (!section && window.scrollY <= 0 && delta > 72) refreshHome();
+              }}>
+              {refreshingHome && <span className="sr-only" role="status">Atualizando o feed…</span>}
+              <Home active={!section} focus={focus} focusComment={focusComment} onReady={() => setHomeFeedReady(true)} />
+            </main>}
+            <main id={section ? "main-content" : undefined} hidden={!section} tabIndex={-1} className="route-content" key={section}
               onTouchStart={(event) => { touchStart.current = event.touches[0]?.clientY ?? null; }}
               onTouchEnd={(event) => {
                 const delta = (event.changedTouches[0]?.clientY ?? 0) - (touchStart.current ?? 0);
@@ -527,12 +539,7 @@ function App() {
               }}>
               {section !== "" && <ErrorBox error={directory.error} retry={directory.retry} />}
               {section !== "" && <ErrorBox error={games.error} retry={games.retry} />}
-              {paused ? <Empty>Este recurso está pausado. <a href="#/">Voltar ao início</a></Empty> : section === "" ? (
-                <>
-                  {refreshingHome && <span className="sr-only" role="status">Atualizando o feed…</span>}
-                  <Home focus={focus} focusComment={focusComment} onReady={() => setHomeFeedReady(true)} />
-                </>
-              ) : section === "jogos" ? (
+              {paused ? <Empty>Este recurso está pausado. <a href="#/">Voltar ao início</a></Empty> : section === "jogos" ? (
                 <Suspense fallback={<Loading />}><GamesPage tab={parts[1] ?? "explorar"} /></Suspense>
               ) : section === "salvos" ? (
                 <><h1>Publicações salvas</h1><Feed filter="saved=1" focus={focus} focusComment={focusComment} /></>
@@ -607,7 +614,7 @@ function App() {
           </button>
         </div>
       )}
-    </Club.Provider>
+    </Session.Provider></Club.Provider>
   );
 }
 function QuickActions({ close, compose }: { close: () => void; compose: () => void }) {

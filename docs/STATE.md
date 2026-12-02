@@ -1,5 +1,9 @@
 # Estado do Clube dos Gamers
 
+## Performance V2 · 02/12/2026
+
+Home preservada entre abas, cache por categoria e filtro, perfil secundário sob demanda, retratos estáticos e consultas D1 consolidadas. O percurso móvel simulado passou de 21 para 10 chamadas e mediana de retorno quente de 761 para 377 ms. As metas de 200 ms de navegação e 500 ms de abertura quente móvel continuam sem atingir a referência nesta amostra. Relatório completo em [AUDITORIA_PERFORMANCE_V2.md](../AUDITORIA_PERFORMANCE_V2.md). Typecheck, build, 38 testes de backend, suíte completa de 13 testes de navegador, três verificações finais de cache/navegação e WebKit móvel passaram. Plano Workers Free e franquias D1 foram conferidos no painel, sem recurso novo ou migration.
+
 ## Acesso aberto pelo Google · 02/12/2026
 
 O cadastro com Google está aberto a qualquer conta Google, sem convite ou aprovação manual. Novos integrantes são ativados no primeiro cadastro; integrantes que estavam pendentes também foram ativados. O cadastro por senha continua desabilitado em produção, e o login por senha de contas existentes permanece. A administração ainda pode bloquear contas. O callback OAuth e o vínculo a uma conta local exigem e-mail verificado pelo Google.

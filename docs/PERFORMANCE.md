@@ -8,7 +8,7 @@ A migration 0024 acrescenta um índice cronológico e uma trilha pequena de muda
 
 ## Retorno ao Início
 
-Durante a navegação na mesma aba, a home recupera em memória até 100 publicações do integrante e o cursor da próxima página. Ao retornar, exibe essa cópia imediatamente e consulta a revisão em segundo plano. Quando a revisão coincide, o servidor encerra a leitura antes de consultar os eventos individuais. Na abertura de uma nova página, a primeira consulta e a leitura de IndexedDB começam em paralelo. A resposta autorizada do servidor prevalece sobre a cópia local.
+Durante a navegação na mesma aba, a Home permanece montada e oculta nas outras rotas, preservando cards e rolagem. O agendador de feed e jogo do mês suspende tarefas da Home oculta e da página sem visibilidade. Retornos em menos de 45 segundos dispensam sincronização incremental. Até oito feeds e 100 publicações por feed são reaproveitados em memória por conta e filtro; feeds filtrados revalidam após 60 segundos. Quando a revisão coincide, o servidor encerra a leitura antes de consultar os eventos individuais. Na abertura de uma nova página, a primeira consulta e a leitura de IndexedDB começam em paralelo. A resposta autorizada do servidor prevalece sobre a cópia local.
 
 O teste de navegação móvel retém a resposta incremental, verifica que as publicações já estão disponíveis e conta as requisições à primeira página durante o retorno. As mudanças usam o Worker e D1 existentes, sem novos serviços, dependências ou migrations.
 
@@ -45,3 +45,6 @@ O cache compartilhado guarda somente a primeira página global e sem campos pess
 Como referência de custo antes da migração, D1 de produção registrava 1.253.376 bytes, 57.493 consultas de leitura, 57 de escrita e 327.866 linhas lidas nas últimas 24 horas. Os limites e a cobrança de D1 dependem da conta e incluem consultas e linhas lidas/escritas ([preços e franquias de D1](https://developers.cloudflare.com/d1/platform/pricing/)). Triggers adicionam escritas para manter a revisão e a trilha de invalidação. O benchmark sintético não mede esse aumento em produção; depois de publicar, os contadores devem ser conferidos novamente antes de qualquer mudança de plano ou de escala.
 
 O benchmark não mede tráfego simultâneo, CPU do Worker, latência de rede, cache distribuído, download de imagens, aparelhos físicos nem perfis reais. Não extrapolar seus tempos ou contagens como previsão de capacidade.
+
+
+A revisão de 02/12/2026 está detalhada em [AUDITORIA_PERFORMANCE_V2.md](../AUDITORIA_PERFORMANCE_V2.md), incluindo medições, limites da comparação e metas ainda sem comprovação em aparelho físico.

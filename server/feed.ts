@@ -21,7 +21,7 @@ function feedCacheKey(c: Parameters<typeof me>[0], params: URLSearchParams, revi
   for (const [key, value] of sorted) url.searchParams.append(key, value);
   return new Request(url, { method: "GET" });
 }
-async function sharedPage(c: Parameters<typeof me>[0], ids: number[], next: string | null, revision: number) {
+async function sharedPage(c: Parameters<typeof me>[0], ids: number[], next: string | null, revision: number, viewer?: string) {
   if (!ids.length) return { items: [], next: null, revision } satisfies SharedFeedPage;
   const result = await stmt(c, `WITH requested(id) AS (
       SELECT CAST(value AS INTEGER) FROM json_each(?)
@@ -46,6 +46,7 @@ async function sharedPage(c: Parameters<typeof me>[0], ids: number[], next: stri
       gr.score reviewScore,gr.post isReview,coalesce(like_counts.total,0) likes,coalesce(comment_counts.total,0) comments,
       coalesce(image_rows.ids,'[]') images,
       coalesce(mention_rows.ids,'[]') mentions,coalesce(mention_rows.details,'[]') mentionDetails,
+      ${viewer ? "EXISTS(SELECT 1 FROM likes WHERE post=p.id AND member=?2) likedByMe, EXISTS(SELECT 1 FROM saved_posts WHERE post=p.id AND member=?2) savedByMe," : ""}
       u.name authorName,m.nickname authorNickname,m.avatar authorAvatar,m.character authorCharacter,g.title gameTitle
     FROM requested r CROSS JOIN posts p ON p.id=r.id
       JOIN members m ON m.id=p.author JOIN user u ON u.id=m.id
@@ -53,11 +54,12 @@ async function sharedPage(c: Parameters<typeof me>[0], ids: number[], next: stri
       LEFT JOIN like_counts ON like_counts.post=p.id LEFT JOIN comment_counts ON comment_counts.post=p.id
       LEFT JOIN image_rows ON image_rows.post=p.id
       LEFT JOIN mention_rows ON mention_rows.post=p.id
-    ORDER BY p.created DESC,p.id DESC`, JSON.stringify(ids)).all<Record<string, unknown>>();
+    ORDER BY p.created DESC,p.id DESC`, ...(viewer ? [JSON.stringify(ids), viewer] : [JSON.stringify(ids)])).all<Record<string, unknown>>();
   return {
     items: result.results.map((post) => ({
       ...post,
       isReview: Boolean(post.isReview),
+      ...(viewer ? { likedByMe: Boolean(post.likedByMe), savedByMe: Boolean(post.savedByMe) } : {}),
       images: JSON.parse(String(post.images ?? "[]")),
       mentions: JSON.parse(String(post.mentions ?? "[]")),
       mentionDetails: JSON.parse(String(post.mentionDetails ?? "[]")),
@@ -131,7 +133,7 @@ feed.get("/posts", async (c) => {
     const page = selected.results.slice(0, requestedLimit);
     const last = page.at(-1);
     const next = selected.results.length > requestedLimit && last ? last.created + "." + last.id : null;
-    return sharedPage(c, page.map((post) => post.id), next, revision);
+    return sharedPage(c, page.map((post) => post.id), next, revision, key ? undefined : me(c));
   };
   function buildFilterArgs() {
     const offset = cursor ? 2 : 0;
@@ -152,7 +154,7 @@ feed.get("/posts", async (c) => {
       c.executionCtx.waitUntil(cache.put(key, cached).catch(() => {}));
     } catch { /* Cache is an optional optimization. */ }
   }
-  const items = await personalize(c, page.items);
+  const items = key ? await personalize(c, page.items) : page.items;
   c.header("Server-Timing", "feed;dur=" + (performance.now() - start).toFixed(1) + ";desc=" + (key ? "miss" : "bypass"));
   c.header("X-Feed-Cache", key ? "MISS" : "BYPASS");
   return c.json({ ...page, items });

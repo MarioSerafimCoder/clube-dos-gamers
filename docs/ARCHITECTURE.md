@@ -24,7 +24,7 @@ O conteúdo coletivo é produzido para uma página de IDs e suas agregações re
 
 IndexedDB `clube-feed-v1` separa por ID de integrante e filtro, guarda no máximo 100 publicações por vista e até 8 vistas por conta, expira em 7 dias e troca atualizações entre abas por BroadcastChannel. `/posts/updates` sincroniza alterações do feed; logout e perda de autorização removem o cache da conta. O cache não guarda imagens. Avatares do feed são estáticos, composição/recoloração têm caches limitados e mídia privada usa ETag com revalidação após autorização.
 
-Consultas do React compartilham respostas em memória por 15 segundos. Mutações de feed, votação, perfil e encontros invalidam as consultas afetadas. O logout limpa o cache. O contador de autenticação e mutações continua no D1, que também funciona como alternativa quando o ambiente não possui o binding de leitura. Os limites da IGDB têm contador próprio. O fluxo opcional de recuperação usa o Better Auth com token hasheado por 15 minutos, consumo único e revogação de sessões.
+Consultas do React compartilham respostas em memória por categoria: 20 segundos para notificações, 60 para jogo do mês e central, 120 para membros e jogos, 300 para configuração e 30 para as demais consultas. Respostas vencidas são exibidas durante a revalidação. Mutações de feed, votação, perfil e encontros invalidam as consultas afetadas. O logout limpa o cache. O contador de autenticação e mutações continua no D1, que também funciona como alternativa quando o ambiente não possui o binding de leitura. Os limites da IGDB têm contador próprio. O fluxo opcional de recuperação usa o Better Auth com token hasheado por 15 minutos, consumo único e revogação de sessões.
 
 ## Cache de catálogo
 

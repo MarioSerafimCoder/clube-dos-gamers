@@ -9,7 +9,7 @@ import {
 } from "react";
 import type { Person } from "./api";
 import { imageUrl } from "./api";
-import { Club } from "./context";
+import { Club, Session } from "./context";
 import { defaultCharacter, readCharacter } from "../shared/character";
 import { PixelCharacter, type Expression } from "./character";
 export const paths = {
@@ -95,7 +95,7 @@ export function Avatar({
   expression?: Expression;
   still?: boolean;
 }) {
-  const club = useContext(Club);
+  const club = useContext(Session);
   const character = useMemo(() => readCharacter(person?.character), [person?.character]);
   return (
     <span className={"avatar " + size}>

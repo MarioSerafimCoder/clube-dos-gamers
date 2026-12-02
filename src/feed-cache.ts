@@ -4,6 +4,7 @@ export interface CachedFeed {
   items: FeedPost[];
   next: string | null;
   revision: number;
+  syncedAt?: number;
 }
 interface FeedRecord extends CachedFeed {
   key: string;
@@ -15,13 +16,12 @@ const databaseName = "clube-feed-v1";
 const maxCachedPosts = 100;
 const maxCachedViews = 8;
 const expiry = 7 * 86400000;
-// Only the global timeline needs a synchronous snapshot for tab navigation.
-let home: { member: string; feed: CachedFeed } | undefined;
-export function currentHomeFeed(member: string) {
-  return home?.member === member ? home.feed : undefined;
+const memoryViews = new Map<string, { member: string; filter: string; feed: CachedFeed }>();
+export function currentFeed(member: string, filter = "") {
+  return memoryViews.get(keyFor(member, filter))?.feed;
 }
 export function invalidateHomeFeed(member: string) {
-  if (home?.member === member) home = undefined;
+  memoryViews.delete(keyFor(member, ""));
 }
 const listeners = new Set<(member: string, filter: string) => void>();
 let channel: BroadcastChannel | undefined;
@@ -32,7 +32,9 @@ if (typeof BroadcastChannel !== "undefined") {
     if ((value.type !== "updated" && value.type !== "cleared") || typeof value.member !== "string") return;
     const filter = value.type === "cleared" ? "__cleared__" : value.filter;
     if (typeof filter !== "string") return;
-    if (home?.member === value.member && (filter === "__cleared__" || !filter)) home = undefined;
+    for (const [key, view] of memoryViews) {
+      if (view.member === value.member && (filter === "__cleared__" || view.filter === filter)) memoryViews.delete(key);
+    }
     listeners.forEach((listener) => listener(value.member as string, filter));
   };
 }
@@ -65,24 +67,29 @@ export async function readFeedCache(member: string, filter = ""): Promise<Cached
     return { items: record.items.slice(0, maxCachedPosts), next: record.next, revision: record.revision };
   } catch { return undefined; }
 }
+export function rememberFeed(member: string, filter: string, value: CachedFeed) {
+  const key = keyFor(member, filter);
+  memoryViews.delete(key);
+  memoryViews.set(key, { member, filter, feed: { ...value, items: value.items.slice(0, maxCachedPosts), next: value.items.length > maxCachedPosts ? value.items[maxCachedPosts - 1].created + "." + value.items[maxCachedPosts - 1].id : value.next, syncedAt: Date.now() } });
+  if (memoryViews.size > maxCachedViews) memoryViews.delete(memoryViews.keys().next().value!);
+}
 export async function writeFeedCache(member: string, filter: string, value: CachedFeed) {
   const items = value.items.slice(0, maxCachedPosts);
   const last = items.at(-1);
   const next = items.length < value.items.length && last ? last.created + "." + last.id : value.next;
-  if (!filter) home = { member, feed: { items, next, revision: value.revision } };
+  rememberFeed(member, filter, { items, next, revision: value.revision });
   try {
     const db = await openDatabase();
     await new Promise<void>((resolve, reject) => {
       const transaction = db.transaction("views", "readwrite"), store = transaction.objectStore("views");
       store.put({ key: keyFor(member, filter), member, filter: filter || "", updated: Date.now(),
         revision: value.revision, next, items } satisfies FeedRecord);
-      const all = store.index("member").getAll(member);
-      all.onsuccess = () => {
-        const records = (all.result as FeedRecord[])
-          .sort((a, b) => b.updated - a.updated);
-        for (const record of records.slice(maxCachedViews)) store.delete(record.key);
+      const keys = store.index("member").getAllKeys(member);
+      keys.onsuccess = () => {
+        const other = keys.result.filter(key => key !== keyFor(member, filter));
+        for (const key of other.slice(0, Math.max(0, other.length - maxCachedViews + 1))) store.delete(key);
       };
-      all.onerror = () => transaction.abort();
+      keys.onerror = () => transaction.abort();
       transaction.oncomplete = () => resolve();
       transaction.onerror = () => reject(transaction.error);
       transaction.onabort = () => reject(transaction.error ?? new Error("Cache do feed cancelado"));
@@ -92,7 +99,7 @@ export async function writeFeedCache(member: string, filter: string, value: Cach
   } catch { /* Storage pressure or private browsing must not block the live feed. */ }
 }
 export async function clearFeedCache(member?: string) {
-  if (!member || home?.member === member) home = undefined;
+  for (const [key, view] of memoryViews) if (!member || view.member === member) memoryViews.delete(key);
   try {
     const db = await openDatabase();
     await new Promise<void>((resolve, reject) => {

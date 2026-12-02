@@ -45,18 +45,16 @@ test("a navegação inferior continua tocável depois de rolar a home no navegad
   page.on("request", request => {
     if (new URL(request.url()).pathname === "/api/posts") pagesRequested++;
   });
-  let release!: () => void;
-  const waiting = new Promise<void>(resolve => { release = resolve; });
-  await page.route("**/api/posts/updates?*", async route => { await waiting; await route.continue(); });
-  const syncing = page.waitForRequest("**/api/posts/updates?*");
+  let updatesRequested = 0;
+  page.on("request", request => {
+    if (new URL(request.url()).pathname === "/api/posts/updates") updatesRequested++;
+  });
   await navigation.getByRole("link", { name: "Início" }).click();
-  try {
-    await syncing;
-    await expect(page.locator("article.post")).toHaveCount(loadedPosts);
-    await expect(page.getByRole("button", { name: "Atualizar feed" })).toHaveCount(0);
-    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeCloseTo(previousScroll, 0);
-    expect(pagesRequested).toBe(0);
-  } finally { release(); }
+  await expect(page.locator("article.post:visible")).toHaveCount(loadedPosts);
+  await expect(page.getByRole("button", { name: "Atualizar feed" })).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeCloseTo(previousScroll, 0);
+  expect(pagesRequested).toBe(0);
+  expect(updatesRequested).toBe(0);
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
   const hit = await page.evaluate(() => {

@@ -136,6 +136,17 @@ access.post("/auth/sign-out", (c) =>
 export async function identity(c: C): Promise<Member> {
   const session = await auth(c).api.getSession({ headers: c.req.raw.headers });
   if (!session) fail(401, "Entre para continuar");
+  if (c.req.path === "/api/me") {
+    const profile = await stmt(c, `SELECT m.id,m.role,m.status,u.name,m.nickname,m.profile,m.avatar,m.cover,m.character,
+      (SELECT step FROM member_onboarding WHERE member=m.id) onboardingStep,
+      (SELECT data FROM appearance_preferences WHERE member=m.id) appearance,
+      (SELECT value FROM settings WHERE key='disabled_features') disabled
+      FROM members m JOIN user u ON u.id=m.id WHERE m.id=?`, session.user.id)
+      .first<Member & Record<string, unknown>>();
+    if (!profile) fail(403, "Integrante ausente");
+    c.set("preferences", profile);
+    return { id: profile.id, role: profile.role, status: profile.status };
+  }
   return (
     (await stmt(
       c,
