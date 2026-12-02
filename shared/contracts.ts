@@ -126,7 +126,4 @@ export interface FeedPost {
   likedByMe: boolean;
   comments: number;
   savedByMe?: boolean;
-  myReaction?: "nostalgia" | "masterpiece" | "respect" | "challenge" | null;
-  reactionCounts?: Record<string, number>;
-  reactionMembers?: { kind: string; name: string; member: string }[];
 }

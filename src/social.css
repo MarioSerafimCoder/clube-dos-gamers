@@ -85,7 +85,7 @@
 .mention-suggestions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
 .mention-suggestions button { min-height: 36px; padding: 5px 10px; border: 1px solid var(--border); border-radius: 5px; color: var(--light-green); background: var(--surface); }
 
-.post-footer > button, .post-footer > .reaction-picker, .social-preference input, .mention-suggestions button,
+.post-footer > button, .social-preference input, .mention-suggestions button,
 .reaction-options button, .playing-now-person { transition: transform .14s ease, border-color .14s ease, background-color .14s ease; }
 .post-footer > button:active, .reaction-options button:active, .mention-suggestions button:active { transform: scale(.96); }
 

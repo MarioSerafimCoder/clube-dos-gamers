@@ -2,6 +2,7 @@ import { memo, useCallback, useEffect, useRef, useState } from "react";
 import type { FeedPost } from "../shared/contracts";
 import { api, ApiError, date, relativeDate, imageUrl, invalidateQueries, useQuery } from "./api";
 import { useClub } from "./context";
+import type { ReactionKind } from "../shared/social";
 import {
   ActionForm,
   Avatar,
@@ -15,7 +16,6 @@ import {
 } from "./ui";
 import type { Person } from "./api";
 import { ReactionPicker } from "./reaction-picker";
-import type { ReactionKind } from "../shared/social";
 import { AchievementSprite } from "./achievement-icon";
 import { clearFeedCache, readFeedCache, subscribeFeedCache, writeFeedCache, type CachedFeed } from "./feed-cache";
 import { announceFeedPost } from "./feed-events";
@@ -198,14 +198,11 @@ const PostCard = memo(function PostCard({ post: p, focusComment, onChange, onDel
     [saveBusy, setSaveBusy] = useState(false),
     [error, setError] = useState(""),
     [optimistic, setOptimistic] = useState<{ liked: boolean; count: number } | null>(null),
-    [saved, setSaved] = useState(Boolean(p.savedByMe)),
-    [customReaction, setCustomReaction] = useState<ReactionKind | null>(p.myReaction ?? null),
-    [reactionBusy, setReactionBusy] = useState(false);
+    [saved, setSaved] = useState(Boolean(p.savedByMe));
   const liked = optimistic?.liked ?? p.likedByMe;
   const count = optimistic?.count ?? p.likes;
   useEffect(() => { setOptimistic(null); }, [p.likedByMe, p.likes]);
   useEffect(() => { setSaved(Boolean(p.savedByMe)); }, [p.savedByMe]);
-  useEffect(() => { setCustomReaction(p.myReaction ?? null); }, [p.myReaction]);
   const person: Person = { id: p.author, name: p.authorName ?? "Integrante", nickname: p.authorNickname ?? null,
     profile: "{}", avatar: p.authorAvatar ?? null, cover: null, character: p.authorCharacter ?? null };
   async function like() {
@@ -214,9 +211,8 @@ const PostCard = memo(function PostCard({ post: p, focusComment, onChange, onDel
     setError("");
     setOptimistic({ liked: !liked, count: count + (liked ? -1 : 1) });
     try {
-      const result = await api<{ likes: number; likedByMe: boolean; myReaction: ReactionKind | null; reactionCounts: Record<string, number> }>("/posts/" + p.id + "/like", liked ? "DELETE" : "PUT");
+      const result = await api<{ likes: number; likedByMe: boolean }>("/posts/" + p.id + "/like", liked ? "DELETE" : "PUT");
       setOptimistic({ liked: result.likedByMe, count: result.likes });
-      setCustomReaction(null);
       onChange(p.id, result);
     } catch (e) {
       setOptimistic(null);
@@ -224,18 +220,6 @@ const PostCard = memo(function PostCard({ post: p, focusComment, onChange, onDel
     } finally {
       setBusy(false);
     }
-  }
-  async function react(reaction: ReactionKind | null) {
-    if (reactionBusy) return;
-    const previous = customReaction;
-    setCustomReaction(reaction); setReactionBusy(true); setError("");
-    try {
-      const result = reaction
-        ? await api<{ likedByMe: boolean; likes: number; reactionCounts: Record<string, number>; reaction: ReactionKind }>("/posts/" + p.id + "/reaction", "PUT", { reaction })
-        : await api<{ likedByMe: boolean; likes: number; reactionCounts: Record<string, number>; reaction: null }>("/posts/" + p.id + "/reaction", "DELETE");
-      onChange(p.id, { ...result, myReaction: result.reaction });
-    } catch (failure) { setCustomReaction(previous); setError((failure as Error).message); }
-    finally { setReactionBusy(false); }
   }
   async function toggleSaved() {
     if (saveBusy) return;
@@ -245,11 +229,6 @@ const PostCard = memo(function PostCard({ post: p, focusComment, onChange, onDel
       onChange(p.id, { savedByMe: result.saved });
     } catch (failure) { setSaved(previous); setError((failure as Error).message); }
     finally { setSaveBusy(false); }
-  }
-  const reactionCounts = { ...(p.reactionCounts ?? {}) };
-  if (customReaction !== (p.myReaction ?? null)) {
-    if (p.myReaction) reactionCounts[p.myReaction] = Math.max(0, (reactionCounts[p.myReaction] ?? 1) - 1);
-    if (customReaction) reactionCounts[customReaction] = (reactionCounts[customReaction] ?? 0) + 1;
   }
   const activityLabels: Record<string, string> = {
     "catalog.playing": "Começou a jogar", "catalog.finished": "Jogo zerado", "cycle.played": "Jogo do mês iniciado",
@@ -394,9 +373,6 @@ const PostCard = memo(function PostCard({ post: p, focusComment, onChange, onDel
         >
           <Icon name="heart" /> {count} <span>Curtidas</span>
         </button>
-        <ReactionPicker selected={customReaction} counts={reactionCounts} disabled={reactionBusy}
-          loadMembers={() => api<{ kind: string; name: string }[]>("/posts/" + p.id + "/reactions")}
-          onSelect={(reaction) => void react(reaction)} />
         <button
           className="text-button"
           onClick={() => setComments((v) => !v)}

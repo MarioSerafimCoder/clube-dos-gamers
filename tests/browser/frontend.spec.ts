@@ -388,9 +388,7 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
   await expect(page.locator("article.post").first().getByRole("button", {name: /Curtidas/})).toHaveAttribute("aria-pressed", "true");
   await sample("reabrir home");
   const socialPost = page.locator("article.post").filter({ hasText: "O melhor da partida é ter uma história para compartilhar." }).first();
-  await socialPost.locator(".reaction-picker summary").click();
-  await socialPost.getByRole("button", { name: /Nostalgia/ }).click();
-  await expect(socialPost.locator(".reaction-picker summary")).toContainText("Nostalgia");
+  await expect(socialPost.locator(".post-footer .reaction-picker")).toHaveCount(0);
   await socialPost.getByRole("button", { name: "Salvar publicação", exact: true }).click();
   await expect(socialPost.getByRole("button", { name: "Remover dos salvos", exact: true })).toHaveAttribute("aria-pressed", "true");
   await socialPost.screenshot({ path: screenshots + "/social-post-390.png", animations: "disabled" });

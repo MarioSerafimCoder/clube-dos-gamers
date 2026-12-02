@@ -1,5 +1,4 @@
 import { z } from "zod";
-import type { ReactionKind } from "../shared/social";
 import { post, note, url } from "../shared/contracts";
 import {
   admin,
@@ -33,10 +32,6 @@ async function sharedPage(c: Parameters<typeof me>[0], ids: number[], next: stri
     comment_counts(post,total) AS (
       SELECT x.post,count(*) FROM requested r CROSS JOIN comments x WHERE x.post=r.id GROUP BY x.post
     ),
-    reaction_rows(post,kind,total) AS (
-      SELECT r.post,r.kind,count(*) FROM requested x CROSS JOIN post_reactions r WHERE r.post=x.id GROUP BY r.post,r.kind
-    ),
-    reactions(post,counts) AS (SELECT post,json_group_object(kind,total) FROM reaction_rows GROUP BY post),
     image_rows(post,ids) AS (
       SELECT i.post,json_group_array(i.id) FROM requested r CROSS JOIN images i WHERE i.post=r.id GROUP BY i.post
     ),
@@ -49,14 +44,14 @@ async function sharedPage(c: Parameters<typeof me>[0], ids: number[], next: stri
       p.game_provider gameProvider,p.external_game_id externalGameId,
       p.activity_kind activityKind,p.activity_ref activityRef,p.activity_title activityTitle,
       gr.score reviewScore,gr.post isReview,coalesce(like_counts.total,0) likes,coalesce(comment_counts.total,0) comments,
-      coalesce(reactions.counts,'{}') reactionCounts,coalesce(image_rows.ids,'[]') images,
+      coalesce(image_rows.ids,'[]') images,
       coalesce(mention_rows.ids,'[]') mentions,coalesce(mention_rows.details,'[]') mentionDetails,
       u.name authorName,m.nickname authorNickname,m.avatar authorAvatar,m.character authorCharacter,g.title gameTitle
     FROM requested r CROSS JOIN posts p ON p.id=r.id
       JOIN members m ON m.id=p.author JOIN user u ON u.id=m.id
       LEFT JOIN games g ON g.id=p.game LEFT JOIN game_reviews gr ON gr.post=p.id
       LEFT JOIN like_counts ON like_counts.post=p.id LEFT JOIN comment_counts ON comment_counts.post=p.id
-      LEFT JOIN reactions ON reactions.post=p.id LEFT JOIN image_rows ON image_rows.post=p.id
+      LEFT JOIN image_rows ON image_rows.post=p.id
       LEFT JOIN mention_rows ON mention_rows.post=p.id
     ORDER BY p.created DESC,p.id DESC`, JSON.stringify(ids)).all<Record<string, unknown>>();
   return {
@@ -66,7 +61,6 @@ async function sharedPage(c: Parameters<typeof me>[0], ids: number[], next: stri
       images: JSON.parse(String(post.images ?? "[]")),
       mentions: JSON.parse(String(post.mentions ?? "[]")),
       mentionDetails: JSON.parse(String(post.mentionDetails ?? "[]")),
-      reactionCounts: JSON.parse(String(post.reactionCounts ?? "{}")),
     })),
     next,
     revision,
@@ -77,13 +71,12 @@ async function personalize(c: Parameters<typeof me>[0], items: Record<string, un
   const ids = items.map((post) => post.id);
   const result = await stmt(c, `WITH requested(id) AS (SELECT CAST(value AS INTEGER) FROM json_each(?))
     SELECT p.id,EXISTS(SELECT 1 FROM likes l WHERE l.post=p.id AND l.member=?) likedByMe,
-      EXISTS(SELECT 1 FROM saved_posts s WHERE s.post=p.id AND s.member=?) savedByMe,
-      (SELECT kind FROM post_reactions r WHERE r.post=p.id AND r.member=?) myReaction
-    FROM requested x JOIN posts p ON p.id=x.id`, JSON.stringify(ids), me(c), me(c), me(c)).all<Record<string, unknown>>();
+      EXISTS(SELECT 1 FROM saved_posts s WHERE s.post=p.id AND s.member=?) savedByMe
+    FROM requested x JOIN posts p ON p.id=x.id`, JSON.stringify(ids), me(c), me(c)).all<Record<string, unknown>>();
   const byId = new Map(result.results.map((item) => [item.id, item]));
   return items.map((post) => {
     const interaction = byId.get(post.id);
-    return { ...post, likedByMe: Boolean(interaction?.likedByMe), savedByMe: Boolean(interaction?.savedByMe), myReaction: interaction?.myReaction ?? null };
+    return { ...post, likedByMe: Boolean(interaction?.likedByMe), savedByMe: Boolean(interaction?.savedByMe) };
   });
 }
 feed.get("/posts", async (c) => {
@@ -170,11 +163,10 @@ feed.get("/posts/interactions", async (c) => {
   if (!ids.length) return c.json({ items: {} });
   const results = await stmt(c, `WITH requested(id) AS (SELECT CAST(value AS INTEGER) FROM json_each(?))
     SELECT p.id,EXISTS(SELECT 1 FROM likes l WHERE l.post=p.id AND l.member=?) likedByMe,
-      EXISTS(SELECT 1 FROM saved_posts s WHERE s.post=p.id AND s.member=?) savedByMe,
-      (SELECT kind FROM post_reactions r WHERE r.post=p.id AND r.member=?) myReaction
-    FROM requested x JOIN posts p ON p.id=x.id`, JSON.stringify(ids), me(c), me(c), me(c)).all<Record<string, unknown>>();
+      EXISTS(SELECT 1 FROM saved_posts s WHERE s.post=p.id AND s.member=?) savedByMe
+    FROM requested x JOIN posts p ON p.id=x.id`, JSON.stringify(ids), me(c), me(c)).all<Record<string, unknown>>();
   return c.json({ items: Object.fromEntries(results.results.map((row) => [row.id, {
-    likedByMe: Boolean(row.likedByMe), savedByMe: Boolean(row.savedByMe), myReaction: row.myReaction ?? null,
+    likedByMe: Boolean(row.likedByMe), savedByMe: Boolean(row.savedByMe),
   }])) });
 });
 
@@ -205,23 +197,14 @@ feed.get("/posts/updates", async (c) => {
     posts: await personalize(c, posts.items), deleted: events.filter((event) => event.deleted).map((event) => event.post), hasMore });
 });
 
-feed.get("/posts/:id/reactions", async (c) => {
-  const post = z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER).parse(c.req.param("id"));
-  const rows = await stmt(c, `SELECT r.kind,coalesce(json_extract(m.profile,'$.name'),u.name) name,m.id member FROM post_reactions r
-    JOIN members m ON m.id=r.member JOIN user u ON u.id=m.id WHERE r.post=? ORDER BY r.created DESC LIMIT 100`, post)
-    .all<{ kind: string; name: string; member: string }>();
-  return c.json(rows.results);
-});
-
 feed.get("/posts/:id", async (c) => {
   const id = z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER).parse(c.req.param("id"));
   const row = await sharedPage(c, [id], null, 0);
   const post = row.items[0];
   if (!post) fail(404, "Publicação ausente");
   const interaction = await stmt(c, `SELECT EXISTS(SELECT 1 FROM likes WHERE post=? AND member=?) likedByMe,
-    EXISTS(SELECT 1 FROM saved_posts WHERE post=? AND member=?) savedByMe,
-    (SELECT kind FROM post_reactions WHERE post=? AND member=?) myReaction`, id, me(c), id, me(c), id, me(c)).first<Record<string, unknown>>();
-  return c.json({ ...post, likedByMe: Boolean(interaction?.likedByMe), savedByMe: Boolean(interaction?.savedByMe), myReaction: interaction?.myReaction ?? null });
+    EXISTS(SELECT 1 FROM saved_posts WHERE post=? AND member=?) savedByMe`, id, me(c), id, me(c)).first<Record<string, unknown>>();
+  return c.json({ ...post, likedByMe: Boolean(interaction?.likedByMe), savedByMe: Boolean(interaction?.savedByMe) });
 });
 feed.post("/posts", async (c) => {
   const p = await body(c, post),
@@ -320,49 +303,18 @@ feed.put("/posts/:id/pin", async (c) => {
 });
 async function like(c: Parameters<typeof me>[0], likedByMe: boolean) {
   const post = c.req.param("id"), member = me(c);
-  const [mutation, , totals] = await c.env.DB.batch<{ likes: number; reactionCounts: string }>([
+  const [mutation, totals] = await c.env.DB.batch<{ likes: number }>([
     stmt(c, likedByMe
       ? "INSERT INTO likes SELECT id,?2 FROM posts WHERE id=?1 ON CONFLICT DO NOTHING"
       : "DELETE FROM likes WHERE post=?1 AND member=?2", post, member),
-    stmt(c, "DELETE FROM post_reactions WHERE post=? AND member=?", post, member),
-    stmt(c, `SELECT (SELECT count(*) FROM likes WHERE post=posts.id) likes,
-      coalesce((SELECT json_group_object(kind,total) FROM (SELECT kind,count(*) total FROM post_reactions WHERE post=posts.id GROUP BY kind)),'{}') reactionCounts
-      FROM posts WHERE id=?`, post),
+    stmt(c, "SELECT (SELECT count(*) FROM likes WHERE post=posts.id) likes FROM posts WHERE id=?", post),
   ]);
   const result = totals.results[0];
   if (!result) fail(404, "Publicação ausente");
-  return c.json({ changes: mutation.meta.changes, likes: result.likes, likedByMe, myReaction: null,
-    reactionCounts: JSON.parse(result.reactionCounts) });
+  return c.json({ changes: mutation.meta.changes, likes: result.likes, likedByMe });
 }
 feed.put("/posts/:id/like", (c) => like(c, true));
 feed.delete("/posts/:id/like", (c) => like(c, false));
-feed.put("/posts/:id/reaction", async (c) => {
-  const { reaction } = await body(c, z.strictObject({ reaction: z.enum(["nostalgia", "masterpiece", "respect", "challenge"]) }));
-  const post = z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER).parse(c.req.param("id"));
-  const [, result, totals] = await c.env.DB.batch<{ kind: ReactionKind; likes: number; reactionCounts: string }>([
-    stmt(c, "DELETE FROM likes WHERE post=? AND member=?", post, me(c)),
-    stmt(c, `INSERT INTO post_reactions(post,member,kind) SELECT id,?,? FROM posts WHERE id=?
-      ON CONFLICT(post,member) DO UPDATE SET kind=excluded.kind,created=unixepoch() RETURNING kind`, me(c), reaction, post),
-    stmt(c, `SELECT (SELECT count(*) FROM likes WHERE post=posts.id) likes,
-      coalesce((SELECT json_group_object(kind,total) FROM (SELECT kind,count(*) total FROM post_reactions WHERE post=posts.id GROUP BY kind)),'{}') reactionCounts
-      FROM posts WHERE id=?`, post),
-  ]);
-  if (!result.results.length) fail(404, "Publicação ausente");
-  return c.json({ reaction, likedByMe: false, likes: totals.results[0]?.likes ?? 0,
-    reactionCounts: JSON.parse(totals.results[0]?.reactionCounts ?? "{}") });
-});
-feed.delete("/posts/:id/reaction", async (c) => {
-  const post = z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER).parse(c.req.param("id"));
-  const [, totals] = await c.env.DB.batch<{ likes: number; reactionCounts: string }>([
-    stmt(c, "DELETE FROM post_reactions WHERE post=? AND member=?", post, me(c)),
-    stmt(c, `SELECT (SELECT count(*) FROM likes WHERE post=posts.id) likes,
-      coalesce((SELECT json_group_object(kind,total) FROM (SELECT kind,count(*) total FROM post_reactions WHERE post=posts.id GROUP BY kind)),'{}') reactionCounts
-      FROM posts WHERE id=?`, post),
-  ]);
-  if (!totals.results.length) fail(404, "Publicação ausente");
-  return c.json({ reaction: null, likedByMe: false, likes: totals.results[0].likes,
-    reactionCounts: JSON.parse(String(totals.results[0].reactionCounts ?? "{}")) });
-});
 feed.get("/posts/:id/comments", async (c) => {
   const { results } = await stmt(
     c,
