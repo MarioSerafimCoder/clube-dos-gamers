@@ -335,3 +335,8 @@ O D1 manteve Chrono Trigger como ciclo ativo `2026-11`; nenhum ciclo de dezembro
 Validação: `pnpm typecheck` aprovado; `pnpm test` passou 37/37; `pnpm test:ui` passou 11/11 nos oito tamanhos de tela; Wrangler build e deploy aprovados; `git diff --check` passou. O benchmark de feed sintético e sua ressalva sobre páginas de tamanhos distintos constam em `docs/EVOLUTION08.md`.
 
 Política de custo zero verificada antes do deploy no painel da conta: Workers Free, 1.280/100.000 requisições Worker no dia; D1 agregado com 1,96M/5M linhas lidas, 4,44k/100k linhas escritas, 24,42 MB/5 GB e 10/10 bancos; conta abaixo do marco de alerta de 70%. O banco do Clube ficou em 1.282.048 bytes após a migration; nenhum D1, serviço, dependência ou plano pago foi adicionado. Detalhes funcionais e de custo em `docs/EVOLUTION08.md`.
+
+
+## Pacote Android · 02/12/2026
+
+Aplicativo Android 1.0.0 preparado com Trusted Web Activity para o domínio oficial, assinatura local e Android mínimo 6. APK em public/downloads/clube-dos-gamers.apk, associação pública em public/.well-known/assetlinks.json e botão de download no próprio perfil em navegadores Android. Chave e senha ficam em .local/android-signing, fora do Git, e precisam ser preservadas para atualizações. Build local, lint sem erros, assinatura e manifesto conferidos; typecheck e 38 testes web aprovados. Teste móvel local confirmou download e associação. Detalhes, avisos e limitações em docs/ANDROID.md. A homologação física e a associação em produção permanecem pendentes. Nenhum deploy, serviço pago, migration ou chamada de API adicional.

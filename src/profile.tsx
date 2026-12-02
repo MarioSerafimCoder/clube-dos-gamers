@@ -78,6 +78,7 @@ export function ProfilePage({ id, journey }: { id: string; journey?: boolean }) 
     [install, setInstall] = useState(false);
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
     (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const android = /Android/i.test(navigator.userAgent);
   const standalone = matchMedia("(display-mode: standalone)").matches ||
     (navigator as Navigator & { standalone?: boolean }).standalone;
   useEffect(() => {
@@ -169,6 +170,9 @@ export function ProfilePage({ id, journey }: { id: string; journey?: boolean }) 
             <button className="secondary" onClick={() => setEdit(true)}>
               <Icon name="edit" /><span>Editar perfil</span>
             </button>
+            {android && !standalone && <a className="secondary profile-install" href="/downloads/clube-dos-gamers.apk" download="clube-dos-gamers.apk">
+              <Icon name="plus" /><span>Baixar app Android</span>
+            </a>}
             {ios && !standalone && <button type="button" className="secondary profile-install" onClick={() => setInstall(true)}>
               <Icon name="plus" /><span>Salvar app</span>
             </button>}

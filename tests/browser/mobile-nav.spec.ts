@@ -74,4 +74,18 @@ test("a navegação inferior continua tocável depois de rolar a home no navegad
   await expect(page.getByRole("dialog").getByRole("heading", { name: "Criar no clube" })).toBeVisible();
   await page.getByRole("link", { name: /Criar desafio/ }).evaluate((link) => (link as HTMLAnchorElement).click());
   await expect(page.getByRole("dialog").getByRole("heading", { name: "Novo desafio" })).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "Fechar", exact: true }).click();
+  await navigation.getByRole("link", { name: "Perfil", exact: true }).click();
+  const isAndroid = await page.evaluate(() => /Android/i.test(navigator.userAgent));
+  await expect(page.getByRole("link", { name: "Baixar app Android" })).toHaveCount(isAndroid ? 1 : 0);
+  if (isAndroid) {
+    const download = await page.request.get("/downloads/clube-dos-gamers.apk");
+    expect(download.ok()).toBe(true);
+    expect(download.headers()["content-type"]).toContain("application/vnd.android.package-archive");
+    expect((await download.body()).subarray(0, 2).toString()).toBe("PK");
+    const association = await page.request.get("/.well-known/assetlinks.json");
+    expect(association.ok()).toBe(true);
+    expect((await association.json())[0].target.package_name).toBe("br.com.marioserafim.clubedosgamers");
+  }
+
 });

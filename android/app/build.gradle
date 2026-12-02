@@ -1,0 +1,28 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'br.com.marioserafim.clubedosgamers'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'br.com.marioserafim.clubedosgamers'
+        minSdk 23
+        targetSdk 35
+        versionCode 1
+        versionName '1.0.0'
+    }
+    signingConfigs {
+        release {
+            storeFile file(System.getenv('CLUBE_ANDROID_KEYSTORE'))
+            storePassword System.getenv('CLUBE_ANDROID_STORE_PASSWORD')
+            keyAlias 'clube-dos-gamers'
+            keyPassword System.getenv('CLUBE_ANDROID_STORE_PASSWORD')
+        }
+    }
+    buildTypes {
+        release { signingConfig signingConfigs.release }
+    }
+}
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0'
+}
