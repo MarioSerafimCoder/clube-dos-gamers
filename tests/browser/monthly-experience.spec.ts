@@ -19,15 +19,13 @@ async function call(
 test("central mensal mantém indicações, disponibilidade e administração em seus fluxos", async ({ page, browser }) => {
   await page.setViewportSize({ width: 320, height: 844 });
   await call(page.request, "/register", "POST", {
-    email: "monthly@example.test", invite: "e2e-monthly-activity-invite", name: "Admin Mensal", password,
+    email: "monthly@example.test", name: "Admin Mensal", password,
   });
-  const invitation = await call(page.request, "/admin/invites", "POST", { email: "member-monthly@example.test" });
   const memberContext = await browser.newContext({ baseURL: origin, viewport: { width: 320, height: 844 } });
   try {
-    await call(memberContext.request, "/register", "POST", { ...invitation, name: "Integrante Mensal", password });
+    await call(memberContext.request, "/register", "POST", { email: "member-monthly@example.test", name: "Integrante Mensal", password });
     const member = await call(memberContext.request, "/me");
-    await call(memberContext.request, "/polls/monthly", "GET", undefined, 403);
-    await call(page.request, "/admin/members/" + member.id, "PUT", { status: "active" });
+    await call(memberContext.request, "/polls/monthly", "GET", undefined, 200);
 
     const games: { id: number; title: string }[] = [];
     for (const title of ["Aventura mensal A", "Aventura mensal B", "Aventura mensal C", "Aventura mensal D", "Aventura mensal E"]) {

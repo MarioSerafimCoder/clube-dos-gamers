@@ -142,7 +142,6 @@ export default {
     const tasks = await Promise.allSettled([
       env.DB.batch([
         purge,
-        "DELETE FROM invites WHERE expires<=unixepoch()",
         "DELETE FROM limits WHERE bucket < unixepoch()/60-2",
       ].map((sql) => env.DB.prepare(sql))),
       runMonthlyCycle(env, event.scheduledTime),

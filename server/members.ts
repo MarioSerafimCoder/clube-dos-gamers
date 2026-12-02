@@ -9,7 +9,6 @@ import {
   admin,
   before,
   body,
-  digest,
   fail,
   list,
   me,
@@ -113,30 +112,6 @@ members.use("/admin/*", async (c, next) => {
   admin(c);
   await next();
 });
-members.post("/admin/invites", async (c) => {
-  const { email } = await body(c, z.object({ email: z.email().toLowerCase() }));
-  const invite = crypto.randomUUID() + crypto.randomUUID();
-  await stmt(
-    c,
-    "INSERT INTO invites(email,digest,expires) VALUES(?,?,unixepoch()+604800) ON CONFLICT(email) DO UPDATE SET digest=excluded.digest,expires=excluded.expires WHERE founder=0",
-    email,
-    await digest(invite),
-  ).run();
-  return c.json({ email, invite }, 201);
-});
-members.get("/admin/invites", (c) =>
-  list(
-    c,
-    "SELECT email,expires FROM invites WHERE expires>unixepoch() ORDER BY expires",
-  ),
-);
-members.delete("/admin/invites/:email", (c) =>
-  run(
-    c,
-    "DELETE FROM invites WHERE email=? AND founder=0",
-    c.req.param("email"),
-  ),
-);
 members.get("/admin/members", (c) =>
   list(
     c,
@@ -146,7 +121,7 @@ members.get("/admin/members", (c) =>
 members.put("/admin/members/:id", async (c) => {
   const { status } = await body(
     c,
-    z.object({ status: z.enum(["active", "blocked", "pending"]) }),
+    z.object({ status: z.enum(["active", "blocked"]) }),
   );
   const target = c.req.param("id");
   const result = await c.env.DB.batch([

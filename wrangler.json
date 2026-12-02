@@ -30,7 +30,8 @@
     }
   ],
   "vars": {
-    "ORIGIN": "http://127.0.0.1:8787"
+    "ORIGIN": "http://127.0.0.1:8787",
+    "ALLOW_PASSWORD_SIGNUP": "true"
   },
   "triggers": {
     "crons": [

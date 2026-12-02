@@ -66,9 +66,9 @@ const SocialPrivacySettings = lazy(() => import("./social").then((module) => ({ 
 function oauthErrorMessage(code: string) {
   if (code === "access_denied") return "A entrada pelo Google foi cancelada. Você pode tentar novamente.";
   if (code === "unable_to_create_user" || code === "signup_disabled")
-    return "Para criar uma conta, peça um convite vigente à administração do clube e tente novamente.";
+    return "Não foi possível criar sua conta agora. Tente novamente ou fale com a administração.";
   if (code === "account_not_linked")
-    return "Use o mesmo e-mail confirmado na sua conta do Google. Para o primeiro acesso, é necessário ter um convite do clube.";
+    return "Use o mesmo e-mail confirmado na sua conta do Google ou tente novamente.";
   return "Não foi possível concluir a entrada pelo Google. Tente novamente ou fale com a administração.";
 }
 function App() {
@@ -622,7 +622,7 @@ function QuickActions({ close, compose }: { close: () => void; compose: () => vo
 }
 function Auth({ onLogin, resetToken, initialError }: { onLogin: () => Promise<void>; resetToken?: string; initialError?: string }) {
   const [mode, setMode] = useState("login"),
-    providers = useQuery<{ google: boolean; recovery?: boolean }>("/providers"),
+    providers = useQuery<{ google: boolean; recovery?: boolean; emailSignup?: boolean }>("/providers"),
     [error, setError] = useState(initialError ?? ""),
     [googleBusy, setGoogleBusy] = useState(false);
   return (
@@ -657,7 +657,7 @@ function Auth({ onLogin, resetToken, initialError }: { onLogin: () => Promise<vo
         </h1>
         <p className="muted">
           {mode === "register"
-            ? "Recebeu um convite? A jornada começa aqui."
+            ? "Crie sua conta e entre para jogar com o clube."
             : mode === "recover"
               ? "Converse com a administração para verificar seu cadastro."
               : "Entre para acompanhar as conversas do clube."}
@@ -713,21 +713,13 @@ function Auth({ onLogin, resetToken, initialError }: { onLogin: () => Promise<vo
               }}
             >
               {mode === "register" && (
-                <>
-                  <Field
-                    label="Seu nome"
-                    name="name"
-                    required
-                    autoComplete="name"
-                    maxLength={100}
-                  />
-                  <Field
-                    label="Código do convite"
-                    name="invite"
-                    required
-                    autoComplete="off"
-                  />
-                </>
+                <Field
+                  label="Seu nome"
+                  name="name"
+                  required
+                  autoComplete="name"
+                  maxLength={100}
+                />
               )}
               <Field
                 label="E-mail"
@@ -791,19 +783,17 @@ function Auth({ onLogin, resetToken, initialError }: { onLogin: () => Promise<vo
                 </button>
               </>
             )}
-            <p className="auth-switch">
-              {mode === "register"
-                ? "Já faz parte do clube?"
-                : "Recebeu um convite?"}{" "}
-              <button
-                className="text-button"
-                onClick={() =>
-                  setMode(mode === "register" ? "login" : "register")
-                }
-              >
-                {mode === "register" ? "Entrar" : "Criar conta"}
-              </button>
-            </p>
+            {providers.data?.emailSignup && (
+              <p className="auth-switch">
+                {mode === "register" ? "Já tem uma conta?" : "Não tem uma conta?"}{" "}
+                <button
+                  className="text-button"
+                  onClick={() => setMode(mode === "register" ? "login" : "register")}
+                >
+                  {mode === "register" ? "Entrar" : "Criar conta"}
+                </button>
+              </p>
+            )}
           </>
         )}
         <small className="muted">

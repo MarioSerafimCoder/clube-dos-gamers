@@ -1170,16 +1170,6 @@ nav.profile-shortcuts {
 .member-admin {
   flex-wrap: wrap;
 }
-.invite-result {
-  background: var(--deep-green);
-  padding: 15px;
-  margin-top: 15px;
-  border-radius: 6px;
-}
-.invite-result code {
-  word-break: break-all;
-  font-size: 12px;
-}
 .notice.unread {
   border-left: 3px solid var(--red);
 }

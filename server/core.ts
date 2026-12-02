@@ -8,6 +8,7 @@ export type Env = {
     READ_LIMITER?: RateLimit;
     ASSETS: Fetcher;
     ORIGIN: string;
+    ALLOW_PASSWORD_SIGNUP?: string;
     BETTER_AUTH_SECRET: string;
     WEB_PUSH_PRIVATE_JWK?: string;
     GOOGLE_CLIENT_ID?: string;

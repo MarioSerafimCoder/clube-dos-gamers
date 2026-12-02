@@ -18,7 +18,6 @@ test("a navegação inferior continua tocável depois de rolar a home no navegad
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     expect(await page.evaluate(() => visualViewport?.scale ?? 1)).toBe(1);
   }
-  await page.getByLabel("Código do convite").fill("e2e-mobile-nav-invite");
   await page.getByLabel("E-mail", { exact: true }).fill("mobile-nav@example.test");
   await page.getByLabel("Senha", { exact: true }).fill("senha-local-e2e-123456!");
   await page.getByRole("button", { name: "Criar minha conta" }).click();

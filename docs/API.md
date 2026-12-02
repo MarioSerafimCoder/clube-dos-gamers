@@ -8,13 +8,13 @@ Erros de domínio retornam `{error}` e, em validação, `fields`. Better Auth ta
 
 | Método e caminho | Corpo ou resposta |
 |---|---|
-| GET /providers | Disponibilidade `{google:boolean,recovery:boolean}` |
-| POST /register | `{name,email,password,invite}`. Cria sessão e membro pendente. Fundador local fica ativo. |
+| GET /providers | Disponibilidade `{google:boolean,recovery:boolean,emailSignup:boolean}` |
+| POST /register | `{name,email,password}`. Cadastro por senha habilitado somente em desenvolvimento local. Cria sessão e integrante ativo. |
 | POST /auth/sign-in/email | `{email,password}`. Sessão persistente no cookie. |
 | POST /auth/sign-out | Objeto vazio. Invalida a sessão. |
-| POST /google | Objeto vazio. Navegar para `url` retornada pelo Better Auth. Exige provedor configurado. O retorno vincula uma conta existente apenas pelo mesmo e-mail confirmado pelo Google; novos integrantes continuam sujeitos ao convite do banco. |
+| POST /google | Objeto vazio. Navegar para `url` retornada pelo Better Auth. Exige provedor configurado. Qualquer conta Google pode criar um integrante ativo; para uma conta existente, o e-mail confirmado precisa corresponder. |
 | GET /auth/callback/google | Retorno do Google com state e code. Gerenciado pelo Better Auth. |
-| GET /me | `{id,role,status}` e, quando ativo, nome, nickname, avatar, capa, personagem e `appearance` do próprio integrante. Pode ser consultado enquanto aguarda aprovação. |
+| GET /me | `{id,role,status}` e nome, nickname, avatar, capa, personagem e `appearance` do próprio integrante. |
 | GET /appearance | Preferências visuais do integrante ativo da sessão: tema legado, `consoleTheme`, `mode`, movimento, som, volume e vibração. |
 | PUT /appearance | Atualiza as preferências da própria sessão. `consoleTheme` aceita `snes`, `playstation`, `gameboy`, `gameboy-color`, `megadrive` ou `null`; `mode` aceita `system`, `light` ou `dark`. Clientes antigos podem omitir os dois campos novos e o servidor preserva os valores atuais. |
 
@@ -92,10 +92,8 @@ O cron do Worker usa `*/15 * * * *` em UTC para processar a fila de Web Push e t
 
 | Método e caminho | Comportamento |
 |---|---|
-| GET ou POST /admin/invites | Lista e-mails convidados e validade. Criar com `{email}`, retorna `{email,invite}` uma vez. Validade de sete dias. |
-| DELETE /admin/invites/:email | Revoga convite pendente. |
 | GET /admin/members | Lista e-mail, papel e status dos integrantes. |
-| PUT /admin/members/:id | `{status}` em active, pending, blocked. Bloqueio revoga sessões. |
+| PUT /admin/members/:id | `{status}` em active ou blocked. Bloqueio revoga sessões. |
 | POST /admin/notices | `{message}`. Distribui aviso aos membros ativos. |
 | PUT /admin/settings | `{welcome}`. Configura mensagem de boas-vindas. |
 

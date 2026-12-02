@@ -1,6 +1,6 @@
 import { betterAuth } from "better-auth";
 import { z } from "zod";
-import { body, digest, fail, router, stmt, type C } from "./core";
+import { body, fail, router, stmt, type C } from "./core";
 import type { Member } from "../shared/contracts";
 const google = (c: C) =>
   Boolean(c.env.GOOGLE_CLIENT_ID && c.env.GOOGLE_CLIENT_SECRET);
@@ -64,7 +64,11 @@ function auth(c: C) {
   });
 }
 export const access = router();
-access.get("/providers", (c) => c.json({ google: google(c), recovery: recovery(c) }));
+access.get("/providers", (c) => c.json({
+  google: google(c),
+  recovery: recovery(c),
+  emailSignup: c.env.ALLOW_PASSWORD_SIGNUP === "true",
+}));
 access.post("/auth/request-password-reset", async (c) => {
   const { email } = await body(c, z.object({ email: z.email().toLowerCase() }));
   if (!recovery(c)) fail(503, "Recuperação automática indisponível");
@@ -85,24 +89,16 @@ access.post("/auth/reset-password", async (c) => {
   return auth(c).api.resetPassword({ body: input, headers: c.req.raw.headers, asResponse: true });
 });
 access.post("/register", async (c) => {
+  if (c.env.ALLOW_PASSWORD_SIGNUP !== "true")
+    fail(404, "Cadastro por senha indisponível");
   const v = await body(
     c,
     z.object({
       email: z.email().toLowerCase(),
       name: z.string().trim().min(1).max(100),
       password: z.string().min(12).max(128),
-      invite: z.string().min(16).max(150),
     }),
   );
-  if (
-    !(await stmt(
-      c,
-      "SELECT 1 FROM invites WHERE email=? AND digest=? AND expires>unixepoch()",
-      v.email,
-      await digest(v.invite),
-    ).first())
-  )
-    fail(403, "Convite inválido ou vencido");
   return auth(c).api.signUpEmail({
     body: { name: v.name, email: v.email, password: v.password },
     headers: c.req.raw.headers,
@@ -111,7 +107,7 @@ access.post("/register", async (c) => {
 });
 access.post("/google", async (c) => {
   if (!google(c)) fail(404, "Google indisponível");
-  // O banco exige convite para o e-mail verificado do provedor ao criar qualquer membro.
+  // Novos cadastros são abertos e entram como integrantes ativos.
   return auth(c).api.signInSocial({
     body: {
       provider: "google",

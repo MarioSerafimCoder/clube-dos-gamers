@@ -145,9 +145,6 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
   await page.getByRole("button", { name: "Criar conta", exact: true }).click();
   await page.getByLabel("Seu nome", { exact: true }).fill("Alex do Clube");
   await page
-    .getByLabel("Código do convite")
-    .fill("e2e-local-invite-for-testing-only");
-  await page
     .getByLabel("E-mail", { exact: true })
     .fill("frontend@example.test");
   await page
@@ -794,11 +791,7 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
   await expect(page.getByRole("heading", { name: "Calendário gamer" })).toBeVisible();
   await expect(page.locator(".calendar-day")).not.toHaveCount(0);
   await page.goto("/#/admin");
-  await page.getByLabel("E-mail do convidado").fill("amigo@example.test");
-  await page
-    .getByRole("button", { name: "Criar convite", exact: true })
-    .click();
-  await expect(page.getByText("Convite para amigo@example.test")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Integrantes" })).toBeVisible();
   await page.screenshot({ path: screenshots + "/admin-390.png", fullPage: true });
   await page.getByRole("button", { name: "Recursos", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Recursos do clube", exact: true })).toBeVisible();

@@ -8,7 +8,7 @@ O compositor comprime fotos antes do envio e exibe prévias removíveis. Publica
 
 Jogos oferece Explorar, Acervo do clube, Votações, Para você e Listas. A ficha destaca a indicação mensal, mostra quantas das três vagas foram usadas e identifica quem já indicou o jogo. Um seletor agrupa os estados de progresso. Os ícones dão acesso a favoritos, jogos salvos e ao menu de compartilhamento, conforme as ações disponíveis na ficha. A votação mensal exibe prazo, classificação, finalistas e resultado persistido. Encontros oferecem presença, disponibilidade, contribuições, mapa, arquivo de calendário e álbum.
 
-Perfil permite fotos privadas, preferências e histórico. Administração oferece convites, aprovação/bloqueio, jogos, ciclos, votações, encontros e avisos. As mensagens de sucesso são anunciadas por role=status. Erros ficam próximos da ação e permitem tentar novamente.
+Perfil permite fotos privadas, preferências e histórico. A criação de conta Google é aberta e novas contas entram ativas. Administração permite bloquear membros e gerir jogos, ciclos, votações, encontros e avisos. As mensagens de sucesso são anunciadas por role=status. Erros ficam próximos da ação e permitem tentar novamente.
 
 ## Limitações do contrato atual
 
@@ -20,7 +20,7 @@ Recuperação por e-mail e conquistas exibem sua disponibilidade real. Google ap
 
 ## Verificação
 
-A suíte Playwright usa Worker e D1 locais isolados do desenvolvimento. Chromium verifica cadastro e login, upload, curtida, comentário, galeria, participação, voto, presença, contribuição, perfil, convite administrativo, logout, fallback offline e a exploração IGDB simulada. Emulação iPhone com WebKit verifica o fluxo da exploração, filtros, ficha, acervo, nota, imagens e resenhas. Capturas são geradas em .local/screenshots/ nas larguras 320, 360, 375, 390, 430, 768, 1024 e 1440. Também há capturas de login e encontro em 390 px. Emulação WebKit não equivale a homologação em iPhone físico.
+A suíte Playwright usa Worker e D1 locais isolados do desenvolvimento. Chromium verifica cadastro local e login, upload, curtida, comentário, galeria, participação, voto, presença, contribuição, perfil, logout, fallback offline e a exploração IGDB simulada. Emulação iPhone com WebKit verifica o fluxo da exploração, filtros, ficha, acervo, nota, imagens e resenhas. Capturas são geradas em .local/screenshots/ nas larguras 320, 360, 375, 390, 430, 768, 1024 e 1440. Também há capturas de login e encontro em 390 px. Emulação WebKit não equivale a homologação em iPhone físico.
 
 Os testes automatizados usam Chromium e WebKit em emulação móvel. Testes físicos em Safari iOS e Chrome Android continuam pendentes. Screenshots usam dados fictícios em um banco efêmero.
 

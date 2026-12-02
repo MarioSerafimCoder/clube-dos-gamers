@@ -16,15 +16,13 @@ const measure = (fn) => {
 for (const count of [5, 10, 25, 50, 100]) {
   const db = new DatabaseSync(":memory:");
   for (const name of readdirSync("migrations").sort()) {
-    if (baseline && name >= "0022") continue;
+    if (baseline && name >= "0022" && name < "0029") continue;
     db.exec(readFileSync("migrations/" + name, "utf8"));
   }
   db.exec("BEGIN");
   const user = db.prepare("INSERT INTO user(id,name,email,emailVerified,createdAt,updatedAt) VALUES(?,?,?,1,1,1)");
-  const invite = db.prepare("INSERT INTO invites(email,digest,expires,founder) VALUES(?,?,9999999999,1)");
   const event = db.prepare("INSERT INTO member_activity(member,kind,subject) VALUES(?,'poll.voted',?)");
   for (let n = 1; n <= count; n++) {
-    invite.run(`bench-${n}@example.test`, `digest-${n}`);
     user.run("bench-" + n, "Bench", `bench-${n}@example.test`);
     for (let e = 1; e <= 10; e++) event.run("bench-" + n, e);
   }

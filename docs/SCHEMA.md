@@ -2,7 +2,7 @@
 
 As migrations em migrations/ são a definição executável. A primeira cria o domínio e os gatilhos. A segunda adiciona a chave de operação de publicação e os vínculos privados de avatar e capa.
 
-- **Acesso** — user, session, account e verification seguem Better Auth. invites armazena o hash do código. members separa papel e estado da conta. limits armazena contadores por janela de minuto e origem pseudonimizada.
+- **Acesso** — user, session, account e verification seguem Better Auth. members separa papel e estado da conta. limits armazena contadores por janela de minuto e origem pseudonimizada. A tabela antiga `invites` é mantida como legado, sem participar de cadastros ou permissões.
 - **Feed** — posts referencia autor, jogo e encontro. images referencia proprietário e publicação. likes e mentions usam chave composta. comments referencia o post. Apagar o post remove fotos, curtidas, menções e comentários.
 - **Jogo do mês** — games guarda campos de filtro e ficha complementar JSON. cycles exige mês único. progress e ratings admitem um registro por ciclo e membro.
 - **Votação** — polls delimita o período. nominations preserva histórico de indicação. votes tem chave primária por votação/membro e chave estrangeira composta para impedir voto em opção de outra votação.
@@ -28,3 +28,5 @@ A migration 0025 cria um gatilho que salva o tema Game Boy em novos integrantes 
 A migration 0027 adiciona às votações o mês do ciclo, finalistas persistidos, horário e estado do sorteio, com índice único parcial por mês. O índice de indicações por integrante apoia o limite de três. `meetings.planning` e `planning_month` permitem abrir disponibilidade sem data confirmada, com mês único para cada enquete. Gatilhos criam publicações oficiais sem duplicação para abertura, vencedor e planejamento/confirmação de encontro; sorteio sem candidatos cria aviso privado para a administração. A migration é aditiva e sem backfill dos registros de ciclos anteriores.
 
 A migration 0024 adiciona o índice cronológico `posts(created DESC,id DESC)` e remove o índice não utilizado `feed_order`. `images.cache_token` fornece versão para ETag sem alterar bytes existentes. `feed_state` e `feed_changes` guardam a revisão e um histórico limitado para sincronização incremental; gatilhos registram criação, edição, exclusão e mudanças públicas de contagens/autor dentro da mesma transação. A limpeza conserva no máximo 5.000 eventos recentes e elimina eventos com mais de 30 dias. Os posts, imagens e interações existentes são preservados.
+
+A migration 0029 remove o bloqueio de cadastro por convite e ativa integrantes novos e anteriormente pendentes. Se o banco ainda não tiver administrador, a primeira conta criada recebe esse papel.

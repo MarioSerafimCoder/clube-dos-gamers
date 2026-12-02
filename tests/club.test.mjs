@@ -78,6 +78,7 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
       },
       bindings: {
         ORIGIN: origin,
+        ALLOW_PASSWORD_SIGNUP: "true",
         WEB_PUSH_PRIVATE_JWK: JSON.stringify(vapidJwk),
         IGDB_CLIENT_ID: "fixture",
         IGDB_CLIENT_SECRET: "fixture",
@@ -140,12 +141,7 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     };
   }
   const password = randomBytes(18).toString("hex"),
-    email = "admin@example.test",
-    invite = randomBytes(24).toString("hex");
-  await db
-    .prepare("INSERT INTO invites VALUES(?,?,unixepoch()+3600,1)")
-    .bind(email, createHash("sha256").update(invite).digest("hex"))
-    .run();
+    email = "admin@example.test";
   let admin, member, memberId, post, photo;
   await t.test(
     "Google inicia autorização com callback de mesma origem",
@@ -171,46 +167,26 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     await call("/auth/request-password-reset", "POST", { email: "ausente@example.test" }, "", 200, headers);
     assert.equal(await db.prepare("SELECT coalesce(sum(hits),0) AS hits FROM limits").first("hits"), before + 1);
   });
-  await t.test("convite, login, aprovação e CSRF", async () => {
+  await t.test("cadastro aberto, login, acesso ativo e CSRF", async () => {
     await call("/posts", "GET", undefined, "", 401);
-    await call(
-      "/register",
-      "POST",
-      { email, name: "Admin", password, invite: "a".repeat(24) },
-      "",
-      403,
-    );
-    await call("/register", "POST", { email, name: "Admin", password, invite });
+    await call("/register", "POST", { email, name: "Admin", password });
     admin = (await call("/auth/sign-in/email", "POST", { email, password }))
       .cookie;
     assert.equal(
       (await call("/me", "GET", undefined, admin)).data.role,
       "admin",
     );
-    const invitation = (
-      await call(
-        "/admin/invites",
-        "POST",
-        { email: "membro@example.test" },
-        admin,
-        201,
-      )
-    ).data;
+    await call("/admin/invites", "GET", undefined, admin, 404);
     member = (
       await call("/register", "POST", {
-        ...invitation,
+        email: "membro@example.test",
         name: "Integrante",
         password,
       })
     ).cookie;
     memberId = (await call("/me", "GET", undefined, member)).data.id;
-    await call("/posts", "GET", undefined, member, 403);
-    await call(
-      "/admin/members/" + memberId,
-      "PUT",
-      { status: "active" },
-      admin,
-    );
+    assert.equal((await call("/me", "GET", undefined, member)).data.status, "active");
+    await call("/posts", "GET", undefined, member, 200);
     await call("/admin/members", "GET", undefined, member, 403);
     await call("/posts", "POST", { body: "x" }, member, 403, {
       Origin: "https://other.test",
@@ -875,10 +851,7 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     };
     assert.ok(JSON.stringify(studio).length < 512);
     const emptyEmail = "avatar-studio@example.test";
-    const emptyInvite = randomBytes(24).toString("hex");
-    await db.prepare("INSERT INTO invites VALUES(?,?,unixepoch()+3600,1)")
-      .bind(emptyEmail, createHash("sha256").update(emptyInvite).digest("hex")).run();
-    await call("/register", "POST", { email: emptyEmail, name: "Estúdio", password, invite: emptyInvite }, "", 200, studioIP);
+    await call("/register", "POST", { email: emptyEmail, name: "Estúdio", password }, "", 200, studioIP);
     const emptySession = (await call("/auth/sign-in/email", "POST", { email: emptyEmail, password }, "", 200, studioIP)).cookie;
     for (const head of ["crown", "laurel"])
       await call("/profile/character", "PUT", { character: { ...studio, head }, previous: null }, emptySession, 403, studioIP);
@@ -1227,9 +1200,9 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
       await call(
         "/register",
         "POST",
-        { email: "membro@example.test", name: "Teste", password, invite },
+        { email: "membro@example.test", name: "Teste", password },
         "",
-        403,
+        [400, 409, 422],
       );
       await call("/auth/sign-out", "POST", {}, admin);
       await call("/posts", "GET", undefined, admin, 401);

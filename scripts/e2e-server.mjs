@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync, mkdtempSync } from "node:fs";
 import { spawn, execFileSync } from "node:child_process";
 import { resolve } from "node:path";
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 mkdirSync(".local", { recursive: true });
 const dir = mkdtempSync(resolve(".local/e2e-")),
   config = resolve(dir, "wrangler.json"),
@@ -28,7 +28,7 @@ const configuration = {
       migrations_dir: resolve("migrations"),
     },
   ],
-  vars: { ORIGIN: "http://127.0.0.1:8788" },
+  vars: { ORIGIN: "http://127.0.0.1:8788", ALLOW_PASSWORD_SIGNUP: "true" },
 };
 writeFileSync(config, JSON.stringify(configuration));
 writeFileSync(
@@ -43,26 +43,10 @@ const exec = (args) =>
     { stdio: "pipe", env: { ...process.env, CI: "true" } },
   );
 exec(["d1", "migrations", "apply", "DB", "--local"]);
-const hash = createHash("sha256")
-  .update("e2e-local-invite-for-testing-only")
-  .digest("hex");
-const mobileHash = createHash("sha256")
-  .update("e2e-mobile-nav-invite")
-  .digest("hex");
-const socialHash = createHash("sha256")
-  .update("e2e-monthly-activity-invite")
-  .digest("hex");
 const seed = resolve(dir, "seed.sql");
 writeFileSync(
   seed,
-  "INSERT INTO invites VALUES('frontend@example.test','" +
-    hash +
-    "',unixepoch()+3600,1); INSERT INTO invites VALUES('mobile-nav@example.test','" +
-    mobileHash +
-    "',unixepoch()+3600,1); INSERT INTO invites VALUES('monthly@example.test','" +
-    socialHash +
-    "',unixepoch()+3600,1);" +
-    "INSERT INTO polls(title,opens,closes,month) SELECT 'Próxima escolha do clube',unixepoch()-60," +
+  "INSERT INTO polls(title,opens,closes,month) SELECT 'Próxima escolha do clube',unixepoch()-60," +
     "unixepoch('now','-3 hours','start of month','+1 month','+1 day','+3 hours')," +
     "strftime('%Y-%m','now','-3 hours','start of month','+1 month');",
 );
