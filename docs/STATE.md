@@ -340,3 +340,10 @@ Política de custo zero verificada antes do deploy no painel da conta: Workers F
 ## Pacote Android · 02/12/2026
 
 Aplicativo Android 1.0.0 preparado com Trusted Web Activity para o domínio oficial, assinatura local e Android mínimo 6. APK em public/downloads/clube-dos-gamers.apk, associação pública em public/.well-known/assetlinks.json e botão de download no próprio perfil em navegadores Android. Chave e senha ficam em .local/android-signing, fora do Git, e precisam ser preservadas para atualizações. Build local, lint sem erros, assinatura e manifesto conferidos; typecheck e 38 testes web aprovados. Teste móvel local confirmou download e associação. Detalhes, avisos e limitações em docs/ANDROID.md. A homologação física e a associação em produção permanecem pendentes. Nenhum deploy, serviço pago, migration ou chamada de API adicional.
+
+
+## Publicação do desempenho móvel e APK · 02/12/2026
+
+Os commits `c5cc072` e `81a257c` foram publicados no Worker dedicado `clube-dos-gamers`, versão `53d9ef2d-414b-411b-b3b1-42d40dd4a4f6`, no domínio oficial. A publicação contém o retorno rápido ao feed, correções de formulários móveis, botão Android no perfil e APK assinado. Wrangler confirmou zero migrations pendentes. `pnpm typecheck` e `pnpm test` (38/38) passaram antes do deploy. O APK e `/.well-known/assetlinks.json` responderam 200 e coincidiram byte a byte com o build local; o módulo do perfil também coincidiu. `/api/me`, `/api/posts` e `/api/club/month` responderam 401 sem sessão. A home respondeu 200 com o bundle novo e um beacon injetado pela Cloudflare, por isso o HTML transferido difere dos bytes locais. Não houve teste autenticado nem homologação em aparelho físico nesta publicação.
+
+A conta foi conferida no painel antes do deploy: Workers Free com 721/100.000 requisições no dia; D1 agregado com 691,29 mil/5 milhões de linhas lidas, 888/100 mil escritas, 24,44 MB/5 GB e 10/10 bancos. Plano e quotas permaneciam abaixo de 70% nos medidores de consumo. O deploy usou apenas o Worker, D1 e Static Assets existentes. O APK está em `https://clubedosgamers.marioserafim.com.br/downloads/clube-dos-gamers.apk`.
