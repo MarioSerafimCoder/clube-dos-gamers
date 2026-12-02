@@ -63,10 +63,19 @@ const ProfilePage = lazy(() => import("./profile").then((module) => ({ default: 
 const ClubPage = lazy(() => import("./club").then((module) => ({ default: module.ClubPage })));
 const CelebrationCenter = lazy(() => import("./social").then((module) => ({ default: module.CelebrationCenter })));
 const SocialPrivacySettings = lazy(() => import("./social").then((module) => ({ default: module.SocialPrivacySettings })));
+function oauthErrorMessage(code: string) {
+  if (code === "access_denied") return "A entrada pelo Google foi cancelada. Você pode tentar novamente.";
+  if (code === "unable_to_create_user" || code === "signup_disabled")
+    return "Para criar uma conta, peça um convite vigente à administração do clube e tente novamente.";
+  if (code === "account_not_linked")
+    return "Use o mesmo e-mail confirmado na sua conta do Google. Para o primeiro acesso, é necessário ter um convite do clube.";
+  return "Não foi possível concluir a entrada pelo Google. Tente novamente ou fale com a administração.";
+}
 function App() {
   const [member, setMember] = useState<Member | null>(null),
     [checking, setChecking] = useState(true),
     [sessionError, setSessionError] = useState(""),
+    [oauthError, setOauthError] = useState(""),
     [route, setRoute] = useState(location.hash.slice(1) || "/"),
     [quickActions, setQuickActions] = useState(false),
     [refreshingHome, setRefreshingHome] = useState(false),
@@ -83,6 +92,14 @@ function App() {
   const activeRoute = useRef(route), homeScroll = useRef(0), touchStart = useRef<number | null>(null),
     sessionCheckRef = useRef<() => Promise<void>>(async () => {});
   const [appearanceOverride, setAppearanceOverride] = useState<{ id: string; settings: Appearance }>();
+  useEffect(() => {
+    const url = new URL(location.href), code = url.searchParams.get("error");
+    if (!code) return;
+    url.searchParams.delete("error");
+    url.searchParams.delete("error_description");
+    history.replaceState(history.state, "", url.pathname + url.search + url.hash);
+    setOauthError(oauthErrorMessage(code));
+  }, []);
   const appearance = member?.status === "active"
     ? appearanceOverride?.id === member.id ? appearanceOverride.settings : member.appearance ?? defaultAppearance
     : defaultAppearance;
@@ -314,7 +331,7 @@ function App() {
       </main>
     );
   const token = route.match(/^\/redefinir\/([A-Za-z0-9]{24})$/)?.[1];
-  if (token || !member) return <Auth onLogin={check} resetToken={token} />;
+  if (token || !member) return <Auth onLogin={check} resetToken={token} initialError={oauthError} />;
   if (member.status !== "active")
     return (
       <main className="auth">
@@ -603,10 +620,10 @@ function QuickActions({ close, compose }: { close: () => void; compose: () => vo
     </div>
   </Modal>;
 }
-function Auth({ onLogin, resetToken }: { onLogin: () => Promise<void>; resetToken?: string }) {
+function Auth({ onLogin, resetToken, initialError }: { onLogin: () => Promise<void>; resetToken?: string; initialError?: string }) {
   const [mode, setMode] = useState("login"),
     providers = useQuery<{ google: boolean; recovery?: boolean }>("/providers"),
-    [error, setError] = useState(""),
+    [error, setError] = useState(initialError ?? ""),
     [googleBusy, setGoogleBusy] = useState(false);
   return (
     <main className="auth-layout">
