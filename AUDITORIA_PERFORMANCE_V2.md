@@ -74,5 +74,5 @@ A entrega utiliza Worker, D1 dedicado e Static Assets existentes. Custo adiciona
 
 As primeiras rodadas localizaram seletores ambíguos ao preservar o DOM oculto e uma fixture que assumia que todo cadastro de teste era administrador. Ambos foram corrigidos. Uma rodada concorrente encontrou conflito na porta local e nos arquivos de trace. As verificações finais foram serializadas.
 
-Publicação e verificação HTTP serão registradas no estado da release após o deploy autorizado.
+Commit `3dd66af` enviado à branch `codex/aplicativo-android` e publicado no Worker dedicado, versão `be7f15f7-b59d-4a5c-b2da-10fcc815d267`. O domínio oficial respondeu 200 para Home, manifesto e service worker. O bundle `/assets/index-DKxA_U4I.js` coincidiu byte a byte com o build local. `/api/me` e `/api/posts` responderam 401 sem sessão com `private, no-store`. O primeiro smoke recebeu HTML da versão anterior durante a propagação. A repetição confirmou o build novo em `/` e com query de release. Login Google real e sessão autenticada em produção não foram exercitados nesta validação.
 

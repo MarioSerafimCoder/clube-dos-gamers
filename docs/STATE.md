@@ -2,7 +2,7 @@
 
 ## Performance V2 · 02/12/2026
 
-Home preservada entre abas, cache por categoria e filtro, perfil secundário sob demanda, retratos estáticos e consultas D1 consolidadas. O percurso móvel simulado passou de 21 para 10 chamadas e mediana de retorno quente de 761 para 377 ms. As metas de 200 ms de navegação e 500 ms de abertura quente móvel continuam sem atingir a referência nesta amostra. Relatório completo em [AUDITORIA_PERFORMANCE_V2.md](../AUDITORIA_PERFORMANCE_V2.md). Typecheck, build, 38 testes de backend, suíte completa de 13 testes de navegador, três verificações finais de cache/navegação e WebKit móvel passaram. Plano Workers Free e franquias D1 foram conferidos no painel, sem recurso novo ou migration.
+Home preservada entre abas, cache por categoria e filtro, perfil secundário sob demanda, retratos estáticos e consultas D1 consolidadas. O percurso móvel simulado passou de 21 para 10 chamadas e mediana de retorno quente de 761 para 377 ms. As metas de 200 ms de navegação e 500 ms de abertura quente móvel continuam sem atingir a referência nesta amostra. Relatório completo em [AUDITORIA_PERFORMANCE_V2.md](../AUDITORIA_PERFORMANCE_V2.md). Typecheck, build, 38 testes de backend, suíte completa de 13 testes de navegador, três verificações finais de cache/navegação e WebKit móvel passaram. Plano Workers Free e franquias D1 foram conferidos no painel, sem recurso novo ou migration. Commit `3dd66af` enviado à branch `codex/aplicativo-android`; Worker publicado na versão `be7f15f7-b59d-4a5c-b2da-10fcc815d267`. Home, manifesto e service worker responderam 200, bundle comparado byte a byte com o build local, APIs privadas responderam 401 sem sessão. A homologação em aparelho físico permanece pendente.
 
 ## Acesso aberto pelo Google · 02/12/2026
 
