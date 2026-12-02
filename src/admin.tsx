@@ -102,6 +102,8 @@ export default function Admin() {
         <>
           <section className="card">
             <h2>Integrantes</h2>
+            <p>O cadastro do Clube dos Gamers está aberto pelo Google. Envie o link para convidar alguém; a pessoa cria a própria conta.</p>
+            <a className="button secondary" href={"mailto:?subject=" + encodeURIComponent("Convite para o Clube dos Gamers") + "&body=" + encodeURIComponent("Entre no Clube dos Gamers: https://clubedosgamers.marioserafim.com.br")}>Enviar convite por e-mail</a>
             <ErrorBox error={members.error} retry={members.retry} />
             {members.loading && <Loading />}
             {members.data?.map((p) => (
@@ -122,7 +124,7 @@ export default function Admin() {
                         status: p.status === "active" ? "blocked" : "active",
                       })}
                     >
-                      {p.status === "active" ? "Bloquear" : "Desbloquear"}
+                      {p.status === "active" ? "Remover acesso" : "Restaurar acesso"}
                     </button>
                   </div>
                 )}

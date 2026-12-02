@@ -127,7 +127,7 @@ members.put("/admin/members/:id", async (c) => {
   const result = await c.env.DB.batch([
     stmt(
       c,
-      "UPDATE members SET status=? WHERE id=? AND role='member' RETURNING id",
+      "UPDATE members SET status=? WHERE id=? AND EXISTS(SELECT 1 FROM user WHERE user.id=members.id AND lower(user.email)<>'marioserafim.da@gmail.com') RETURNING id",
       status,
       target,
     ),

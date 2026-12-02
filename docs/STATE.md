@@ -1,5 +1,11 @@
 # Estado do Clube dos Gamers
 
+## Administração do proprietário · 02/12/2026
+
+Somente uma sessão ativa com o email verificado `marioserafim.da@gmail.com` recebe acesso administrativo no servidor. A migration `0030_owner_admin.sql` ajusta os papéis persistidos e impede que o primeiro novo cadastro receba administração. O perfil do proprietário tem atalho para Administração. A lista permite remover e restaurar o acesso de outros integrantes; remover bloqueia a conta e revoga suas sessões. O convite abre o aplicativo de email do proprietário com o link oficial, sem serviço de envio adicional. O cadastro pelo Google permanece aberto. A alteração usa somente Worker e D1 existentes; não acrescenta integração, plano ou consumo faturável. Validação local: `pnpm typecheck` e `pnpm test`.
+
+Publicado no domínio oficial após aplicar a migration 0030 ao D1 dedicado. Worker versão `2967583b-e8bc-46bf-9ca5-ddc28faf074e`; Wrangler confirmou zero migrations pendentes. A home, provedores e bundle administrativo responderam HTTP 200; `/api/me` e `/api/admin/members` responderam HTTP 401 sem sessão. O registro do proprietário permanece ativo, com email verificado e papel administrativo. Não foi realizado teste com sessão autenticada no domínio.
+
 ## Performance V2 · 02/12/2026
 
 Home preservada entre abas, cache por categoria e filtro, perfil secundário sob demanda, retratos estáticos e consultas D1 consolidadas. O percurso móvel simulado passou de 21 para 10 chamadas e mediana de retorno quente de 761 para 377 ms. As metas de 200 ms de navegação e 500 ms de abertura quente móvel continuam sem atingir a referência nesta amostra. Relatório completo em [AUDITORIA_PERFORMANCE_V2.md](../AUDITORIA_PERFORMANCE_V2.md). Typecheck, build, 38 testes de backend, suíte completa de 13 testes de navegador, três verificações finais de cache/navegação e WebKit móvel passaram. Plano Workers Free e franquias D1 foram conferidos no painel, sem recurso novo ou migration. Commit `3dd66af` enviado à branch `codex/aplicativo-android`; Worker publicado na versão `be7f15f7-b59d-4a5c-b2da-10fcc815d267`. Home, manifesto e service worker responderam 200, bundle comparado byte a byte com o build local, APIs privadas responderam 401 sem sessão. A homologação em aparelho físico permanece pendente.

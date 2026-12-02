@@ -137,7 +137,7 @@ export async function identity(c: C): Promise<Member> {
   const session = await auth(c).api.getSession({ headers: c.req.raw.headers });
   if (!session) fail(401, "Entre para continuar");
   if (c.req.path === "/api/me") {
-    const profile = await stmt(c, `SELECT m.id,m.role,m.status,u.name,m.nickname,m.profile,m.avatar,m.cover,m.character,
+    const profile = await stmt(c, `SELECT m.id,CASE WHEN lower(u.email)='marioserafim.da@gmail.com' AND u.emailVerified=1 AND m.status='active' THEN 'admin' ELSE 'member' END role,m.status,u.name,m.nickname,m.profile,m.avatar,m.cover,m.character,
       (SELECT step FROM member_onboarding WHERE member=m.id) onboardingStep,
       (SELECT data FROM appearance_preferences WHERE member=m.id) appearance,
       (SELECT value FROM settings WHERE key='disabled_features') disabled
@@ -150,7 +150,7 @@ export async function identity(c: C): Promise<Member> {
   return (
     (await stmt(
       c,
-      "SELECT id,role,status FROM members WHERE id=?",
+      "SELECT m.id,CASE WHEN lower(u.email)='marioserafim.da@gmail.com' AND u.emailVerified=1 AND m.status='active' THEN 'admin' ELSE 'member' END role,m.status FROM members m JOIN user u ON u.id=m.id WHERE m.id=?",
       session.user.id,
     ).first<Member>()) ?? fail(403, "Integrante ausente")
   );

@@ -92,7 +92,7 @@ O cron do Worker usa `*/15 * * * *` em UTC para processar a fila de Web Push e t
 
 | Método e caminho | Comportamento |
 |---|---|
-| GET /admin/members | Lista e-mail, papel e status dos integrantes. |
+| GET /admin/members | Lista e-mail, papel e status dos integrantes. A administração exige sessão ativa do email marioserafim.da@gmail.com. |
 | PUT /admin/members/:id | `{status}` em active ou blocked. Bloqueio revoga sessões. |
 | POST /admin/notices | `{message}`. Distribui aviso aos membros ativos. |
 | PUT /admin/settings | `{welcome}`. Configura mensagem de boas-vindas. |

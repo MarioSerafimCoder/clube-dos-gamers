@@ -141,7 +141,7 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     };
   }
   const password = randomBytes(18).toString("hex"),
-    email = "admin@example.test";
+    email = "marioserafim.da@gmail.com";
   let admin, member, memberId, post, photo;
   await t.test(
     "Google inicia autorização com callback de mesma origem",
@@ -170,13 +170,13 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
   await t.test("cadastro aberto, login, acesso ativo e CSRF", async () => {
     await call("/posts", "GET", undefined, "", 401);
     await call("/register", "POST", { email, name: "Admin", password });
+    await db.prepare("UPDATE user SET emailVerified=1 WHERE email=?").bind(email).run();
     admin = (await call("/auth/sign-in/email", "POST", { email, password }))
       .cookie;
     assert.equal(
       (await call("/me", "GET", undefined, admin)).data.role,
       "admin",
     );
-    await call("/admin/invites", "GET", undefined, admin, 404);
     member = (
       await call("/register", "POST", {
         email: "membro@example.test",

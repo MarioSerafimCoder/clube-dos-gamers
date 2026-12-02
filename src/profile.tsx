@@ -164,6 +164,7 @@ export function ProfilePage({ id, journey }: { id: string; journey?: boolean }) 
             theme: "retro", consoleTheme: null, mode: "dark", reducedMotion: false, sound: false, volume: 30, haptic: false,
           }} memberId={member.id} />}
           {ownProfile && <div className="profile-actions">
+            {member.role === "admin" && <a className="secondary" href="#/admin"><Icon name="shield" /><span>Administração</span></a>}
             {canEditCharacter && <button className="secondary" onClick={() => setCharacterOpen(true)}>
               <Icon name="user" /><span>{person.character ? "Editar personagem" : "Criar personagem"}</span>
             </button>}
