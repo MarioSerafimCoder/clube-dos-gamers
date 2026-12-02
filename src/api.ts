@@ -317,6 +317,7 @@ export interface ClubMonth {
   cycle: Cycle | null;
   poll: Poll | null;
   meeting: Meeting | null;
+  draw: (Poll & { winnerTitle: string | null }) | null;
 }
 export interface Notice {
   id: number;

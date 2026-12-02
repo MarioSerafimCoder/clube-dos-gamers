@@ -4,6 +4,7 @@ import type { Game, Person } from "./api";
 import type { Expression } from "./character";
 import type { FeedbackCue } from "./feedback";
 import type { Appearance } from "../shared/appearance";
+export type SharedGame = { provider: "club" | "igdb"; id: number; title: string };
 export interface ClubContext {
   member: Member;
   people: Person[];
@@ -15,7 +16,7 @@ export interface ClubContext {
   updateAppearance: (next: Appearance) => void;
   compose: (
     meeting?: number,
-    externalGame?: { provider: "igdb"; id: number; title: string },
+    game?: SharedGame,
   ) => void;
 }
 export const Club = createContext<ClubContext | null>(null);

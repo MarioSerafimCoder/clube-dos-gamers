@@ -1,74 +1,126 @@
-import { useState } from "react";
-import { api, invalidateQueries, useQuery, type Poll, type PollDetails } from "./api";
+import { createContext, lazy, Suspense, useContext, useRef, useState, type ReactNode } from "react";
+import { api, invalidateQueries, useQuery, type Game, type PollDetails } from "./api";
 import { useClub } from "./context";
-import { ErrorBox } from "./ui";
+import { ErrorBox, Loading, Modal } from "./ui";
 
-export function NominateGame({ game, compact = false }: {
-  game: { provider: "club" | "igdb"; id: number };
+const CatalogSearch = lazy(() => import("./catalog").then((module) => ({ default: module.CatalogSearch })));
+const monthlyPath = "/polls/monthly";
+const NominationContext = createContext<ReturnType<typeof useQuery<PollDetails | null>> | null>(null);
+
+export function MonthlyNominations({ children }: { children: ReactNode }) {
+  const { version } = useClub();
+  const query = useQuery<PollDetails | null>(monthlyPath, version);
+  return <NominationContext.Provider value={query}>{children}</NominationContext.Provider>;
+}
+
+export function useMonthlyNominations() {
+  return useContext(NominationContext);
+}
+
+type GameReference = { provider: "club" | "igdb"; id: number; title?: string; year?: number; platform?: string };
+
+export function NominateGame({ game, compact = false, details, onSaved }: {
+  game: GameReference;
   compact?: boolean;
+  details?: PollDetails;
+  onSaved?: () => void;
 }) {
-  const { version, member, notify } = useClub();
-  const polls = useQuery<Poll[]>("/polls", version);
-  const poll = polls.data?.find((item) => item.opens <= Date.now() / 1000 && item.closes > Date.now() / 1000 && item.month);
-  const path = poll ? "/polls/" + poll.id : null;
-  const result = useQuery<PollDetails>(path, version);
-  const [busy, setBusy] = useState(false), [error, setError] = useState("");
-  const [replace, setReplace] = useState("");
-  const options = result.data?.options ?? [];
-  const match = options.find((item) => game.provider === "club"
-    ? item.game === game.id
-    : item.externalId === game.id);
+  const { member, notify } = useClub();
+  const query = useMonthlyNominations();
+  const poll = details ?? query?.data;
+  const options = poll?.options ?? [];
+  const normalize = (value?: string) => value?.trim().toLowerCase();
+  const match = options.find((item) => game.provider === "club" ? item.game === game.id :
+    item.externalId === game.id || (item.externalId === null && item.year === game.year &&
+      normalize(item.title) === normalize(game.title) && normalize(item.platform) === normalize(game.platform)));
   const mine = options.filter((item) => item.member === member.id);
+  const isMine = match?.member === member.id;
   const maxed = mine.length >= 3;
+  const [replace, setReplace] = useState(false);
+  const [busy, setBusy] = useState(false), [error, setError] = useState("");
+  const submitting = useRef(false);
 
-  async function submit() {
-    if (!poll || busy) return;
-    setBusy(true); setError("");
+  async function submit(replacement?: number) {
+    if (!poll || submitting.current) return;
+    submitting.current = true;
+    setBusy(true);
+    setError("");
+    const path = `/polls/${poll.id}/nominations`;
     try {
-      if (match?.member === member.id) {
-        await api(`/polls/${poll.id}/nominations/${match.id}`, "DELETE");
-        notify("Indicação removida. A vaga está disponível novamente.");
+      if (isMine && match) {
+        await api(`${path}/${match.id}`, "DELETE");
+        notify("Indicação removida");
       } else {
         const local = game.provider === "igdb"
           ? await api<{ id: number }>("/catalog/import", "POST", { externalId: game.id })
           : { id: game.id };
-        if (maxed) {
-          if (!replace) throw new Error("Escolha qual indicação você quer substituir.");
-          await api(`/polls/${poll.id}/nominations/${replace}`, "PUT", { game: local.id });
-          setReplace("");
-        } else {
-          await api(`/polls/${poll.id}/nominations`, "POST", { game: local.id });
-        }
-        notify("Jogo indicado para o próximo sorteio.");
+        await api(replacement ? `${path}/${replacement}` : path, replacement ? "PUT" : "POST", { game: local.id });
+        notify("Jogo indicado para o próximo sorteio");
       }
-      invalidateQueries("/polls", "/polls/" + poll.id, "/club/month");
+      setReplace(false);
+      onSaved?.();
     } catch (cause) {
       setError((cause as Error).message);
-    } finally { setBusy(false); }
+    } finally {
+      invalidateQueries("/polls/" + poll.id, "/nominations", ...(poll.month ? [monthlyPath, "/club/month"] : []));
+      submitting.current = false;
+      setBusy(false);
+    }
   }
 
-  if (polls.loading) return null;
-  if (polls.error) return <ErrorBox error={polls.error} retry={polls.retry} />;
-  if (!poll) return <a className="text-button" href="#/jogos/votacoes">Indicações encerradas · ver votações</a>;
-  if (result.loading && !result.data) return null;
-  if (result.error) return <ErrorBox error={result.error} retry={result.retry} />;
-  if (!result.data) return null;
-  const label = match
-    ? match.member === member.id ? "Remover minha indicação" : "Indicado por outro integrante"
-    : maxed ? "Substituir uma indicação" : "Indicar para o próximo mês";
-  return <div className={"nominate-action " + (compact ? "compact" : "")}>
-    {maxed && !match && <label>Indicação que será substituída
-      <select value={replace} onChange={(event) => setReplace(event.target.value)} aria-label="Indicação que será substituída">
-        <option value="">Escolha qual substituir</option>
-        {mine.map((item) => <option value={item.id} key={item.id}>{item.title}</option>)}
-      </select>
-    </label>}
-    <button type="button" className={match?.member === member.id ? "text-button" : "secondary"}
-      disabled={busy || (Boolean(match && match.member !== member.id)) || (maxed && !match && !replace)}
-      onClick={() => void submit()} aria-label={match?.member !== member.id && match ? "Este jogo já foi indicado por outro integrante" : label}>
-      {busy ? "Salvando…" : label}
-    </button>
-    {match?.member !== member.id && match && <small className="muted">Indicado por {match.memberNickname ? "@" + match.memberNickname : match.memberName}</small>}
-    {error && <ErrorBox error={error} />}
+  if (!details && query?.error) return compact ? null : <ErrorBox error={query.error} retry={query.retry} />;
+  if (!poll || poll.status !== "open" || poll.closes <= Date.now() / 1000) {
+    if (compact || details || query?.loading) return null;
+    return <a className="text-button" href="#/clube">Acompanhar indicações na central do clube</a>;
+  }
+  const label = isMine ? "Remover minha indicação" : maxed ? "Substituir uma indicação" :
+    compact ? "Indicar" : poll.month ? "Indicar para o próximo mês" : "Indicar nesta votação";
+  return <div className={"nominate-action" + (compact ? " compact" : "")}>
+    {match && !isMine ? <small className="nomination-status">Já indicado por {match.memberNickname ? "@" + match.memberNickname : match.memberName}</small> :
+      <button type="button" className={isMine ? "text-button" : compact ? "secondary" : "primary"}
+        aria-haspopup={maxed && !isMine ? "dialog" : undefined}
+        disabled={busy || (!details && query?.loading)}
+        onClick={() => maxed && !isMine ? setReplace(true) : void submit()}>
+        {busy ? "Salvando…" : label}
+      </button>}
+    {!compact && <small className="muted" aria-live="polite">{mine.length}/3 indicações utilizadas</small>}
+    {!replace && <ErrorBox error={error} />}
+    {replace && <Modal title="Substituir indicação" close={() => { setReplace(false); setError(""); }}
+      className="club-dialog">
+      <p className="muted">Escolha qual jogo sai das suas três indicações.</p>
+      <div className="nomination-replacements">{mine.map((item) =>
+        <button className="secondary" disabled={busy || query?.loading} key={item.id} onClick={() => void submit(item.id)}>{item.title}</button>
+      )}</div>
+      <ErrorBox error={error} />
+    </Modal>}
   </div>;
+}
+
+export function NominationPicker({ details, close }: { details?: PollDetails; close: () => void }) {
+  const { version } = useClub();
+  const query = useMonthlyNominations();
+  const poll = details ?? query?.data;
+  const [catalogOpen, setCatalogOpen] = useState(false);
+  const [selected, setSelected] = useState<Game | null>(null);
+  const games = useQuery<Game[]>("/games", version);
+  const options = games.data ?? [];
+  const nomineeId = selected?.id ?? "";
+  return <Modal title="Indicar um jogo" close={close} className="club-dialog">
+    <ErrorBox error={query?.error} retry={query?.retry} />
+    <ErrorBox error={games.error} retry={games.retry} />
+    {!poll && query?.loading ? <Loading /> : !poll ? <p>As indicações estão encerradas.</p> : <>
+      <label>Jogo do catálogo
+        <select value={nomineeId} onChange={(event) => setSelected(options.find((game) => game.id === Number(event.target.value)) ?? null)}>
+          <option value="">Escolher um jogo</option>
+          {selected && !options.some((game) => game.id === nomineeId) && <option value={nomineeId}>{selected.title}</option>}
+          {options.map((game) => <option key={game.id} value={game.id}>{game.title}</option>)}
+        </select>
+      </label>
+      {selected && <NominateGame key={selected.id} game={{ provider: "club", id: selected.id }} details={details} onSaved={close} />}
+      <details onToggle={(event) => setCatalogOpen(event.currentTarget.open)}>
+        <summary>Buscar jogo na IGDB</summary>
+        {catalogOpen && <Suspense fallback={<Loading />}><CatalogSearch onImport={setSelected} /></Suspense>}
+      </details>
+    </>}
+  </Modal>;
 }

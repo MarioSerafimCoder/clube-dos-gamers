@@ -47,6 +47,12 @@ const archive = `SELECT c.id,c.month,g.id game,g.title,g.platform,g.year,g.genre
  (SELECT json_group_object(status,total) FROM (
    SELECT status,count(*) total FROM cycle_participation WHERE cycle=c.id GROUP BY status
  )) participation FROM cycles c JOIN games g ON g.id=c.game`;
+const currentCycle = archive.replace("FROM cycles c", `,
+  (SELECT status FROM progress WHERE cycle=c.id AND member=?) myProgress,
+  (SELECT score FROM ratings WHERE cycle=c.id AND member=?) myRating FROM cycles c`)
+  + " WHERE c.month<=strftime('%Y-%m','now','-3 hours') ORDER BY c.month DESC LIMIT 1";
+const openMonthlyPoll = `SELECT id FROM polls WHERE month IS NOT NULL AND opens<=unixepoch() AND closes>unixepoch()
+  ORDER BY month LIMIT 1`;
 games.get("/archive", (c) => {
   const filters = ["c.id<?"];
   const args: unknown[] = [before(c)];
@@ -67,7 +73,7 @@ games.get("/archive", (c) => {
   );
 });
 games.get("/cycles/current", (c) =>
-  one(c, archive + " WHERE c.month<=strftime('%Y-%m','now','-3 hours') ORDER BY c.month DESC LIMIT 1"),
+  one(c, currentCycle, me(c), me(c)),
 );
 games.get("/cycles/:id", (c) =>
   one(c, archive + " WHERE c.id=?", c.req.param("id")),
@@ -88,26 +94,27 @@ games.get("/cycles/:id/participants", (c) =>
   ),
 );
 games.get("/club/month", async (c) => {
-  const [cycle, poll, meeting] = await c.env.DB.batch<Record<string, unknown>>([
-    stmt(c, archive.replace("FROM cycles c", `,
-      (SELECT status FROM progress WHERE cycle=c.id AND member=?) myProgress,
-      (SELECT score FROM ratings WHERE cycle=c.id AND member=?) myRating FROM cycles c`)
-      + " WHERE c.month<=strftime('%Y-%m','now','-3 hours') ORDER BY c.month DESC LIMIT 1", me(c), me(c)),
+  const [cycle, poll, meeting, draw] = await c.env.DB.batch<Record<string, unknown>>([
+    stmt(c, currentCycle, me(c), me(c)),
     stmt(c, `SELECT p.*,
       (SELECT count(*) FROM nominations n WHERE n.poll=p.id) nominations,
       (SELECT count(*) FROM nominations n WHERE n.poll=p.id AND n.member=?) myNominations,
       (SELECT count(*) FROM nominations n JOIN votes v ON v.poll=n.poll AND v.nomination=n.id WHERE n.poll=p.id) votes
-      FROM polls p WHERE p.opens<=unixepoch() AND p.closes>unixepoch()
-      ORDER BY CASE WHEN p.month IS NULL THEN 1 ELSE 0 END,p.month,p.id LIMIT 1`, me(c)),
+      FROM polls p WHERE p.id=(${openMonthlyPoll})`, me(c)),
     stmt(c, `SELECT m.*,
       (SELECT count(*) FROM slots s WHERE s.meeting=m.id) slotCount,
       (SELECT count(*) FROM availability a JOIN slots s ON s.id=a.slot WHERE s.meeting=m.id) availabilityCount,
       (SELECT status FROM attendance WHERE meeting=m.id AND member=?) myAttendance
-      FROM meetings m WHERE (m.planning=1 AND (m.planning_month>=strftime('%Y-%m','now','-3 hours') OR m.planning_month IS NULL))
-        OR (m.planning=0 AND m.starts>=unixepoch())
-      ORDER BY m.planning DESC,m.starts,m.id LIMIT 1`, me(c)),
+      FROM meetings m WHERE (m.planning=1 AND m.planning_month=strftime('%Y-%m','now','-3 hours'))
+        OR (m.planning=0 AND m.starts>=unixepoch('now','-3 hours','start of month','+3 hours')
+          AND m.starts<unixepoch('now','-3 hours','start of month','+1 month','+3 hours'))
+      ORDER BY CASE WHEN m.planning=0 AND m.starts>=unixepoch() THEN 0 WHEN m.planning=1 THEN 1 ELSE 2 END,
+        CASE WHEN m.starts<unixepoch() THEN -m.starts ELSE m.starts END,m.id LIMIT 1`, me(c)),
+    stmt(c, `SELECT p.*,g.title winnerTitle FROM polls p LEFT JOIN games g ON g.id=p.winner
+      WHERE p.month IS NOT NULL AND p.closes<=unixepoch() ORDER BY p.month DESC LIMIT 1`),
   ]);
-  return c.json({ cycle: cycle.results[0] ?? null, poll: poll.results[0] ?? null, meeting: meeting.results[0] ?? null });
+  return c.json({ cycle: cycle.results[0] ?? null, poll: poll.results[0] ?? null,
+    meeting: meeting.results[0] ?? null, draw: draw.results[0] ?? null });
 });
 games.put("/cycles/:id/progress", async (c) =>
   run(
@@ -221,28 +228,33 @@ games.put("/polls/:id/vote", async (c) => {
     c.req.param("id"),
   );
 });
-const scores =
+const pollScores = (selector: string) =>
   `SELECT n.*,count(v.member) total,g.title,g.platform,g.year,g.details,
     s.external_id externalId,m.nickname memberNickname,u.name memberName
     FROM nominations n JOIN games g ON g.id=n.game
     JOIN members m ON m.id=n.member JOIN user u ON u.id=m.id
     LEFT JOIN game_sources s ON s.game=g.id AND s.provider='igdb'
-    LEFT JOIN votes v ON v.poll=n.poll AND v.nomination=n.id WHERE n.poll=? GROUP BY n.id`;
+    LEFT JOIN votes v ON v.poll=n.poll AND v.nomination=n.id WHERE n.poll=${selector} GROUP BY n.id`;
+const scores = pollScores("?");
 games.get("/polls/:id/results", (c) =>
   list(c, scores + " ORDER BY total DESC,n.id", c.req.param("id")),
 );
-games.get("/polls/:id", async (c) => {
-  const id = c.req.param("id");
+async function pollDetails(c: Parameters<typeof me>[0], id: string | null) {
+  const selector = id === null ? `(${openMonthlyPoll})` : "?";
+  const args = id === null ? [] : [id];
   const [polls, nominations] = await c.env.DB.batch<Record<string, unknown>>([
     stmt(c, `SELECT p.*, v.nomination myVote, CASE
       WHEN unixepoch()<p.opens THEN 'upcoming'
       WHEN unixepoch()<p.closes THEN 'open'
       ELSE 'closed' END status
-      FROM polls p LEFT JOIN votes v ON v.poll=p.id AND v.member=? WHERE p.id=?`, me(c), id),
-    stmt(c, scores + " ORDER BY total DESC,n.id", id),
+      FROM polls p LEFT JOIN votes v ON v.poll=p.id AND v.member=? WHERE p.id=${selector}`, me(c), ...args),
+    stmt(c, pollScores(selector) + " ORDER BY total DESC,n.id", ...args),
   ]);
   const poll = polls.results[0];
-  if (!poll) fail(404, "Votação ausente");
+  if (!poll) {
+    if (id === null) return c.json(null);
+    fail(404, "Votação ausente");
+  }
   const options = nominations.results;
   const leaders = options.filter((n) => Number(n.total) > 0 && n.total === options[0]?.total);
   return c.json({
@@ -251,7 +263,9 @@ games.get("/polls/:id", async (c) => {
     totalVotes: options.reduce((sum, n) => sum + Number(n.total), 0),
     tied: leaders.length > 1,
   });
-});
+}
+games.get("/polls/monthly", (c) => pollDetails(c, null));
+games.get("/polls/:id", (c) => pollDetails(c, c.req.param("id")));
 games.put("/polls/:id/winner", async (c) => {
   admin(c);
   const p = await body(c, z.object({ game: id }));

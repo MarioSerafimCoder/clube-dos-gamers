@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { post as postSchema } from "../shared/contracts";
 import { api, type Game } from "./api";
-import { useClub } from "./context";
+import { useClub, type SharedGame } from "./context";
 import { ActionForm, Field, Icon, Modal, TextArea } from "./ui";
 import { upload } from "./images";
 import { announceFeedPost } from "./feed-events";
@@ -9,11 +9,11 @@ const CatalogSearch = lazy(() => import("./catalog").then((module) => ({ default
 export function Composer({
   close,
   meeting,
-  externalGame,
+  game,
 }: {
   close: () => void;
   meeting?: number;
-  externalGame?: { provider: "igdb"; id: number; title: string };
+  game?: SharedGame;
 }) {
   const { games, people, member, notify } = useClub();
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
@@ -45,8 +45,8 @@ export function Composer({
           const input = {
             body: String(d.get("body") ?? ""),
             link: d.get("link") || null,
-            game: Number(d.get("game")) || null,
-            externalGame: externalGame ? { provider: externalGame.provider, id: externalGame.id } : undefined,
+            game: game?.provider === "club" ? game.id : Number(d.get("game")) || null,
+            externalGame: game?.provider === "igdb" ? { provider: "igdb" as const, id: game.id } : undefined,
             meeting,
             spoiler: d.has("spoiler"),
             mentions: d.getAll("mentions").map(String),
@@ -88,7 +88,7 @@ export function Composer({
             onChange={(e) => setFiles(Array.from(e.target.files ?? []))}
           />
           </label>
-          <button type="button" className="composer-tool" aria-pressed={showGame} onClick={() => setShowGame((value) => !value)}><Icon name="game" /><span>Jogo</span></button>
+          {!game && <button type="button" className="composer-tool" aria-pressed={showGame} onClick={() => setShowGame((value) => !value)}><Icon name="game" /><span>Jogo</span></button>}
           <button type="button" className="composer-tool" aria-pressed={showLink} onClick={() => setShowLink((value) => !value)}><Icon name="link" /><span>Link</span></button>
           <button type="button" className="composer-tool" aria-pressed={showMentions} onClick={() => setShowMentions((value) => !value)}><Icon name="people" /><span>Mencionar</span></button>
           <button type="button" className="composer-tool" aria-pressed={showSpoiler} onClick={() => setShowSpoiler((value) => !value)}><Icon name="more" /><span>Spoiler</span></button>
@@ -122,7 +122,7 @@ export function Composer({
         />}
         {showGame && <><label>
           Jogo relacionado
-          <select name="game" disabled={!!externalGame} value={selectedGame?.id ?? ""} onChange={(e) => selectGame(games.find((g) => g.id === Number(e.target.value)) ?? null)}>
+          <select name="game" value={selectedGame?.id ?? ""} onChange={(e) => selectGame(games.find((g) => g.id === Number(e.target.value)) ?? null)}>
             {selectedGame && !games.some((g) => g.id === selectedGame.id) && <option value={selectedGame.id}>{selectedGame.title}</option>}
             <option value="">Sem jogo relacionado</option>
             {games.map((g) => (
@@ -133,7 +133,7 @@ export function Composer({
           </select>
         </label>
         <details onToggle={(event) => setCatalogOpen(event.currentTarget.open)}><summary>Buscar jogo na IGDB</summary>{catalogOpen && <Suspense fallback={<span className="muted">Carregando busca…</span>}><CatalogSearch onImport={selectGame} /></Suspense>}</details></>}
-        {externalGame && <p className="muted small">Associada a <strong>{externalGame.title}</strong> · IGDB</p>}
+        {game && <p className="muted small">Jogo relacionado <strong>{game.title}</strong></p>}
         {showMentions && <details open>
           <summary>Mencionar integrantes</summary>
           {people

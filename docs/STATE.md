@@ -1,5 +1,13 @@
 # Estado do Clube dos Gamers
 
+## Evolução 09 · Experiência social · 02/12/2026
+
+A Home mostra o jogo do mês compacto imediatamente antes do feed. Criar abre o compositor. A central reúne encontro do mês, indicação, votação, sorteio, integrantes, calendário, memórias e desafios. As fichas de jogos usam um estado de indicações compartilhado, seletor de progresso e menu de compartilhamento. Os cinco temas preservam a identidade pixel art.
+
+Chrono Trigger foi associado a dezembro de 2026 pela migration `0028_social_experience.sql`, com o ciclo 1, jogo 1 e progresso preservados. O cron existente recupera sorteios vencidos com gravação idempotente. O D1 dedicado tem zero migrations pendentes. Continuam em uso Workers Free e os recursos existentes, com franquias agregadas conferidas antes da publicação.
+
+Typecheck, build, 38 testes Node/D1 e 36 verificações Playwright passaram. A Home e a central foram conferidas no domínio oficial com sessão ativa. A versão publicada do Worker é `00e32bd5-cdeb-4ff2-9e9c-025b9fde1b6a`. Ver [Evolução 09](EVOLUTION09.md) para validação, performance e publicação.
+
 ## UI Cleanup — Simplificação e Refinamento · 01/12/2026
 
 O perfil reúne identidade, indicadores, vitrine de até seis conquistas, acesso compacto aos temas e ações de edição. Criar oferece publicação, foto, avaliação e desafio. Diário Gamer e Retrospectiva saíram do frontend. As sessões compartilhadas já associadas a desafios continuam acessíveis no detalhe do desafio, pelos endpoints autorizados existentes. Nenhuma migration acompanha esta entrega.

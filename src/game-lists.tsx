@@ -2,19 +2,22 @@ import { useState } from "react";
 import type { GameList, GameListDetail, GameListInput, GameListItem } from "../shared/game-lists";
 import { api, date, invalidateQueries, useQuery } from "./api";
 import { useClub } from "./context";
-import { ActionForm, Empty, ErrorBox, Field, GameCover, Loading, Modal, TextArea } from "./ui";
+import { ActionForm, Empty, ErrorBox, Field, GameCover, Icon, Loading, Modal, TextArea } from "./ui";
 
 type ListPage = { items: GameList[]; next: number | null };
 type ListGame = Omit<GameListItem, "id">;
 const gameLink = (item: GameListItem) => "#/jogo/" + (item.provider === "igdb" ? "igdb-" : "") + item.game;
 const refresh = (id?: number | string) => invalidateQueries("/game-lists", ...(id ? ["/game-lists/" + id] : []));
 
-export function AddToGameList({ game }: { game: ListGame }) {
+export function AddToGameList({ game, iconOnly = false }: { game: ListGame; iconOnly?: boolean }) {
   const [open, setOpen] = useState(false);
   const query = useQuery<ListPage>(open ? "/game-lists" : null);
   const { notify } = useClub();
   return <>
-    <button className="secondary" onClick={() => setOpen(true)}>Adicionar a uma lista</button>
+    <button className={iconOnly ? "icon-button secondary" : "secondary"} aria-haspopup="dialog"
+      aria-label="Adicionar a uma lista" title="Adicionar a uma lista" onClick={() => setOpen(true)}>
+      {iconOnly ? <Icon name="plus" /> : "Adicionar a uma lista"}
+    </button>
     {open && <Modal title="Adicionar a uma lista" close={() => setOpen(false)}>
       <ErrorBox error={query.error} retry={query.retry} />
       {query.loading && <Loading />}

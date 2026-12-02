@@ -1245,9 +1245,9 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     member = (await call("/auth/sign-in/email", "POST", { email: "membro@example.test", password })).cookie;
     const decemberCycle = await db.prepare("SELECT game FROM cycles WHERE month='2026-12'").first("game");
     const worker = await mf.getWorker();
-    const scheduled = (month) => worker.scheduled({
+    const scheduled = (month, day = 2) => worker.scheduled({
       cron: "*/15 * * * *",
-      scheduledTime: new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)) - 1, 2, 3)),
+      scheduledTime: new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)) - 1, day, 3)),
     });
 
     await scheduled("2026-12");
@@ -1278,6 +1278,11 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     await call(`/polls/${january}/nominations`, "POST", { game: games[2] }, admin);
     await call(`/polls/${january}/nominations`, "POST", { game: games[0] }, admin, 409);
     await call(`/polls/${january}/vote`, "PUT", { nomination: restored }, member);
+    await call("/polls/monthly", "GET", undefined, "", 401);
+    const monthly = (await call("/polls/monthly", "GET", undefined, member)).data;
+    assert.equal(monthly.id, january);
+    assert.equal(monthly.myVote, restored);
+    assert.equal(monthly.options.filter((option) => option.member === memberId).length, 3);
 
     await scheduled("2027-01");
     const drawn = await db.prepare("SELECT winner,finalists,drawn_at,draw_state FROM polls WHERE id=?").bind(january).first();
@@ -1297,11 +1302,18 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     await call(`/polls/${february}/nominations`, "POST", { game: games[1] }, member);
     await call(`/polls/${february}/nominations`, "POST", { game: games[2] }, member);
     await call(`/polls/${february}/nominations`, "POST", { game: games[3] }, admin);
-    await scheduled("2027-02");
+    await db.prepare(`CREATE TRIGGER fixture_draw_failure BEFORE INSERT ON cycles
+      WHEN NEW.month='2027-02' BEGIN SELECT RAISE(ABORT,'simulated cycle write failure'); END`).run();
+    await scheduled("2027-02").catch(() => {});
+    assert.equal(await db.prepare("SELECT draw_state FROM polls WHERE id=?").bind(february).first("draw_state"), null);
+    assert.equal(await db.prepare("SELECT count(*) FROM cycles WHERE month='2027-02'").first("count(*)"), 0);
+    await db.prepare("DROP TRIGGER fixture_draw_failure").run();
+    await Promise.all([scheduled("2027-02", 3), scheduled("2027-02", 3)]);
     const febDraw = await db.prepare("SELECT draw_state,finalists,winner FROM polls WHERE id=?").bind(february).first();
     assert.equal(febDraw.draw_state, "complete");
     assert.deepEqual(JSON.parse(febDraw.finalists), [games[1], games[2], games[3]]);
     assert.ok(JSON.parse(febDraw.finalists).includes(febDraw.winner));
+    assert.equal(await db.prepare("SELECT count(*) FROM posts WHERE activity_ref='cycle:2027-02'").first("count(*)"), 1);
 
     const march = await db.prepare("SELECT id FROM polls WHERE month='2027-03'").first("id");
     assert.ok(march, "February's run opens March nominations");
@@ -1338,7 +1350,7 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     assert.ok(JSON.parse(mayDraw.finalists).includes(mayDraw.winner));
   });
 
-  await t.test("planejamento do encontro e disponibilidade aparecem antes do mês", async () => {
+  await t.test("encontro do mês, planejamento de meses futuros e permissões de disponibilidade", async () => {
     const local = new Intl.DateTimeFormat("en-CA", {
       timeZone: "America/Fortaleza", year: "numeric", month: "2-digit",
     }).formatToParts(new Date());
@@ -1356,9 +1368,14 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     assert.equal(details.slots.length, 2);
     await call(`/slots/${details.slots[0].id}/availability`, "PUT", undefined, member);
     const summary = (await call("/club/month", "GET", undefined, member)).data;
-    assert.equal(summary.meeting.id, plan.id);
-    assert.equal(summary.meeting.availabilityCount, 1);
+    assert.notEqual(summary.meeting?.id, plan.id);
+    const listings = (await call("/meetings", "GET", undefined, member)).data;
+    assert.equal(listings.find((meeting) => meeting.id === plan.id).availabilityCount, 1);
     const close = slotTimes[0];
+    await call(`/meetings/${plan.id}`, "PATCH", {
+      title: "Encontro confirmado", starts: close, location: "Sede", address: "Rua de teste",
+      maps: null, description: "Data escolhida",
+    }, member, 403);
     await call(`/meetings/${plan.id}`, "PATCH", {
       title: "Encontro confirmado", starts: close, location: "Sede", address: "Rua de teste",
       maps: null, description: "Data escolhida",

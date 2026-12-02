@@ -49,6 +49,9 @@ const hash = createHash("sha256")
 const mobileHash = createHash("sha256")
   .update("e2e-mobile-nav-invite")
   .digest("hex");
+const socialHash = createHash("sha256")
+  .update("e2e-monthly-activity-invite")
+  .digest("hex");
 const seed = resolve(dir, "seed.sql");
 writeFileSync(
   seed,
@@ -56,7 +59,12 @@ writeFileSync(
     hash +
     "',unixepoch()+3600,1); INSERT INTO invites VALUES('mobile-nav@example.test','" +
     mobileHash +
-    "',unixepoch()+3600,1);",
+    "',unixepoch()+3600,1); INSERT INTO invites VALUES('monthly@example.test','" +
+    socialHash +
+    "',unixepoch()+3600,1);" +
+    "INSERT INTO polls(title,opens,closes,month) SELECT 'Próxima escolha do clube',unixepoch()-60," +
+    "unixepoch('now','-3 hours','start of month','+1 month','+1 day','+3 hours')," +
+    "strftime('%Y-%m','now','-3 hours','start of month','+1 month');",
 );
 exec(["d1", "execute", "DB", "--local", "--file", seed]);
 const worker = spawn(

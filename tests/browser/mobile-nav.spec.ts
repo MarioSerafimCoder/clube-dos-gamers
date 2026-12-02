@@ -10,7 +10,7 @@ test("a navegação inferior continua tocável depois de rolar a home no navegad
   await page.getByLabel("E-mail", { exact: true }).fill("mobile-nav@example.test");
   await page.getByLabel("Senha", { exact: true }).fill("senha-local-e2e-123456!");
   await page.getByRole("button", { name: "Criar minha conta" }).click();
-  await expect(page.getByRole("button", { name: "Compartilhe sua gameplay…" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Criar", exact: true })).toBeVisible();
   await page.evaluate(async () => {
     const post = async <T,>(path: string, data: unknown): Promise<T> => {
       const response = await fetch("/api" + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
@@ -23,8 +23,11 @@ test("a navegação inferior continua tocável depois de rolar a home no navegad
   });
   await page.reload();
   await expect.poll(() => page.locator("article.post").count()).toBeGreaterThanOrEqual(5);
-  await page.locator(".monthly-club-cards").scrollIntoViewIfNeeded();
-  await expect(page.locator(".monthly-club-meeting")).toBeVisible();
+  const navigation = page.getByRole("navigation", { name: "Navegação principal móvel" });
+  await navigation.getByRole("link", { name: "Clube" }).tap().catch(() => navigation.getByRole("link", { name: "Clube" }).click());
+  await expect(page.getByRole("heading", { name: "Encontro do mês" })).toBeVisible();
+  await page.goto("/#/");
+  await expect(page.locator("article.post").first()).toBeVisible();
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
   const hit = await page.evaluate(() => {

@@ -28,7 +28,8 @@ import {
   TextArea,
 } from "./ui";
 import { Feed } from "./feed";
-import { NominateGame } from "./nomination";
+import { MonthlyNominations, NominateGame } from "./nomination";
+import { GameShare } from "./game-share";
 const Recommendations = lazy(() => import("./recommendations"));
 const AddToGameList = lazy(() => import("./game-lists").then((module) => ({ default: module.AddToGameList })));
 export { CurrentGame };
@@ -38,11 +39,7 @@ export function GamesPage({ tab = "explorar" }: { tab?: string }) {
     archive = usePaged<Cycle>(tab === "acervo" ? "/archive" + filters : null, version);
   return (
     <>
-      <h1 className="games-intro">
-        Os jogos passam.
-        <br />
-        <span className="muted">As histórias ficam.</span>
-      </h1>
+      <h1>Jogos</h1>
       <div className="tabs">
         <a href="#/jogos/explorar" aria-current={tab === "explorar" || tab === "catalogo" ? "page" : undefined}>
           Explorar
@@ -60,7 +57,7 @@ export function GamesPage({ tab = "explorar" }: { tab?: string }) {
         <a href="#/listas">Listas</a>
       </div>
       {tab === "votacoes" ? (
-        <Polls />
+        <MonthlyNominations><Polls /></MonthlyNominations>
       ) : tab === "recomendacoes" ? (
         <Suspense fallback={<Loading />}><Recommendations /></Suspense>
       ) : tab === "acervo" ? (
@@ -94,11 +91,11 @@ export function GamesPage({ tab = "explorar" }: { tab?: string }) {
           {archive.loading ? (
             <Loading />
           ) : (
-            <div className="game-grid">
+            <MonthlyNominations><div className="game-grid">
               {archive.data.map((g) => (
                 <GameTile key={g.id} game={g} cycle />
               ))}
-            </div>
+            </div></MonthlyNominations>
           )}
           {!archive.loading && !archive.data.length && (
             <Empty>Nenhum jogo neste filtro.</Empty>
@@ -114,7 +111,7 @@ export function GamesPage({ tab = "explorar" }: { tab?: string }) {
           )}
         </>
       ) : (
-        <CatalogExplorer />
+        <MonthlyNominations><CatalogExplorer /></MonthlyNominations>
       )}
     </>
   );
@@ -147,9 +144,9 @@ export function GamePage({
   id: string;
   cycle?: boolean;
 }) {
-  if (!cycle && id.startsWith("igdb-"))
-    return <ExternalGamePage id={id.slice("igdb-".length)} />;
-  return <LocalGamePage id={id} cycle={cycle} />;
+  return <MonthlyNominations>{!cycle && id.startsWith("igdb-")
+    ? <ExternalGamePage id={id.slice("igdb-".length)} />
+    : <LocalGamePage id={id} cycle={cycle} />}</MonthlyNominations>;
 }
 function LocalGamePage({
   id,
@@ -173,6 +170,7 @@ function LocalGamePage({
   if (!cycle && g.externalId) return <ExternalGamePage id={String(g.externalId)} />;
   const d = json<GameDetails>(g.details, {}),
     my = participants.data?.find((p) => p.member === member.id);
+  const localId = cycle ? g.game : g.id;
   return (
     <>
       <a className="back" href="#/jogos">
@@ -193,19 +191,22 @@ function LocalGamePage({
           </p>
         </div>
       </section>
-      <Suspense fallback={null}>
-        <AddToGameList game={{ provider: "club", game: cycle ? g.game : g.id, title: g.title, cover: null }} />
-      </Suspense>
-      <NominateGame game={{ provider: "club", id: cycle ? g.game : g.id }} />
+      <div className="game-action-toolbar">
+        <NominateGame game={{ provider: "club", id: localId }} />
+        <div className="game-icon-actions">
+          <Suspense fallback={null}>
+            <AddToGameList iconOnly game={{ provider: "club", game: localId, title: g.title, cover: d.cover ?? null }} />
+          </Suspense>
+          <GameShare inCycle={cycle} game={{ provider: "club", id: localId, title: g.title }} />
+        </div>
+      </div>
       {cycle && (
         <section className="card">
-          <h2>Cada um no seu ritmo</h2>
-          <p className="muted">
-            Experimentar já faz parte da história. Terminar é opcional.
-          </p>
+          <h2>Sua participação</h2>
           <ErrorBox error={participants.error} retry={participants.retry} />
           <ActionForm
             key={my?.status}
+            className="game-progress-form"
             label="Atualizar participação"
             done={() => {
               invalidateQueries("/cycles/" + id, "/cycles/current", "/cycles/" + id + "/participants", "/archive", "/club/month", "/members/" + member.id + "/history");
@@ -218,7 +219,7 @@ function LocalGamePage({
             }}
           >
             <label>
-              Como está sua jornada?
+              Seu progresso
               <select name="status" defaultValue={my?.status ?? "new"}>
                 {Object.entries(progressNames).map(([v, n]) => (
                   <option value={v} key={v}>
@@ -230,6 +231,7 @@ function LocalGamePage({
           </ActionForm>
           <ActionForm
             key={"rating" + my?.score}
+            className="game-progress-form"
             label="Salvar avaliação"
             done={() => {
               invalidateQueries("/cycles/" + id, "/cycles/current", "/cycles/" + id + "/participants", "/archive", "/club/month", "/members/" + member.id + "/history");

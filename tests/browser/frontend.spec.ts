@@ -72,19 +72,16 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
     reviewCount: myReview ? 1 : 0, myReview, experiences: [...experiences],
   });
   const chronoCover = "https://images.igdb.com/igdb/image/upload/t_cover_big/co3plw.jpg";
-  let chronoPreviewEnabled = false, previewMemberId = "";
+  let chronoPreviewEnabled = false;
   await page.route("**/api/**", async (route) => {
     const url = new URL(route.request().url()), path = url.pathname, method = route.request().method();
-    if (path === "/api/club/month" && method === "GET" && chronoPreviewEnabled) {
-      const response = await route.fetch(), monthly = await response.json() as Record<string, unknown>;
-      return route.fulfill({ response, json: { ...monthly, cycle: {
-        id: 1, month: "2026-11", game: 1, title: "Chrono Trigger", platform: "Super Nintendo", year: 1995,
+    if (path === "/api/cycles/current" && method === "GET" && chronoPreviewEnabled) {
+      return route.fulfill({ json: {
+        id: 1, month: "2026-12", game: 1, title: "Chrono Trigger", platform: "Super Nintendo", year: 1995,
         genre: "RPG", details: JSON.stringify({ cover: chronoCover }), rating: 4.5, participants: 1,
         activeMembers: 1, participation: JSON.stringify({ playing: 1 }), myProgress: "playing", myRating: 5,
-      } } });
+      } });
     }
-    if (path === "/api/cycles/1/participants" && method === "GET" && chronoPreviewEnabled)
-      return route.fulfill({ json: [{ member: previewMemberId, status: "playing", score: 5 }] });
     if (path === "/api/catalog" && method === "GET") return route.fulfill({ json: { enabled: true, maxYear: 2006 } });
     if (path === "/api/catalog/filters" && method === "GET") return route.fulfill({ json: {
       platforms: [{ id: 19, name: "Super Nintendo" }, { id: 7, name: "PlayStation" }],
@@ -158,7 +155,7 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
     .fill("senha-local-e2e-123456!");
   await page.getByRole("button", { name: "Criar minha conta" }).click();
   await expect(
-    page.getByRole("button", { name: "Compartilhe sua gameplay…" }),
+    page.getByRole("button", { name: "Criar", exact: true }),
   ).toBeVisible();
   async function api(path: string, body: unknown, method = "POST") {
     return page.evaluate(
@@ -278,7 +275,6 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
   await expect(page.locator(".post").first()).toBeVisible();
   await sampleFeedPerformance("home warm cache");
   await sample("home warm cache");
-  await expect(page.getByRole("heading", { name: "FEED DO CLUBE" })).toBeVisible();
   const homeCycle = await page.evaluate(async () => {
     const response = await fetch("/api/cycles/current");
     return response.ok ? await response.json() as { id: number; title: string; platform: string; year: number } : null;
@@ -294,15 +290,17 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
   await expect(homeMonthCard.locator(".month-content a.button")).toHaveAttribute("href", "#/ciclo/" + homeCycle!.id);
   expect(await page.evaluate(() => {
     const card = document.querySelector(".month-card"), post = document.querySelector("article.post");
-    return Boolean(card && post && (card.compareDocumentPosition(post) & Node.DOCUMENT_POSITION_FOLLOWING));
+    return card?.nextElementSibling === post;
   })).toBeTruthy();
   await expect(page.locator(".month-card footer")).toHaveCount(0);
-  await expect(page.locator(".mobile-meeting, .home-journey")).toHaveCount(0);
-  await expect(page.locator(".monthly-club-cards .monthly-club-meeting")).toBeVisible();
-  await expect(page.getByText("Minha jornada", { exact: true })).toHaveCount(0);
-  await expect(page.getByText("ENCONTRO CONFIRMADO", { exact: true })).toHaveCount(1);
+  await expect(page.locator(".poll-card, .meeting-card, .composer-prompt, .home-highlights, .right-sidebar")).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 844 });
   const quickActionTrigger = page.getByRole("button", { name: "Criar", exact: true });
+  const openComposer = async () => {
+    if (testInfo.project.name.includes("webkit")) await quickActionTrigger.evaluate((button) => (button as HTMLButtonElement).click());
+    else await quickActionTrigger.click();
+    await page.getByRole("button", { name: /Publicar no feed/ }).click();
+  };
   if (testInfo.project.name.includes("webkit"))
     await quickActionTrigger.evaluate((button) => (button as HTMLButtonElement).click());
   else await quickActionTrigger.click();
@@ -341,20 +339,20 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
   await page.getByRole("dialog").getByRole("button", { name: "Fechar" }).click();
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto("/#/clube");
-  await expect(page.getByRole("heading", { name: "O Clube", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Clube", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Integrantes", exact: true })).toBeVisible();
   await page.goto("/#/");
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByRole("button", { name: "Compartilhe sua gameplay…" }).click();
+  await openComposer();
   await page.getByLabel("O que você anda jogando?").fill("Rascunho local que deve permanecer.");
   await page.getByRole("dialog").getByRole("button", { name: "Fechar" }).click();
-  await page.getByRole("button", { name: "Compartilhe sua gameplay…" }).click();
+  await openComposer();
   await expect(page.getByLabel("O que você anda jogando?")).toHaveValue("Rascunho local que deve permanecer.");
   await page.getByLabel("O que você anda jogando?").fill("Rascunho local para descartar.");
   await page.getByRole("button", { name: "Descartar rascunho" }).click();
   await expect(page.getByRole("dialog").last().getByRole("heading", { name: "Descartar rascunho?" })).toBeVisible();
   await page.getByRole("dialog").last().getByRole("button", { name: "Descartar", exact: true }).click();
-  await page.getByRole("button", { name: "Compartilhe sua gameplay…" }).click();
+  await openComposer();
   await expect(page.getByLabel("O que você anda jogando?")).toHaveValue("");
   await page
     .getByLabel("O que você anda jogando?")
@@ -428,13 +426,12 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(220);
   const homeScroll = await page.evaluate(() => window.scrollY);
   await page.evaluate(() => { location.hash = "/clube"; });
-  await expect(page.getByRole("heading", { name: "O Clube", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Clube", exact: true })).toBeVisible();
   await page.evaluate(() => { location.hash = "/"; });
-  await expect(page.getByRole("heading", { name: "FEED DO CLUBE" })).toBeVisible();
   await expect(page.locator(".post").first()).toBeVisible();
   await expect.poll(() => page.evaluate((saved) => Math.abs(window.scrollY - saved), homeScroll), { timeout: 15000 }).toBeLessThanOrEqual(40);
   await page.goto("/#/ciclo/1");
-  await page.getByLabel("Como está sua jornada?").selectOption("tried");
+  await page.getByLabel("Seu progresso").selectOption("tried");
   await page.getByRole("button", { name: "Atualizar participação" }).click();
   await expect(
     page.getByText("Experimentei", { exact: true }).last(),
@@ -524,12 +521,13 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
   await expect(page.getByRole("link", { name: /Outro jogo/ })).toBeVisible();
   await page.getByRole("link", { name: /Jogo retrô fictício/ }).click();
   await page.screenshot({ path: screenshots + "/game-detail-390.png", fullPage: true });
-  await page.getByRole("button", { name: "Zerei", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Zerei", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("button", { name: "+ Lista Quero jogar" }).click();
-  await expect(page.getByRole("button", { name: "✓ Na lista Quero jogar" })).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("button", { name: "♡ Favoritar" }).click();
-  await expect(page.getByRole("button", { name: "♥ Favorito" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByLabel("Seu progresso").selectOption("finished");
+  await page.getByRole("button", { name: "Salvar progresso", exact: true }).click();
+  await expect(page.getByLabel("Seu progresso")).toHaveValue("finished");
+  await page.getByRole("button", { name: "Salvar em Quero jogar" }).click();
+  await expect(page.getByRole("button", { name: "Salvar em Quero jogar" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Favoritar jogo" }).click();
+  await expect(page.getByRole("button", { name: "Favoritar jogo" })).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Avaliar com 4 estrelas" }).click();
   await expect(page.getByRole("button", { name: "Avaliar com 4 estrelas" })).toHaveAttribute("aria-pressed", "true");
   await page.screenshot({ path: screenshots + "/game-rating-390.png", fullPage: true });
@@ -539,8 +537,11 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
   await page.keyboard.press("ArrowRight");
   await expect(page.getByRole("dialog").getByRole("heading", { name: "Captura 2 de 2" })).toBeVisible();
   await page.getByRole("button", { name: "Fechar", exact: true }).click();
-  await page.getByRole("button", { name: "Compartilhar no feed" }).click();
-  await expect(page.getByText("Associada a").getByText("Jogo retrô fictício")).toBeVisible();
+  await page.getByRole("button", { name: "Compartilhar jogo", exact: true }).click();
+  const shareMenu = page.getByRole("dialog", { name: "Compartilhar jogo" });
+  await expect(shareMenu.getByRole("button", { name: "Copiar link" })).toBeVisible();
+  await shareMenu.getByRole("button", { name: "Publicar no feed" }).click();
+  await expect(page.getByRole("dialog", { name: "Nova publicação" }).getByText("Jogo retrô fictício", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Fechar", exact: true }).last().click();
   await page.getByRole("button", { name: "Escrever resenha" }).click();
   await page.getByLabel("Sua resenha").fill("Uma aventura que vale a viagem.");
@@ -564,6 +565,7 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
   await expect(
     page.getByRole("button", { name: "Vou", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Adicionar contribuição" }).click();
   await page.getByLabel("Sua contribuição").fill("Suco e controles");
   await page.getByRole("button", { name: "Vou levar", exact: true }).click();
   await expect(
@@ -806,19 +808,16 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
     await page.setViewportSize({ width, height: width >= 768 ? 1000 : 844 });
     await page.evaluate(() => document.fonts.ready);
     await expect(
-      page.getByRole("button", { name: "Compartilhe sua gameplay…" }),
+      page.getByRole("button", { name: "Criar", exact: true }),
     ).toBeVisible();
     const monthCard = page.locator(".month-card").first();
     await expect(monthCard).toBeVisible();
     await expect(monthCard).toHaveClass(/compact/);
     expect(await page.evaluate(() => {
       const card = document.querySelector(".month-card"), post = document.querySelector("article.post");
-      return Boolean(card && post && (card.compareDocumentPosition(post) & Node.DOCUMENT_POSITION_FOLLOWING));
+      return card?.nextElementSibling === post;
     })).toBeTruthy();
-    await page.locator(".home-highlights").scrollIntoViewIfNeeded();
-    await expect(page.getByRole("heading", { name: "FEED DO CLUBE" })).toBeVisible();
-    await expect(page.locator(".mobile-meeting, .home-journey")).toHaveCount(0);
-    await expect(page.locator(".monthly-club-cards .monthly-club-meeting")).toBeVisible();
+    await expect(page.locator(".poll-card, .meeting-card, .composer-prompt, .right-sidebar")).toHaveCount(0);
     await page.evaluate(() => window.scrollTo(0, 0));
     expect(
       await page.evaluate(
@@ -840,15 +839,17 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
   for (const width of [320, 360, 375, 390, 430, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: width >= 768 ? 1000 : 844 });
     await page.goto("/#/clube");
-    await expect(page.getByRole("heading", { name: "O Clube", exact: true })).toBeVisible();
-    const clubMonthCard = page.locator(".month-card").first();
-    await expect(clubMonthCard).toBeVisible();
-    await expect(clubMonthCard.locator(".month-content h2")).toHaveText(homeCycle!.title);
+    await expect(page.getByRole("heading", { name: "Clube", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Encontro do mês" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Próximo jogo" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Integrantes" })).toBeVisible();
     if (width === 320) {
-      await clubMonthCard.getByRole("link", { name: /Ver detalhes/ }).click();
+      await page.goto("/#/ciclo/" + homeCycle!.id);
       await expect(page.locator(".game-detail h1")).toHaveText(homeCycle!.title);
+      await expect(page.getByLabel("Seu progresso")).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
       await page.goto("/#/clube");
-      await expect(page.locator(".month-card")).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Encontro do mês" })).toBeVisible();
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
     await page.screenshot({ path: screenshots + "/clube-" + width + ".png", fullPage: true });
@@ -883,7 +884,6 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
   });
   const currentMemberId = await page.evaluate(async () => (await (await fetch("/api/me")).json()).id as string);
   chronoPreviewEnabled = true;
-  previewMemberId = currentMemberId;
   const consoleThemes = [
     { id: "snes", name: "Super Nintendo", year: "1990" },
     { id: "playstation", name: "PlayStation", year: "1994" },
@@ -938,7 +938,7 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
     const chronoImage = page.locator(".month-card .game-cover img");
     await expect(chronoImage).toHaveAttribute("src", chronoCover);
     await expect.poll(() => chronoImage.evaluate((image) => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
-    await expect(page.locator(".composer-prompt")).toHaveCSS(
+    await expect(page.locator(".month-progress")).toHaveCSS(
       "color",
       await page.locator(".post small").first().evaluate((element) => getComputedStyle(element).color),
     );
@@ -956,8 +956,12 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
     await expect(page.getByRole("heading", { name: "Suas conquistas" })).toBeVisible();
     await page.screenshot({ path: screenshots + "/theme-" + theme.id + "-achievements.png" });
     await page.goto("/#/jogos/explorar");
-    await expect(page.locator(".games-intro")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Jogos", exact: true })).toBeVisible();
     await page.screenshot({ path: screenshots + "/theme-" + theme.id + "-games.png" });
+    await page.goto("/#/clube");
+    await expect(page.getByRole("heading", { name: "Encontro do mês" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Próximo jogo" })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
 
     await page.goto("/#/perfil/" + currentMemberId + "/temas");
     await page.getByRole("button", { name: "Escuro", exact: true }).click();
@@ -1040,7 +1044,7 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
     .getByRole("button", { name: "Entrar no clube", exact: true })
     .click();
   await expect(
-    page.getByRole("button", { name: "Compartilhe sua gameplay…" }),
+    page.getByRole("button", { name: "Criar", exact: true }),
   ).toBeVisible();
   expect(errors).toEqual([]);
   await page.goto("/#/configuracoes");

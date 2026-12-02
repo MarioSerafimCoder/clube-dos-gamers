@@ -1,12 +1,14 @@
 # Design system do Clube dos Gamers
 
-Referência visual inspecionada na aba aberta do Figma, seguida dos dois ZIPs fornecidos pelo usuário. O SVG exportado permitiu extrair os ícones pixelados e o monitor CRT originais. Os arquivos utilizados estão em public/design/. As bases dos botões são reproduzidas com CSS responsivo e texto selecionável. A composição mobile segue a referência de 390 × 844, com identidade, jogo do mês, encontro, feed e cinco ações na navegação inferior. Dados e imagens ilustrativos da referência são exclusivos dos testes.
+Na interface social, Pixelify Sans compõe títulos e Inter compõe texto e controles. O cabeçalho mede 56 px no celular e 62 px no desktop. A Home usa uma coluna para jogo do mês e publicações. A central usa cards com ações próximas ao status. Indicação e criação usam o estilo primário, ícones de ação usam o secundário, e links auxiliares usam o estilo discreto. Diálogos de atividades tornam-se folhas inferiores até 767 px e respeitam as áreas seguras. Os cinco temas usam os mesmos componentes e estados de foco, com animações vinculadas à preferência de movimento reduzido.
+
+Os ícones pixelados e o monitor CRT vieram do kit de design fornecido pelo clube e estão em `public/design/`. A referência mobile de 390 × 844 orienta a identidade e as cinco ações na navegação inferior. Dados e imagens ilustrativos da referência são exclusivos dos testes.
 
 ## Tokens
 
 As onze cores do briefing são variáveis em :root de src/style.css. Fundo #17151A, superfície #252226, borda #423B3E, texto #F6DFB8, secundário #B2A49B, vermelho #E74736, militar #526843, verde claro #93B779, laranja #E99A50, profundo #1C302A e preto #151318.
 
-Inter Variable atende texto, controles e leitura. Pixelify Sans Variable atende identidade, títulos, botões de destaque e indicadores. Ambos são auto-hospedados por Fontsource sob SIL Open Font License. Apenas os arquivos latinos WOFF2 são enviados. As licenças acompanham os pacotes instalados.
+Fontsource fornece Inter Variable e Pixelify Sans Variable sob SIL Open Font License. Os dois arquivos latinos WOFF2 são auto-hospedados. As licenças acompanham os pacotes instalados.
 
 ## Componentes
 

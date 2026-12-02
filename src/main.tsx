@@ -13,7 +13,7 @@ import {
   type Notice,
   type Person,
 } from "./api";
-import { Club } from "./context";
+import { Club, type SharedGame } from "./context";
 import { defaultAppearance, legacyDefaultAppearance, type Appearance } from "../shared/appearance";
 import { applyAppearance, broadcastAppearance, clearActiveAppearance, clearAppearanceForLogout, clearQueuedAppearance, readQueuedAppearance, saveAppearanceCache, subscribeAppearance } from "./appearance-client";
 import { pageFeature } from "../shared/features";
@@ -31,6 +31,7 @@ import {
   Modal,
 } from "./ui";
 import { Feed } from "./feed";
+import { Home } from "./home-widgets";
 import { usePaged } from "./paged";
 import { AchievementIcon } from "./achievement-icon";
 import { clearFeedCache } from "./feed-cache";
@@ -41,6 +42,7 @@ import "./experience.css";
 import "./home.css";
 import "./evolution06.css";
 import "./social.css";
+import "./club.css";
 import "./console-themes.css";
 const Admin = lazy(() => import("./admin"));
 const Onboarding = lazy(() => import("./onboarding"));
@@ -61,9 +63,6 @@ const ProfilePage = lazy(() => import("./profile").then((module) => ({ default: 
 const ClubPage = lazy(() => import("./club").then((module) => ({ default: module.ClubPage })));
 const CelebrationCenter = lazy(() => import("./social").then((module) => ({ default: module.CelebrationCenter })));
 const SocialPrivacySettings = lazy(() => import("./social").then((module) => ({ default: module.SocialPrivacySettings })));
-const HomeSidebar = lazy(() => import("./home-widgets").then((module) => ({ default: module.HomeSidebar })));
-const HomeHighlights = lazy(() => import("./home-widgets").then((module) => ({ default: module.HomeHighlights })));
-const MonthlyClubCards = lazy(() => import("./home-widgets").then((module) => ({ default: module.MonthlyClubCards })));
 function App() {
   const [member, setMember] = useState<Member | null>(null),
     [checking, setChecking] = useState(true),
@@ -74,11 +73,10 @@ function App() {
     [homeFeedReady, setHomeFeedReady] = useState(false),
     [socialReady, setSocialReady] = useState(false),
     [noticesReady, setNoticesReady] = useState(false),
-    [wideLayout, setWideLayout] = useState(() => typeof window !== "undefined" && matchMedia("(min-width: 1200px)").matches),
     [version, setVersion] = useState(0),
     [composer, setComposer] = useState<{
       meeting?: number;
-      externalGame?: { provider: "igdb"; id: number; title: string };
+      game?: SharedGame;
     } | null>(null),
     [toast, setToast] = useState<{ message: string; expression?: Expression; achievement?: string } | null>(null),
     [loggingOut, setLoggingOut] = useState(false);
@@ -123,8 +121,8 @@ function App() {
     });
   }, [member?.id, member?.status]);
   const routeSection = route.split("?")[0].split("/").filter(Boolean)[0] ?? "";
-  const loadDirectory = member?.status === "active" && (routeSection !== "" || composer !== null || wideLayout && homeFeedReady);
-  const loadGames = member?.status === "active" && (routeSection !== "" || composer !== null || wideLayout && homeFeedReady);
+  const loadDirectory = member?.status === "active" && (routeSection !== "" || composer !== null);
+  const loadGames = member?.status === "active" && (routeSection !== "" && routeSection !== "clube" || composer !== null);
   const directory = useQuery<Person[]>(
       loadDirectory ? "/members" : null,
       version,
@@ -137,11 +135,6 @@ function App() {
     member?.status === "active" && noticesReady ? "/notifications" : null,
     version,
   );
-  useEffect(() => {
-    const query = matchMedia("(min-width: 1200px)"), update = () => setWideLayout(query.matches);
-    update(); query.addEventListener("change", update);
-    return () => query.removeEventListener("change", update);
-  }, []);
   useEffect(() => {
     if (member?.status !== "active" || routeSection === "" && !homeFeedReady) return;
     const schedule = () => { setSocialReady(true); setNoticesReady(true); };
@@ -293,8 +286,8 @@ function App() {
       setLoggingOut(false);
     }
   }
-  const compose = useCallback((meeting?: number, externalGame?: { provider: "igdb"; id: number; title: string }) =>
-    setComposer({ meeting, externalGame }), []);
+  const compose = useCallback((meeting?: number, game?: SharedGame) =>
+    setComposer({ meeting, game }), []);
   const clubValue = useMemo(() => member ? ({
     member, people: directory.data ?? [], games: games.data ?? [], version, refresh, notify, playFeedback, compose, updateAppearance,
   }) : null, [member, directory.data, games.data, version, refresh, notify, playFeedback, compose, updateAppearance]);
@@ -347,6 +340,12 @@ function App() {
     focusComment = Number(routeParams.get("comment")) || undefined;
   const feature = pageFeature(route);
   const paused = feature && member.disabled?.includes(feature);
+  const refreshHome = () => {
+    if (refreshingHome) return;
+    setRefreshingHome(true);
+    requestFeedRefresh();
+    window.setTimeout(() => setRefreshingHome(false), 700);
+  };
   const nav = [
     ["", "Início", "home"],
     ["jogos", "Jogos", "game"],
@@ -419,7 +418,6 @@ function App() {
               <Avatar person={person} />
               <span>
                 <strong>{person?.name ?? "Meu perfil"}</strong>
-                <small>Nosso ponto de encontro</small>
               </span>
             </a>
             <a className="row" href="#/configuracoes">
@@ -476,6 +474,9 @@ function App() {
               </span>
             </div>
             <div className="row">
+              {!section && <button className="icon-button" aria-label="Atualizar feed" title="Atualizar feed" disabled={refreshingHome} onClick={refreshHome}>
+                <Icon name="reload" />
+              </button>}
               <a
                 className="icon-button notification-button"
                 href="#/notificacoes"
@@ -492,23 +493,12 @@ function App() {
             </div>
           </header>
           <div className={"content-grid " + (section ? "single-page" : "home-grid")}>
-            {!section && <div className="home-monthly">
-              <div className="row between feed-heading">
-                <h2>FEED DO CLUBE</h2>
-                <button className="text-button feed-refresh" disabled={refreshingHome} onClick={() => {
-                  setRefreshingHome(true); requestFeedRefresh(); window.setTimeout(() => setRefreshingHome(false), 700);
-                }}>{refreshingHome ? "Atualizando…" : "Atualizar"}</button>
-              </div>
-              <Suspense fallback={<Loading />}><MonthlyClubCards /></Suspense>
-            </div>}
             <main id="main-content" tabIndex={-1} className="route-content" key={section}
               onTouchStart={(event) => { touchStart.current = event.touches[0]?.clientY ?? null; }}
               onTouchEnd={(event) => {
                 const delta = (event.changedTouches[0]?.clientY ?? 0) - (touchStart.current ?? 0);
                 touchStart.current = null;
-                if (!section && window.scrollY <= 0 && delta > 72 && !refreshingHome) {
-                  setRefreshingHome(true); requestFeedRefresh(); window.setTimeout(() => setRefreshingHome(false), 700);
-                }
+                if (!section && window.scrollY <= 0 && delta > 72) refreshHome();
               }}
               onClickCapture={(event) => {
                 if (event.target instanceof Element && event.target.closest(".tabs a, .tabs button")) playFeedback("select");
@@ -517,18 +507,8 @@ function App() {
               {section !== "" && <ErrorBox error={games.error} retry={games.retry} />}
               {paused ? <Empty>Este recurso está pausado. <a href="#/">Voltar ao início</a></Empty> : section === "" ? (
                 <>
-                  <h1 className="sr-only">Início do Clube dos Gamers</h1>
-                  <button
-                    className="composer-prompt"
-                    onClick={() => setComposer({})}
-                  >
-                    <Avatar person={person} />
-                    <span>Compartilhe sua gameplay…</span>
-                    <Icon name="plus" />
-                  </button>
-                  {refreshingHome && <p className="refresh-status" role="status">Atualizando o feed…</p>}
-                  <Feed focus={focus} focusComment={focusComment} onReady={() => setHomeFeedReady(true)} />
-                  {homeFeedReady && <Suspense fallback={null}><HomeHighlights /></Suspense>}
+                  {refreshingHome && <span className="sr-only" role="status">Atualizando o feed…</span>}
+                  <Home focus={focus} focusComment={focusComment} onReady={() => setHomeFeedReady(true)} />
                 </>
               ) : section === "jogos" ? (
                 <Suspense fallback={<Loading />}><GamesPage tab={parts[1] ?? "explorar"} /></Suspense>
@@ -545,7 +525,8 @@ function App() {
               ) : section === "clube" ? (
                 <Suspense fallback={<Loading />}><ClubPage /></Suspense>
               ) : section === "encontro" ? (
-                <Suspense fallback={<Loading />}><MeetingPage key={route} id={parts[1]} /></Suspense>
+                <Suspense fallback={<Loading />}><MeetingPage key={route} id={parts[1]}
+                  showAvailability={routeParams.get("disponibilidade") === "1"} /></Suspense>
               ) : section === "perfil" && parts[2] === "temas" ? (
                 parts[1] === member.id ? <Suspense fallback={<Loading />}><ConsoleThemeSettings appearance={appearance} update={updateAppearance} /></Suspense>
                   : <Empty>As preferências de aparência são privadas. <a href={"#/perfil/" + member.id}>Voltar ao meu perfil</a></Empty>
@@ -582,14 +563,13 @@ function App() {
                 </Empty>
               )}
             </main>
-            {!section && wideLayout && homeFeedReady && <aside className="right-sidebar"><Suspense fallback={<Loading label="Carregando painel do clube" />}><HomeSidebar /></Suspense></aside>}
           </div>
         </div>
       </div>
       {navigation(true)}
       {quickActions && <QuickActions close={() => setQuickActions(false)} compose={() => { setQuickActions(false); setComposer({}); }} />}
       {composer && (
-        <Suspense fallback={null}><Composer meeting={composer.meeting} externalGame={composer.externalGame} close={() => setComposer(null)} /></Suspense>
+        <Suspense fallback={null}><Composer meeting={composer.meeting} game={composer.game} close={() => setComposer(null)} /></Suspense>
       )}
       {toast && (
         <div className="toast" role="status">

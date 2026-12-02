@@ -1,61 +1,105 @@
-import { useQuery, type Meeting, type Poll } from "./api";
+import { lazy, Suspense, useState } from "react";
+import { date, useQuery, type ClubMonth, type Meeting } from "./api";
 import { useClub } from "./context";
-import { usePaged } from "./paged";
 import { Avatar, Empty, ErrorBox, Icon, Loading } from "./ui";
-import { CurrentGame } from "./current-game";
 import { MeetingPlanner } from "./meetings";
+import { MonthlyNominations, NominationPicker } from "./nomination";
+
+const PlayingNow = lazy(() => import("./social").then((module) => ({ default: module.PlayingNow })));
+const clubLinks = [
+  ["calendario", "calendar", "Calendário"],
+  ["memorias", "photo", "Memórias"],
+  ["desafios", "game", "Desafios"],
+] as const;
+const attendanceLabels = { yes: "Vou", maybe: "Talvez", no: "Não vou" };
 
 export function ClubPage() {
   const { people, version, member } = useClub();
-  const meetings = usePaged<Meeting>("/meetings", version);
-  const polls = useQuery<Poll[]>("/polls", version);
-  const plan = meetings.data.find((item) => item.planning);
-  const upcoming = meetings.data.filter((item) => item.starts >= Date.now() / 1000)
-    .sort((a, b) => a.starts - b.starts);
-  const activePolls = polls.data?.filter((poll) => poll.closes > Date.now() / 1000).length ?? 0;
+  const month = useQuery<ClubMonth>("/club/month", version);
+  const settings = useQuery<{ key: string; value: string }[]>("/settings", version);
+  const welcome = settings.data?.find((item) => item.key === "welcome")?.value;
+  const [planner, setPlanner] = useState(false);
+  const [nominate, setNominate] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const poll = month.data?.poll;
+  const draw = month.data?.draw;
+  const monthLabel = new Intl.DateTimeFormat("pt-BR", {
+    month: "long", year: "numeric", timeZone: "America/Fortaleza",
+  }).format(new Date());
+
+  const members = (items: typeof people) => <div className="club-members-grid">{items.map((person) =>
+    <a className="club-member" href={"#/perfil/" + person.id} key={person.id}>
+      <Avatar person={person} still />
+      <span><strong>{person.name}</strong>{person.nickname && <small>@{person.nickname}</small>}</span>
+      <Icon name="arrow" width="14" height="14" />
+    </a>)}</div>;
 
   return <>
-    <header className="club-page-heading">
-      <small className="eyebrow">NOSSO ESPAÇO</small>
-      <h1>O Clube</h1>
-      <p className="muted">Encontros, jogos e histórias feitas em conjunto.</p>
-    </header>
-    <CurrentGame compact />
-    {member.role === "admin" && <section className="card club-planner">
-      <small className="eyebrow">PLANEJAMENTO MENSAL</small><h2>Encontro do clube</h2>
-      <p className="muted">Cadastre opções para os integrantes marcarem quando podem participar. O local fica em branco até a confirmação.</p>
-      <MeetingPlanner compact />
-    </section>}
-    <ErrorBox error={meetings.error ?? polls.error} retry={meetings.error ? meetings.retry : polls.retry} />
-    {(meetings.loading || polls.loading) && <Loading />}
-    <section className="club-hub-grid" aria-label="Áreas do clube">
-      <a className="club-hub-card club-hub-feature" href={plan ? "#/encontro/" + plan.id : upcoming[0] ? "#/encontro/" + upcoming[0].id : "#/encontros"}>
-        <span className="club-hub-icon"><Icon name="calendar" /></span>
-        <span><small>{plan ? "DISPONIBILIDADE" : "ENCONTRO DO MÊS"}</small><strong>{plan?.title ?? upcoming[0]?.title ?? "Organize a próxima partida"}</strong><span className="muted">{plan ? `${plan.availabilityCount ?? 0} escolhas · ${plan.planning_month}` : upcoming[0] ? new Date(upcoming[0].starts * 1000).toLocaleString("pt-BR", { dateStyle: "medium", timeStyle: "short" }) : "Veja datas e confirme presença"}</span></span>
-        <span className="club-hub-arrow" aria-hidden="true">→</span>
-      </a>
-      <a className="club-hub-card" href="#/jogos/votacoes">
-        <span className="club-hub-icon"><Icon name="check" /></span>
-        <span><small>VOTAÇÕES</small><strong>{activePolls ? `${activePolls} votação${activePolls === 1 ? "" : "ões"} aberta${activePolls === 1 ? "" : "s"}` : "Escolha o próximo jogo"}</strong><span className="muted">Indique e vote nos jogos do clube</span></span>
-        <span className="club-hub-arrow" aria-hidden="true">→</span>
-      </a>
+    <header className="club-page-heading"><h1>Clube</h1><p className="muted">{monthLabel}</p></header>
+    <ErrorBox error={month.error} retry={month.retry} />
+    {month.loading && !month.data && <Loading label="Carregando atividades do mês" />}
+    {month.data && <>
+      <section className="card club-activity" aria-labelledby="club-meeting">
+        <div className="club-activity-heading"><span className="club-hub-icon"><Icon name="calendar" /></span><h2 id="club-meeting">Encontro do mês</h2></div>
+        {month.data.meeting ? <MeetingStatus meeting={month.data.meeting} /> :
+          <p className="muted">A data do encontro ainda está em aberto.</p>}
+        <div className="club-activity-actions">
+          {month.data.meeting && <a className="button primary" href={"#/encontro/" + month.data.meeting.id +
+            (month.data.meeting.planning ? "?disponibilidade=1" : "")}>
+            {month.data.meeting.planning ? "Registrar disponibilidade" : "Ver encontro"}
+          </a>}
+          {!month.data.meeting && member.role === "admin" && <button className="primary" onClick={() => setPlanner(true)}>Propor datas</button>}
+          <a className="text-button" href="#/encontros">Todos os encontros <Icon name="arrow" width="14" height="14" /></a>
+        </div>
+      </section>
+      <section className="card club-activity" aria-labelledby="club-next-game">
+        <div className="club-activity-heading"><span className="club-hub-icon"><Icon name="game" /></span><h2 id="club-next-game">Próximo jogo</h2></div>
+        {poll ? <>
+          <p><strong>{poll.title}</strong></p>
+          <p className="muted">Indicações e votos até {date(poll.closes)}. Sorteio após o encerramento.</p>
+          <p className="muted">{poll.myNominations ?? 0}/3 indicações utilizadas · {poll.nominations ?? 0} candidaturas · {poll.votes ?? 0} votos</p>
+        </> : <p className="muted">As indicações estão encerradas.</p>}
+        <div className="club-activity-actions">
+          {poll && <button className="primary" onClick={() => setNominate(true)}>Indicar um jogo</button>}
+          <a className="button secondary" href="#/jogos/votacoes">{poll ? "Ver votação" : "Ver votações"}</a>
+        </div>
+        {draw && <div className="club-draw-status">
+          <strong>{draw.winnerTitle ? "Último resultado" : "Último sorteio"}</strong>
+          <p className="muted">{draw.winnerTitle ?? (draw.draw_state === "needs_admin"
+            ? "Sem candidaturas. Aguardando escolha da administração."
+            : "Resultado pendente.")}</p>
+        </div>}
+      </section>
+    </>}
+    <section className="card club-members-section" aria-labelledby="club-members">
+      <div className="row between"><h2 id="club-members">Integrantes</h2><span className="muted">{people.length}</span></div>
+      {people.length ? members(people.slice(0, 6)) : <Empty>Os integrantes aprovados aparecerão aqui.</Empty>}
+      {people.length > 6 && <details><summary>Ver todos os integrantes</summary>{members(people.slice(6))}</details>}
+      <details onToggle={(event) => setPlaying(event.currentTarget.open)}>
+        <summary>Jogando agora</summary>
+        {playing && <Suspense fallback={<Loading />}><PlayingNow showEmpty /></Suspense>}
+      </details>
     </section>
-    <details className="club-secondary-links"><summary>Mais do clube</summary>
-      <div className="club-hub-grid">
-        <a className="club-hub-card" href="#/calendario"><span className="club-hub-icon"><Icon name="calendar" /></span><span><small>CALENDÁRIO</small><strong>Agenda do clube</strong><span className="muted">Datas e exportação</span></span><span className="club-hub-arrow" aria-hidden="true">→</span></a>
-        <a className="club-hub-card" href="#/desafios"><span className="club-hub-icon"><Icon name="game" /></span><span><small>DESAFIOS</small><strong>Jogue junto</strong><span className="muted">Metas individuais e coletivas</span></span><span className="club-hub-arrow" aria-hidden="true">→</span></a>
-        <a className="club-hub-card" href="#/memorias"><span className="club-hub-icon"><Icon name="photo" /></span><span><small>MEMÓRIAS</small><strong>Galeria do clube</strong><span className="muted">Fotos e lembranças dos encontros</span></span><span className="club-hub-arrow" aria-hidden="true">→</span></a>
-      </div>
-    </details>
+    <section className="club-more" aria-label="Mais do clube">
+      {clubLinks.map(([route, icon, label]) => <a className="card club-link" href={"#/" + route} key={route}>
+        <Icon name={icon} /><span>{label}</span><Icon name="arrow" width="14" height="14" />
+      </a>)}
+    </section>
+    {welcome && <section className="card"><h2>Recado do clube</h2><p className="prose">{welcome}</p></section>}
+    {planner && <MeetingPlanner close={() => setPlanner(false)} />}
+    {nominate && <MonthlyNominations><NominationPicker close={() => setNominate(false)} /></MonthlyNominations>}
+  </>;
+}
 
-    <section className="club-members-section">
-      <div className="row between"><div><small className="eyebrow">QUEM FAZ PARTE</small><h2>Integrantes</h2></div><span className="muted">{people.length}</span></div>
-      {people.length ? <div className="club-members-grid">{people.map((person) => <a className="club-member" href={"#/perfil/" + person.id} key={person.id}>
-        <Avatar person={person} /><span><strong>{person.name}</strong><small>{person.nickname ? "@" + person.nickname : "Integrante do clube"}</small></span><span aria-hidden="true">→</span>
-      </a>)}</div> : <Empty>Os integrantes aprovados aparecerão aqui.</Empty>}
-    </section>
-    <section className="club-hub-footer">
-      <a href="#/encontros">Todos os encontros</a><a href="#/memorias">Memórias</a><a href="#/jogos/votacoes">Votações</a>
-    </section>
+function MeetingStatus({ meeting }: { meeting: Meeting }) {
+  const past = meeting.starts < Date.now() / 1000;
+  return <>
+    <p><strong>{meeting.title}</strong></p>
+    {meeting.planning ? <p className="muted">
+      Disponibilidade aberta · {meeting.slotCount ?? 0} opções de data
+    </p> : <>
+      <p className="muted">{date(meeting.starts)} · {meeting.location}</p>
+      <p className="muted">{past ? "Realizado" : "Confirmado"}{meeting.myAttendance ? " · Sua resposta: " + attendanceLabels[meeting.myAttendance] : ""}</p>
+    </>}
   </>;
 }

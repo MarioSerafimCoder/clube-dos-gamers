@@ -51,8 +51,8 @@ export function MeetingCard({ meeting: m }: { meeting: Meeting }) {
     </a>
   );
 }
-export function MeetingPlanner({ compact = false }: { compact?: boolean }) {
-  const { version, member, notify } = useClub();
+export function MeetingPlanner({ close }: { close: () => void }) {
+  const { member, notify } = useClub();
   const currentMonth = () => {
     const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Fortaleza", year: "numeric", month: "2-digit" }).formatToParts(new Date());
     const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
@@ -63,42 +63,50 @@ export function MeetingPlanner({ compact = false }: { compact?: boolean }) {
   if (member.role !== "admin") return null;
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const starts = slots.filter(Boolean).map((value) => Math.floor(new Date(value).getTime() / 1000));
+    const starts = slots.map((value) => Date.parse(value + "-03:00") / 1000);
+    if (starts.some((value) => !Number.isFinite(value))) {
+      setError("Preencha uma data e um horário válidos em cada opção.");
+      return;
+    }
     setBusy(true); setError("");
     try {
       const created = await api<{ id: number }>("/meetings/planning", "POST", { title, month, slots: starts });
       invalidateQueries("/meetings", "/club/month");
       notify("Enquete de disponibilidade aberta");
+      close();
       location.hash = "#/encontro/" + created.id;
     } catch (cause) { setError((cause as Error).message); }
     finally { setBusy(false); }
   }
-  return <form className={"meeting-planner " + (compact ? "compact" : "")} onSubmit={(event) => void submit(event)}>
+  return <Modal title="Propor datas" close={close} className="club-dialog"><form className="meeting-planner" onSubmit={(event) => void submit(event)}>
     <label>Nome do encontro<input required maxLength={120} value={title} onChange={(event) => setTitle(event.target.value)} /></label>
     <label>Mês planejado<input type="month" required value={month} onChange={(event) => setMonth(event.target.value)} /></label>
-    <fieldset><legend>Opções de data e horário</legend>
-      {slots.map((slot, index) => <label key={index}>Opção {index + 1}<input type="datetime-local" required value={slot}
-        onChange={(event) => setSlots((values) => values.map((value, item) => item === index ? event.target.value : value))} /></label>)}
+    <fieldset><legend>Opções no horário de Brasília</legend>
+      {slots.map((slot, index) => <div className="meeting-slot-field" key={index}>
+        <label>Opção {index + 1}<input type="datetime-local" required value={slot}
+          onChange={(event) => setSlots((values) => values.map((value, item) => item === index ? event.target.value : value))} /></label>
+        {slots.length > 1 && <button type="button" className="icon-button" aria-label={`Remover opção ${index + 1}`}
+          onClick={() => setSlots((values) => values.filter((_, item) => item !== index))}><Icon name="close" /></button>}
+      </div>)}
       {slots.length < 12 && <button type="button" className="text-button" onClick={() => setSlots((values) => [...values, ""])}>Adicionar opção</button>}
     </fieldset>
     {error && <p className="form-error" role="alert">{error}</p>}
     <button className="primary" disabled={busy}>{busy ? "Abrindo enquete…" : "Abrir enquete de disponibilidade"}</button>
-  </form>;
+  </form></Modal>;
 }
 export function MeetingsPage() {
-  const { version } = useClub(),
+  const { version, member } = useClub(),
     query = usePaged<Meeting>("/meetings", version);
   const [past, setPast] = useState(false);
+  const [planner, setPlanner] = useState(false);
   const items = query.data
     .filter((m) => m.planning ? !past : past ? m.starts < Date.now() / 1000 : m.starts >= Date.now() / 1000)
     .sort((a, b) => (past ? b.starts - a.starts : a.starts - b.starts));
   return (
     <>
-      <h1>
-        Uma pausa no jogo.
-        <br />
-        <span className="muted">Um encontro entre amigos.</span>
-      </h1>
+      <div className="club-activity-actions"><h1>Encontros</h1>
+        {member.role === "admin" && <button className="primary" onClick={() => setPlanner(true)}>Propor datas</button>}
+      </div>
       <div className="tabs">
         <a href="#/calendario">Calendário</a>
         <a href="#/memorias">Galeria de memórias</a>
@@ -131,6 +139,7 @@ export function MeetingsPage() {
           Carregar mais encontros
         </button>
       )}
+      {planner && <MeetingPlanner close={() => setPlanner(false)} />}
     </>
   );
 }
@@ -166,13 +175,15 @@ function calendar(m: Meeting) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
-export function MeetingPage({ id }: { id: string }) {
+export function MeetingPage({ id, showAvailability = false }: { id: string; showAvailability?: boolean }) {
   const { version, people, member, notify, compose } = useClub(),
     query = useQuery<MeetingFull>("/meetings/" + id, version);
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [remove, setRemove] = useState<number | null>(null),
-    [confirmAt, setConfirmAt] = useState<number | null>(null);
+    [availabilityOpen, setAvailabilityOpen] = useState(showAvailability),
+    [confirmOpen, setConfirmOpen] = useState(false),
+    [contribute, setContribute] = useState(false);
   if (query.loading && !query.data) return <Loading />;
   if (query.error) return <ErrorBox error={query.error} retry={query.retry} />;
   const m = query.data!,
@@ -186,7 +197,7 @@ export function MeetingPage({ id }: { id: string }) {
     setError("");
     try {
       await api(path, method, data);
-      invalidateQueries("/meetings/" + id);
+      invalidateQueries("/meetings/" + id, "/meetings", "/club/month");
       notify("Resposta atualizada");
     } catch (e) {
       setError((e as Error).message);
@@ -196,8 +207,8 @@ export function MeetingPage({ id }: { id: string }) {
   }
   return (
     <>
-      <a className="back" href="#/encontros">
-        ← Encontros do clube
+      <a className="back" href="#/clube">
+        ← Central do clube
       </a>
       <section className="card">
         <div className="row">
@@ -223,6 +234,12 @@ export function MeetingPage({ id }: { id: string }) {
         {!planning && <button className="text-button" onClick={() => calendar(m)}>
           <Icon name="calendar" /> Adicionar ao calendário
         </button>}
+        {slots.length > 0 && <div className="club-activity-actions">
+          <button className={planning ? "primary" : "secondary"} onClick={() => { setError(""); setAvailabilityOpen(true); }}>
+            {planning ? "Registrar disponibilidade" : "Ver opções de horário"}
+          </button>
+          {planning && member.role === "admin" && <button className="secondary" onClick={() => setConfirmOpen(true)}>Confirmar encontro</button>}
+        </div>}
         {!planning && <><hr />
         <h2>Podemos contar com você?</h2>
         <div className="choices">
@@ -244,7 +261,7 @@ export function MeetingPage({ id }: { id: string }) {
             </button>
           ))}
         </div></>}
-        <ErrorBox error={error} />
+        {!availabilityOpen && <ErrorBox error={error} />}
       </section>
       {!planning && <section className="card">
         <h2>Quem vem</h2>
@@ -272,9 +289,8 @@ export function MeetingPage({ id }: { id: string }) {
           <p className="muted">Seja a primeira pessoa a confirmar.</p>
         )}
       </section>}
-      {slots.length > 0 && (
-        <section className="card">
-          <h2>{planning ? "Quais opções funcionam para você?" : "Qual horário funciona para você?"}</h2>
+      {availabilityOpen && slots.length > 0 && (
+        <Modal title="Sua disponibilidade" close={() => { setAvailabilityOpen(false); setError(""); }} className="club-dialog">
           <p className="muted">
             Marque todos os horários em que pode participar.
           </p>
@@ -290,10 +306,10 @@ export function MeetingPage({ id }: { id: string }) {
                 <span>{date(s.starts)}</span>
                 <span>{count} disponíveis{count > 0 && count === maxAvailability ? " · maior disponibilidade" : ""}</span>
               </button>
-              {planning && member.role === "admin" && <button className="text-button" onClick={() => setConfirmAt(s.starts)}>Confirmar esta data e horário</button>}
             </div>;
           })}
-        </section>
+          <ErrorBox error={error} />
+        </Modal>
       )}
       {!planning && <section className="card">
         <h2>O que cada um leva</h2>
@@ -316,11 +332,13 @@ export function MeetingPage({ id }: { id: string }) {
             )}
           </div>
         ))}
-        <ActionForm
+        <button className="secondary" onClick={() => setContribute(true)}>Adicionar contribuição</button>
+        {contribute && <Modal title="O que você vai levar?" close={() => setContribute(false)} className="club-dialog"><ActionForm
           label="Vou levar"
           done={() => {
             invalidateQueries("/meetings/" + id);
             notify("Contribuição adicionada");
+            setContribute(false);
           }}
           submit={(d) =>
             api("/meetings/" + id + "/contributions", "POST", {
@@ -335,7 +353,7 @@ export function MeetingPage({ id }: { id: string }) {
             required
             maxLength={120}
           />
-        </ActionForm>
+        </ActionForm></Modal>}
       </section>}
       <div className="row between">
         <h2>Álbum e conversas</h2>
@@ -344,15 +362,18 @@ export function MeetingPage({ id }: { id: string }) {
         </button>
       </div>
       <Feed filter={"meeting=" + id} />
-      {confirmAt !== null && <Modal title="Confirmar encontro" close={() => setConfirmAt(null)}>
-        <p className="muted">Data e horário escolhidos: {date(confirmAt)}. Informe o local para confirmar.</p>
+      {confirmOpen && planning && member.role === "admin" && <Modal title="Confirmar encontro" close={() => setConfirmOpen(false)} className="club-dialog">
         <ActionForm label="Confirmar encontro" done={() => {
-          setConfirmAt(null); invalidateQueries("/meetings/" + id, "/meetings", "/club/month"); notify("Encontro confirmado");
+          setConfirmOpen(false); invalidateQueries("/meetings/" + id, "/meetings", "/club/month"); notify("Encontro confirmado");
         }} submit={(data) => api("/meetings/" + id, "PATCH", {
-          title: String(data.get("title")), starts: confirmAt,
+          title: String(data.get("title")), starts: Number(data.get("starts")),
           location: data.get("location"), address: data.get("address"),
           maps: String(data.get("maps") ?? "") || null, description: data.get("description"),
         })}>
+          <label>Data e horário<select name="starts" required defaultValue="">
+            <option value="">Escolher uma opção</option>
+            {slots.map((slot) => <option key={slot.id} value={slot.starts}>{date(slot.starts)} · {available.get(slot.id) ?? 0} disponíveis</option>)}
+          </select></label>
           <Field label="Nome do encontro" name="title" defaultValue={m.title} required maxLength={120} />
           <Field label="Local" name="location" required maxLength={120} />
           <Field label="Endereço" name="address" required maxLength={120} />

@@ -88,7 +88,7 @@ test("clique no catálogo abre a ficha durante indisponibilidade da IGDB", async
   await page.getByRole("link", { name: /Jogo do catálogo/ }).click();
   await expect.poll(() => detailRequests).toBe(1);
   await expect(page.getByRole("heading", { name: summary.title })).toBeVisible();
-  await expect(page.getByRole("button", { name: /Lista Quero jogar/ })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Salvar em Quero jogar" })).toBeEnabled();
 
   await page.reload();
   await expect.poll(() => detailRequests).toBe(2);

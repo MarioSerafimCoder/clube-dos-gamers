@@ -37,7 +37,6 @@
 :root[data-console-theme] .month-card,
 :root[data-console-theme] .empty,
 :root[data-console-theme] .meeting-card,
-:root[data-console-theme] .club-hub-card,
 :root[data-console-theme] .external-game-hero,
 :root[data-console-theme] .modal-inner,
 :root[data-console-theme] dialog {
@@ -57,7 +56,6 @@
 :root[data-console-theme] .modal-inner small,
 :root[data-console-theme] .card .muted,
 :root[data-console-theme] .post .muted { color: var(--color-surface-muted); }
-:root[data-console-theme] .composer-prompt { color: var(--color-surface-muted); }
 :root[data-console-theme] .primary,
 :root[data-console-theme] .cream,
 :root[data-console-theme] .bottom-nav .nav-publish svg {
@@ -76,7 +74,8 @@
 :root[data-console-theme] .profile-achievements-heading .text-button { color: var(--color-surface-text); }
 :root[data-console-theme] .secondary { background: var(--color-button-secondary); border-color: var(--color-border); color: var(--color-button-secondary-text); }
 :root[data-console-theme] .secondary:hover { background: var(--color-secondary); }
-:root[data-console-theme] .confirmed { background: var(--color-navigation-active); border-color: var(--color-accent); color: var(--color-navigation-active-text); }
+:root[data-console-theme] .confirmed,
+:root[data-console-theme] .game-icon-actions [aria-pressed="true"] { background: var(--color-navigation-active); border-color: var(--color-accent); color: var(--color-navigation-active-text); }
 :root[data-console-theme] .danger { background: var(--color-danger); color: var(--color-primary-contrast); }
 :root[data-console-theme] .danger-text,
 :root[data-console-theme] .notice.unread { color: var(--color-danger); }
@@ -91,11 +90,6 @@
 :root[data-console-theme] textarea::placeholder { color: var(--color-text-muted); }
 :root[data-console-theme="gameboy"][data-appearance-mode="light"] :is(input, textarea, select) { color: var(--color-surface-text); }
 :root[data-console-theme="gameboy"][data-appearance-mode="light"] :is(input, textarea)::placeholder { color: var(--color-surface-muted); }
-:root[data-console-theme] .club-hub-card:hover,
-:root[data-console-theme] .club-hub-feature {
-  background-color: var(--color-surface-elevated);
-  color: var(--color-surface-text);
-}
 :root[data-console-theme] .notice-kind-icon {
   background: var(--color-navigation-active);
   color: var(--color-navigation-active-text);

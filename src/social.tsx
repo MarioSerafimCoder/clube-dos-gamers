@@ -88,10 +88,11 @@ export function CelebrationCenter() {
 }
 
 type PlayingEntry = Person & { game: number; externalId: number; gameTitle: string; platform: string; year: number; cover?: string | null; updated: number };
-export function PlayingNow() {
+export function PlayingNow({ showEmpty = false }: { showEmpty?: boolean }) {
   const { version } = useClub(), query = useQuery<PlayingEntry[]>("/playing-now", version);
   if (query.loading && !query.data) return <section className="card playing-now"><Loading label="Carregando quem está jogando" /></section>;
-  if (query.error || !query.data?.length) return null;
+  if (query.error || !query.data?.length)
+    return showEmpty ? <p className="muted">{query.error ?? "Nenhum integrante compartilhou o que está jogando agora."}</p> : null;
   return <section className="card playing-now" aria-label="Jogando agora">
     <div className="row between"><h2>Jogando agora</h2><small className="muted">status declarado</small></div>
     <div className="playing-now-list">{query.data.map((person) => <article className="playing-now-person" key={person.id}>

@@ -139,14 +139,16 @@ export default {
     event: ScheduledController,
     env: import("./core").Env["Bindings"],
   ) {
-    await env.DB.batch(
-      [
+    const tasks = await Promise.allSettled([
+      env.DB.batch([
         purge,
         "DELETE FROM invites WHERE expires<=unixepoch()",
         "DELETE FROM limits WHERE bucket < unixepoch()/60-2",
-      ].map((sql) => env.DB.prepare(sql)),
-    );
-    await runMonthlyCycle(env, event.scheduledTime);
-    await deliverScheduledPush(env);
+      ].map((sql) => env.DB.prepare(sql))),
+      runMonthlyCycle(env, event.scheduledTime),
+      deliverScheduledPush(env),
+    ]);
+    const failures = tasks.flatMap((task) => task.status === "rejected" ? [task.reason] : []);
+    if (failures.length) throw new AggregateError(failures, "Falha em tarefas agendadas do clube");
   },
 };

@@ -48,12 +48,13 @@ A tela deve ocultar texto, link e fotos de posts com spoiler até o clique. Vinc
 | GET /games ou /games/:id | Lista paginada por before ou ficha individual. |
 | POST /games ou PUT /games/:id | Administrador envia GameInput com ficha manual. |
 | POST /cycles | Administrador envia `{game,month:"YYYY-MM"}`. |
-| GET /cycles/current ou /cycles/:id | Ciclo mais recente cujo mês já começou em `America/Fortaleza`, mantido ativo até registrar o próximo, ou ciclo por ID. Inclui dados do jogo, média e participantes. |
+| GET /cycles/current ou /cycles/:id | Ciclo mais recente cujo mês já começou em `America/Fortaleza`, mantido ativo até registrar o próximo, ou ciclo por ID. Inclui dados do jogo, média e participantes. A rota `current` também retorna `myProgress` e `myRating` da sessão. |
 | GET /archive | Filtros platform, genre, year, before. Até 30 ciclos. |
 | GET /cycles/:id/participants | Membro, progresso e nota quando disponível. |
 | PUT /cycles/:id/progress | `{status}` em new, playing, tried, finished, skip. |
 | PUT /cycles/:id/rating | `{score}`, inteiro de 1 a 5. |
-| GET /club/month | Projeção mensal do ciclo atual, próxima votação mensal aberta e enquete de disponibilidade ou encontro confirmado, com progresso e participação da própria sessão. Requer integrante ativo. |
+| GET /club/month | Projeção autenticada com `cycle`, `poll` mensal aberta, `meeting` do mês civil de Fortaleza e `draw` mais recente encerrado. Cada campo pode ser nulo. A prioridade do encontro é confirmado futuro, disponibilidade aberta e realizado. A lista `/meetings` inclui os demais meses. |
+| GET /polls/monthly | Detalhe da primeira votação mensal aberta no mesmo formato de `/polls/:id`, incluindo autor das indicações e voto da sessão. Responde `null` quando a janela estiver fechada. Requer integrante ativo. |
 | GET ou POST /polls | Lista por before. Administrador cria com `{title,opens,closes}`. |
 | GET /nominations | Banco histórico de indicações, paginado por before. |
 | POST /polls/:id/nominations | `{game,reason?}`, até o encerramento; no máximo três indicações próprias e um uso por jogo no ciclo. `reason` é opcional. |
