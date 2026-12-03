@@ -1,5 +1,35 @@
 # Estado do Clube dos Gamers
 
+## Correções da revisão de qualidade · 03/12/2026 · local
+
+O sino usa o maior ID de notificação exibido na abertura para delimitar a leitura automática e preservar avisos recebidos depois. O seletor carrega as próximas listas pelo cursor, mantendo a seleção atual. O acervo busca os totais na primeira página de Todos e os reaproveita entre filtros e páginas. Nas recomendações, a exclusão de jogos já conhecidos é consultada somente quando a solicitação de similares retorna candidatos.
+
+A atualização automática de notificações usa uma gravação com escopo menor. Cada página extra do seletor só é lida sob demanda. Páginas e filtros do acervo sem totais e recomendações comuns poupam uma instrução D1 por consulta. A versão usa o Worker e o D1 existentes, sem migração, dependência ou serviço adicional, conforme ZERO_COST_POLICY.md.
+
+## Revisão dos fluxos de dados · 03/12/2026 · local
+
+| Fluxo revisado | Reaproveitamento e resultado |
+|---|---|
+| Introdução, perfil e recomendações | Console, gêneros, títulos preferidos, avaliações e histórico alimentam as sugestões. Editar preferências passa a atualizar as sugestões em cache. Favoritos e Quero jogar agora incluem também as preferências de jogos manuais entre os candidatos do clube. |
+| Catálogo, listas e acervo | O acervo reúne as listas próprias por identidade de jogo e usa seus títulos e capas quando faltam na ficha local. No acervo é possível adicionar um jogo a uma lista. Os filtros Favoritos e Quero jogar continuam dependendo de uma escolha explícita. Cada visitante de uma lista compartilhada vê suas próprias marcações. |
+| Home, jogos do mês, votação e jornada | Home e Clube consultam o ciclo atual. Participação e notas alimentam o histórico e a retrospectiva. A edição da participação na ficha agora também atualiza acervo e recomendações em cache. O voto mensal tem significado próprio. |
+| Feed, publicações salvas, encontros e memórias | O perfil filtra publicações por autor. Memórias e álbuns usam fotos das publicações com seus vínculos a jogos e encontros. O calendário deriva datas de encontros e votações. A confirmação do encontro atualiza seu calendário em cache. |
+| Conta, aparência, notificações e administração | Preferências visuais são vinculadas à conta, notificações ao destinatário e operações administrativas ao papel autorizado. Esses dados mantêm seus usos específicos. |
+
+A primeira página de listas próprias usa a mesma chave de cache no perfil, no seletor e na página de listas. O ganho se aplica dentro da validade do cache da sessão. As consultas do acervo passam a ler também os itens das listas do membro para montar página e totais. O detalhe de uma lista consulta as preferências do visitante no mesmo lote D1. Não há migração, gravação derivada, chamada externa ou serviço novo. O consumo de leitura depende do tamanho das listas e deve ser medido antes da publicação conforme ZERO_COST_POLICY.md.
+
+## Leitura ao abrir notificações · 03/12/2026 · local
+
+Ao carregar a página com notificações não lidas, a interface marca a leitura e atualiza o sino após confirmação. Uma falha mantém o indicador e permite marcação manual. O limite por ID aplicado à leitura automática está descrito na revisão de qualidade acima.
+
+## Cards do catálogo e acervo · 03/12/2026 · local
+
+Favoritar e Salvar ficam imediatamente abaixo das capas, em duas áreas de toque de pelo menos 44 px. Os cards têm espaçamento e borda discretos, títulos em até duas linhas e duas colunas em telas de até 600 px. Cores selecionadas e reversão após erro usam os controles existentes. A alteração não adiciona consultas, recursos ou consumo de franquias, em conformidade com ZERO_COST_POLICY.md. Typecheck, 35 testes e o cenário de navegador de persistência de favoritos e avaliações após recarga passaram.
+
+## Posição das listas no perfil · 03/12/2026 · local
+
+O acesso a Listas de jogos fica junto do título Meu acervo, dentro da aba Acervo do próprio perfil. Foi removido o atalho solto abaixo das abas e o acesso duplicado no rodapé do acervo. Usa o estilo discreto existente, sem novo destaque visual, chamadas, dependências ou impacto nas franquias. Validação: `pnpm typecheck`, `pnpm test` (35/35) e `git diff --check`.
+
 ## Destaque das ações dos jogos · 03/12/2026 · publicada
 
 Salvar selecionado fica amarelo e Favoritar selecionado fica rosa, tanto nos ícones abaixo das capas quanto na ficha. As estrelas avaliadas ficam amarelas com contorno escuro. As cores independem do tema, preservando desmarcação e reversão após erro. Alteração somente na interface, sem chamadas adicionais, serviços, dependências ou aumento do consumo das franquias; compatível com ZERO_COST_POLICY.md. Validação local: `pnpm typecheck`, `pnpm test` (35/35) e cenários de navegador em 390 e 1280 px, incluindo seleção, recarga, desmarcação e falha ao salvar. O código `6efb6e9` foi enviado à branch `codex/aplicativo-android` e publicado no Worker dedicado, versão `5c8ca4ce-897a-40c9-9df3-ae926217eca3`. O domínio oficial respondeu 200 na home e no CSS, idêntico ao build local; `/api/me` e `/api/posts` responderam 401 sem sessão.

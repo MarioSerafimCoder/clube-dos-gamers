@@ -71,7 +71,7 @@ export function MeetingPlanner({ close }: { close: () => void }) {
     setBusy(true); setError("");
     try {
       const created = await api<{ id: number }>("/meetings/planning", "POST", { title, month, slots: starts });
-      invalidateQueries("/meetings", "/club/month");
+      invalidateQueries("/meetings", "/club/month", "/calendar");
       notify("Enquete de disponibilidade aberta");
       close();
       location.hash = "#/encontro/" + created.id;
@@ -197,7 +197,7 @@ export function MeetingPage({ id, showAvailability = false }: { id: string; show
     setError("");
     try {
       await api(path, method, data);
-      invalidateQueries("/meetings/" + id, "/meetings", "/club/month");
+      invalidateQueries("/meetings/" + id, "/meetings", "/club/month", "/calendar");
       notify("Resposta atualizada");
     } catch (e) {
       setError((e as Error).message);
@@ -366,7 +366,7 @@ export function MeetingPage({ id, showAvailability = false }: { id: string; show
       <Feed filter={"meeting=" + id} />
       {confirmOpen && planning && member.role === "admin" && <Modal title="Confirmar encontro" close={() => setConfirmOpen(false)} className="club-dialog">
         <ActionForm label="Confirmar encontro" done={() => {
-          setConfirmOpen(false); invalidateQueries("/meetings/" + id, "/meetings", "/club/month"); notify("Encontro confirmado");
+          setConfirmOpen(false); invalidateQueries("/meetings/" + id, "/meetings", "/club/month", "/calendar"); notify("Encontro confirmado");
         }} submit={(data) => api("/meetings/" + id, "PATCH", {
           title: String(data.get("title")), starts: Number(data.get("starts")),
           location: data.get("location"), address: data.get("address"),

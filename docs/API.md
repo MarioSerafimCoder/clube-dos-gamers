@@ -89,6 +89,9 @@ O cron do Worker usa `*/15 * * * *` em UTC para processar a fila de Web Push e t
 | GET /notifications | Notificações próprias, paginadas por before. |
 | PUT /notifications/:id/read | Marca uma notificação própria como lida. |
 | PUT /notifications/read-all | Marca todas as notificações próprias como lidas. |
+| PUT /notifications/read-through | Recebe `{through}` e marca as notificações próprias visíveis no aplicativo com ID até esse limite. |
+
+A página de notificações chama `PUT /notifications/read-through` com o maior ID exibido na abertura. Atualizações com ID maior continuam não lidas. A confirmação atualiza o sino. Em caso de falha, o usuário pode marcar as notificações manualmente.
 
 ## Administração
 
@@ -160,6 +163,8 @@ O retorno privado de `GET /api/me` inclui `onboardingStep`. Contas anteriores po
 `GET /api/collection?filter=want&before=ID` retorna `{items,next,counts}` da conta autenticada, com até 24 jogos. Os filtros incluem `all`, `want`, `favorite`, `playing`, `played`, `finished`, `rated` e `reviewed`. `GET|POST /api/game-lists` consulta ou cria listas. A lista coletiva aceita `scope=club&owner=ID` e mostra apenas listas compartilhadas de integrantes ativos. `GET|PUT|DELETE /api/game-lists/:id` exige autoria ou compartilhamento conforme o método. Inclusão de jogos exige autoria em `POST /api/game-lists/:id/items`. Remoções usam `DELETE /api/game-lists/:id/items/:item`. A ordenação recebe o conjunto completo de itens em `PUT /api/game-lists/:id/order`.
 
 `GET /api/recommendations` retorna grupos personalizados à própria conta. O parâmetro `related=1` permite consultar jogos similares de um título favorito, reaproveitando o cache da IGDB. Em `PUT /api/recommendations/feedback`, `choice` aceita `like`, `hide` ou `null` para remover o feedback.
+
+O filtro `all` do acervo inclui jogos das listas próprias, com deduplicação por identidade e aproveitamento de título e capa. Com `counts=0`, a resposta traz apenas `{items,next}` e pula a consulta de totais. O app usa os totais da primeira página de `all` para os filtros e demais páginas. `GET /api/game-lists` retorna `{items,next}` com até 30 listas. O seletor usa `before` para carregar mais listas sob demanda. Em `GET /api/game-lists/:id`, cada item informa `favorite` e `saved` (0 ou 1) relativos ao visitante autenticado, inclusive em listas compartilhadas.
 
 ## Notificações do navegador
 

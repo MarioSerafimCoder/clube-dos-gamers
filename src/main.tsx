@@ -811,6 +811,18 @@ function Notifications() {
     [error, setError] = useState(""),
     [filter, setFilter] = useState("all"),
     [markingAll, setMarkingAll] = useState(false);
+  const opened = useRef(false);
+  useEffect(() => {
+    if (opened.current || query.loading || query.error || !query.data.length) return;
+    opened.current = true;
+    if (!query.data.some((item) => !item.seen)) return;
+    setMarkingAll(true);
+    const through = query.data.reduce((latest, item) => Math.max(latest, item.id), 0);
+    void api("/notifications/read-through", "PUT", { through }).then(
+      () => invalidateQueries("/notifications"),
+      (reason: Error) => setError(reason.message),
+    ).finally(() => setMarkingAll(false));
+  }, [query.loading, query.error, query.data]);
   const labels: Record<string, string> = {
     like: "Sua publicação recebeu uma curtida.", comment: "Tem comentário novo na sua publicação.",
     mention: "Você foi mencionado em uma conversa.", cycles: "O jogo do mês foi escolhido.",

@@ -67,6 +67,16 @@ button[aria-pressed="true"] { color: var(--action-selected); }
 .collection-game > a:first-child { display: grid; gap: 8px; }
 .collection-game > a:first-child img { width: 100%; aspect-ratio: 3/4; object-fit: cover; }
 .collection-game .game-icon-actions { justify-content: flex-start; }
+.game-grid .game-list-card { display: flex; flex-direction: column; gap: 8px; padding: 8px; border: 1px solid var(--border); border-radius: 10px; }
+.game-list-card .game-icon-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.game-list-card .game-icon-actions .icon-button { width: 100%; min-height: 44px; border: 1px solid var(--border); border-radius: 8px; }
+.game-list-card .game-card-copy { color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
+.game-list-card .game-card-copy > strong { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; overflow: hidden; line-height: 1.4; min-height: 2.8em; margin: 0; }
+.game-list-card .game-card-copy > small { margin-top: 4px; }
+.game-list-card .collection-stars { flex-wrap: wrap; }
+@media (max-width: 600px) {
+  .game-grid.explore-grid, .game-grid.collection-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+}
 .card summary { font-weight: 600; min-height: 44px; cursor: pointer; }
 dialog[open], .comments { animation: panel-enter 180ms ease-out; }
 .profile-card, .personal-game-card { border-color: transparent; }

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { GameList, GameListDetail, GameListInput, GameListItem } from "../shared/game-lists";
 import { api, date, invalidateQueries, useQuery } from "./api";
 import { useClub } from "./context";
@@ -7,32 +7,70 @@ import { ActionForm, Empty, ErrorBox, Field, GameCover, Icon, Loading, Modal, Te
 type ListPage = { items: GameList[]; next: number | null };
 type ListGame = Omit<GameListItem, "id">;
 const gameLink = (item: GameListItem) => "#/jogo/" + (item.provider === "igdb" ? "igdb-" : "") + item.game;
-const refresh = (id?: number | string) => invalidateQueries("/game-lists", ...(id ? ["/game-lists/" + id] : []));
+const refresh = (id?: number | string) => invalidateQueries("/game-lists", "/collection", ...(id ? ["/game-lists/" + id] : []));
 
 export function AddToGameList({ game, iconOnly = false }: { game: ListGame; iconOnly?: boolean }) {
   const [open, setOpen] = useState(false);
-  const query = useQuery<ListPage>(open ? "/game-lists" : null);
-  const { notify } = useClub();
   return <>
     <button className={iconOnly ? "icon-button secondary" : "secondary"} aria-haspopup="dialog"
       aria-label="Adicionar a uma lista" title="Adicionar a uma lista" onClick={() => setOpen(true)}>
       {iconOnly ? <Icon name="plus" /> : "Adicionar a uma lista"}
     </button>
     {open && <Modal title="Adicionar a uma lista" close={() => setOpen(false)}>
-      <ErrorBox error={query.error} retry={query.retry} />
-      {query.loading && <Loading />}
-      {query.data?.items.length ? <ActionForm label="Adicionar jogo" submit={async (form) => {
+      <GameListPicker game={game} done={() => setOpen(false)} />
+    </Modal>}
+  </>;
+}
+
+function GameListPicker({ game, done }: { game: ListGame; done: () => void }) {
+  const query = useQuery<ListPage>("/game-lists");
+  const { notify } = useClub();
+  const [more, setMore] = useState<ListPage>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const request = useRef<AbortController | null>(null);
+  useEffect(() => () => request.current?.abort(), []);
+  const next = more ? more.next : query.data?.next;
+  const options = [...(query.data?.items ?? []), ...(more?.items ?? [])];
+  const lists = [...new Map(options.map((list) => [list.id, list])).values()];
+
+  async function loadMore() {
+    if (next == null || request.current) return;
+    const controller = new AbortController();
+    request.current = controller;
+    setBusy(true);
+    setError("");
+    try {
+      const page = await api<ListPage>("/game-lists?before=" + next, "GET", undefined, controller.signal);
+      if (!controller.signal.aborted) {
+        setMore((previous) => ({ items: [...(previous?.items ?? []), ...page.items], next: page.next }));
+      }
+    } catch (failure) {
+      if (!controller.signal.aborted) setError((failure as Error).message);
+    } finally {
+      request.current = null;
+      if (!controller.signal.aborted) setBusy(false);
+    }
+  }
+
+  return <>
+    <ErrorBox error={query.error} retry={query.retry} />
+    {query.loading && <Loading />}
+    {lists.length > 0 && <ActionForm label="Adicionar jogo" submit={async (form) => {
         const id = Number(form.get("list"));
         await api("/game-lists/" + id + "/items", "POST", game);
         refresh(id);
-      }} done={() => { setOpen(false); notify("Jogo adicionado à lista"); }}>
+      }} done={() => { done(); notify("Jogo adicionado à lista"); }}>
         <label>Minha lista<select name="list" required>
           <option value="">Selecione</option>
-          {query.data.items.map((list) => <option key={list.id} value={list.id}>{list.name}</option>)}
+          {lists.map((list) => <option key={list.id} value={list.id}>{list.name}</option>)}
         </select></label>
-      </ActionForm> : null}
-      {query.data && !query.data.items.length && <a className="secondary" href="#/listas/novo">Criar minha primeira lista</a>}
-    </Modal>}
+      </ActionForm>}
+    <ErrorBox error={error} />
+    {next != null && <button type="button" className="secondary" disabled={busy} onClick={() => void loadMore()}>
+      {busy ? "Carregando…" : "Carregar mais listas"}
+    </button>}
+    {query.data && !lists.length && <a className="secondary" href="#/listas/novo">Criar minha primeira lista</a>}
   </>;
 }
 export default function GameLists({ selected }: { selected?: string }) {
@@ -45,7 +83,10 @@ export default function GameLists({ selected }: { selected?: string }) {
   const [remove, setRemove] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const page = useQuery<ListPage>(listId ? null : "/game-lists?scope=" + scope + (before.length ? "&before=" + before.at(-1) : ""));
+  const listParams = new URLSearchParams();
+  if (scope === "club") listParams.set("scope", scope);
+  if (before.length) listParams.set("before", String(before.at(-1)));
+  const page = useQuery<ListPage>(listId ? null : "/game-lists" + (listParams.size ? "?" + listParams : ""));
   const current = useQuery<GameListDetail>(listId ? "/game-lists/" + listId : null);
   const own = current.data?.owner === member.id;
   const { games } = useClub();
@@ -85,7 +126,10 @@ export default function GameLists({ selected }: { selected?: string }) {
         </ActionForm>}
         {!current.data.items.length && <Empty icon="game">Adicione um jogo à lista pela ficha dele ou pelo acervo do clube.</Empty>}
         {current.data.items.map((item, index, items) => <article className="list-row row between" key={item.id}>
-          <a href={gameLink(item)}>{item.title}</a>
+          <div><a href={gameLink(item)}>{item.title}</a>
+            {!!item.favorite && <span className="badge">Seu favorito</span>}
+            {!!item.saved && <span className="badge">No seu Quero jogar</span>}
+          </div>
           {own && <div className="row">
             {current.data!.ordered && [-1, 1].map((move) => <button key={move} className="icon-button"
               aria-label={(move < 0 ? "Subir " : "Descer ") + item.title}

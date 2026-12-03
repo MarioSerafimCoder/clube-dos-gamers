@@ -178,7 +178,7 @@ function LocalGamePage({
     setError("");
     try {
       await api("/cycles/" + id + ("status" in patch ? "/progress" : "/rating"), "PUT", patch);
-      invalidateQueries("/cycles/" + id, "/cycles/current", "/cycles/" + id + "/participants", "/archive", "/club/month", "/members/" + member.id + "/history", "/retrospective");
+      invalidateQueries("/cycles/" + id, "/cycles/current", "/cycles/" + id + "/participants", "/archive", "/club/month", "/members/" + member.id + "/history", "/retrospective", "/collection", "/recommendations");
       notify("status" in patch ? "Participação atualizada" : "Avaliação salva", "status" in patch && patch.status === "finished" ? "celebrate" : undefined);
     } catch (failure) {
       setPending(previous);

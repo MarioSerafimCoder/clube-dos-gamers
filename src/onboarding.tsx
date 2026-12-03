@@ -63,7 +63,7 @@ export default function Onboarding({ onProgress }: { onProgress: (step: number) 
       const result = await api<{ step: number }>("/onboarding", "PUT", input);
       onProgress(result.step);
     }} done={() => {
-      invalidateQueries("/members", "/members/" + member.id);
+      invalidateQueries("/members", "/members/" + member.id, "/recommendations");
       setStep(step + 1);
     }}>
       {step === 1 && <Field label="Nickname" name="nickname" defaultValue={person.data.nickname ?? ""} minLength={2} maxLength={32} />}

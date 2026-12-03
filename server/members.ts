@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { note, profile } from "../shared/contracts";
+import { id, note, profile } from "../shared/contracts";
 import { characterSchema, readCharacter } from "../shared/character";
 import { normalizePack, packKinds, packUnlock } from "../shared/avatar-pack";
 import { studioUnlockLevel } from "../shared/avatar-studio";
@@ -108,6 +108,15 @@ members.put("/notifications/read-all", (c) =>
     me(c),
   ),
 );
+members.put("/notifications/read-through", async (c) => {
+  const { through } = await body(c, z.strictObject({ through: id }));
+  return run(
+    c,
+    "UPDATE notices SET seen=1 WHERE member=? AND seen=0 AND id<=? AND kind NOT IN ('mission','challenge')",
+    me(c),
+    through,
+  );
+});
 members.use("/admin/*", async (c, next) => {
   admin(c);
   await next();

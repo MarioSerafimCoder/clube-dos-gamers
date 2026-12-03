@@ -279,4 +279,56 @@ test("o acervo mantém favorito e avaliação após recarregar", async ({ page }
   await expect(favorite).toHaveAttribute("aria-pressed", "true");
   await expect(stars).toHaveAttribute("aria-pressed", "true");
   await expect(card.getByRole("button", { name: "Salvar em Quero jogar" })).toHaveAttribute("aria-pressed", "true");
+  await expect(card.getByRole("button", { name: "Adicionar a uma lista" })).toBeVisible();
+  await page.waitForFunction(() => performance.getEntriesByType("resource").some(entry => new URL(entry.name).pathname === "/api/game-lists"));
+  const listReads: string[] = [];
+  page.on("request", request => {
+    if (new URL(request.url()).pathname === "/api/game-lists") listReads.push(request.url());
+  });
+  await page.getByRole("link", { name: "Listas de jogos", exact: true }).click();
+  await expect(page.getByText("Nenhuma lista nesta seção.")).toBeVisible();
+  expect(listReads).toHaveLength(0);
+});
+
+test("o acervo pagina sem recalcular totais e o seletor alcança listas antigas", async ({ page }) => {
+  const reads: string[] = [];
+  const game = { id: 100, provider: "igdb", title: "Jogo da primeira página", cycle: null, cover: null, status: null, wishlist: 1, favorite: 0, rating: null, review: null };
+  const lists = Array.from({ length: 31 }, (_, index) => ({ id: 31 - index, name: "Lista " + (index + 1) }));
+  let savedList: string | undefined;
+  await page.route("**/api/**", async (route) => {
+    const { pathname, searchParams, search } = new URL(route.request().url());
+    if (pathname === "/api/me") return route.fulfill({ json: { id: "library-test", name: "Teste", status: "active", role: "member" } });
+    if (pathname === "/api/collection") {
+      reads.push(search);
+      return route.fulfill({ json: searchParams.has("before")
+        ? { items: [{ ...game, id: 90, title: "Jogo da segunda página" }], next: null }
+        : { items: [game], next: 100, counts: { all: 25, want: 12 } } });
+    }
+    if (pathname === "/api/game-lists") return route.fulfill({ json: searchParams.has("before")
+      ? { items: lists.slice(30), next: null } : { items: lists.slice(0, 30), next: 2 } });
+    if (route.request().method() === "POST" && pathname.endsWith("/items")) {
+      savedList = pathname;
+      return route.fulfill({ status: 201, json: { id: 1 } });
+    }
+    if (pathname === "/api/posts") return route.fulfill({ json: { items: [], next: null, revision: 0 } });
+    return route.fulfill({ status: 404, json: { error: "Indisponível no teste" } });
+  });
+  await page.goto("/#/perfil/library-test");
+  await page.getByRole("button", { name: "Acervo", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Quero jogar 12" })).toBeVisible();
+  await page.getByRole("button", { name: "Próximos jogos" }).click();
+  await expect(page.getByRole("link", { name: "Jogo da segunda página", exact: true }).last()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Quero jogar 12" })).toBeVisible();
+  expect(reads).toEqual(["?filter=all", "?filter=all&counts=0&before=100"]);
+  await page.getByRole("button", { name: "Adicionar a uma lista" }).click();
+  const picker = page.getByRole("dialog");
+  const select = picker.getByLabel("Minha lista");
+  await select.selectOption("31");
+  await picker.getByRole("button", { name: "Carregar mais listas" }).click();
+  await expect(select.locator("option")).toHaveCount(32);
+  await expect(select).toHaveValue("31");
+  await select.selectOption({ label: "Lista 31" });
+  await picker.getByRole("button", { name: "Adicionar jogo", exact: true }).click();
+  await expect(picker).toBeHidden();
+  expect(savedList).toBe("/api/game-lists/1/items");
 });

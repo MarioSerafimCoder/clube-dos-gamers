@@ -43,7 +43,7 @@ export function clearRequests() {
 export function invalidateQueries(...prefixes: string[]) {
   for (const path of new Set([...pending.keys(), ...cached.keys(), ...listeners.keys()])) {
     const route = path.split("?")[0];
-    if (!prefixes.some((prefix) => route === prefix)) continue;
+    if (!prefixes.some((prefix) => route === prefix || (prefix.endsWith("/") && route.startsWith(prefix)))) continue;
     forget(path);
     listeners.get(path)?.forEach((listener) => listener());
   }

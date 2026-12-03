@@ -214,9 +214,6 @@ export function ProfilePage({ id, journey }: { id: string; journey?: boolean }) 
             aria-pressed={tab === value} onClick={() => setTab(value)}><Icon name={icon} /></button>
         ))}
       </div>
-      {id === member.id && <nav className="profile-shortcuts" aria-label="Atalhos do perfil">
-        <a className="secondary" href="#/listas"><Icon name="game" /><span>Listas de jogos</span></a>
-      </nav>}
       {tab === "saved" && ownProfile ? <Feed grid filter="saved=1" /> : tab === "posts" ? (
         <Feed grid filter={"author=" + id} />
       ) : tab === "collection" ? <Suspense fallback={<Loading />}><Collection memberId={id} /></Suspense> : tab === "journey" && id === member.id ? (
@@ -273,7 +270,7 @@ export function ProfilePage({ id, journey }: { id: string; journey?: boolean }) 
           <ActionForm
             done={() => {
               setEdit(false);
-              invalidateQueries("/members", "/members/" + id, "/admin/members");
+              invalidateQueries("/members", "/members/" + id, "/admin/members", "/recommendations");
               notify("Perfil atualizado");
             }}
             submit={async (d) => {

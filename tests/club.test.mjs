@@ -252,6 +252,27 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
       );
     },
   );
+  await t.test("A leitura automática preserva notificações posteriores e de outras contas", async () => {
+    const adminId = (await call("/me", "GET", undefined, admin)).data.id;
+    const insert = (owner, ref) => db.prepare(
+      "INSERT INTO notices(member,kind,ref,message) VALUES(?,'admin',?,'Aviso de teste') RETURNING id",
+    ).bind(owner, ref).first("id");
+    const other = await insert(adminId, "read-through-other");
+    const shown = await insert(memberId, "read-through-shown");
+    const visible = (await call("/notifications", "GET", undefined, member)).data;
+    assert.equal(visible[0].id, shown);
+    const newer = await insert(memberId, "read-through-new");
+    await call("/notifications/read-through", "PUT", { through: shown }, "", 401);
+    await call("/notifications/read-through", "PUT", { through: 0 }, member, 400);
+    await call("/notifications/read-through", "PUT", { through: shown }, member);
+    const seen = (id) => db.prepare("SELECT seen FROM notices WHERE id=?").bind(id).first("seen");
+    assert.equal(await seen(shown), 1);
+    assert.equal(await seen(newer), 0);
+    assert.equal(await seen(other), 0);
+    await call("/notifications/read-all", "PUT", undefined, member);
+    assert.equal(await seen(newer), 1);
+    assert.equal(await seen(other), 0);
+  });
   await t.test("Reenviar a mesma fotografia sem legenda preserva a primeira concessão de XP", async () => {
     const jpeg = await readFile("tests/fixtures/photo.jpg");
     const count = () => db.prepare("SELECT count(*) n FROM xp_events WHERE member=? AND kind='photo'").bind(memberId).first("n");
@@ -540,11 +561,24 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     await call("/collection", "GET", undefined, "", 401);
     const myCollection = (await call("/collection?filter=want", "GET", undefined, member)).data;
     assert.ok(myCollection.items.some((item) => item.id === 1970 && item.status === "playing"));
+    assert.ok(myCollection.counts.want > 0);
+    const withoutTotals = (await call("/collection?filter=want&counts=0", "GET", undefined, member)).data;
+    assert.deepEqual(withoutTotals, { items: myCollection.items, next: myCollection.next });
     const isolatedCollection = (await call("/collection?filter=want&owner=" + memberId, "GET", undefined, admin)).data;
     assert.ok(!isolatedCollection.items.some((item) => item.id === 1970));
     const saved = (await call("/catalog/games/1970", "GET", undefined, member)).data;
     assert.deepEqual(saved.personal, { status: "playing", wishlist: true, favorite: true, rating: null });
     assert.equal(saved.experiences.length, 2);
+    const igdbBefore = igdbRequests.length;
+    const recommendations = (await call("/recommendations", "GET", undefined, member)).data;
+    assert.equal(recommendations.hasRelated, true);
+    assert.equal(igdbRequests.length, igdbBefore);
+    const similar = async () => (await call("/recommendations?related=1", "GET", undefined, member))
+      .data.groups.find((group) => group.title.startsWith("Porque você gostou de "))?.items ?? [];
+    assert.ok((await similar()).some(({ game }) => game === 1971));
+    await call("/recommendations/feedback", "PUT", { game: 1971, provider: "igdb", choice: "hide" }, member);
+    assert.ok(!(await similar()).some(({ game }) => game === 1971));
+    await call("/recommendations/feedback", "PUT", { game: 1971, provider: "igdb", choice: null }, member);
     const otherMember = (await call("/catalog/games/1970", "GET", undefined, admin)).data;
     assert.equal(otherMember.personal.status, null);
     assert.equal(otherMember.personal.wishlist, false);
@@ -690,6 +724,17 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     assert.deepEqual(listDetail.items.map(({ id }) => id), [second.id, first.id]);
     await call(path, "PUT", { ...input, revision: listDetail.revision, shared: true }, member);
     assert.equal((await call(path, "GET", undefined, admin)).data.items.length, 2);
+    const external = { provider: "igdb", game: 982341, title: "Título da lista", cover: null };
+    await call(path + "/items", "POST", external, member, 201);
+    await call("/catalog/games/982341/state", "PATCH", { wishlist: true, favorite: true }, member);
+    const marks = async (session) => (await call(path, "GET", undefined, session)).data.items.find(i => i.game === external.game);
+    assert.equal((await marks(member)).saved, 1);
+    assert.equal((await marks(member)).favorite, 1);
+    assert.equal((await marks(admin)).saved, 0);
+    assert.equal((await marks(admin)).favorite, 0);
+    const library = async session => (await call("/collection", "GET", undefined, session)).data.items.filter(i => i.id === external.game);
+    assert.deepEqual((await library(member)).map(i => i.title), [external.title]);
+    assert.equal((await library(admin)).length, 0);
     await call(path + "/items/" + first.id, "DELETE", undefined, admin, 404);
     await call(path + "/items/" + first.id, "DELETE", undefined, member);
     await call(path, "DELETE", undefined, member);

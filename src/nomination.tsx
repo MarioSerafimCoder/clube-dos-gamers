@@ -108,7 +108,7 @@ export function NominationPicker({ details, close }: { details?: PollDetails; cl
   const games = useQuery<Game[]>("/games", version);
   const options = games.data ?? [];
   const nomineeId = selected?.id ?? "";
-  const saved = useQuery<import("../shared/collection").CollectionPage>(poll && !member.disabled?.includes("personal") ? "/collection?filter=want" : null);
+  const saved = useQuery<import("../shared/collection").CollectionPage>(poll && !member.disabled?.includes("personal") ? "/collection?filter=want&counts=0" : null);
   return <Modal title="Indicar um jogo" close={close} className="club-dialog">
     <ErrorBox error={query?.error} retry={query?.retry} />
     <ErrorBox error={games.error} retry={games.retry} />

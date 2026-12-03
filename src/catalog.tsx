@@ -256,16 +256,19 @@ export function CatalogExplorer() {
       {results.loading && !results.data ? <div className="game-grid explore-grid" aria-label="Carregando jogos">
         {Array.from({ length: 12 }, (_, index) => <div className="game-skeleton" key={index}><div className="skeleton" /><div className="skeleton title" /></div>)}
       </div> : items.length ? <div className="game-grid explore-grid">
-        {items.map((game, index) => { const personal = online ? states.data?.[game.id] : undefined; return <div className="explore-game" key={game.id}>
+        {items.map((game, index) => { const personal = online ? states.data?.[game.id] : undefined; return <div className="explore-game game-list-card" key={game.id}>
           <a className="explore-game-link" href={"#/jogo/igdb-" + game.id} onClick={() => { rememberCatalogGame(game); savePosition(); }}>
             <div className="explore-cover"><GameCover cover={game.cover} title={game.title} priority={index < 3} />
               <span className="game-markers">{personal?.favorite && <span className="favorite-mark" aria-label="Favorito">♥</span>}{personal?.status && <span className="status-mark">{personal?.status === "finished" ? "Zerado" : personal?.status === "playing" ? "Jogando" : personal?.status === "want" ? "Quero jogar" : personal?.status === "played" ? "Já joguei" : personal?.status === "paused" ? "Em pausa" : "Abandonei"}</span>}</span>
             </div>
+          </a>
+          <GameQuickActions id={game.id} personal={personal ?? undefined} />
+          <a className="explore-game-link game-card-copy" href={"#/jogo/igdb-" + game.id} onClick={() => { rememberCatalogGame(game); savePosition(); }}>
             <strong>{game.title}</strong>
             {personal?.clubCycle && <span className="badge">Jogo do clube</span>}
             <small>{game.year ?? "Ano indisponível"}{game.platforms[0] ? " · " + (options?.platforms.find((platform) => game.platformIds.includes(platform.id))?.name ?? game.platforms[0]) : ""}</small>
           </a>
-          <GameQuickActions id={game.id} personal={personal ?? undefined} /><NominateGame game={{ provider: "igdb", id: game.id, title: game.title, year: game.year, platform: game.platforms[0] }} compact />
+          <NominateGame game={{ provider: "igdb", id: game.id, title: game.title, year: game.year, platform: game.platforms[0] }} compact />
         </div>; })}
       </div> : !results.loading ? <Empty>{next ? "Nenhum jogo neste trecho do ranking. Continue para os próximos resultados." : term ? "Nenhum jogo encontrado com esta busca e estes filtros." : "Não encontramos jogos para estes filtros."}</Empty> : null}
       <div ref={sentinel} aria-hidden="true" />
@@ -431,7 +434,7 @@ export function ExternalGamePage({ id }: { id: string }) {
   </>;
   if (!game) return <Loading />;
 
-  const refreshGame = () => invalidateQueries("/catalog/games/" + externalId, "/catalog/personal", "/collection", "/recommendations");
+  const refreshGame = () => invalidateQueries("/catalog/games/" + externalId, "/catalog/personal", "/collection", "/game-lists/", "/recommendations");
   const savePersonal = async (patch: Partial<CatalogGame["personal"]>, experience?: "played" | "finished") => {
     if (busy) return;
     const next = { ...activePersonal, ...patch };
