@@ -1,8 +1,10 @@
 # Estado do Clube dos Gamers
 
-## Grade fixa no perfil · 03/12/2026
+## Grade fixa no perfil · 03/12/2026 · publicada
 
 Publicações e salvos no perfil abrem sempre na grade de três colunas. Cada item abre a publicação ao toque. A remoção do seletor é local à interface e não altera o consumo das franquias.
+
+O commit `afce2fb` está no Worker dedicado, versão `c25d9b48-8192-4319-a0e2-d7d296257b5f`. Typecheck e 36 testes passaram. O domínio oficial entregou o JavaScript idêntico ao build local.
 
 ## Correções da revisão de qualidade · 03/12/2026 · local
 
