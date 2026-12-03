@@ -1,5 +1,9 @@
 # Estado do Clube dos Gamers
 
+## Tela de abertura e personagem no celular · 03/12/2026
+
+O domínio oficial serve o código `a3860c8`, na versão do Worker `d854629c-ca61-4baf-9613-7a919d8b7b39`. O controle é desenhado no HTML e gira até a verificação de sessão. O personagem se anima no perfil e no cabeçalho após a primeira leitura do feed. As animações respeitam movimento reduzido. A publicação usa os recursos existentes e o consumo diário de Workers e D1 estava abaixo de 70%. Typecheck, 35 testes de backend e dois cenários de navegador passaram. Os dois cenários foram repetidos no domínio oficial em Pixel 7 emulado, com respostas de teste para a API.
+
 ## Ícone de ajuda do XP · 03/12/2026
 
 O ícone tem uma área própria ao lado do texto de progresso, acima da barra de XP. O código `80298b4` foi publicado no Worker `e5672de1-9a89-4b92-bcef-f25aee4a125a`, com o Worker e banco dedicados existentes. Typecheck, 35 testes de backend e checagens do perfil de 320 a 1280 px passaram. O teste de posicionamento e abertura do guia passou também no domínio oficial com dados de teste.
