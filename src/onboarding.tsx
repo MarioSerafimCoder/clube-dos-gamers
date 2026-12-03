@@ -47,7 +47,7 @@ export default function Onboarding({ onProgress }: { onProgress: (step: number) 
       {person.data.character ? "Editar personagem" : "Criar personagem"}
     </button>}
     {step === 6 && <CurrentGame />}
-    {step === 7 && <p>Na aba Minha jornada do perfil você acompanha missões da semana, XP e conquistas.</p>}
+    {step === 7 && <p>Na aba Minha jornada do perfil você acompanha XP e conquistas.</p>}
     {step === 8 && <><p>Compartilhe uma lembrança, uma recomendação ou uma conquista com o clube. A publicação é opcional.</p>
       <a className="button secondary" href="#/?compose=1">Abrir o feed para publicar</a></>}
     {step === 9 && <div className="onboarding-achievement"><AchievementSprite code="registered-1" size={64} />

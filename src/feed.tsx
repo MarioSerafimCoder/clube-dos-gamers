@@ -37,33 +37,43 @@ interface Comment {
 }
 function ProfileThumbnail({ id }: { id: number }) {
   const generated = useRef<string | null>(null);
-  const mounted = useRef(false);
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-      if (generated.current) URL.revokeObjectURL(generated.current);
-    };
+  const cancel = useRef<() => void>(() => {});
+  useEffect(() => () => {
+    cancel.current();
+    if (generated.current) {
+      URL.revokeObjectURL(generated.current);
+      generated.current = null;
+    }
   }, []);
   return <img src={imageUrl(id)} loading="lazy" decoding="async" alt="Fotografia da publicação"
     onLoad={(event) => {
-      const image = event.currentTarget;
-      const edge = 192;
+      const image = event.currentTarget, edge = 192;
       if (generated.current || Math.max(image.naturalWidth, image.naturalHeight) <= edge) return;
-      const canvas = document.createElement("canvas");
-      canvas.width = canvas.height = edge;
-      const context = canvas.getContext("2d");
-      if (!context) return;
-      const crop = Math.min(image.naturalWidth, image.naturalHeight);
-      context.drawImage(image, (image.naturalWidth - crop) / 2, (image.naturalHeight - crop) / 2, crop, crop, 0, 0, edge, edge);
-      canvas.toBlob((blob) => {
-        if (!blob || !mounted.current || !image.isConnected || generated.current) return;
-        generated.current = URL.createObjectURL(blob);
-        image.src = generated.current;
-      }, "image/webp", 0.82);
+      cancel.current();
+      let cancelled = false;
+      const resize = () => {
+        if (cancelled || !image.isConnected) return;
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = edge;
+        const context = canvas.getContext("2d");
+        if (!context) return;
+        const crop = Math.min(image.naturalWidth, image.naturalHeight);
+        context.drawImage(image, (image.naturalWidth - crop) / 2, (image.naturalHeight - crop) / 2, crop, crop, 0, 0, edge, edge);
+        canvas.toBlob((blob) => {
+          if (cancelled || !blob || !image.isConnected || generated.current) return;
+          generated.current = URL.createObjectURL(blob);
+          image.src = generated.current;
+        }, "image/webp", 0.82);
+      };
+      if (typeof window.requestIdleCallback === "function") {
+        const task = window.requestIdleCallback(resize, { timeout: 2500 });
+        cancel.current = () => { cancelled = true; window.cancelIdleCallback(task); };
+      } else {
+        const task = window.setTimeout(resize, 150);
+        cancel.current = () => { cancelled = true; window.clearTimeout(task); };
+      }
     }} />;
 }
-
 function Gallery({ images, priority = false, onLike }: { images: number[]; priority?: boolean; onLike?: () => void }) {
   const lastTap = useRef<{ image: number; at: number } | null>(null);
   const [pulse, setPulse] = useState(0);
@@ -546,6 +556,7 @@ export function Feed(props: FeedProps) {
 function FeedView({ grid = false, active = true, filter: normalizedFilter = "", focus, focusComment, onReady, memberId }: FeedProps & { memberId: string }) {
   const [layout, setLayout] = useState(grid ? "grid" : "list");
   const [opened, setOpened] = useState<number | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const globalFeed = !normalizedFilter;
   const [snapshot] = useState(() => currentFeed(memberId, normalizedFilter));
   const [items, setItems] = useState<FeedPost[]>(snapshot?.items ?? []), [newPosts, setNewPosts] = useState<FeedPost[]>([]),
@@ -617,9 +628,11 @@ function FeedView({ grid = false, active = true, filter: normalizedFilter = "", 
     let active = true;
     if (snapshot) {
       signalReady();
-      if (globalFeed || Date.now() - (snapshot.syncedAt ?? 0) < 60000) return () => controller.abort();
+      if (!attempt && (globalFeed || Date.now() - (snapshot.syncedAt ?? 0) < 60000)) return () => controller.abort();
     }
     let receivedPage = false;
+    let timedOut = false;
+    const timeout = window.setTimeout(() => { timedOut = true; controller.abort(); }, 15000);
     void readFeedCache(memberId, normalizedFilter).then((cached) => {
       if (active && !receivedPage && cached) {
         setItems(sortPosts(cached.items)); setNext(cached.next); setRevision(cached.revision); signalReady();
@@ -632,13 +645,14 @@ function FeedView({ grid = false, active = true, filter: normalizedFilter = "", 
         receivedPage = true;
         setItems(page.items); setNext(page.next); setRevision(page.revision); setError(""); signalReady();
       } catch (failure) {
-        if (!active || (failure as Error).name === "AbortError") return;
+        if (!active || (!timedOut && (failure as Error).name === "AbortError")) return;
         if (authorizationFailed(failure)) { receivedPage = true; await clearForUnauthorized(); return; }
-        setLoading(false); setError((failure as Error).message);
-      }
+        setLoading(false); setError(timedOut ? "O feed demorou para responder." : (failure as Error).message);
+        callbackRef.current?.();
+      } finally { clearTimeout(timeout); }
     })();
-    return () => { active = false; controller.abort(); };
-  }, [memberId, normalizedFilter, clearForUnauthorized, signalReady, snapshot]);
+    return () => { active = false; clearTimeout(timeout); controller.abort(); };
+  }, [memberId, normalizedFilter, clearForUnauthorized, signalReady, snapshot, attempt]);
 
   useEffect(() => {
     if (!ready) return;
@@ -753,7 +767,7 @@ function FeedView({ grid = false, active = true, filter: normalizedFilter = "", 
 
   const posts = items, hasVisiblePosts = posts.length > 0;
   return <>
-    <ErrorBox error={error} />
+    <ErrorBox error={error} retry={!ready ? () => { setError(""); setLoading(true); setAttempt((value) => value + 1); } : undefined} />
     {loading && !ready && <div className="feed-skeletons" role="status" aria-label="Carregando publicações">
       {[0, 1].map((index) => <article className="feed-skeleton" key={index}><div className="feed-skeleton-author"><span className="skeleton-block avatar" /><span className="feed-skeleton-lines"><i /><i /></span></div><i className="feed-skeleton-line" /><i className="feed-skeleton-line short" />{index === 0 && <span className="feed-skeleton-media" />}<div className="feed-skeleton-footer"><i /><i /></div></article>)}
     </div>}

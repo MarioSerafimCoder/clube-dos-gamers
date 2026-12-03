@@ -1,3 +1,4 @@
+import { useProgressionFeedback } from "./progression-feedback";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import type { Member } from "../shared/contracts";
@@ -9,6 +10,8 @@ import {
   relativeDate,
   useQuery,
   invalidateQueries,
+  primeSessionProfile,
+  sessionPerson,
   type Game,
   type Notice,
   type Person,
@@ -87,7 +90,7 @@ function App() {
       meeting?: number;
       game?: SharedGame;
     } | null>(null),
-    [toast, setToast] = useState<{ message: string; expression?: Expression; achievement?: string } | null>(null),
+    [toast, setToast] = useState<{ message: string; expression?: Expression; achievement?: string; cue?: FeedbackCue } | null>(null),
     [loggingOut, setLoggingOut] = useState(false);
   const activeRoute = useRef(route), homeScroll = useRef(0), touchStart = useRef<number | null>(null),
     sessionCheckRef = useRef<() => Promise<void>>(async () => {});
@@ -184,6 +187,7 @@ function App() {
       }
       setAppearanceOverride(undefined);
       if (current.status === "active") {
+        primeSessionProfile(current);
         const resolved = readQueuedAppearance(current.id) ?? current.appearance ?? defaultAppearance;
         setMember({ ...current, appearance: resolved });
         saveAppearanceCache(current.id, resolved);
@@ -246,7 +250,7 @@ function App() {
   }, [route]);
   const playFeedback = useCallback((cue: FeedbackCue) => feedback(cue, appearance), [appearance]);
   const notify = useCallback((message: string, expression?: Expression, cue?: FeedbackCue, achievement?: string) => {
-    setToast({ message, expression, achievement });
+    setToast({ message, expression, achievement, cue });
     playFeedback(cue ?? (expression === "celebrate" ? "celebrate" : "confirm"));
   }, [playFeedback]);
   useEffect(() => {
@@ -256,6 +260,7 @@ function App() {
       if (!queued) return;
       try {
         const saved = await api<Appearance>("/appearance", "PUT", queued);
+        if (JSON.stringify(readQueuedAppearance(member.id)) !== JSON.stringify(queued)) return;
         clearQueuedAppearance(member.id);
         updateAppearance(saved);
         invalidateQueries("/appearance");
@@ -269,14 +274,15 @@ function App() {
     return () => window.removeEventListener("online", sync);
   }, [member?.id, member?.status, updateAppearance, notify]);
   useEffect(() => {
-    if (member?.status !== "active") return;
+    if (member?.status !== "active" || !routeSection && !homeFeedReady) return;
     const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
     if (connection?.saveData || connection?.effectiveType === "2g") return;
     const timer = window.setTimeout(() => {
       void Promise.allSettled([import("./profile"), import("./games"), import("./club")]);
     }, 2500);
     return () => clearTimeout(timer);
-  }, [member?.id, member?.status]);
+  }, [member?.id, member?.status, routeSection, homeFeedReady]);
+  useProgressionFeedback(member, notify);
   async function logout() {
     setLoggingOut(true);
     try {
@@ -357,8 +363,7 @@ function App() {
         </section>
       </main>
     );
-  const person: Person = { id: member.id, name: member.name ?? "Meu perfil", nickname: member.nickname ?? null,
-      profile: member.profile ?? "{}", avatar: member.avatar ?? null, cover: member.cover ?? null, character: member.character ?? null },
+  const person = sessionPerson(member),
     parts = route.split("?")[0].split("/").filter(Boolean),
     section = parts[0] ?? "",
     routeParams = new URLSearchParams(route.split("?")[1]),
@@ -441,7 +446,7 @@ function App() {
           {navigation()}
           <div className="sidebar-bottom">
             <a className="row" href={"#/perfil/" + member.id}>
-              <Avatar person={person} />
+              <Avatar person={person} still />
               <span>
                 <strong>{person?.name ?? "Meu perfil"}</strong>
               </span>
@@ -510,7 +515,7 @@ function App() {
                 )}
               </a>
               <a href={"#/perfil/" + member.id} aria-label="Meu perfil">
-                <Avatar person={person} />
+                <Avatar person={person} still />
               </a>
             </div>
           </header>
@@ -597,7 +602,7 @@ function App() {
         <Suspense fallback={null}><Composer meeting={composer.meeting} game={composer.game} close={() => setComposer(null)} /></Suspense>
       )}
       {toast && (
-        <div className="toast" role="status">
+        <div className={toast.cue === "max-level" ? "toast max-level-toast" : "toast"} role="status">
           {toast.achievement ? <AchievementIcon code={toast.achievement} size={40} recent /> : <Icon name="check" />}
           {toast.expression && person?.character && <Avatar person={person} expression={toast.expression} />}
           {toast.message}

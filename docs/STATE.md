@@ -1,5 +1,11 @@
 # Estado do Clube dos Gamers
 
+## Progressão RPG e ajustes de perfil
+
+Versão local para homologação com 100 níveis, XP por ações confirmadas no servidor, consulta de recompensas no perfil, cinco abas com ícones, engrenagem no topo e animação no avatar em destaque. A troca de temas restaura a escolha confirmada ao sair da prévia e preserva a última escolha salva. A migration 0033 usa o D1 existente. Curva, simulações, franquias e reversão constam no [relatório de progressão](../PROGRESSION_V3.md).
+
+Correção local de abertura do feed e do perfil após relato do app. O feed tem prioridade sobre o jogo do mês, recupera erros de primeira leitura e o perfil próprio reaproveita dados da sessão. O APK abre o domínio oficial, que ainda entrega o bundle da publicação original enquanto esta rodada aguarda homologação. Detalhes em [Performance](PERFORMANCE.md).
+
 ## Evolução 10 · 03/12/2026
 
 Evolução 10 online para homologação no domínio oficial. Código em `c77eb66` na branch `codex/aplicativo-android`. Worker dedicado na versão `09807313-f27b-496c-b1e5-4e1a17f98c09`. Migrations 0031 e 0032 aplicadas ao D1 dedicado e lista remota sem pendências. Favoritos e Quero jogar incluem jogos manuais, e a grade gera miniaturas em memória. Typecheck, build, 33 testes de backend e verificações direcionadas de navegador aprovados. O domínio entregou o JavaScript do build local e rejeitou consultas privadas sem sessão. O plano Workers Free e o consumo abaixo de 70% foram conferidos no painel antes da publicação. Detalhes no [relatório da evolução](../EVOLUCAO_10.md).

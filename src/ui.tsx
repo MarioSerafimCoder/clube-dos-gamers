@@ -14,6 +14,8 @@ import { defaultCharacter, readCharacter } from "../shared/character";
 import { PixelCharacter, type Expression } from "./character";
 export const paths = {
   edit: "M4 20h4L20 8l-4-4L4 16v4zM13 7l4 4",
+  info: "M12 11v6m0-10h.01M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0Z",
+  trophy: "M8 3h8v7a4 4 0 0 1-8 0zM8 5H4v2a4 4 0 0 0 4 4m8-6h4v2a4 4 0 0 1-4 4m-4 3v5m-4 2h8",
   palette: "M12 3a9 9 0 1 0 0 18h2a2 2 0 0 0 2-2c0-1-1-1-1-2s1-2 2-2h2a2 2 0 0 0 2-2 9 9 0 0 0-9-10zM7 12h1m1-4h1m4-1h1m2 3h1",
 
   home: "M3 10 12 3l9 7v11h-6v-7H9v7H3z",

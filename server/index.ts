@@ -78,12 +78,24 @@ app.use("*", async (c, next) => {
 app.get("/me", async (c) => {
   const member = c.get("member");
   if (member.status !== "active") return c.json({ ...member, onboardingStep: null, disabled: [] });
-  c.executionCtx.waitUntil(drainProgression(c));
   const preferences = c.get("preferences");
-  return c.json({ ...member, onboardingStep: preferences?.onboardingStep ?? null,
+  const disabled = readDisabledFeatures(typeof preferences?.disabled === "string" ? preferences.disabled : null);
+  let xp: number | undefined;
+  if (!disabled.includes("journey")) {
+    c.executionCtx.waitUntil(drainProgression(c));
+    if (preferences.visitedToday) xp = Number(preferences.xp);
+    else {
+      const [, total] = await c.env.DB.batch<{ xp: number }>([
+        stmt(c, `INSERT INTO xp_award(member,kind,ref) VALUES(?,'visit',date('now','-3 hours'))`, member.id),
+        stmt(c, "SELECT xp FROM xp_totals WHERE member=?", member.id),
+      ]);
+      xp = total.results[0]?.xp;
+    }
+  }
+  return c.json({ ...member, xp, onboardingStep: preferences?.onboardingStep ?? null,
     name: preferences?.name, nickname: preferences?.nickname, profile: preferences?.profile,
     avatar: preferences?.avatar, cover: preferences?.cover, character: preferences?.character,
-    disabled: readDisabledFeatures(typeof preferences.disabled === "string" ? preferences.disabled : null), appearance: readAppearance(typeof preferences.appearance === "string" ? preferences.appearance : null) });
+    disabled, appearance: readAppearance(typeof preferences?.appearance === "string" ? preferences.appearance : null) });
 });
 app.use("*", async (c, next) => {
   const path = c.req.path;
@@ -93,7 +105,7 @@ app.use("*", async (c, next) => {
   await next();
 
   const write = ["PUT", "POST", "PATCH"].includes(c.req.method);
-  const progressionAction = path === "/api/me" || path === "/api/progression/sync" ||
+  const progressionAction = path === "/api/progression/sync" ||
     (write && /^\/api\/(profile\/character|cycles\/\d+\/(progress|rating)|polls\/\d+\/vote|catalog\/games\/\d+\/(state|rating|reviews)|meetings\/\d+\/contributions)$/.test(path));
   const maySendPush = Boolean(c.env.WEB_PUSH_PRIVATE_JWK && (write || path === "/api/notifications"));
   if (!c.res.ok || (!progressionAction && !maySendPush)) return;

@@ -16,7 +16,7 @@ social.get("/celebrations", async (c) => {
   if (!saved) {
     await stmt(c, "INSERT INTO celebration_levels(member,level) VALUES(?,?) ON CONFLICT(member) DO NOTHING", member, level.level).run();
   } else if (saved.level < level.level) {
-    const newLevels = playerLevels.filter((item) => item.level > saved.level && item.level <= level.level);
+    const newLevels = playerLevels.filter((item) => item.level > saved.level && (item.level === level.level || item.level === crownLevel && item.level <= level.level || item.level === bezelLevel && item.level <= level.level));
     const updates = newLevels.flatMap((item) => {
       const award = item.level === crownLevel || item.level === bezelLevel;
       const items = [stmt(c, `INSERT INTO celebration_events(member,kind,ref,title,details,xp)

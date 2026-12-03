@@ -1,5 +1,70 @@
 import { test, expect } from "@playwright/test";
 
+test("o feed principal recupera a primeira leitura e consulta o jogo depois", async ({ page }) => {
+  const reads: string[] = [];
+  await page.route("**/api/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    reads.push(path);
+    if (path === "/api/me")
+      return route.fulfill({ json: { id: "feed-retry", name: "Perfil de teste", role: "member", status: "active" } });
+    if (path === "/api/posts") {
+      if (reads.filter((item) => item === path).length === 1)
+        return route.fulfill({ status: 503, contentType: "text/html", body: "<h1>Service unavailable</h1>" });
+      return route.fulfill({ json: { items: [], next: null, revision: 1 } });
+    }
+    return route.fulfill({ status: 404, json: { error: "Indisponível" } });
+  });
+  await page.goto("/");
+  const failure = page.getByRole("alert").filter({ hasText: "O servidor está temporariamente indisponível." });
+  await expect(failure).toBeVisible();
+  await expect.poll(() => reads.includes("/api/cycles/current")).toBeTruthy();
+  expect(reads.indexOf("/api/posts")).toBeLessThan(reads.indexOf("/api/cycles/current"));
+  await failure.getByRole("button", { name: "Tentar novamente" }).click();
+  await expect(page.getByText("Laços começam com uma boa conversa.")).toBeVisible();
+  await expect(failure).toHaveCount(0);
+  expect(reads.filter((path) => path === "/api/posts")).toHaveLength(2);
+});
+
+test("trocar o filtro do acervo descarta uma página antiga em trânsito", async ({ page }) => {
+  const game = (id: number, title: string) => ({ id, game: id, title, month: "2026-12", platform: "SNES",
+    year: 1994, genre: "RPG", details: "{}", participants: 0, activeMembers: 1, participation: "{}" });
+  let started!: () => void;
+  let release!: () => void;
+  const oldRequested = new Promise<void>((resolve) => { started = resolve; });
+  const oldResponse = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/api/**", async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname === "/api/me")
+      return route.fulfill({ json: { id: "archive-race", name: "Teste", role: "member", status: "active" } });
+    if (url.pathname === "/api/archive") {
+      if (url.searchParams.has("before")) {
+        started();
+        await oldResponse;
+        return route.fulfill({ json: [game(1, "Página do filtro anterior")] }).catch(() => {});
+      }
+      if (url.searchParams.has("platform")) return route.fulfill({ json: [game(80, "Jogo do novo filtro")] });
+      return route.fulfill({ json: Array.from({ length: 30 }, (_, index) => game(60 - index, "Jogo original " + index)) });
+    }
+    return route.fulfill({ status: 404, json: { error: "Indisponível" } });
+  });
+  await page.goto("/#/jogos/acervo");
+  await expect(page.getByRole("heading", { name: "Jogo original 0", exact: true })).toBeVisible();
+  const nextPage = page.getByRole("button", { name: "Mais memórias", exact: true });
+  await nextPage.click();
+  await oldRequested;
+  const cancelled = page.waitForEvent("requestfailed", (request) => new URL(request.url()).searchParams.has("before"));
+  try {
+    await page.getByLabel("Plataforma").fill("SNES");
+    await page.getByRole("button", { name: "Filtrar acervo" }).click();
+    await expect(page.getByRole("heading", { name: "Jogo do novo filtro", exact: true })).toBeVisible();
+    await cancelled;
+  } finally {
+    release();
+  }
+  await expect(nextPage).toHaveCount(0);
+  await expect(page.getByText("Página do filtro anterior")).toHaveCount(0);
+});
+
 test("grade preserva spoilers, abre uma publicação e reverte curtida recusada", async ({ page }) => {
   await page.addInitScript(() => {
     if (navigator.serviceWorker) Object.defineProperty(navigator.serviceWorker, "register", {

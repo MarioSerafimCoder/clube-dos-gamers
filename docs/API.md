@@ -149,6 +149,10 @@ Todas as rotas de catálogo abaixo exigem membro ativo. A busca e a exploração
 
 `GET /api/members/:id/progress-summary` retorna somente os indicadores públicos do cartão do perfil (`level`, `title`, `xp` e `played`) calculados dos registros persistidos de progressão do integrante ativo. A resposta não inclui histórico de atividade nem dados de jogos individuais.
 
+`GET /api/progression/xp` retorna regras, recompensas efetivas, contadores diários e histórico recente da própria conta. `GET /api/me` registra o primeiro acesso elegível de cada dia. `POST /api/progression/active` registra o uso ativo elegível depois de dois minutos do primeiro acesso, no máximo uma vez por dia. O servidor calcula todos os valores. O dia usa o fuso de Fortaleza.
+
+`PUT /api/meetings/:id/attended` recebe `{member}` e permite ao administrador confirmar a presença de um integrante ativo que marcou “Sim”, depois que o encontro começa. A confirmação fica registrada durante uma pausa da Jornada. O XP só é concedido na confirmação inicial, se a Jornada estiver habilitada.
+
 ## Introdução, acervo, listas e recomendações
 
 O retorno privado de `GET /api/me` inclui `onboardingStep`. Contas anteriores podem iniciar a introdução por `POST /api/onboarding/start`. Cada `PUT /api/onboarding` valida e grava somente a etapa informada. O progresso pode ser retomado em outro dispositivo.

@@ -1,4 +1,4 @@
-import { admin, fail, me, router, stmt } from "./core";
+import { admin, digest, fail, me, router, stmt } from "./core";
 export const media = router();
 // Aceita JPEG de canvas com um quadro baseline ou progressivo e dimensões limitadas.
 function validJpeg(b: Uint8Array) {
@@ -71,9 +71,11 @@ media.post("/images", async (c) => {
     fail(415, "Imagem inválida ou com metadados");
   const extended = mime !== "image/jpeg" || bytes.length > 98304;
   const base = extended ? new Uint8Array(1).buffer : data;
+  const fingerprint = await digest(data);
   const result = await c.env.DB.batch([
     stmt(c, purge),
-    stmt(c, "INSERT INTO images(owner,bytes,data,cache_token) VALUES(?,?,?,?) RETURNING id", me(c), base.byteLength, base, crypto.randomUUID()),
+    stmt(c, "INSERT INTO images(owner,bytes,data,cache_token,xp_fingerprint) VALUES(?,?,?,?,?) RETURNING id",
+      me(c), base.byteLength, base, crypto.randomUUID(), fingerprint),
     ...(extended ? [stmt(c, "INSERT INTO image_payloads VALUES(last_insert_rowid(),?,?,?)", mime, data.byteLength, data)] : []),
   ]);
   return c.json(result[1].results[0], 201);

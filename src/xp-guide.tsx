@@ -1,0 +1,33 @@
+import { date, useQuery } from "./api";
+import { ErrorBox, Loading, Modal } from "./ui";
+import { profileFrameMilestones } from "../shared/progression";
+
+type Guide = {
+  rules: { kind: string; title: string; base: number; scope: string; quota: string; cap: number; effective: number }[];
+  today: { quota: string; count: number; xp: number }[];
+  history: { title: string; earned: number; xp: number }[];
+};
+
+export default function XpGuide({ level, close }: { level: number; close: () => void }) {
+  const query = useQuery<Guide>("/progression/xp");
+  return <Modal title="Como ganhar XP?" className="xp-guide" close={close} swipeToClose>
+    <p>O ganho por ação diminui conforme você sobe de nível. Conquistas mantêm o valor original. A cota diária vira à meia-noite de Fortaleza.</p>
+    <ErrorBox error={query.error} retry={query.retry} />{query.loading && <Loading />}
+    {query.data && <>
+      <h3>Recompensas no seu nível</h3>
+      {query.data.rules.map((rule) => <div className="list-row" key={rule.kind}>
+        <span>{rule.title}</span><span>{rule.effective} XP · {rule.scope === "daily" ? `${query.data!.today.find((entry) => entry.quota === rule.quota)?.count ?? 0}/${rule.cap} hoje` : rule.scope === "cycle" ? "até 3 por ciclo" : "uma vez por registro"}</span>
+      </div>)}
+      <div className="list-row"><span>Desbloquear conquista</span><span>25–150 XP · uma vez por conquista</span></div>
+      <p>Texto e foto usam a mesma cota. Quando o progresso já rendeu XP pessoal, o ciclo concede apenas a diferença.</p>
+      <h3>Histórico recente</h3>
+      {query.data.history.map((reward, index) => <div className="list-row" key={index}><span>{reward.title} · {date(reward.earned)}</span><strong>+{reward.xp} XP</strong></div>)}
+    </>}
+    <h3>Próximos cosméticos</h3>
+    {[{ level: 5, name: "Coroa" }, { level: 8, name: "Capuz e equipamentos ancestrais" }, { level: 10, name: "Moldura do perfil" }, ...profileFrameMilestones]
+      .filter((item) => item.level > level).map((item) => <div className="list-row" key={item.level}>
+        <span>Nível {item.level} · {item.name}</span>
+        {"color" in item && <span aria-hidden="true" className="xp-frame-preview" style={{ borderColor: item.color }} />}
+      </div>)}
+  </Modal>;
+}

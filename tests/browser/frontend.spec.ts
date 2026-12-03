@@ -668,6 +668,21 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
   await choose("Salvar").click();
   await expect(page.getByRole("button", { name: "Abrir editor de personagem", exact: true })).toBeVisible();
   await expect(page.locator(".profile-avatar-button canvas")).toHaveAttribute("width", "96");
+  const settingsButton = page.getByRole("button", { name: "Configurações do perfil" });
+  const identity = page.locator(".profile-identity");
+  const gear = await settingsButton.boundingBox(), identityBox = await identity.boundingBox();
+  expect(gear).not.toBeNull();
+  expect(identityBox).not.toBeNull();
+  expect(Math.abs(gear!.y - identityBox!.y)).toBeLessThan(5);
+  expect(Math.abs(gear!.x + gear!.width - identityBox!.x - identityBox!.width)).toBeLessThan(5);
+  const sections = page.getByRole("group", { name: "Seções do perfil" });
+  await expect(sections.getByRole("button")).toHaveCount(5);
+  await expect(sections.locator("button svg")).toHaveCount(5);
+  await expect(sections).toHaveText("");
+  await page.getByRole("button", { name: "Como ganhar XP?" }).click();
+  await expect(page.getByRole("dialog", { name: "Como ganhar XP?" })).toContainText("Recompensas no seu nível");
+  await page.getByRole("dialog", { name: "Como ganhar XP?" }).getByRole("button", { name: "Fechar", exact: true }).click();
+
   await page.reload();
   await page.getByRole("button", { name: "Abrir editor de personagem", exact: true }).click();
   await choose("Roupas").click();
@@ -678,6 +693,9 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
   await choose("Fechar").click();
   await expect(preview).not.toHaveClass(/studio-moving/);
   await choose("Voltar").click();
+  await expect(page.locator(".profile-avatar-button canvas")).not.toHaveClass(/character-moving/);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expect(page.locator(".profile-avatar-button canvas")).toHaveClass(/character-moving/);
   await page.setViewportSize({ width: 390, height: 844 });
   const toastClose = page.getByRole("button", { name: "Fechar mensagem", exact: true });
   if (await toastClose.isVisible()) await toastClose.click();
@@ -962,6 +980,11 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
   await expect(otherTab.locator("html")).toHaveAttribute("data-console-theme", "playstation");
   await expect(page.locator("html")).toHaveAttribute("data-console-theme", "playstation");
   await otherTab.close();
+
+  await page.getByRole("button", { name: /Mega Drive/ }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-console-theme", "megadrive");
+  await page.getByRole("link", { name: "Voltar ao perfil" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-console-theme", "playstation");
 
   await page.goto("/#/perfil/" + currentMemberId + "/temas");
   await expect(page.getByRole("heading", { name: "Escolha seu tema" })).toBeVisible();

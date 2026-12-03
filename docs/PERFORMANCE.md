@@ -48,3 +48,13 @@ O benchmark não mede tráfego simultâneo, CPU do Worker, latência de rede, ca
 
 
 A revisão de 02/12/2026 está detalhada em [AUDITORIA_PERFORMANCE_V2.md](../AUDITORIA_PERFORMANCE_V2.md), incluindo medições, limites da comparação e metas ainda sem comprovação em aparelho físico.
+
+## Abertura do feed e do perfil no app
+
+Na Home, a primeira leitura do feed e a hidratação do cache começam antes da consulta do jogo do mês. A capa do jogo deixa de disputar prioridade com a mídia da primeira publicação. Em caso de erro ou espera superior a 15 segundos, a primeira leitura encerra e o feed oferece nova tentativa. As rotas que abrem diretamente o jogo do mês continuam buscando seus dados de imediato.
+
+O perfil próprio reaproveita em memória os dados da sessão ativa de `/me`, com a validade e a invalidação já usadas por `/members/:id`. A grade adia o redimensionamento das fotos para quando o navegador está ocioso. Os retratos na navegação são estáticos. O avatar do cartão continua animado conforme as preferências de movimento.
+
+O D1 consulta o XP e o registro de acesso do dia junto com o perfil da sessão. Somente o primeiro acesso elegível aguarda a gravação do XP. A limpeza do histórico incremental usa a mesma reserva atômica diária e roda fora da resposta do feed. A correção usa os recursos atuais e reduz chamadas redundantes.
+
+No roteiro do Playwright com latência de 80 ms, download de 200 kB/s, CPU limitada em 4× e 12 publicações sintéticas de texto, a primeira publicação apareceu em 1.387 → 652 ms com cache frio e 1.248 → 1.068 ms com cache quente. Cada número vem de uma execução local. A prioridade do primeiro pedido do feed e a ausência da consulta repetida do cartão próprio foram verificadas nos dois estados do cache. O build final passou nos 34 testes de backend e nas seis verificações direcionadas de navegador, incluindo recuperação após 503, grade, navegação móvel e service worker. A medição em aparelho físico e na rede de produção segue pendente.

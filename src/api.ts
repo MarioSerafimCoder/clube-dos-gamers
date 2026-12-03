@@ -1,4 +1,5 @@
 import { useEffect, useState, useRef } from "react";
+import type { Member } from "../shared/contracts";
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -17,6 +18,18 @@ function freshness(path: string) {
   if (path === "/notifications") return 20000;
   if (path === "/cycles/current" || path === "/club/month") return 60000;
   return 30000;
+}
+function rememberQuery(path: string, data: unknown) {
+  if (!cached.has(path) && cached.size >= 100) cached.delete(cached.keys().next().value!);
+  cached.set(path, { data, expires: Date.now() + freshness(path) });
+}
+export function sessionPerson(member: Member): Person {
+  return { id: member.id, name: member.name ?? "Meu perfil", nickname: member.nickname ?? null,
+    profile: member.profile ?? "{}", avatar: member.avatar ?? null, cover: member.cover ?? null,
+    character: member.character ?? null };
+}
+export function primeSessionProfile(member: Member) {
+  if (member.name !== undefined) rememberQuery("/members/" + member.id, sessionPerson(member));
 }
 function forget(path: string) {
   pending.get(path)?.controller.abort();
@@ -51,7 +64,12 @@ export async function api<T = unknown>(
       : undefined,
     body: binary ? data : data === undefined ? undefined : JSON.stringify(data),
   });
-  const result = (await response.json()) as {
+  const result = (await response.json().catch((error: unknown) => {
+    if (!(error instanceof SyntaxError)) throw error;
+    throw new ApiError(response.status, response.ok
+      ? "O servidor enviou uma resposta inesperada."
+      : "O servidor está temporariamente indisponível.");
+  })) as {
     error?: string;
     message?: string;
     fields?: string[];
@@ -59,9 +77,13 @@ export async function api<T = unknown>(
   if (!response.ok)
     throw new ApiError(
       response.status,
-      (result.error ?? result.message ?? "Não foi possível concluir") +
-        (result.fields?.length ? " · " + result.fields.join(", ") : ""),
+      (result?.error ?? result?.message ?? "Não foi possível concluir") +
+        (Array.isArray(result?.fields) && result.fields.length ? " · " + result.fields.join(", ") : ""),
     );
+  if ((method === "POST" || method === "PUT" || method === "PATCH") &&
+    /^\/(posts(?:$|\/\d+\/(?:like|comments)$)|games\/\d+\/preferences$|catalog\/games\/\d+\/(?:state|rating|reviews)$|cycles\/\d+\/(?:progress|rating)$|polls\/\d+\/(?:vote|nominations)(?:\/\d+)?$|meetings\/\d+\/contributions$|progression\/active$)/.test(path)) {
+    window.dispatchEvent(new Event("clube-xp-action"));
+  }
   return result as T;
 }
 export function useQuery<T>(
@@ -69,18 +91,16 @@ export function useQuery<T>(
   version = 0,
   optional = false,
 ) {
-  const [state, set] = useState<{ data?: T; error?: string; loading: boolean }>(
-    () => {
-      const hit = path ? cached.get(path) : undefined;
-      return hit ? { loading: false, data: hit.data as T } : { loading: true };
-    },
-  );
+  const initialState = () => {
+    const hit = path ? cached.get(path) : undefined;
+    return { path, data: hit?.data as T | undefined, loading: Boolean(path && !hit) };
+  };
+  const [state, set] = useState<{ path: string | null; data?: T; error?: string; loading: boolean }>(initialState);
   const [retry, setRetry] = useState(0);
-  const previousPath = useRef(path);
   const previousVersion = useRef(version);
   useEffect(() => {
     if (!path) {
-      set({ loading: false });
+      set({ path, loading: false });
       return;
     }
     let current = true;
@@ -88,8 +108,6 @@ export function useQuery<T>(
     const subscribers = listeners.get(path) ?? new Set();
     listeners.set(path, subscribers);
     subscribers.add(reload);
-    const samePath = previousPath.current === path;
-    previousPath.current = path;
     const changedVersion = previousVersion.current !== version;
     previousVersion.current = version;
     const hit = cached.get(path);
@@ -101,16 +119,18 @@ export function useQuery<T>(
       pending.set(path, request);
       value.then((data) => {
         if (pending.get(path)?.value !== value) return;
-        if (cached.size >= 100) cached.delete(cached.keys().next().value!);
-        cached.set(path, { data, expires: Date.now() + freshness(path) });
+        rememberQuery(path, data);
       }).finally(() => {
         if (pending.get(path)?.value === value) pending.delete(path);
       }).catch(() => {});
     }
-    if (request) set((old) => ({ data: (hit?.data ?? (samePath ? old.data : undefined)) as T | undefined, loading: !hit && !(samePath && old.data !== undefined) }));
+    if (request) set((old) => {
+      const data = (hit?.data ?? (old.path === path ? old.data : undefined)) as T | undefined;
+      return { path, data, loading: data === undefined };
+    });
     (request?.value ?? Promise.resolve(hit?.data))
       .then((data) => {
-        if (current) set({ loading: false, data: data as T });
+        if (current) set({ path, loading: false, data: data as T });
       })
       .catch((e) => {
         if (e instanceof ApiError && [401, 403].includes(e.status)) cached.delete(path);
@@ -120,6 +140,7 @@ export function useQuery<T>(
         }
         if (current && e.name !== "AbortError")
           set({
+            path,
             data: e instanceof ApiError && [401, 403, 404].includes(e.status) ? undefined : hit?.data as T | undefined,
             loading: false,
             error:
@@ -142,7 +163,8 @@ export function useQuery<T>(
       });
     };
   }, [path, version, retry, optional]);
-  return { ...state, retry: () => path && invalidateQueries(path.split("?")[0]) };
+  const { data, loading, error } = state.path === path ? state : { ...initialState(), error: undefined };
+  return { data, loading, error, retry: () => path && invalidateQueries(path.split("?")[0]) };
 }
 export const json = <T>(text: string, fallback: T): T => {
   try {
@@ -296,7 +318,7 @@ export interface Meeting {
 }
 export interface MeetingFull extends Meeting {
   slots: { id: number; starts: number; member: string | null }[];
-  attendance: { member: string; status: string }[];
+  attendance: { member: string; status: string; verified?: number }[];
   contributions: { id: number; member: string; item: string }[];
 }
 export interface Poll {

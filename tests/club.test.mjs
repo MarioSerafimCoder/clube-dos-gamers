@@ -252,6 +252,17 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
       );
     },
   );
+  await t.test("Reenviar a mesma fotografia sem legenda preserva a primeira concessão de XP", async () => {
+    const jpeg = await readFile("tests/fixtures/photo.jpg");
+    const count = () => db.prepare("SELECT count(*) n FROM xp_events WHERE member=? AND kind='photo'").bind(memberId).first("n");
+    const before = await count();
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const image = (await call("/images", "POST", jpeg, member, 201)).data.id;
+      const publication = (await call("/posts", "POST", { body: "", images: [image] }, member, 201)).data.id;
+      await call("/posts/" + publication, "DELETE", undefined, member);
+    }
+    assert.equal(await count(), before + 1);
+  });
   await t.test("Cota de mídia mantém consistência com uploads concorrentes", async () => {
     const jpeg = await readFile("tests/fixtures/photo.jpg");
     const owner = (await call("/me", "GET", undefined, admin)).data.id;
@@ -617,6 +628,38 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     assert.equal((await call("/me", "GET", undefined, admin)).data.onboardingStep, null);
     assert.equal((await call("/onboarding/start", "POST", {}, admin)).data.step, 0);
   });
+  await t.test("XP de ações tem cotas compartilhadas e confirmações idempotentes", async () => {
+    await call("/progression/xp", "GET", undefined, "", 401);
+    await Promise.all([call("/me", "GET", undefined, member), call("/me", "GET", undefined, member)]);
+    assert.equal(await db.prepare("SELECT count(*) n FROM xp_events WHERE member=? AND kind='visit'").bind(memberId).first("n"), 1);
+    await call("/progression/active", "POST", { xp: 999 }, member, 400);
+    await call("/progression/active", "POST", {}, member);
+    assert.equal(await db.prepare("SELECT count(*) n FROM xp_events WHERE member=? AND kind='active'").bind(memberId).first("n"), 0);
+    const award = (kind, ref) => db.prepare("INSERT INTO xp_award(member,kind,ref) VALUES(?,?,?)").bind(memberId, kind, ref).run();
+    const uses = () => db.prepare("SELECT count(*) n FROM xp_events WHERE member=? AND quota='publication' AND period=date('now','-3 hours')").bind(memberId).first("n");
+    await Promise.all([award("photo", "test-post-a"), award("post", "test-post-a")]);
+    const identical = await db.prepare("SELECT count(*) n FROM xp_events WHERE member=? AND quota='publication' AND ref='test-post-a'").bind(memberId).first("n");
+    assert.ok(identical <= 1);
+    for (const ref of ["test-b", "test-c", "test-d", "test-e"]) await award("post", ref);
+    assert.equal(await uses(), 3);
+    const guide = (await call("/progression/xp", "GET", undefined, member)).data;
+    assert.equal(guide.today.find((row) => row.quota === "publication").count, 3);
+    assert.ok(guide.rules.find((rule) => rule.kind === "finish").effective <= 25);
+    await call("/meetings/1/attended", "PUT", { member: memberId }, member, 403);
+    const meeting = await db.prepare(`INSERT INTO meetings(title,starts,location,address,description)
+      VALUES('Confirmação sem XP',unixepoch()-3600,'Clube','','') RETURNING id`).first("id");
+    const meetingPath = "/meetings/" + meeting;
+    await call(meetingPath + "/attendance", "PUT", { status: "yes" }, member);
+    await call("/admin/feature-flags", "PUT", { disabled: ["journey"] }, admin);
+    await call(meetingPath + "/attended", "PUT", { member: memberId }, admin);
+    assert.equal((await call(meetingPath, "GET", undefined, member)).data.attendance.find((entry) => entry.member === memberId).verified, 1);
+    const attendanceXp = () => db.prepare("SELECT count(*) n FROM xp_events WHERE member=? AND kind='attend' AND ref=?")
+      .bind(memberId, String(meeting)).first("n");
+    assert.equal(await attendanceXp(), 0);
+    await call("/admin/feature-flags", "PUT", { disabled: [] }, admin);
+    await call(meetingPath + "/attended", "PUT", { member: memberId }, admin);
+    assert.equal(await attendanceXp(), 0);
+  });
   await t.test("Recursos descontinuados recusam leituras e escritas sem remover XP", async () => {
     for (const path of ["/journal", "/journal/timer", "/affinity/preferences", "/challenges", "/missions", "/admin/missions", "/playing-now"]) {
       await call(path, "GET", undefined, "", 401);
@@ -771,7 +814,7 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     await call("/admin/feature-flags", "PUT", { disabled: ["personal"] }, member, 403);
     const state = (await call("/admin/social", "GET", undefined, admin)).data;
     assert.equal(state.badges.length, 56);
-    assert.equal(state.levels.length, 20);
+    assert.equal(state.levels.length, 100);
     await call("/admin/feature-flags", "PUT", { disabled: ["personal"] }, admin);
     await call("/game-lists", "GET", undefined, member, 503);
     await call("/catalog", "GET", undefined, member);
@@ -1033,7 +1076,7 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     const before = (await call("/progression/summary", "GET", undefined, admin)).data;
     await call("/celebrations", "GET", undefined, admin);
     const badgeCodes = [];
-    const levelAt = (xp) => { let value = 1; while (value < 20 && xp >= 15 * value * (value + 1)) value++; return value; };
+    const levelAt = (xp) => { let k = 0; while (k < 99 && xp >= Math.round(30 * (k + 1) + 2.5 * (k + 1) * k + .01 * (k + 1) * k * (k - 1))) k++; return k + 1; };
     let earnedXp = 0, ordinal = 0;
     while (levelAt(before.xp + earnedXp) === before.level && ordinal < 20) {
       const code = "evo07-test-" + ordinal++;

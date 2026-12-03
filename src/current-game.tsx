@@ -27,7 +27,7 @@ export function CurrentGame({ compact = false, active = true }: { compact?: bool
       <p className="muted">{game.year} <span>·</span> {game.platform}</p>
       {myProgress && <p className="muted month-progress">Seu progresso: {progressNames[myProgress]}{myRating !== null && myRating !== undefined ? " · Avaliação " + myRating + "/5" : ""}</p>}
       <a className="button cream" href={"#/ciclo/" + game.id}>Ver detalhes <span>→</span></a></div>
-    <GameCover cover={details.cover} title={game.title} priority />
+    <GameCover cover={details.cover} title={game.title} priority={!compact} />
     {!compact && <footer>{game.participants} {game.participants === 1 ? "integrante participando" : "integrantes participando"}
       <span>{participation.playing ?? 0} jogando · {participation.tried ?? 0} experimentaram · {participation.finished ?? 0} finalizaram</span></footer>}
   </section>;

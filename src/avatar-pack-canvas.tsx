@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { packKinds, type PackKind, type PackCharacter } from "../shared/avatar-pack";
 import { composePack, drawPack } from "./avatar-pack-renderer";
+import { Session } from "./context";
 import { useCharacterMotion } from "./character";
 export default function PackCanvas({ character, face = false, still = false, celebrate = false, item, framing }: { character: PackCharacter; face?: boolean; still?: boolean; celebrate?: boolean; item?: PackKind; framing?: "torso" | "legs" }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const enabled = useCharacterMotion();
+  const reduced = useContext(Session)?.member.appearance?.reducedMotion ?? false;
   const [status, setStatus] = useState("Carregando personagem");
   useEffect(() => {
     const canvas = ref.current!;
@@ -16,7 +18,7 @@ export default function PackCanvas({ character, face = false, still = false, cel
     function render() {
       clearTimeout(timer);
       if (!sheet || cancelled) return;
-      const moving = !still && enabled && !media.matches && visible && !document.hidden;
+      const moving = !still && enabled && !reduced && !media.matches && visible && !document.hidden;
       drawPack(canvas, sheet, character, moving ? performance.now() - start : 0, face, celebrate);
       if (framing && !item) {
         const copy = document.createElement("canvas"); copy.width = copy.height = 96;
@@ -38,6 +40,8 @@ export default function PackCanvas({ character, face = false, still = false, cel
         }
       }
       canvas.classList.toggle("studio-moving", moving);
+      canvas.classList.toggle("character-moving", moving && face && !celebrate);
+      canvas.classList.toggle("character-cheer", moving && face && celebrate);
       if (moving) timer = setTimeout(render, 100);
     }
     const observer = typeof IntersectionObserver === "function"
@@ -49,6 +53,6 @@ export default function PackCanvas({ character, face = false, still = false, cel
     media.addEventListener("change", render);
     document.addEventListener("visibilitychange", render);
     return () => { cancelled = true; clearTimeout(timer); observer?.disconnect(); media.removeEventListener("change", render); document.removeEventListener("visibilitychange", render); };
-  }, [character, enabled, face, still, celebrate, item, framing]);
+  }, [character, enabled, reduced, face, still, celebrate, item, framing]);
   return <><canvas ref={ref} width={96} height={96} className="pixel-character" role={still ? undefined : "img"} aria-hidden={still || undefined} aria-label={still ? undefined : status} />{status.startsWith("Falha") && <span role="alert">{status}</span>}</>;
 }

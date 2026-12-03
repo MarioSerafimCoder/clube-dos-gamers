@@ -80,11 +80,27 @@ const levelTitles = [
   "Curador de Clássicos", "Navegador da Arcada", "Guardião da Estante", "Memória do Clube",
   "Mestre dos Encontros", "Historiador de Partidas", "Guardião Retrô", "Lenda do Clube",
 ];
-export const playerLevels = levelTitles.map((title, index) => ({
-  level: index + 1, title, xp: 15 * index * (index + 1),
-}));
+const titles: [number, string][] = [
+  ...levelTitles.map((title, index): [number, string] => [index + 1, title]),
+  [25, "Guia da Guilda"], [35, "Mestre da Arcada"], [50, "Guardião de Gerações"],
+  [65, "Cronista do Clube"], [75, "Lenda dos Consoles"], [90, "Patrimônio Retrô"], [100, "Lenda Nível 100"],
+];
+export function xpThreshold(level: number) {
+  const k = level - 1;
+  return Math.round(30 * k + 2.5 * k * (k - 1) + .01 * k * (k - 1) * (k - 2));
+}
+export const playerLevels = Array.from({ length: 100 }, (_, index) => {
+  const level = index + 1;
+  return { level, title: titles.filter(([milestone]) => milestone <= level).at(-1)![1], xp: xpThreshold(level) };
+});
 export const crownLevel = 5;
 export const bezelLevel = 10;
+export const profileFrameMilestones = [
+  { level: 25, name: "Moldura de bronze", color: "#c99570" },
+  { level: 50, name: "Moldura de prata", color: "#babae0" },
+  { level: 75, name: "Moldura dourada", color: "#e7ba5b" },
+  { level: 100, name: "Moldura lendária", color: "#e9a5ff" },
+] as const;
 export function playerLevel(xp: number) {
   return playerLevels.filter((entry) => xp >= entry.xp).at(-1) ?? playerLevels[0];
 }

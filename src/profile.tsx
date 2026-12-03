@@ -3,7 +3,7 @@ import {
   profile as profileSchema,
   type ProfileInput,
 } from "../shared/contracts";
-import type { EarnedBadge } from "../shared/progression";
+import { playerLevels, profileFrameMilestones, type EarnedBadge } from "../shared/progression";
 import {
   api,
   date,
@@ -33,6 +33,7 @@ import { ThemeEntry } from "./theme-entry";
 const CharacterEditor = lazy(() => import("./character-editor"));
 const RetrospectiveSummary = lazy(() => import("./retrospective"));
 const Collection = lazy(() => import("./collection"));
+const XpGuide = lazy(() => import("./xp-guide"));
 const Journey = lazy(() => import("./journey"));
 
 type ProfileProgress = { level: number; title: string; xp: number; played: number };
@@ -43,7 +44,10 @@ const statPixels = {
   games: "M4 4h8v2h2v2h2v5h-2v2h-2v-2H9v-1H7v1H6v2H4v-2H2V8h2zM6 7v2h2V7zm5 0h2v2h-2z",
 } as const;
 
-function ProfileProgressStats({ data, loading }: { data?: ProfileProgress; loading: boolean }) {
+function ProfileProgressStats({ data, loading, own }: { data?: ProfileProgress; loading: boolean; own: boolean }) {
+  const [open, setOpen] = useState(false);
+  const tier = data ? playerLevels[data.level - 1] : undefined;
+  const next = data ? playerLevels[data.level] : undefined;
   if (!data && !loading) return null;
   const items = data ? [
     { kind: "level" as const, label: "Nível", value: String(data.level) },
@@ -56,7 +60,16 @@ function ProfileProgressStats({ data, loading }: { data?: ProfileProgress; loadi
       title={item.kind === "games" ? "Jogos registrados como jogados" : item.kind === "xp" ? "XP total" : data.title}>
       <span className="profile-stat-label"><svg className="profile-stat-icon" viewBox="0 0 16 16" shapeRendering="crispEdges" aria-hidden="true"><path d={statPixels[item.kind]} /></svg>{item.label}</span>
       <strong>{item.value}</strong>
+      {own && item.kind === "xp" && <button className="icon-button xp-guide-button" type="button" aria-label="Como ganhar XP?" onClick={() => setOpen(true)}><Icon name="info" /></button>}
     </div>) : [0, 1, 2].map((item) => <span className="profile-stat-placeholder" key={item} />)}
+    {data && tier && <div className="profile-xp-meter">
+      <div className="row between"><strong>{data.title}</strong><small>{next ? (next.xp - data.xp).toLocaleString("pt-BR") + " XP para o nível " + next.level : "Nível máximo"}</small></div>
+      <div role="progressbar" aria-label="Experiência até o próximo nível" aria-valuemin={0} aria-valuemax={next ? next.xp-tier.xp : 1}
+        aria-valuenow={next ? Math.max(0,data.xp-tier.xp) : 1} className="profile-xp-track">
+        <span style={{ width: next ? Math.max(0,Math.min(100,100*(data.xp-tier.xp)/(next.xp-tier.xp))) + "%" : "100%" }} />
+      </div>
+    </div>}
+    {open && data && <Suspense fallback={<Loading />}><XpGuide level={data.level} close={() => setOpen(false)} /></Suspense>}
   </div>;
 }
 
@@ -108,11 +121,12 @@ export function ProfilePage({ id, journey }: { id: string; journey?: boolean }) 
       />
     </Suspense>
   );
+  const frame = profileFrameMilestones.filter((item) => item.level <= (progress.data?.level ?? 0)).at(-1);
   return (
     <>
-      <section className="card profile-card" aria-label={"Perfil de " + person.name}>
+      <section className={"card profile-card" + (frame ? " profile-rank-frame" : "")} style={frame ? { borderColor: frame.color } : undefined} aria-label={"Perfil de " + person.name}>
         <div className="profile-body">
-          <div className={"profile-identity" + (person.cover ? " profile-identity-with-cover" : "")}>
+          <div className={"profile-identity" + (person.cover ? " profile-identity-with-cover" : "") + (ownProfile ? " profile-identity-own" : "")}>
             {canEditCharacter ? <button type="button" className="profile-avatar-button" aria-label="Abrir editor de personagem" title="Abrir editor de personagem" onClick={() => setCharacterOpen(true)}>
               <Avatar person={person} size="large" expression={cheer ? "celebrate" : undefined} />
             </button> : <div className="profile-avatar-frame">
@@ -124,8 +138,10 @@ export function ProfilePage({ id, journey }: { id: string; journey?: boolean }) 
               <p className="prose profile-bio">{p.bio}</p>
             </div>
             {person.cover && <img className="profile-cover-thumb" src={imageUrl(person.cover)} alt="Foto de capa" />}
+            {ownProfile && <button type="button" className="icon-button profile-settings-button" aria-label="Configurações do perfil"
+              title="Configurações do perfil" onClick={() => setSettingsOpen(true)}><Icon name="gear" /></button>}
           </div>
-          <ProfileProgressStats data={progress.data} loading={progress.loading} />
+          <ProfileProgressStats data={progress.data} loading={progress.loading} own={ownProfile} />
           {progress.error && <small className="muted" role="status">Indicadores indisponíveis.</small>}
           <ErrorBox error={achievements.error} retry={achievements.retry} />
           {achievements.loading && !achievements.data && <Loading label="Carregando conquistas" />}
@@ -163,7 +179,6 @@ export function ProfilePage({ id, journey }: { id: string; journey?: boolean }) 
           )}
           {ownProfile && <div className="profile-actions">
             <button className="secondary" onClick={() => setEdit(true)}><Icon name="edit" />Editar perfil</button>
-            <button className="icon-button" aria-label="Configurações do perfil" onClick={() => setSettingsOpen(true)}><Icon name="gear" /></button>
           </div>}
           {settingsOpen && ownProfile && <Modal title="Configurações do perfil" close={() => setSettingsOpen(false)}>
             <a className="secondary" href="#/configuracoes">Configurações da conta</a>
@@ -186,18 +201,16 @@ export function ProfilePage({ id, journey }: { id: string; journey?: boolean }) 
         </div>
       </section>
       <div className="tabs profile-tabs" role="group" aria-label="Seções do perfil">
-        <button aria-pressed={tab === "posts"} onClick={() => setTab("posts")}>
-          Publicações
-        </button>
-        <button
-          aria-pressed={tab === "history"}
-          onClick={() => setTab("history")}
-        >
-          Histórico e participação
-        </button>
-        {ownProfile && <button aria-pressed={tab === "saved"} onClick={() => setTab("saved")}>Salvos</button>}
-        <button aria-pressed={tab === "collection"} onClick={() => setTab("collection")}>Acervo</button>
-        {id === member.id && <button aria-pressed={tab === "journey"} onClick={() => setTab("journey")}>Minha jornada</button>}
+        {([
+          ["posts", "Publicações", "photo"],
+          ["history", "Histórico e participação", "clock"],
+          ["saved", "Salvos", "bookmark"],
+          ["collection", "Acervo", "game"],
+          ["journey", "Minha jornada", "trophy"],
+        ] as const).filter(([value]) => ownProfile || (value !== "saved" && value !== "journey")).map(([value, label, icon]) => (
+          <button type="button" key={value} aria-label={label} title={label}
+            aria-pressed={tab === value} onClick={() => setTab(value)}><Icon name={icon} /></button>
+        ))}
       </div>
       {id === member.id && <nav className="profile-shortcuts" aria-label="Atalhos do perfil">
         <a className="secondary" href="#/listas"><Icon name="game" /><span>Listas de jogos</span></a>

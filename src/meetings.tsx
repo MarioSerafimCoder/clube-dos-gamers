@@ -283,6 +283,8 @@ export function MeetingPage({ id, showAvailability = false }: { id: string; show
                   )[a.status]
                 }
               </span>
+              {a.verified ? <small>Presença verificada</small> : member.role === "admin" && a.status === "yes" && m.starts <= Date.now()/1000 &&
+                <button className="text-button" type="button" disabled={busy} onClick={() => void change("/meetings/" + id + "/attended", "PUT", { member: a.member })}>Validar presença</button>}
             </div>
           ))
         ) : (

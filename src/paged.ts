@@ -1,20 +1,39 @@
-import { useEffect, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { api, useQuery } from "./api";
 
 export function usePaged<T extends { id: number }>(path: string | null, version: number) {
-  const query = useQuery<T[]>(path, version), [extra, setExtra] = useState<T[]>([]),
-    [more, setMore] = useState(true), [error, setError] = useState(""), [busy, setBusy] = useState(false);
-  useEffect(() => { setExtra([]); setMore(true); }, [path, version]);
-  const items = [...(query.data ?? []), ...extra];
+  const query = useQuery<T[]>(path, version);
+  const scope = useMemo(() => ({ path, version }), [path, version]);
+  const [pages, setPages] = useState<{ scope: typeof scope; extra: T[]; more: boolean; error?: string }>();
+  const [busyScope, setBusyScope] = useState<typeof scope>();
+  const request = useRef<AbortController | null>(null);
+  const active = pages?.scope === scope ? pages : undefined;
+  const items = [...(query.data ?? []), ...(active?.extra ?? [])];
+  useLayoutEffect(() => () => {
+    request.current?.abort();
+    request.current = null;
+  }, [scope]);
   async function next() {
-    if (!path || busy || !items.length) return;
-    setBusy(true);
+    if (!path || request.current || !items.length) return;
+    const controller = new AbortController();
+    request.current = controller;
+    setBusyScope(scope);
     try {
-      const rows = await api<T[]>(path + (path.includes("?") ? "&" : "?") + "before=" + items.at(-1)!.id);
-      setExtra((current) => [...current, ...rows.filter((row) => !items.some((item) => item.id === row.id))]);
-      setMore(rows.length === 30);
-    } catch (failure) { setError((failure as Error).message); }
-    finally { setBusy(false); }
+      const rows = await api<T[]>(path + (path.includes("?") ? "&" : "?") + "before=" + items.at(-1)!.id,
+        "GET", undefined, controller.signal);
+      if (!controller.signal.aborted) {
+        const ids = new Set(items.map((item) => item.id));
+        setPages({ scope, extra: [...(active?.extra ?? []), ...rows.filter((row) => !ids.has(row.id))], more: rows.length === 30 });
+      }
+    } catch (failure) {
+      if (!controller.signal.aborted) setPages({ scope, extra: active?.extra ?? [], more: active?.more ?? true, error: (failure as Error).message });
+    } finally {
+      if (request.current === controller) {
+        request.current = null;
+        setBusyScope(undefined);
+      }
+    }
   }
-  return { ...query, data: items, error: query.error ?? error, more: more && items.length >= 30, busy, next };
+  const retry = active?.error && !query.error ? () => { void next(); } : query.retry;
+  return { ...query, data: items, error: query.error ?? active?.error, more: (active?.more ?? true) && items.length >= 30, busy: busyScope === scope, next, retry };
 }

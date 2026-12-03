@@ -54,10 +54,10 @@ export const body = async <T extends z.ZodType>(
     fail(415, "Envie JSON");
   return s.parse(await c.req.json().catch(() => fail(400, "JSON inválido")));
 };
-export const digest = async (value: string) =>
+export const digest = async (value: string | ArrayBuffer) =>
   Array.from(
     new Uint8Array(
-      await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)),
+      await crypto.subtle.digest("SHA-256", typeof value === "string" ? new TextEncoder().encode(value) : value),
     ),
     (n) => n.toString(16).padStart(2, "0"),
   ).join("");
