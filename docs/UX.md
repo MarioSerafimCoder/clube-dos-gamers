@@ -1,5 +1,7 @@
 # Experiência do Clube dos Gamers
 
+Na abertura, a tela de carregamento mostra o controle girando enquanto o app inicializa e verifica a sessão. Com a preferência de movimento reduzido, o ícone fica estático.
+
 A página inicial começa com o cartão compacto do Jogo do Mês, com capa, plataforma, ano, progresso individual e acesso ao ciclo. As publicações começam logo abaixo. A navegação principal usa Início, Jogos, Criar, Clube e Perfil. Para publicar texto ou fotos, abra Criar na navegação.
 
 A central Clube começa pelo encontro do mês. A administração propõe datas e confirma o encontro em diálogos. Cada integrante abre a disponibilidade para marcar suas opções. Em seguida ficam as indicações, a votação e o sorteio, depois os integrantes e os acessos a calendário, memórias e desafios.

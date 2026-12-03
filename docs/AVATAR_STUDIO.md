@@ -37,6 +37,8 @@ As versões 1 e 2 são lidas pelo contrato histórico e convertidas para versão
 
 `avatar-pack-renderer.ts` é o compositor central. O componente Canvas é compartilhado pelo editor e pelo componente global de personagem, usado no perfil, feed e outras superfícies existentes. As folhas são carregadas sob demanda com cache de promessas. O cache retém até 32 imagens e 48 folhas com cores substituídas. A animação pausa fora da tela, em aba oculta, ao desativar movimento e com movimento reduzido. Os PNGs usam os Static Assets existentes, sem API externa ou recursos adicionais.
 
+O retrato do perfil e o atalho no cabeçalho exibem a animação. Na Home, a animação do cabeçalho começa depois da primeira leitura do feed. Os avatares repetidos nas publicações e na barra lateral usam retratos estáticos.
+
 ## Validação
 
 Execute `node scripts/validate-avatar-pack.mjs`, `pnpm typecheck`, `pnpm test` e `pnpm test:ui`. O projeto não possui comando de lint. O validador confere a existência dos 180 arquivos, gera 120 configurações aleatórias, exercita todas as categorias e exporta PNG. Foram 215 receitas e 2.580 frames em aproximadamente 5,1 segundos no ambiente local, com PNG padrão de 3.370 bytes. A prancha dos 100 primeiros fica em `.local/avatar-pack/combinations.png`. O tempo inclui composição e cache local, e não representa medição em celular físico. Os testes de servidor cobrem versão 3, item inexistente, salvamento, concorrência e bloqueios por nível. A validação visual é amostral e não prova todas as combinações possíveis.

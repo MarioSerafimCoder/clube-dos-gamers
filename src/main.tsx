@@ -323,13 +323,7 @@ function App() {
   const clubValue = useMemo(() => member ? ({
     member, people: directory.data ?? [], games: games.data ?? [], version, refresh, notify, playFeedback, compose, updateAppearance,
   }) : null, [member, directory.data, games.data, version, refresh, notify, playFeedback, compose, updateAppearance]);
-  if (checking)
-    return (
-      <main className="auth">
-        <Brand />
-        <Loading />
-      </main>
-    );
+  if (checking) return null;
   if (sessionError)
     return (
       <main className="auth">
@@ -515,7 +509,7 @@ function App() {
                 )}
               </a>
               <a href={"#/perfil/" + member.id} aria-label="Meu perfil">
-                <Avatar person={person} still />
+                <Avatar person={person} still={!section && !homeFeedReady} />
               </a>
             </div>
           </header>

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useSyncExternalStore } from "react";
+import { lazy, Suspense, useMemo, useSyncExternalStore } from "react";
 import type { SavedCharacter } from "../shared/character";
 import { migrateAvatar } from "../shared/avatar-pack";
 export type Expression = "happy" | "sad" | "surprised" | "celebrate";
@@ -27,6 +27,7 @@ export function setCharacterMotion(enabled: boolean) {
 const StaticAvatar = lazy(() => import("./static-avatar"));
 const PackCanvas = lazy(() => import("./avatar-pack-canvas"));
 export function PixelCharacter({ character, expression, face = false, still = false }: { character: SavedCharacter; expression?: Expression; face?: boolean; still?: boolean }) {
-  if (still && face) return <Suspense fallback={null}><StaticAvatar character={character} /></Suspense>;
-  return <Suspense fallback={null}><PackCanvas character={migrateAvatar(character)} face={face} still={still} celebrate={expression === "celebrate"} /></Suspense>;
+  const recipe = useMemo(() => still && face ? null : migrateAvatar(character), [character, face, still]);
+  if (!recipe) return <Suspense fallback={null}><StaticAvatar character={character} /></Suspense>;
+  return <Suspense fallback={null}><PackCanvas character={recipe} face={face} still={still} celebrate={expression === "celebrate"} /></Suspense>;
 }

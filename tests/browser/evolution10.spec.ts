@@ -1,5 +1,42 @@
 import { test, expect } from "@playwright/test";
 
+test("a abertura mantém o controle girando até a sessão responder", async ({ page }) => {
+  let releaseScript!: () => void;
+  let releaseSession!: () => void;
+  const scriptReady = new Promise<void>((resolve) => { releaseScript = resolve; });
+  const sessionReady = new Promise<void>((resolve) => { releaseSession = resolve; });
+  await page.route("**/assets/index-*.js", async (route) => {
+    await scriptReady;
+    await route.continue();
+  });
+  await page.route("**/api/me", async (route) => {
+    await sessionReady;
+    await route.fulfill({ status: 401, json: { error: "Entre para continuar" } });
+  });
+  try {
+    await page.setViewportSize({ width: 320, height: 720 });
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.goto("/", { waitUntil: "commit" });
+    const splash = page.getByRole("status").filter({ hasText: "Carregando o app…" });
+    const controller = splash.locator("svg");
+    await expect(splash).toBeVisible();
+    await expect(controller.locator("path")).toBeVisible();
+    await expect(controller).toHaveCSS("animation-name", "app-startup-rotate");
+    const sessionRequest = page.waitForRequest((request) => new URL(request.url()).pathname === "/api/me");
+    releaseScript();
+    await sessionRequest;
+    await expect(splash).toBeVisible();
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await expect(controller).toHaveCSS("animation-name", "none");
+    releaseSession();
+    await expect(page.getByRole("button", { name: "Entrar no clube", exact: true })).toBeVisible();
+    await expect(splash).toBeHidden();
+  } finally {
+    releaseScript();
+    releaseSession();
+  }
+});
+
 test("o feed principal recupera a primeira leitura e consulta o jogo depois", async ({ page }) => {
   const reads: string[] = [];
   await page.route("**/api/**", async (route) => {
@@ -23,6 +60,34 @@ test("o feed principal recupera a primeira leitura e consulta o jogo depois", as
   await expect(page.getByText("Laços começam com uma boa conversa.")).toBeVisible();
   await expect(failure).toHaveCount(0);
   expect(reads.filter((path) => path === "/api/posts")).toHaveLength(2);
+});
+
+test("o personagem se anima no perfil e no cabeçalho móvel", async ({ page }) => {
+  const character = JSON.stringify({
+    version: 1, body: "skin-05", hair: "afro-06", eyes: "classic", mouth: "grin",
+    top: "tee-red", bottom: "shorts-blue", shoes: "sandals", face: "none", head: "headphones",
+  });
+  const member = { id: "mobile-avatar", name: "Perfil de teste", role: "member", status: "active", profile: "{}", character };
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.route("**/api/**", (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/me" || path === "/api/members/" + member.id) return route.fulfill({ json: member });
+    if (path === "/api/posts") return route.fulfill({ json: { items: [], next: null, revision: 0 } });
+    if (path.endsWith("/progress-summary")) return route.fulfill({ json: { xp: 25, level: 1, title: "Novato", played: 0 } });
+    if (path.endsWith("/achievements") || path === "/api/notifications") return route.fulfill({ json: [] });
+    return route.fulfill({ status: 404, json: { error: "Indisponível" } });
+  });
+  await page.goto("/");
+  const header = page.getByRole("link", { name: "Meu perfil" });
+  await expect(header.locator("canvas")).toHaveCSS("animation-name", "character-idle");
+  await header.click();
+  const avatar = page.locator(".profile-avatar-button canvas");
+  await expect(avatar).toHaveCSS("animation-name", "character-idle");
+  const start = await avatar.evaluate((canvas) => getComputedStyle(canvas).transform);
+  await expect.poll(() => avatar.evaluate((canvas) => getComputedStyle(canvas).transform)).not.toBe(start);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(avatar).toHaveCSS("animation-name", "none");
 });
 
 test("trocar o filtro do acervo descarta uma página antiga em trânsito", async ({ page }) => {

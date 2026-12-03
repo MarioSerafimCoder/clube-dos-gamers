@@ -1,0 +1,40 @@
+.app-startup {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: var(--bg, #17151a);
+  color: var(--text, #f6dfb8);
+  font: 500 14px/1.5 var(--font, system-ui);
+}
+
+#root:not(:empty) + .app-startup {
+  display: none;
+}
+
+.app-startup-status {
+  display: grid;
+  justify-items: center;
+  gap: 18px;
+  text-align: center;
+}
+
+.app-startup-controller {
+  width: 64px;
+  height: 64px;
+  color: var(--light-green, #93b779);
+  animation: app-startup-rotate 2.4s linear infinite;
+}
+
+@keyframes app-startup-rotate {
+  to { transform: rotate(1turn); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-startup-controller { animation: none; }
+}
+
+:root[data-reduced-motion="true"] .app-startup-controller {
+  animation: none;
+}

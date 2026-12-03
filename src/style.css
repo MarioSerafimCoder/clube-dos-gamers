@@ -2073,7 +2073,7 @@ dialog::backdrop {
   animation: character-cheer .55s ease-out;
 }
 @keyframes character-idle {
-  50% { transform: translateX(1px) scaleY(.97); }
+  50% { transform: translateY(-3px) rotate(-3deg); }
 }
 @keyframes character-cheer {
   40% { transform: translateY(-4px) rotate(-3deg); }
