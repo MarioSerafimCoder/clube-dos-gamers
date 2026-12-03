@@ -1,15 +1,13 @@
-import { lazy, Suspense, useState } from "react";
+import { useState } from "react";
 import { date, useQuery, type ClubMonth, type Meeting } from "./api";
 import { useClub } from "./context";
 import { Avatar, Empty, ErrorBox, Icon, Loading } from "./ui";
 import { MeetingPlanner } from "./meetings";
 import { MonthlyNominations, NominationPicker } from "./nomination";
 
-const PlayingNow = lazy(() => import("./social").then((module) => ({ default: module.PlayingNow })));
 const clubLinks = [
   ["calendario", "calendar", "Calendário"],
   ["memorias", "photo", "Memórias"],
-  ["desafios", "game", "Desafios"],
 ] as const;
 const attendanceLabels = { yes: "Vou", maybe: "Talvez", no: "Não vou" };
 
@@ -20,7 +18,6 @@ export function ClubPage() {
   const welcome = settings.data?.find((item) => item.key === "welcome")?.value;
   const [planner, setPlanner] = useState(false);
   const [nominate, setNominate] = useState(false);
-  const [playing, setPlaying] = useState(false);
   const poll = month.data?.poll;
   const draw = month.data?.draw;
   const monthLabel = new Intl.DateTimeFormat("pt-BR", {
@@ -39,6 +36,10 @@ export function ClubPage() {
     <ErrorBox error={month.error} retry={month.retry} />
     {month.loading && !month.data && <Loading label="Carregando atividades do mês" />}
     {month.data && <>
+      {month.data.cycle && <section className="card club-activity" aria-labelledby="club-current-game">
+        <div className="club-activity-heading"><span className="club-hub-icon"><Icon name="game" /></span><h2 id="club-current-game">Jogo do mês</h2></div>
+        <a href={"#/ciclo/" + month.data.cycle.id}>{month.data.cycle.title}</a>
+      </section>}
       <section className="card club-activity" aria-labelledby="club-meeting">
         <div className="club-activity-heading"><span className="club-hub-icon"><Icon name="calendar" /></span><h2 id="club-meeting">Encontro do mês</h2></div>
         {month.data.meeting ? <MeetingStatus meeting={month.data.meeting} /> :
@@ -46,7 +47,7 @@ export function ClubPage() {
         <div className="club-activity-actions">
           {month.data.meeting && <a className="button primary" href={"#/encontro/" + month.data.meeting.id +
             (month.data.meeting.planning ? "?disponibilidade=1" : "")}>
-            {month.data.meeting.planning ? "Registrar disponibilidade" : "Ver encontro"}
+            {month.data.meeting.planning ? "Registrar disponibilidade" : !month.data.meeting.myAttendance && month.data.meeting.starts > Date.now() / 1000 ? "Confirmar presença" : "Ver encontro"}
           </a>}
           {!month.data.meeting && member.role === "admin" && <button className="primary" onClick={() => setPlanner(true)}>Propor datas</button>}
           <a className="text-button" href="#/encontros">Todos os encontros <Icon name="arrow" width="14" height="14" /></a>
@@ -61,7 +62,7 @@ export function ClubPage() {
         </> : <p className="muted">As indicações estão encerradas.</p>}
         <div className="club-activity-actions">
           {poll && <button className="primary" onClick={() => setNominate(true)}>Indicar um jogo</button>}
-          <a className="button secondary" href="#/jogos/votacoes">{poll ? "Ver votação" : "Ver votações"}</a>
+          <a className="button secondary" href="#/jogos/votacoes">{poll ? "Votar ou alterar voto" : "Ver votações"}</a>
         </div>
         {draw && <div className="club-draw-status">
           <strong>{draw.winnerTitle ? "Último resultado" : "Último sorteio"}</strong>
@@ -75,10 +76,6 @@ export function ClubPage() {
       <div className="row between"><h2 id="club-members">Integrantes</h2><span className="muted">{people.length}</span></div>
       {people.length ? members(people.slice(0, 6)) : <Empty>Os integrantes aprovados aparecerão aqui.</Empty>}
       {people.length > 6 && <details><summary>Ver todos os integrantes</summary>{members(people.slice(6))}</details>}
-      <details onToggle={(event) => setPlaying(event.currentTarget.open)}>
-        <summary>Jogando agora</summary>
-        {playing && <Suspense fallback={<Loading />}><PlayingNow showEmpty /></Suspense>}
-      </details>
     </section>
     <section className="club-more" aria-label="Mais do clube">
       {clubLinks.map(([route, icon, label]) => <a className="card club-link" href={"#/" + route} key={route}>

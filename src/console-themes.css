@@ -104,7 +104,6 @@
 :root[data-console-theme] .celebration-toast,
 :root[data-console-theme] .reaction-options,
 :root[data-console-theme] .comments,
-:root[data-console-theme] .playing-now-person,
 :root[data-console-theme] .home-journey,
 :root[data-console-theme] .theme-entry { color: var(--color-surface-text); --text: var(--color-surface-text); --muted: var(--color-surface-muted); --red: var(--color-surface-accent-text); --green: var(--color-surface-accent-text); --light-green: var(--color-surface-accent-text); --orange: var(--color-surface-warning-text); }
 :root[data-console-theme] .studio-sheet { --text: var(--color-surface-text); --muted: var(--color-surface-muted); --red: var(--color-surface-accent-text); --green: var(--color-surface-accent-text); --light-green: var(--color-surface-accent-text); --orange: var(--color-surface-warning-text); }

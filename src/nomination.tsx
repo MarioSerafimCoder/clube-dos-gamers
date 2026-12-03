@@ -1,4 +1,4 @@
-import { createContext, lazy, Suspense, useContext, useRef, useState, type ReactNode } from "react";
+import { createContext, useEffect, lazy, Suspense, useContext, useRef, useState, type ReactNode } from "react";
 import { api, invalidateQueries, useQuery, type Game, type PollDetails } from "./api";
 import { useClub } from "./context";
 import { ErrorBox, Loading, Modal } from "./ui";
@@ -39,11 +39,14 @@ export function NominateGame({ game, compact = false, details, onSaved }: {
   const [replace, setReplace] = useState(false);
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
   const submitting = useRef(false);
+  const [optimisticSelected, setOptimisticSelected] = useState<boolean | null>(null);
+  useEffect(() => { if (!submitting.current) setOptimisticSelected(null); }, [poll]);
 
   async function submit(replacement?: number) {
     if (!poll || submitting.current) return;
     submitting.current = true;
     setBusy(true);
+    setOptimisticSelected(!isMine);
     setError("");
     const path = `/polls/${poll.id}/nominations`;
     try {
@@ -60,7 +63,7 @@ export function NominateGame({ game, compact = false, details, onSaved }: {
       setReplace(false);
       onSaved?.();
     } catch (cause) {
-      setError((cause as Error).message);
+      setOptimisticSelected(null); setError((cause as Error).message);
     } finally {
       invalidateQueries("/polls/" + poll.id, "/nominations", ...(poll.month ? [monthlyPath, "/club/month"] : []));
       submitting.current = false;
@@ -77,11 +80,11 @@ export function NominateGame({ game, compact = false, details, onSaved }: {
     compact ? "Indicar" : poll.month ? "Indicar para o próximo mês" : "Indicar nesta votação";
   return <div className={"nominate-action" + (compact ? " compact" : "")}>
     {match && !isMine ? <small className="nomination-status">Já indicado por {match.memberNickname ? "@" + match.memberNickname : match.memberName}</small> :
-      <button type="button" className={isMine ? "text-button" : compact ? "secondary" : "primary"}
+      <button type="button" aria-pressed={optimisticSelected ?? isMine} className={(optimisticSelected ?? isMine) ? "text-button selected" : compact ? "secondary" : "primary"}
         aria-haspopup={maxed && !isMine ? "dialog" : undefined}
         disabled={busy || (!details && query?.loading)}
         onClick={() => maxed && !isMine ? setReplace(true) : void submit()}>
-        {busy ? "Salvando…" : label}
+        {busy ? optimisticSelected ? "✓ Indicado · salvando…" : "Removendo…" : label}
       </button>}
     {!compact && <small className="muted" aria-live="polite">{mine.length}/3 indicações utilizadas</small>}
     {!replace && <ErrorBox error={error} />}
@@ -97,7 +100,7 @@ export function NominateGame({ game, compact = false, details, onSaved }: {
 }
 
 export function NominationPicker({ details, close }: { details?: PollDetails; close: () => void }) {
-  const { version } = useClub();
+  const { version, member } = useClub();
   const query = useMonthlyNominations();
   const poll = details ?? query?.data;
   const [catalogOpen, setCatalogOpen] = useState(false);
@@ -105,10 +108,12 @@ export function NominationPicker({ details, close }: { details?: PollDetails; cl
   const games = useQuery<Game[]>("/games", version);
   const options = games.data ?? [];
   const nomineeId = selected?.id ?? "";
+  const saved = useQuery<import("../shared/collection").CollectionPage>(poll && !member.disabled?.includes("personal") ? "/collection?filter=want" : null);
   return <Modal title="Indicar um jogo" close={close} className="club-dialog">
     <ErrorBox error={query?.error} retry={query?.retry} />
     <ErrorBox error={games.error} retry={games.retry} />
     {!poll && query?.loading ? <Loading /> : !poll ? <p>As indicações estão encerradas.</p> : <>
+      {!!saved.data?.items.length && <details><summary>Indicar do meu Quero jogar</summary>{saved.data.items.map((game) => <div className="list-row" key={game.id}><span>{game.title}</span><NominateGame game={{ provider: game.provider, id: game.id, title: game.title }} details={details} compact onSaved={close} /></div>)}</details>}
       <label>Jogo do catálogo
         <select value={nomineeId} onChange={(event) => setSelected(options.find((game) => game.id === Number(event.target.value)) ?? null)}>
           <option value="">Escolher um jogo</option>

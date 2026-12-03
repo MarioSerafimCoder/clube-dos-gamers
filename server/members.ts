@@ -88,7 +88,7 @@ members.put("/profile/character", async (c) => {
 members.get("/notifications", (c) =>
   list(
     c,
-    "SELECT * FROM notices WHERE member=? AND id<? ORDER BY id DESC LIMIT 30",
+    "SELECT * FROM notices WHERE member=? AND id<? AND kind NOT IN ('mission','challenge') ORDER BY id DESC LIMIT 30",
     me(c),
     before(c),
   ),

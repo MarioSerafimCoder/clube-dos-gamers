@@ -5,19 +5,16 @@ import { access, identity } from "./auth";
 import { digest, fail, router, stmt } from "./core";
 import { feed } from "./feed";
 import { games } from "./games";
+import { collection } from "./collection";
 import { catalog } from "./catalog";
 import { meetings } from "./meetings";
 import { members } from "./members";
 import { progression } from "./progression";
 import { achievements } from "./achievements";
-import { missions } from "./missions";
 import { drainProgression } from "./progression-queue";
 import { onboarding } from "./onboarding";
-import { journal } from "./journal";
 import { gameLists } from "./game-lists";
 import { recommendations } from "./recommendations";
-import { affinity } from "./affinity";
-import { challenges } from "./challenges";
 import { deliverPush, deliverScheduledPush, push } from "./push";
 import { runMonthlyCycle } from "./monthly-cycle";
 import { retrospective } from "./retrospective";
@@ -95,7 +92,7 @@ app.use("*", async (c, next) => {
   if (feature && disabled?.includes(feature)) fail(503, "Este recurso está pausado no clube");
   await next();
 
-  const write = ["PUT", "POST"].includes(c.req.method);
+  const write = ["PUT", "POST", "PATCH"].includes(c.req.method);
   const progressionAction = path === "/api/me" || path === "/api/progression/sync" ||
     (write && /^\/api\/(profile\/character|cycles\/\d+\/(progress|rating)|polls\/\d+\/vote|catalog\/games\/\d+\/(state|rating|reviews)|meetings\/\d+\/contributions)$/.test(path));
   const maySendPush = Boolean(c.env.WEB_PUSH_PRIVATE_JWK && (write || path === "/api/notifications"));
@@ -106,7 +103,7 @@ app.use("*", async (c, next) => {
     if (maySendPush && !flags.includes("webPush")) await deliverPush(c);
   })().catch((error) => console.error("Falha em atualização do clube", error.name)));
 });
-for (const module of [feed, games, catalog, meetings, members, media, progression, achievements, missions, onboarding, journal, gameLists, recommendations, affinity, challenges, push, retrospective, memories, calendar, appearance, governance, social])
+for (const module of [feed, games, catalog, collection, meetings, members, media, progression, achievements, onboarding, gameLists, recommendations, push, retrospective, memories, calendar, appearance, governance, social])
   app.route("/", module);
 app.notFound((c) => c.json({ error: "Rota ausente" }, 404));
 app.onError((err, c) => {

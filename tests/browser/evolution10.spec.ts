@@ -1,0 +1,88 @@
+import { test, expect } from "@playwright/test";
+
+test("grade preserva spoilers, abre uma publicação e reverte curtida recusada", async ({ page }) => {
+  await page.addInitScript(() => {
+    if (navigator.serviceWorker) Object.defineProperty(navigator.serviceWorker, "register", {
+      configurable: true,
+      value: () => Promise.reject(new Error("Service worker desativado para interceptar a API deste teste")),
+    });
+  });
+  const author = { id: "grid-owner", name: "Jogador", nickname: "jogador", profile: "{}", avatar: null, cover: null };
+  const posts = [1, 2, 3, 4, 5, 6].map((id) => ({ id, author: author.id, authorName: author.name, body: id === 2 ? "Texto secreto" : "Publicação " + id,
+    link: null, game: null, meeting: null, spoiler: id === 2 ? 1 : 0, pinned: 0, created: 1700000000 + id,
+    images: id < 3 ? [id, id + 10] : [], mentions: [], likes: 0, likedByMe: false, comments: 0 }));
+  let commentsReads = 0, fail = true;
+  await page.route("**/api/**", async (route) => {
+    const url = new URL(route.request().url()), path = url.pathname;
+    if (path === "/api/me") return route.fulfill({ json: { ...author, role: "member", status: "active" } });
+    if (path === "/api/members/" + author.id) return route.fulfill({ json: author });
+    if (path.endsWith("/progress-summary")) return route.fulfill({ json: { xp: 25, level: 1, played: 1 } });
+    if (path === "/api/posts") return route.fulfill({ json: { items: posts, next: null, revision: 1 } });
+    if (path.endsWith("/comments")) { commentsReads++; return route.fulfill({ json: [] }); }
+    if (path.endsWith("/like")) { await new Promise((resolve) => setTimeout(resolve, 250)); return route.fulfill({ status: fail ? 503 : 200, json: fail ? { error: "Falha simulada" } : { likes: 1, likedByMe: true } }); }
+    if (path.startsWith("/api/images/")) return route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect width="200" height="200" fill="purple"/></svg>' });
+    return route.fulfill({ json: [] });
+  });
+  await page.goto("/#/perfil/" + author.id);
+  await expect(page.locator(".profile-post-tile")).toHaveCount(6);
+  for (const width of [320, 390, 768, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    const columns = await page.locator(".profile-post-grid").evaluate((node) => getComputedStyle(node).gridTemplateColumns.split(" ").length);
+    expect(columns).toBe(3);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
+  await expect.poll(() => page.locator(".profile-post-tile img").first().evaluate((node: HTMLImageElement) => node.naturalWidth)).toBe(192);
+  expect(commentsReads).toBe(0);
+  await expect(page.getByText("Texto secreto", { exact: true })).toHaveCount(0);
+  await expect(page.locator(".profile-post-tile").nth(1).locator("img")).toHaveCount(0);
+  await page.locator(".profile-post-tile").first().click();
+  const dialog = page.getByRole("dialog", { name: "Publicação", exact: true });
+  const like = dialog.getByRole("button", { name: "0 Curtidas", exact: true });
+  await like.click();
+  await expect(dialog.getByRole("button", { name: "1 Curtidas", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(dialog.getByText("Falha simulada")).toBeVisible();
+  await expect(like).toHaveAttribute("aria-pressed", "false");
+  fail = false;
+  await dialog.locator(".post-carousel .image-button").first().dblclick();
+  await expect(dialog.getByRole("button", { name: "1 Curtidas", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(dialog.getByRole("button", { name: "1 Curtidas", exact: true })).toBeEnabled();
+  await dialog.getByRole("button", { name: "Próxima publicação" }).click();
+  await expect(dialog.locator("details.spoiler")).toBeVisible();
+  await dialog.locator("details.spoiler summary").click();
+  await expect(dialog.getByText("Texto secreto")).toBeVisible();
+  await dialog.getByRole("button", { name: "Fechar", exact: true }).click();
+  await expect(page.locator(".profile-post-tile")).toHaveCount(6);
+  await page.getByRole("button", { name: "Lista", exact: true }).click();
+  await expect(page.locator("article.post")).toHaveCount(6);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  expect(await page.locator("article.post").first().evaluate((node) => getComputedStyle(node).animationName)).toBe("none");
+});
+
+test("o acervo mantém favorito e avaliação após recarregar", async ({ page }) => {
+  const origin = "http://127.0.0.1:8788";
+  const registration = await page.request.post("/api/register", { headers: { Origin: origin }, data: {
+    email: "acervo-e10@example.test", name: "Acervo de teste", password: "senha-local-acervo-123456!",
+  } });
+  expect(registration.ok()).toBeTruthy();
+  const me = await (await page.request.get("/api/me")).json();
+  const game = 90901;
+  const initial = await page.request.patch("/api/catalog/games/" + game + "/state", {
+    headers: { Origin: origin }, data: { wishlist: true },
+  });
+  expect(initial.ok()).toBeTruthy();
+  await page.goto("/#/perfil/" + me.id);
+  await page.getByRole("button", { name: "Acervo", exact: true }).click();
+  const card = page.locator(".collection-game").filter({ hasText: "Jogo IGDB #" + game });
+  const favorite = card.getByRole("button", { name: "Favoritar jogo" });
+  const stars = card.getByRole("button", { name: "Avaliar com 4 estrelas" });
+  await favorite.click();
+  await expect(favorite).toHaveAttribute("aria-pressed", "true");
+  await stars.click();
+  await expect(stars).toHaveAttribute("aria-pressed", "true");
+  await expect(stars).toBeEnabled();
+  await page.reload();
+  await page.getByRole("button", { name: "Acervo", exact: true }).click();
+  await expect(favorite).toHaveAttribute("aria-pressed", "true");
+  await expect(stars).toHaveAttribute("aria-pressed", "true");
+  await expect(card.getByRole("button", { name: "Salvar em Quero jogar" })).toHaveAttribute("aria-pressed", "true");
+});

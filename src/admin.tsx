@@ -22,7 +22,6 @@ import {
   TextArea,
 } from "./ui";
 import { usePaged } from "./paged";
-import { AdminMissions } from "./admin-missions";
 import { AdminSocial } from "./admin-social";
 import { AdminDiagnostics } from "./admin-diagnostics";
 const seconds = (value: FormDataEntryValue | null) =>
@@ -75,14 +74,13 @@ export default function Admin() {
       <h1>Cuidar do clube</h1>
       <p className="muted">Integrantes, encontros e escolhas compartilhadas.</p>
       <div className="tabs">
-        {["membros", "jogos", "encontros", "avisos", "imagens", "missões", "recursos", "diagnóstico"].map((t) => (
+        {["membros", "jogos", "encontros", "avisos", "imagens", "recursos", "diagnóstico"].map((t) => (
           <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)}>
             {t[0].toUpperCase() + t.slice(1)}
           </button>
         ))}
       </div>
       <ErrorBox error={error} />
-      {tab === "missões" && <AdminMissions />}
       {tab === "recursos" && <AdminSocial />}
       {tab === "diagnóstico" && <AdminDiagnostics />}
       {tab === "imagens" && <section className="card">

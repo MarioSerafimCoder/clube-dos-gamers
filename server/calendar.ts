@@ -1,7 +1,6 @@
 import { z } from "zod";
 import { id } from "../shared/contracts";
 import type { CalendarItem } from "../shared/calendar";
-import { weekLength, weekStart } from "../shared/missions";
 import { admin, body, fail, me, router, stmt } from "./core";
 
 export const calendar = router();
@@ -31,11 +30,8 @@ calendar.get("/calendar", async (c) => {
       FROM polls WHERE opens>=?1 AND opens<?2
       UNION ALL SELECT 'poll-end-'||id,'Prazo: '||title,'poll',closes,NULL,'#/jogos/votacoes',NULL
       FROM polls WHERE closes>=?1 AND closes<?2
-      UNION ALL SELECT 'challenge-'||c.id,'Prazo: '||c.title,'challenge',c.ends,NULL,'#/desafios/'||c.id,NULL
-      FROM challenges c JOIN challenge_participants p ON p.challenge=c.id
-      WHERE p.member=?3 AND p.status<>'declined' AND c.cancelled=0 AND c.ends>=?1 AND c.ends<?2
       UNION ALL SELECT 'event-'||id,title,'special',starts,ends,NULL,note FROM calendar_events
-      WHERE starts>=?1 AND starts<?2 ORDER BY starts LIMIT 140`, from, to, me(c)),
+      WHERE starts>=?1 AND starts<?2 ORDER BY starts LIMIT 140`, from, to),
     stmt(c, `SELECT 'cycle-'||c.id id,g.title FROM cycles c JOIN games g ON g.id=c.game WHERE c.month=?`, key),
     stmt(c, `SELECT 'birthday-'||m.id id,u.name title,'birthday' kind,substr(json_extract(m.profile,'$.birthday'),9,2) day,NULL href
       FROM calendar_birthdays b JOIN members m ON m.id=b.member AND m.status='active' JOIN user u ON u.id=m.id
@@ -45,8 +41,6 @@ calendar.get("/calendar", async (c) => {
       WHERE json_extract(g.details,'$.release') GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
       AND substr(json_extract(g.details,'$.release'),6,2)=?1 ORDER BY day LIMIT 100`, key.slice(5)),
   ]);
-  const specials = await stmt(c, `SELECT 'mission-'||id id,'Prazo: '||title title,'mission' kind,ends starts,'#/perfil/'||?3||'/jornada' href
-    FROM special_missions WHERE ends>=?1 AND ends<?2 ORDER BY ends LIMIT 30`, from, to, me(c)).all<CalendarItem>();
   const cycles = (cycle.results as Pick<CalendarItem, "id" | "title">[]).map((item): CalendarItem => ({
     ...item, kind: "cycle", starts: from, allDay: key + "-01", href: "#/ciclo/" + item.id.slice(6),
   }));
@@ -58,12 +52,7 @@ calendar.get("/calendar", async (c) => {
       starts, allDay: key + "-" + item.day,
     } satisfies CalendarItem];
   });
-  const weekly: CalendarItem[] = [];
-  for (let deadline = weekStart(from - 1) + weekLength; deadline < to; deadline += weekLength) {
-    weekly.push({ id: "weekly-" + deadline, kind: "mission", starts: deadline, title: "Prazo das missões semanais",
-      href: "#/perfil/" + me(c) + "/jornada" });
-  }
-  return c.json({ items: [...timed.results as CalendarItem[], ...cycles, ...yearly, ...specials.results, ...weekly]
+  return c.json({ items: [...timed.results as CalendarItem[], ...cycles, ...yearly]
     .sort((a, b) => a.starts - b.starts || a.id.localeCompare(b.id)) });
 });
 

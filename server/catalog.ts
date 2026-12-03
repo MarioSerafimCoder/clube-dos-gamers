@@ -369,7 +369,10 @@ async function personalStates(c: C, entries: number[]) {
   if (!entries.length) return {};
   const ids = JSON.stringify(entries);
   const [states, ratings] = await c.env.DB.batch([
-    stmt(c, "SELECT external_id,status,wishlist,favorite FROM personal_games WHERE member=? AND provider='igdb' AND external_id IN (SELECT value FROM json_each(?))", me(c), ids),
+    stmt(c, `SELECT ids.value external_id,p.status,p.wishlist,p.favorite,
+      (SELECT c.id FROM cycles c JOIN game_sources g ON g.game=c.game AND g.provider='igdb'
+        WHERE g.external_id=ids.value AND c.month<=strftime('%Y-%m','now','-3 hours') ORDER BY c.month DESC LIMIT 1) clubCycle
+      FROM json_each(?2) ids LEFT JOIN personal_games p ON p.member=?1 AND p.provider='igdb' AND p.external_id=ids.value`, me(c), ids),
     stmt(c, "SELECT external_id,score FROM game_ratings WHERE member=? AND provider='igdb' AND external_id IN (SELECT value FROM json_each(?))", me(c), ids),
   ]);
   const stateById = new Map<number, Record<string, unknown>>((states.results as Record<string, unknown>[]).map((row) => [Number(row.external_id), row]));
@@ -381,6 +384,7 @@ async function personalStates(c: C, entries: number[]) {
         wishlist: Boolean(state?.wishlist),
         favorite: Boolean(state?.favorite),
         rating: ratingById.get(entry) ?? null,
+        clubCycle: state?.clubCycle ?? null,
     }];
   }));
 }
@@ -407,7 +411,7 @@ catalog.get("/catalog/games/:id", async (c) => {
   const idValue = id.parse(Number(c.req.param("id")));
   if (c.req.query("metadata") === "1") return c.json(await displayDetail(c, idValue));
   const entry = c.req.query("personal") === "1" ? undefined : await displayDetail(c, idValue);
-  const [stateRows, ratings, aggregates, reviews, myReview, experiences] = await c.env.DB.batch<Record<string, unknown>>([
+  const [stateRows, ratings, aggregates, reviews, myReview, experiences, clubCycles] = await c.env.DB.batch<Record<string, unknown>>([
     stmt(c, "SELECT status,wishlist,favorite,updated FROM personal_games WHERE member=? AND provider='igdb' AND external_id=?", me(c), idValue),
     stmt(c, "SELECT score FROM game_ratings WHERE member=? AND provider='igdb' AND external_id=?", me(c), idValue),
     stmt(c, "SELECT avg(score) average,count(*) count FROM game_ratings WHERE provider='igdb' AND external_id=?", idValue),
@@ -416,6 +420,13 @@ catalog.get("/catalog/games/:id", async (c) => {
       FROM game_reviews gr JOIN posts p ON p.id=gr.post
       WHERE gr.member=? AND gr.provider='igdb' AND gr.external_id=?`, me(c), idValue),
     stmt(c, "SELECT id,status,occurred FROM game_experiences WHERE member=? AND provider='igdb' AND external_id=? ORDER BY occurred DESC,id DESC LIMIT 20", me(c), idValue),
+    stmt(c, `SELECT c.id,c.month,
+      (SELECT count(*) FROM cycle_participation p JOIN members m ON m.id=p.member AND m.status='active'
+        WHERE p.cycle=c.id AND p.status IN ('tried','finished')) played,
+      (SELECT count(*) FROM cycle_participation p JOIN members m ON m.id=p.member AND m.status='active'
+        WHERE p.cycle=c.id AND p.status='finished') finished
+      FROM game_sources s JOIN cycles c ON c.game=s.game WHERE s.provider='igdb' AND s.external_id=?
+      AND c.month<=strftime('%Y-%m','now','-3 hours') ORDER BY c.month DESC LIMIT 12`, idValue),
   ]);
   const state = stateRows.results[0], stats = aggregates.results[0];
   return c.json({
@@ -426,32 +437,34 @@ catalog.get("/catalog/games/:id", async (c) => {
     reviewCount: Number(reviews.results[0]?.count ?? 0),
     myReview: myReview.results[0] ?? null,
     experiences: experiences.results,
+    clubCycles: clubCycles.results,
   });
 });
 catalog.get("/catalog/games/:id/refresh", async (c) => {
   admin(c);
   return c.json(await detail(c, id.parse(Number(c.req.param("id"))), true));
 });
-catalog.put("/catalog/games/:id/state", async (c) => {
+catalog.on(["PUT", "PATCH"], "/catalog/games/:id/state", async (c) => {
   const externalId = id.parse(Number(c.req.param("id")));
-  const state = await body(c, z.object({
-    status: personalGameStatus.nullable(),
-    wishlist: z.boolean(),
-    favorite: z.boolean(),
-    experience: z.enum(["played", "finished"]).nullable().optional(),
-  }));
-  const statements: D1PreparedStatement[] = [
-    stmt(c, `INSERT INTO personal_games(member,provider,external_id,status,wishlist,favorite)
-      VALUES(?,'igdb',?,?,?,?) ON CONFLICT(member,provider,external_id) DO UPDATE SET
-      status=excluded.status,wishlist=excluded.wishlist,favorite=excluded.favorite,updated=unixepoch()
-      RETURNING status,wishlist,favorite,updated`, me(c), externalId, state.status, +state.wishlist, +state.favorite),
-  ];
+  const schema = z.strictObject({ status: personalGameStatus.nullable(), wishlist: z.boolean(), favorite: z.boolean(),
+    experience: z.enum(["played", "finished"]).nullable().optional() });
+  const state = await body(c, c.req.method === "PATCH" ? schema.partial() : schema);
+  const statements: D1PreparedStatement[] = [];
+  // Repeated saves of the same progress must not mint duplicate history records.
   if (state.experience) statements.push(stmt(c,
-    "INSERT INTO game_experiences(member,provider,external_id,status) VALUES(?,'igdb',?,?)",
-    me(c), externalId, state.experience,
-  ));
+    `INSERT INTO game_experiences(member,provider,external_id,status) SELECT ?1,'igdb',?2,?3
+      WHERE NOT EXISTS(SELECT 1 FROM game_experiences WHERE member=?1 AND provider='igdb' AND external_id=?2 AND status=?3 AND id=(SELECT max(id) FROM game_experiences WHERE member=?1 AND provider='igdb' AND external_id=?2))`,
+    me(c), externalId, state.experience));
+  statements.push(stmt(c, `INSERT INTO personal_games(member,provider,external_id,status,wishlist,favorite)
+    VALUES(?1,'igdb',?2,?3,?4,?5) ON CONFLICT(member,provider,external_id) DO UPDATE SET
+    status=CASE WHEN ?6 THEN excluded.status WHEN ?7 AND personal_games.status='want' THEN NULL ELSE personal_games.status END,
+    wishlist=CASE WHEN ?7 THEN excluded.wishlist ELSE personal_games.wishlist END,
+    favorite=CASE WHEN ?8 THEN excluded.favorite ELSE personal_games.favorite END,updated=unixepoch()
+    RETURNING status,wishlist,favorite,updated`, me(c), externalId, state.status ?? null, +(state.wishlist ?? false),
+    +(state.favorite ?? false), +('status' in state), +('wishlist' in state), +('favorite' in state)));
   const result = await c.env.DB.batch<Record<string, unknown>>(statements);
-  return c.json({ ...result[0].results[0], wishlist: Boolean(result[0].results[0].wishlist), favorite: Boolean(result[0].results[0].favorite) });
+  const row = result.at(-1)!.results[0];
+  return c.json({ ...row, wishlist: Boolean(row.wishlist), favorite: Boolean(row.favorite) });
 });
 catalog.delete("/catalog/games/:id/state", (c) => one(
   c,

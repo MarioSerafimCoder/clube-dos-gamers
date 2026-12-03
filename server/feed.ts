@@ -337,15 +337,17 @@ feed.get("/posts/:id/comments", async (c) => {
   })));
 });
 feed.post("/posts/:id/comments", async (c) => {
-  const input = await body(c, z.strictObject({ body: note.min(1), parent: z.number().int().positive().nullable().optional(), mentions: z.array(z.string().max(80)).max(8).default([]) }));
-  const post = z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER).parse(c.req.param("id")), author = me(c), parent = input.parent ?? null, operation = crypto.randomUUID();
-  const [created, , totals] = await c.env.DB.batch<{ id: number; comments: number }>([
+  const input = await body(c, z.strictObject({ body: note.min(1), parent: z.number().int().positive().nullable().optional(), mentions: z.array(z.string().max(80)).max(8).default([]), requestId: z.uuid().optional() }));
+  const post = z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER).parse(c.req.param("id")), author = me(c), parent = input.parent ?? null;
+  const operation = input.requestId ? author + ":" + post + ":" + input.requestId : crypto.randomUUID();
+  const [, , created, totals] = await c.env.DB.batch<{ id: number; comments: number }>([
     stmt(c, `INSERT INTO comments(post,author,body,parent,operation)
       SELECT ?,?,?,?,? WHERE ? IS NULL OR EXISTS(SELECT 1 FROM comments root WHERE root.id=? AND root.post=? AND root.parent IS NULL)
-      RETURNING id`, post, author, input.body, parent, operation, parent, parent, post),
+      ON CONFLICT DO NOTHING`, post, author, input.body, parent, operation, parent, parent, post),
     stmt(c, `INSERT INTO comment_mentions(comment,member)
       SELECT c.id,m.id FROM comments c JOIN members m ON m.status='active' AND m.id IN (SELECT value FROM json_each(?))
-      WHERE c.operation=? AND m.id<>? ON CONFLICT DO NOTHING`, JSON.stringify(input.mentions), operation, author),
+      WHERE c.operation=? AND m.id<>? AND changes()=1 ON CONFLICT DO NOTHING`, JSON.stringify(input.mentions), operation, author),
+    stmt(c, "SELECT id FROM comments WHERE operation=? AND author=? AND post=?", operation, author, post),
     stmt(c, "SELECT count(*) comments FROM comments WHERE post=?", post),
   ]);
   if (!created.results.length) fail(404, "Publicação ou comentário de origem indisponível");

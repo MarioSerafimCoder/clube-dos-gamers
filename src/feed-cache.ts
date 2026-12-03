@@ -23,12 +23,37 @@ export function currentFeed(member: string, filter = "") {
 export function invalidateHomeFeed(member: string) {
   memoryViews.delete(keyFor(member, ""));
 }
+const postListeners = new Set<(member: string, id: number, patch: Partial<FeedPost>) => void>();
+export function subscribePostState(listener: (member: string, id: number, patch: Partial<FeedPost>) => void) {
+  postListeners.add(listener);
+  return () => { postListeners.delete(listener); };
+}
+export function patchFeedViews(member: string, id: number, patch: Partial<FeedPost>) {
+  for (const [key, view] of [...memoryViews]) {
+    if (view.member !== member) continue;
+    if (patch.savedByMe !== undefined && new URLSearchParams(view.filter).has("saved")) {
+      memoryViews.delete(key);
+      continue;
+    }
+    if (view.feed.items.some((post) => post.id === id)) {
+      view.feed = { ...view.feed, items: view.feed.items.map((post) => post.id === id ? { ...post, ...patch } : post) };
+    }
+  }
+  postListeners.forEach((listener) => listener(member, id, patch));
+  channel?.postMessage({ type: "post-state", member, id, patch });
+}
 const listeners = new Set<(member: string, filter: string) => void>();
 let channel: BroadcastChannel | undefined;
 if (typeof BroadcastChannel !== "undefined") {
   channel = new BroadcastChannel(databaseName);
   channel.onmessage = (event: MessageEvent) => {
-    const value = event.data as { member?: unknown; filter?: unknown; type?: unknown };
+    const value = event.data as { member?: unknown; filter?: unknown; type?: unknown; id?: number; patch?: Partial<FeedPost> };
+    if (value.type === "post-state" && typeof value.member === "string" && typeof value.id === "number" && value.patch) {
+      const { member, id, patch } = value;
+      for (const [key, view] of memoryViews) if (view.member === member) memoryViews.delete(key);
+      postListeners.forEach((listener) => listener(member, id, patch));
+      return;
+    }
     if ((value.type !== "updated" && value.type !== "cleared") || typeof value.member !== "string") return;
     const filter = value.type === "cleared" ? "__cleared__" : value.filter;
     if (typeof filter !== "string") return;

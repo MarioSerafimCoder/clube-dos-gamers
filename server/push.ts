@@ -7,7 +7,7 @@ export const push = router();
 type PrefRow = Omit<PushPreference, "categories"> & { categories: string | null };
 const config = (c: C) => pushConfig(c.env.WEB_PUSH_PRIVATE_JWK, c.env.ORIGIN);
 const applyPrefs = (row?: PrefRow | null): PushPreference => row?.categories
-  ? { ...row, categories: JSON.parse(row.categories) as PushCategory[] } : pushDefaults;
+  ? { ...row, categories: (JSON.parse(row.categories) as PushCategory[]).filter((kind) => kind in pushLabels) } : pushDefaults;
 const endpoint = z.string().max(2048).refine(allowedPushEndpoint);
 const subscription = z.strictObject({
   endpoint, keys: z.strictObject({ p256dh: z.string().max(100), auth: z.string().max(30) }).refine(validatePushKeys),
@@ -51,7 +51,7 @@ type Job = PushSubscriptionRow & PrefRow & {
 };
 const validity: Record<PushCategory, number> = {
   polls: 2 * 86400, cycles: 3 * 86400, meetings: 2 * 86400,
-  achievement: 7 * 86400, mission: 2 * 86400, challenge: 2 * 86400,
+  achievement: 7 * 86400,
   admin: 7 * 86400, mention: 3 * 86400, comment: 3 * 86400,
 };
 export async function deliverPush(c: C) {
@@ -82,14 +82,14 @@ async function deliverPushJobs(db: D1Database, settings: PushConfig) {
     const { notice, subscription } = results[index];
     const finish = () => prepare("DELETE FROM push_deliveries WHERE notice=? AND subscription=?", notice, subscription).run();
     const item = job.results[0];
-    if (!item || item.created + validity[item.kind] <= now || item.attempts >= 5) return finish();
+    if (!item || !(item.kind in validity) || item.created + validity[item.kind] <= now || item.attempts >= 5) return finish();
     const preference = applyPrefs(item);
     if (!preference.categories.includes(item.kind)) return finish();
     const available = afterQuiet(now, preference);
     if (available > now) return prepare(`UPDATE push_deliveries SET available=? WHERE notice=? AND subscription=?`, Math.min(available, item.created + validity[item.kind]), notice, subscription).run();
     const [post, comment] = item.ref.split(":");
-    const path = /^\d+$/.test(item.ref) && ['cycles', 'meetings', 'challenge'].includes(item.kind)
-      ? `/#/${item.kind === 'cycles' ? 'ciclo' : item.kind === 'meetings' ? 'encontro' : 'desafios'}/${item.ref}`
+    const path = /^\d+$/.test(item.ref) && ['cycles', 'meetings'].includes(item.kind)
+      ? `/#/${item.kind === 'cycles' ? 'ciclo' : 'encontro'}/${item.ref}`
       : ['comment', 'mention'].includes(item.kind) && /^\d+$/.test(post)
         ? `/#/?post=${post}${comment && /^\d+$/.test(comment) ? '&comment=' + comment : ''}`
         : item.kind === 'polls' ? '/#/jogos/votacoes' : '/#/notificacoes';

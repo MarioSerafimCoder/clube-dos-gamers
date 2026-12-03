@@ -7,14 +7,14 @@ export const memories = router();
 memories.get("/memories/options", async (c) => {
   const [albums, meetings, games] = await c.env.DB.batch([
     stmt(c, `SELECT a.id,a.owner,a.title,a.description,a.created,
-      (SELECT image FROM memory_album_images WHERE album=a.id ORDER BY featured DESC,image DESC LIMIT 1) cover
+      (SELECT image FROM memory_album_images ai JOIN images i ON i.id=ai.image JOIN posts p ON p.id=i.post WHERE ai.album=a.id AND p.spoiler=0 ORDER BY ai.featured DESC,ai.image DESC LIMIT 1) cover
       FROM memory_albums a ORDER BY a.id DESC LIMIT 50`),
     stmt(c, `SELECT m.id,m.title,
-      (SELECT i.id FROM posts p JOIN images i ON i.post=p.id WHERE p.meeting=m.id ORDER BY i.id DESC LIMIT 1) cover
-      FROM meetings m WHERE EXISTS(SELECT 1 FROM posts p JOIN images i ON i.post=p.id WHERE p.meeting=m.id)
+      (SELECT i.id FROM posts p JOIN images i ON i.post=p.id WHERE p.meeting=m.id AND p.spoiler=0 ORDER BY i.id DESC LIMIT 1) cover
+      FROM meetings m WHERE EXISTS(SELECT 1 FROM posts p JOIN images i ON i.post=p.id WHERE p.meeting=m.id AND p.spoiler=0)
       ORDER BY m.starts DESC LIMIT 40`),
     stmt(c, `SELECT g.id,g.title FROM games g WHERE EXISTS(
-      SELECT 1 FROM posts p JOIN images i ON i.post=p.id WHERE p.game=g.id)
+      SELECT 1 FROM posts p JOIN images i ON i.post=p.id WHERE p.game=g.id AND p.spoiler=0)
       ORDER BY g.title LIMIT 80`),
   ]);
   return c.json({ albums: albums.results, meetings: meetings.results, games: games.results } as MemoryOptions);
@@ -26,7 +26,7 @@ memories.get("/memories", async (c) => {
     member: z.string().max(80).optional(), period: z.string().regex(/^\d{4}(-(?:0[1-9]|1[0-2]))?$/).optional(),
     special: z.literal("1").optional(),
   }).parse(c.req.query());
-  const filters: string[] = ["i.id<?"];
+  const filters: string[] = ["i.id<?", "p.spoiler=0"];
   const values: unknown[] = [before(c)];
   if (inputs.album) { filters.push("a.album=?"); values.push(inputs.album); }
   if (inputs.game) { filters.push("p.game=?"); values.push(inputs.game); }

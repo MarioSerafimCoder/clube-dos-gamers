@@ -1,0 +1,42 @@
+/* Theme colors inherit the five console palettes. */
+:root { --interaction-duration: 180ms; --action-selected: var(--focus); }
+button, .button { transition: transform var(--interaction-duration), opacity var(--interaction-duration), background-color var(--interaction-duration); }
+button:not(:disabled):active, .button:active { transform: scale(.96); }
+button:disabled { cursor: not-allowed; opacity: .55; }
+button[aria-pressed="true"] { color: var(--action-selected); }
+.game-icon-actions button[aria-pressed="true"] svg, .post-footer button[aria-pressed="true"] svg { fill: currentColor; }
+.game-icon-actions button[aria-pressed="true"], .post-footer button[aria-pressed="true"], .star.active { animation: action-pulse 180ms ease-out; }
+.post-footer .selected:first-child { color: var(--red); }
+.tabs button, .tabs a, .game-progress-options button { min-height: 44px; }
+.profile-post-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 3px; }
+.profile-post-tile { position: relative; aspect-ratio: 1; min-width: 0; width: 100%; padding: 0; overflow: hidden; border: 0; border-radius: 0; background: var(--surface); color: var(--text); }
+.profile-post-tile > img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.profile-post-tile > span:not(.profile-gallery-count) { display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 8px; padding: 10px; }
+.profile-text-tile { font-family: var(--font); font-size: clamp(11px,2.7vw,17px); line-height: 1.4; height: 100%; overflow: hidden; overflow-wrap: anywhere; }
+.profile-gallery-count { position: absolute; top: 6px; right: 6px; background: #000b; color: white; padding: 3px 6px; border-radius: 4px; font: 12px var(--font); }
+.profile-view-switch { justify-content: flex-end; }
+.profile-actions > .icon-button { min-width: 44px; min-height: 44px; color: var(--color-surface-text, var(--text)); }
+.profile-post-dialog { width: min(680px, 100%); }
+.post { position: relative; border-inline: 0; box-shadow: none; }
+.post-carousel { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.post-carousel .image-button { flex: 0 0 100%; min-width: 0; width: 100%; aspect-ratio: 1; scroll-snap-align: center; touch-action: manipulation; padding: 0; border: 0; border-radius: 0; }
+.post-carousel img { height: 100%; width: 100%; object-fit: cover; }
+.gallery-controls { padding: 0 8px; }
+.photo-like-pulse { position: absolute; left: 50%; top: 45%; font-size: 80px; color: white; filter: drop-shadow(0 2px 5px #0008); pointer-events: none; animation: photo-heart 240ms ease-out forwards; }
+.game-progress-options { display: flex; flex-wrap: wrap; gap: 8px; }
+.game-progress-options strong { flex-basis: 100%; }
+.game-progress-options button { font-family: var(--font); background: transparent; border: 1px solid transparent; }
+.game-progress-options button[aria-pressed="true"] { border-color: currentColor; background: var(--surface); }
+.collection-game { min-width: 0; padding: 12px; }
+.collection-game > a:first-child { display: grid; gap: 8px; }
+.collection-game > a:first-child img { width: 100%; aspect-ratio: 3/4; object-fit: cover; }
+.collection-game .game-icon-actions { justify-content: flex-start; }
+.card summary { font-weight: 600; min-height: 44px; cursor: pointer; }
+dialog[open], .comments { animation: panel-enter 180ms ease-out; }
+.profile-card, .personal-game-card { border-color: transparent; }
+@keyframes action-pulse { 50% { transform: scale(1.12); } }
+@keyframes photo-heart { from { opacity: 0; transform: translate(-50%,-50%) scale(.6); } 40% { opacity: 1; } to { opacity: 0; transform: translate(-50%,-50%) scale(1.2); } }
+@keyframes panel-enter { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+@media (max-width: 600px) { dialog.club-dialog, dialog.filter-dialog { margin: auto 0 0; width: 100%; max-width: none; border-radius: 16px 16px 0 0; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+:root[data-reduced-motion="true"] *, :root[data-reduced-motion="true"] *::before, :root[data-reduced-motion="true"] *::after { animation: none !important; transition: none !important; }

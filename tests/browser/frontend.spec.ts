@@ -99,11 +99,11 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
       return route.fulfill({ json: { 1970: personal, 1971: personal } });
     if (path === "/api/catalog/games/1970" && method === "GET") return route.fulfill({ json: detailGame(1970) });
     if (path === "/api/catalog/games/1971" && method === "GET") return route.fulfill({ json: detailGame(1971) });
-    if (path === "/api/catalog/games/1970/state" && method === "PUT") {
+    if (path === "/api/catalog/games/1970/state" && ["PUT", "PATCH"].includes(method)) {
       const input = route.request().postDataJSON();
       const response = await route.fetch();
       if (response.ok) {
-        personal = { ...personal, status: input.status, wishlist: input.wishlist, favorite: input.favorite };
+        personal = { ...personal, ...Object.fromEntries(Object.entries(input).filter(([key]) => ["status", "wishlist", "favorite"].includes(key))) };
         if (input.experience) experiences = [{ id: experiences.length + 1, status: input.experience, occurred: Math.floor(Date.now() / 1000) }, ...experiences];
       }
       return route.fulfill({ response });
@@ -304,7 +304,7 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
   await expect(page.getByRole("dialog").getByRole("heading", { name: "Criar no clube" })).toBeVisible();
   await page.screenshot({ path: screenshots + "/quick-actions-390.png", fullPage: true });
   const createSheet = page.getByRole("dialog", { name: "Criar no clube" });
-  await expect(createSheet.locator(".quick-action")).toHaveCount(4);
+  await expect(createSheet.locator(".quick-action")).toHaveCount(3);
   await expect(createSheet.getByText("Registrar jogo")).toHaveCount(0);
   const actionRows = await createSheet.locator(".quick-action").evaluateAll((rows) => rows.map((row) => {
     const box = row.getBoundingClientRect(), copy = row.querySelector("span")!.getBoundingClientRect();
@@ -328,11 +328,7 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
   await page.mouse.click(20, 60);
   await expect(createSheet).toHaveCount(0);
   await quickActionTrigger.evaluate((button) => (button as HTMLButtonElement).click());
-  const createChallenge = page.getByRole("link", { name: /Criar desafio/ });
-  if (testInfo.project.name.includes("webkit"))
-    await createChallenge.evaluate((link) => (link as HTMLAnchorElement).click());
-  else await createChallenge.click();
-  await expect(page.getByRole("dialog").getByRole("heading", { name: "Novo desafio" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Criar desafio/ })).toHaveCount(0);
   await page.getByRole("dialog").getByRole("button", { name: "Fechar" }).click();
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto("/#/clube");
@@ -426,8 +422,7 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
   await expect(page.locator(".post").first()).toBeVisible();
   await expect.poll(() => page.evaluate((saved) => Math.abs(window.scrollY - saved), homeScroll), { timeout: 15000 }).toBeLessThanOrEqual(40);
   await page.goto("/#/ciclo/1");
-  await page.getByLabel("Seu progresso").selectOption("tried");
-  await page.getByRole("button", { name: "Atualizar participação" }).click();
+  await page.getByRole("group", { name: "Seu progresso" }).getByRole("button", { name: "Experimentei", exact: true }).click();
   await expect(
     page.getByText("Experimentei", { exact: true }).last(),
   ).toBeVisible();
@@ -519,9 +514,8 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
   await expect(page.getByRole("link", { name: /Outro jogo/ })).toBeVisible();
   await page.getByRole("link", { name: /Jogo retrô fictício/ }).click();
   await page.screenshot({ path: screenshots + "/game-detail-390.png", fullPage: true });
-  await page.getByLabel("Seu progresso").selectOption("finished");
-  await page.getByRole("button", { name: "Salvar progresso", exact: true }).click();
-  await expect(page.getByLabel("Seu progresso")).toHaveValue("finished");
+  await page.getByRole("button", { name: "Zerei", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Zerei", exact: true })).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Salvar em Quero jogar" }).click();
   await expect(page.getByRole("button", { name: "Salvar em Quero jogar" })).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Favoritar jogo" }).click();
@@ -529,6 +523,7 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
   await page.getByRole("button", { name: "Avaliar com 4 estrelas" }).click();
   await expect(page.getByRole("button", { name: "Avaliar com 4 estrelas" })).toHaveAttribute("aria-pressed", "true");
   await page.screenshot({ path: screenshots + "/game-rating-390.png", fullPage: true });
+  await page.getByText("Capturas de tela ·", { exact: false }).click();
   await page.getByRole("button", { name: "Ampliar captura 1" }).click();
   await expect(page.getByRole("dialog").getByRole("heading", { name: "Captura 1 de 2" })).toBeVisible();
   await page.screenshot({ path: screenshots + "/game-gallery-390.png", fullPage: true });
@@ -583,7 +578,7 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
     await page.locator(".profile-card").screenshot({ path: screenshots + "/profile-card-" + width + ".png", animations: "disabled" });
     if (width === 390) {
-      await expect(page.locator(".profile-shortcuts > a svg")).toHaveCount(2);
+      await expect(page.locator(".profile-shortcuts > a svg")).toHaveCount(1);
       await page.screenshot({ path: screenshots + "/profile-full-390.png", fullPage: true });
     }
   }
@@ -630,7 +625,7 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
   ).toBeVisible();
   await page.setViewportSize({ width: 320, height: 844 });
   await page.reload();
-  await page.getByRole("button", { name: "Criar personagem", exact: true }).click();
+  await page.getByRole("button", { name: "Abrir editor de personagem", exact: true }).click();
   const editor = page.getByRole("region", { name: "Estúdio de avatar" });
   const preview = editor.locator(".studio-stage canvas");
   await expect(preview).toBeVisible();
@@ -662,7 +657,7 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
   await expect(choose("Jaleco")).toHaveAttribute("aria-pressed", "true");
   page.once("dialog", (dialog) => dialog.accept());
   await page.reload();
-  await page.getByRole("button", { name: "Criar personagem", exact: true }).click();
+  await page.getByRole("button", { name: "Abrir editor de personagem", exact: true }).click();
   await choose("Roupas").click();
   await expect(choose("Jaleco")).toHaveAttribute("aria-pressed", "true");
 
@@ -671,10 +666,10 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
   await page.setViewportSize({ width: 1280, height: 900 });
   await editor.screenshot({ path: screenshots + "/avatar-studio-1280.png", animations: "disabled" });
   await choose("Salvar").click();
-  await expect(page.getByRole("button", { name: "Editar personagem", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Abrir editor de personagem", exact: true })).toBeVisible();
   await expect(page.locator(".profile-avatar-button canvas")).toHaveAttribute("width", "96");
   await page.reload();
-  await page.getByRole("button", { name: "Editar personagem", exact: true }).click();
+  await page.getByRole("button", { name: "Abrir editor de personagem", exact: true }).click();
   await choose("Roupas").click();
   await expect(choose("Jaleco")).toHaveAttribute("aria-pressed", "true");
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -717,9 +712,8 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
   });
   await page.locator(".card").filter({ has: page.getByRole("heading", { name: "Suas conquistas" }) })
     .screenshot({ path: screenshots + "/achievement-collection-390.png", animations: "disabled" });
-  await page.getByRole("button", { name: "Missões", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Missões da semana" })).toBeVisible();
-  await expect(page.locator(".journey-item")).toHaveCount(3);
+  await expect(page.getByRole("button", { name: "Missões", exact: true })).toHaveCount(0);
+  await expect(page.locator(".journey-item")).toHaveCount(0);
   await page.getByRole("button", { name: "Histórico de XP", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Histórico recente" })).toBeVisible();
   await expect(page.getByText(/\+\d+ XP/).first()).toBeVisible();
@@ -741,19 +735,6 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
     await page.goto("/#/" + removed);
     await expect(page.getByRole("link", { name: "Voltar ao início" })).toBeVisible();
   }
-  const evidenceId = await page.evaluate(async () => {
-    const response = await fetch("/api/journal", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        game: null, externalId: null, title: "Sessão para o desafio", platform: "", genre: "",
-        started: Math.floor(Date.now() / 1000) - 3600, duration: 3600, progress: 100,
-        objective: "", experience: "Uma hora de jogo.", remarks: "", rating: null,
-        status: "played", shared: true, images: [],
-      }),
-    });
-    if (!response.ok) throw new Error(await response.text());
-    return (await response.json()).id;
-  });
   await page.goto("/#/listas");
   await page.getByRole("button", { name: "Nova lista" }).click();
   await page.getByRole("textbox", { name: "Nome da lista" }).fill("Lista do fim de semana");
@@ -768,21 +749,7 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
   await expect(page.getByRole("heading", { name: "Para jogar em seguida" })).toBeVisible();
   await expect(page.locator("main [role=alert]")).toHaveCount(0);
   await page.goto("/#/desafios");
-  await page.getByRole("button", { name: "Criar desafio", exact: true }).click();
-  const challengeDialog = page.getByRole("dialog");
-  await challengeDialog.getByRole("textbox", { name: "Título", exact: true }).fill("Uma hora de jogo");
-  await challengeDialog.getByRole("textbox", { name: "Objetivo", exact: true }).fill("Jogar durante uma hora");
-  await challengeDialog.getByRole("button", { name: "Criar desafio", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Uma hora de jogo" })).toBeVisible();
-  await page.getByRole("button", { name: "Registrar progresso", exact: true }).click();
-  await challengeDialog.getByRole("spinbutton", { name: "Progresso em porcentagem" }).fill("100");
-  await challengeDialog.getByLabel("Evidência opcional").selectOption(String(evidenceId));
-  await challengeDialog.getByRole("button", { name: "Salvar progresso", exact: true }).click();
-  await expect(page.getByText("100% · Autodeclarado", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Ver sessão compartilhada" }).click();
-  await expect(challengeDialog.getByRole("heading", { name: "Sessão para o desafio" })).toBeVisible();
-  await challengeDialog.getByRole("button", { name: "Fechar" }).click();
-  await page.screenshot({ path: screenshots + "/desafio-390.png", fullPage: true });
+  await expect(page.getByRole("link", { name: "Voltar ao início" })).toBeVisible();
   await page.goto("/#/memorias");
   await page.locator(".memory-tile").first().click();
   await expect(page.getByRole("dialog").locator(".memory-full")).toBeVisible();
@@ -886,6 +853,7 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
     { id: "megadrive", name: "Mega Drive", year: "1988" },
   ];
   await page.goto("/#/perfil/" + currentMemberId);
+  if (!await page.locator(".theme-entry").isVisible()) await page.getByRole("button", { name: "Configurações do perfil" }).click();
   await expect(page.locator(".theme-entry")).toBeVisible();
   await page.locator(".theme-entry").click();
   await expect(page.getByRole("heading", { name: "Escolha seu tema" })).toBeVisible();
@@ -940,9 +908,10 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
     await page.screenshot({ path: screenshots + "/theme-" + theme.id + "-feed.png" });
 
     await page.goto("/#/perfil/" + currentMemberId);
+    await page.getByRole("button", { name: "Configurações do perfil" }).click();
     await expect(page.locator(".theme-entry")).toBeVisible();
     await page.screenshot({ path: screenshots + "/theme-" + theme.id + "-profile.png" });
-    await page.getByRole("button", { name: /personagem/i }).first().click();
+    await page.getByRole("dialog", { name: "Configurações do perfil" }).getByRole("button", { name: /personagem/i }).click();
     await expect(page.getByRole("heading", { name: "Meu personagem" })).toBeVisible();
     await page.screenshot({ path: screenshots + "/theme-" + theme.id + "-avatar-studio.png" });
     await page.getByRole("button", { name: "Voltar", exact: true }).click();
@@ -963,6 +932,7 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
     await page.getByRole("button", { name: "Aplicar tema" }).click();
     await expect(page.getByRole("button", { name: "✓ Tema aplicado" })).toBeVisible();
     await page.goto("/#/perfil/" + currentMemberId);
+    await page.getByRole("button", { name: "Configurações do perfil" }).click();
     await expect(page.locator(".theme-entry")).toBeVisible();
     await expect(page.locator("html")).toHaveAttribute("data-appearance-mode", "dark");
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
@@ -1021,8 +991,7 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
   await expect(page.locator("html")).toHaveAttribute("data-console-theme", "gameboy");
   expect(await page.evaluate(() => (window as Window & { __themeBeforeMe?: string }).__themeBeforeMe)).toBe("gameboy");
   const affinity = page.getByRole("checkbox", { name: "Participar de comparações com outros integrantes" });
-  await affinity.click();
-  await expect(affinity).toBeChecked();
+  await expect(affinity).toHaveCount(0);
   await page
     .getByRole("button", { name: "Encerrar sessão neste dispositivo" })
     .click();
@@ -1031,7 +1000,7 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
   ).toBeVisible();
   await page
     .getByLabel("E-mail", { exact: true })
-    .fill("frontend@example.test");
+    .fill("marioserafim.da@gmail.com");
   await page
     .getByLabel("Senha", { exact: true })
     .fill("senha-local-e2e-123456!");

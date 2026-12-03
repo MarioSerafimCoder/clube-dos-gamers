@@ -14,7 +14,7 @@ const matches = (label: string, values: readonly string[]) => {
 };
 type Candidate = {
   id: number; externalId: number | null; title: string; platform: string; genre: string; cover: string | null;
-  status: string | null; liked: number; played: number; clubVotes: number; reviews: number; choice: string | null;
+  status: string | null; wishlist: number; chosen: number; liked: number; played: number; clubVotes: number; reviews: number; choice: string | null;
 };
 type ProfilePrefs = { favoriteConsole?: string; favoriteGame?: string; genres?: string[]; games?: string[] };
 type Seed = { externalId: number; title: string | null };
@@ -30,6 +30,7 @@ recommendations.get("/recommendations", async (c) => {
     stmt(c, `SELECT g.id,g.title,g.platform,g.genre,s.external_id externalId,json_extract(g.details,'$.cover') cover,
       coalesce(p.status,(SELECT CASE WHEN cp.status='playing' THEN 'playing' END FROM progress cp JOIN cycles ON cycles.id=cp.cycle
         WHERE cycles.game=g.id AND cp.member=?1 ORDER BY cp.cycle DESC LIMIT 1)) status,
+      coalesce(p.wishlist,0) wishlist, EXISTS(SELECT 1 FROM cycles c WHERE c.game=g.id) chosen,
       max(coalesce(p.favorite,0),coalesce(r.score>=4,0)) liked,
       (coalesce(p.status IN ('played','finished','abandoned'),0)
         OR EXISTS(SELECT 1 FROM game_experiences e WHERE e.member=?1 AND e.provider='igdb' AND e.external_id=s.external_id)
@@ -84,6 +85,11 @@ recommendations.get("/recommendations", async (c) => {
     }
     if (items.length) groups.push({ title, items });
   };
+  add("Salvos para indicar", rows.filter((row) => row.wishlist && !row.chosen && row.choice !== "hide" && !row.played)
+    .map((row) => card(row, "Está no seu Quero jogar e ainda não foi escolhido pelo clube.")));
+  add("Candidatos para o próximo mês", rows.filter((row) => !row.chosen && row.choice !== "hide" && !row.played && row.reviews > 0)
+    .sort((a, b) => b.reviews - a.reviews || b.clubVotes - a.clubVotes)
+    .map((row) => card(row, "Ainda não foi escolhido e recebeu avaliações positivas compartilhadas no clube.")));
   add("Continue de onde parou", rows.filter((row) => row.choice !== "hide" && (row.status === "playing" || row.status === "paused"))
     .map((row) => card(row, row.status === "paused" ? "Você pausou este jogo." : "Você marcou este jogo como em andamento.")));
   const seed = seeds.results[0] as Seed | undefined;

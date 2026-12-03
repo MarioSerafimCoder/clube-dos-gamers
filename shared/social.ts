@@ -2,7 +2,7 @@ import { z } from "zod";
 
 export const activityKinds = [
   "catalog.playing", "catalog.finished", "cycle.played", "cycle.finished",
-  "achievement", "mission", "challenge", "level", "list", "meeting",
+  "achievement", "level", "list", "meeting",
 ] as const;
 export const socialActivityPreference = z.strictObject({
   kind: z.enum(activityKinds),

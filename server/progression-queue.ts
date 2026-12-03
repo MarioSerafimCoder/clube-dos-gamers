@@ -1,6 +1,5 @@
 import { me, stmt, type C } from "./core";
 import { reconcileBadges } from "./progression";
-import { reconcileMissions } from "./missions";
 
 type Job = { revision: number; attempts: number };
 
@@ -13,7 +12,6 @@ export async function drainProgression(c: C) {
   if (!job) return;
   try {
     await reconcileBadges(c);
-    await reconcileMissions(c);
     // A newer event may have arrived during reconciliation. Keep its work queued.
     await stmt(c, `DELETE FROM progression_queue WHERE member=? AND revision=? AND locked_until=?`,
       me(c), job.revision, lease).run();

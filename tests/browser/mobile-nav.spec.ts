@@ -69,8 +69,7 @@ test("a navegação inferior continua tocável depois de rolar a home no navegad
   expect(hit.hit).toMatch(/nav-publish|<svg|<use/);
   await page.mouse.click(hit.button[0] + hit.button[2] / 2, hit.button[1] + hit.button[3] / 2);
   await expect(page.getByRole("dialog").getByRole("heading", { name: "Criar no clube" })).toBeVisible();
-  await page.getByRole("link", { name: /Criar desafio/ }).evaluate((link) => (link as HTMLAnchorElement).click());
-  await expect(page.getByRole("dialog").getByRole("heading", { name: "Novo desafio" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Criar desafio/ })).toHaveCount(0);
   await page.getByRole("dialog").getByRole("button", { name: "Fechar", exact: true }).click();
   await navigation.getByRole("link", { name: "Perfil", exact: true }).click();
   const isAndroid = await page.evaluate(() => /Android/i.test(navigator.userAgent));

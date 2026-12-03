@@ -311,6 +311,21 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
       assert.equal(activeBeforeNewMonth.title, "Ilha");
       await call("/cycles/1/progress", "PUT", { status: "tried" }, member);
       await call("/cycles/1/rating", "PUT", { score: 4 }, member);
+      const ratedCollection = (await call("/collection?filter=rated", "GET", undefined, member)).data;
+      assert.ok(ratedCollection.items.some((item) => item.provider === "club" && item.cycle === 1 && item.rating === 4));
+      const manual = ratedCollection.items.find((item) => item.provider === "club" && item.cycle === 1);
+      const route = "/games/" + manual.id;
+      await call(route + "/preferences", "PATCH", { favorite: true }, "", 401);
+      await Promise.all([
+        call(route + "/preferences", "PATCH", { favorite: true }, member),
+        call(route + "/preferences", "PATCH", { wishlist: true }, member),
+      ]);
+      const mine = (await call("/collection?filter=want", "GET", undefined, member)).data.items.find((item) => item.id === manual.id && item.provider === "club");
+      assert.equal(mine.favorite, 1);
+      assert.equal(mine.wishlist, 1);
+      assert.equal((await call(route, "GET", undefined, admin)).data.favorite, 0);
+
+
       assert.equal(
         (await call("/archive?genre=Aventura", "GET", undefined, member))
           .data[0].rating,
@@ -502,6 +517,20 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     await call("/catalog/games/1970/state", "PUT", {
       status: "unknown", wishlist: true, favorite: true,
     }, member, 400);
+    const [favoriteWrite, savedWrite] = await Promise.all([
+      call("/catalog/games/1970/state", "PATCH", { favorite: false }, member),
+      call("/catalog/games/1970/state", "PATCH", { wishlist: false }, member),
+    ]);
+    assert.equal(favoriteWrite.data.favorite, false);
+    assert.equal(savedWrite.data.wishlist, false);
+    const afterPatch = (await call("/catalog/games/1970?personal=1", "GET", undefined, member)).data;
+    assert.deepEqual(afterPatch.personal, { status: "playing", wishlist: false, favorite: false, rating: null });
+    await call("/catalog/games/1970/state", "PATCH", { wishlist: true, favorite: true }, member);
+    await call("/collection", "GET", undefined, "", 401);
+    const myCollection = (await call("/collection?filter=want", "GET", undefined, member)).data;
+    assert.ok(myCollection.items.some((item) => item.id === 1970 && item.status === "playing"));
+    const isolatedCollection = (await call("/collection?filter=want&owner=" + memberId, "GET", undefined, admin)).data;
+    assert.ok(!isolatedCollection.items.some((item) => item.id === 1970));
     const saved = (await call("/catalog/games/1970", "GET", undefined, member)).data;
     assert.deepEqual(saved.personal, { status: "playing", wishlist: true, favorite: true, rating: null });
     assert.equal(saved.experiences.length, 2);
@@ -588,39 +617,17 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     assert.equal((await call("/me", "GET", undefined, admin)).data.onboardingStep, null);
     assert.equal((await call("/onboarding/start", "POST", {}, admin)).data.step, 0);
   });
-  await t.test("Diário protege sessões e capturas, limita temporizadores e calcula estatísticas", async () => {
-    const now = Math.floor(Date.now() / 1000);
-    const input = {
-      game: null, externalId: 1970, title: "Partida no diário", platform: "SNES", genre: "RPG",
-      started: now - 3600, duration: 1800, progress: 75, objective: "Chegar ao final",
-      experience: "Sessão de teste", remarks: "", rating: 5, status: "finished", shared: false, images: [],
-    };
-    await call("/journal", "GET", undefined, "", 401);
-    const bytes = new Uint8Array(await readFile("tests/fixtures/photo.jpg"));
-    const image = (await call("/images", "POST", bytes, member, 201)).data.id;
-    const created = (await call("/journal", "POST", { ...input, images: [image] }, member, 201)).data;
-    const path = "/journal/" + created.id;
-    await call(path, "GET", undefined, admin, 404);
-    await call("/images/" + image, "GET", undefined, admin, 404);
-    await call("/posts", "POST", { body: "Foto do diário", images: [image] }, member, 409);
-    await call("/journal", "POST", { ...input, images: [image] }, admin, 409);
-    assert.equal((await call("/journal", "GET", undefined, admin)).data.items.length, 0);
-    await call(path, "PUT", { ...input, revision: created.revision, images: [image], shared: true }, member);
-    assert.equal((await call(path, "GET", undefined, admin)).data.title, input.title);
-    await call("/images/" + image, "GET", undefined, admin);
-    await call(path, "PUT", { ...input, revision: created.revision, images: [image] }, member, 409);
-    assert.equal((await call("/journal?scope=club", "GET", undefined, admin)).data.items.length, 1);
-    await call(path, "DELETE", undefined, admin, 404);
-    const stats = (await call("/journal/stats", "GET", undefined, member)).data;
-    assert.equal(stats.finished, 1);
-    assert.equal(stats.seconds, 1800);
-    const timed = (await call("/journal", "POST", { ...input, duration: null }, member, 201)).data;
-    await call("/journal", "POST", { ...input, duration: null }, member, 409);
-    assert.equal((await call("/journal/timer", "GET", undefined, member)).data.id, timed.id);
-    await call("/journal/" + timed.id, "PUT", { ...input, revision: timed.revision }, member);
-    assert.equal((await call("/journal/timer", "GET", undefined, member)).data, null);
-    await call(path, "DELETE", undefined, member);
-    await call("/images/" + image, "GET", undefined, admin, 404);
+  await t.test("Recursos descontinuados recusam leituras e escritas sem remover XP", async () => {
+    for (const path of ["/journal", "/journal/timer", "/affinity/preferences", "/challenges", "/missions", "/admin/missions", "/playing-now"]) {
+      await call(path, "GET", undefined, "", 401);
+      await call(path, "GET", undefined, member, path.startsWith("/admin/") ? 403 : 404);
+      await call(path, "POST", {}, admin, 404);
+    }
+    const before = (await call("/progression", "GET", undefined, member)).data.xp;
+    await db.prepare("INSERT INTO mission_rewards(member,code,title,starts,xp) VALUES(?,'legacy-e10','Recompensa histórica',1,17)").bind(memberId).run();
+    await call("/progression/sync", "POST", {}, member);
+    assert.ok((await call("/progression", "GET", undefined, member)).data.xp >= before + 17);
+    assert.equal(await db.prepare("SELECT xp FROM mission_rewards WHERE member=? AND code='legacy-e10'").bind(memberId).first('xp'), 17);
   });
   await t.test("Listas privadas, ordenação e recomendações isolam preferências entre contas", async () => {
     const input = { name: "Jogos de fim de semana", description: "Minha seleção", ordered: true, shared: false };
@@ -660,55 +667,6 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     const restored = (await call("/recommendations", "GET", undefined, member)).data.groups.flatMap((group) => group.items);
     assert.ok(restored.some((row) => row.provider === "club" && row.game === 2));
   });
-  await t.test("Afinidade depende do consentimento dos dois membros e de dados comparáveis", async () => {
-    const adminId = (await call("/me", "GET", undefined, admin)).data.id;
-    const path = "/affinity/" + adminId;
-    assert.equal((await call("/affinity/preferences", "GET", undefined, member)).data.enabled, false);
-    assert.equal((await call(path, "GET", undefined, member)).data.status, "private");
-    await call("/affinity/preferences", "PUT", { enabled: true }, member);
-    assert.equal((await call(path, "GET", undefined, member)).data.status, "private");
-    await call("/affinity/preferences", "PUT", { enabled: true }, admin);
-    await call("/profile", "PUT", {
-      nickname: "adminclub", name: "Pessoa administradora", bio: "",
-      favoriteConsole: "SNES", genres: ["RPG"],
-    }, admin);
-    const compared = (await call(path, "GET", undefined, member)).data;
-    assert.equal(compared.status, "ready");
-    assert.ok(compared.result.score >= 0 && compared.result.score <= 100);
-    assert.ok(compared.result.platforms.includes("SNES"));
-    assert.ok(compared.result.genres.includes("RPG"));
-    await call("/affinity/preferences", "PUT", { enabled: false }, admin);
-    assert.deepEqual((await call(path, "GET", undefined, member)).data, { status: "private" });
-    await call(path, "GET", undefined, "", 401);
-  });
-  await t.test("Desafios têm convites privados, confirmação independente e XP idempotente", async () => {
-    const now = Math.floor(Date.now() / 1000);
-    const input = { game: 1, title: "Finalizar juntos", kind: "finish", objective: "Chegar aos créditos", rules: "",
-      starts: now - 1, ends: now + 7200, invites: [memberId] };
-    const row = (await call("/challenges", "POST", input, admin, 201)).data;
-    const path = "/challenges/" + row.id;
-    await call(path, "GET", undefined, "", 401);
-    assert.equal((await call(path, "GET", undefined, member)).data.participation, "invited");
-    const report = { progress: 100, summary: "Cheguei aos créditos", evidence: null };
-    await call(path + "/report", "PUT", report, member, 409);
-    await call(path + "/invite", "PUT", { accept: true }, member);
-    await call(path + "/report", "PUT", { ...report, evidence: 99999 }, member, 409);
-    await call(path + "/report", "PUT", report, member);
-    await call(path + "/confirm", "PUT", { member: memberId }, member, 400);
-    await call(path + "/confirm", "PUT", { member: memberId }, admin);
-    await call(path + "/confirm", "PUT", { member: memberId }, admin, 409);
-    await call(path + "/report", "PUT", report, member, 409);
-    const detail = (await call(path, "GET", undefined, member)).data;
-    assert.ok(detail.participants.find((person) => person.member === memberId).confirmedBy);
-    const reward = await db.prepare("SELECT challenge FROM challenge_rewards WHERE member=?").bind(memberId).first("challenge");
-    assert.equal(reward, row.id);
-    const notices = (await call("/notifications", "GET", undefined, member)).data;
-    assert.ok(notices.some((notice) => notice.kind === "challenge" && String(notice.ref) === String(row.id)));
-    const extra = (await call("/challenges", "POST", { ...input, title: "Outro teste" }, admin, 201)).data;
-    await call("/challenges/" + extra.id + "/cancel", "PUT", {}, member, 409);
-    await call("/challenges/" + extra.id + "/cancel", "PUT", {}, admin);
-    assert.equal((await call("/challenges/" + extra.id, "GET", undefined, member)).data.status, "cancelled");
-  });
   await t.test("Web Push respeita preferências, envia conteúdo cifrado e remove inscrição expirada", async () => {
     const endpoint = "https://fcm.googleapis.com/fcm/send/fixture";
     const receiver = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]);
@@ -744,6 +702,9 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
   });
   await t.test("Memórias, retrospectiva e calendário preservam privacidade", async () => {
     await call("/memories", "GET", undefined, "", 401);
+    const hidden = (await call("/memories", "GET", undefined, member)).data;
+    assert.ok(!hidden.items.some((entry) => entry.id === photo));
+    await call("/posts/" + post, "PATCH", { body: "foto", spoiler: false }, member);
     const gallery = (await call("/memories", "GET", undefined, member)).data;
     assert.ok(gallery.items.some((entry) => entry.id === photo));
     const input = { title: "Memórias da partida", description: "Galeria", images: [photo], featured: photo };
@@ -761,14 +722,14 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     const baseline = (await call(retrospective + "&scope=club", "GET", undefined, member)).data;
     const session = { game: null, externalId: 1970, title: "Registro privado", platform: "SNES", genre: "RPG", started: now - 60,
       duration: 60, progress: 100, objective: "", experience: "", remarks: "", rating: 5, status: "finished", shared: false, images: [] };
-    const row = (await call("/journal", "POST", session, member, 201)).data;
+    const row = await db.prepare("INSERT INTO journal_sessions(owner,title,platform,genre,started,duration,status,rating,shared,operation) VALUES(?,?,?,?,?,?,?,5,0,'legacy-e10') RETURNING id").bind(memberId, session.title, session.platform, session.genre, session.started, session.duration, session.status).first();
     const personal = (await call(retrospective, "GET", undefined, member)).data;
     assert.ok(personal.titles.some((item) => item.title === session.title));
     assert.ok(Array.isArray(personal.badgeCodes));
     const club = (await call(retrospective + "&scope=club", "GET", undefined, admin)).data;
     assert.equal(club.seconds, baseline.seconds);
     assert.equal(club.badgeCodes, null);
-    await call("/journal/" + row.id, "DELETE", undefined, member);
+    await db.prepare("DELETE FROM journal_sessions WHERE id=?").bind(row.id).run();
 
     const path = "/calendar?year=" + year + "&month=" + month;
     await call(path, "GET", undefined, "", 401);
@@ -777,7 +738,7 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
       ends: now + 3600, note: "Uma noite no clube" }, admin, 201)).data;
     const events = (await call(path, "GET", undefined, member)).data.items;
     assert.ok(events.some((item) => item.id === "event-" + event.id));
-    assert.ok(events.some((item) => item.id.startsWith("weekly-")));
+    assert.ok(!events.some((item) => ["mission", "challenge"].includes(item.kind)));
     for (const item of events) assert.equal(Object.hasOwn(item, "address"), false);
     await call("/admin/calendar/" + event.id, "DELETE", undefined, admin);
   });
@@ -812,11 +773,11 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     assert.equal(state.badges.length, 56);
     assert.equal(state.levels.length, 20);
     await call("/admin/feature-flags", "PUT", { disabled: ["personal"] }, admin);
-    await call("/journal", "GET", undefined, member, 503);
+    await call("/game-lists", "GET", undefined, member, 503);
     await call("/catalog", "GET", undefined, member);
     assert.deepEqual((await call("/me", "GET", undefined, member)).data.disabled, ["personal"]);
     await call("/admin/feature-flags", "PUT", { disabled: [] }, admin);
-    await call("/journal", "GET", undefined, member);
+    await call("/game-lists", "GET", undefined, member);
     assert.ok((await call("/admin/social", "GET", undefined, admin)).data.history.length >= 2);
   });
   await t.test("Personagens validam sprites, isolam a escrita e preservam a foto do perfil", async () => {
@@ -882,20 +843,8 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     const count = await db.prepare("SELECT count(*) count FROM member_activity WHERE member=? AND kind='avatar.created'").bind(memberId).first("count");
     assert.equal(count, 1);
   });
-  await t.test("Conquistas retroativas, XP, destaques e missões usam fatos do clube", async () => {
+  await t.test("Conquistas retroativas, XP e destaques usam fatos do clube", async () => {
     await call("/progression", "GET", undefined, "", 401);
-    await call("/missions", "GET", undefined, "", 401);
-    await call("/admin/missions", "GET", undefined, member, 403);
-    await call("/admin/missions", "POST", {}, member, 403);
-    const now = Math.floor(Date.now() / 1000);
-    const dateInFortaleza = new Date((now - 10800) * 1000);
-    const localMidnight = Math.floor(Date.UTC(dateInFortaleza.getUTCFullYear(), dateInFortaleza.getUTCMonth(), dateInFortaleza.getUTCDate()) / 1000) + 10800;
-    const start = localMidnight - ((dateInFortaleza.getUTCDay() + 6) % 7) * 86400;
-    await db.prepare("UPDATE member_activity SET occurred=? WHERE kind='poll.voted'").bind(now - 60).run();
-    const special = (await call("/admin/missions", "POST", {
-      title: "Voto da vez", description: "Vote em uma escolha do clube.", metric: "voted",
-      target: 1, starts: now - 10, ends: now + 86400,
-    }, admin, 201)).data;
     // A pre-existing preference alone cannot mint XP for arbitrary catalogue IDs.
     await call("/catalog/games/991234/state", "PUT", {
       status: "finished", wishlist: false, favorite: false, experience: "finished",
@@ -937,15 +886,6 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     assert.deepEqual((await call("/members/missing/achievements", "GET", undefined, admin)).data, []);
 
     await call("/progression/sync", "POST", {}, admin);
-    const mission = (await call("/missions", "GET", undefined, admin)).data.items.find((item) => item.code === "special-" + special.id);
-    assert.equal(mission.progress, 1);
-    assert.equal(mission.rewardEarned, true);
-    const weekly = (await call("/missions", "GET", undefined, member)).data.items.filter((item) => item.code.startsWith("weekly-"));
-    assert.equal(weekly.length, 3);
-    assert.ok(weekly.every((item) => item.starts === start && item.ends - item.starts === 604800));
-    const adminId = (await call("/me", "GET", undefined, admin)).data.id;
-    assert.equal(await db.prepare("SELECT count(*) count FROM mission_rewards WHERE member=? AND code=?").bind(adminId, mission.code).first("count"), 1);
-    assert.equal(await db.prepare("SELECT count(*) count FROM mission_rewards WHERE member=? AND code=?").bind(memberId, mission.code).first("count"), 0);
   });
   await t.test("Fallback de capa exige sessão e limita a origem IGDB", async () => {
     await call("/catalog/cover/cover_big/co123", "GET", undefined, "", 401);
@@ -1065,7 +1005,10 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     assert.deepEqual(concurrentUpdate.posts.map((item) => item.id), [...concurrentUpdate.posts]
       .sort((a, b) => b.created - a.created || b.id - a.id).map((item) => item.id));
 
-    const root = await call("/posts/" + socialPost + "/comments", "POST", { body: "Comentário raiz" }, member);
+    const rootInput = { body: "Comentário raiz", requestId: crypto.randomUUID() };
+    const root = await call("/posts/" + socialPost + "/comments", "POST", rootInput, member);
+    const duplicate = await call("/posts/" + socialPost + "/comments", "POST", rootInput, member);
+    assert.deepEqual(duplicate.data, root.data);
     const rootId = root.data.id;
     const reply = await call("/posts/" + socialPost + "/comments", "POST", { body: "Resposta com menção", parent: rootId, mentions: [memberId] }, admin);
     const replyId = reply.data.id;
@@ -1082,9 +1025,9 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
       await call("/activity/preferences", "PUT", { kind: "catalog.playing", enabled: true }, admin);
       await db.prepare(`INSERT INTO personal_games(member,provider,external_id,status) VALUES(?,'igdb',?,'playing')
         ON CONFLICT(member,provider,external_id) DO UPDATE SET status='playing',updated=unixepoch()`).bind(adminId, source).run();
-      assert.ok((await call("/playing-now", "GET", undefined, member)).data.some((item) => item.id === adminId));
+      await call("/playing-now", "GET", undefined, member, 404);
       await call("/activity/preferences", "PUT", { kind: "catalog.playing", enabled: false }, admin);
-      assert.ok(!(await call("/playing-now", "GET", undefined, member)).data.some((item) => item.id === adminId));
+      await call("/playing-now", "GET", undefined, member, 404);
     }
 
     const before = (await call("/progression/summary", "GET", undefined, admin)).data;

@@ -2,8 +2,7 @@ import { studioUnlockLevels } from "../shared/avatar-studio";
 import { z } from "zod";
 import { badgeCatalog, crownLevel, playerLevel, playerLevels, type BadgeProgress, type Metric, type PlayerProgress } from "../shared/progression";
 import { type C, admin, body, fail, me, router, stmt } from "./core";
-import { reconcileMissions } from "./missions";
-import { challengeXp } from "../shared/challenges";
+import { legacyChallengeXp } from "../shared/progression";
 
 export const progression = router();
 progression.get("/admin/progression-queue", async (c) => {
@@ -105,16 +104,14 @@ export async function playerXp(c: C, memberId = me(c)) {
   const total = await stmt(c, `SELECT
     (SELECT coalesce(sum(xp),0) FROM badges WHERE member=?1) +
     (SELECT coalesce(sum(xp),0) FROM mission_rewards WHERE member=?1) +
-    (SELECT count(*)*?2 FROM challenge_rewards WHERE member=?1) AS xp`, memberId, challengeXp).first<number>("xp");
+    (SELECT count(*)*?2 FROM challenge_rewards WHERE member=?1) AS xp`, memberId, legacyChallengeXp).first<number>("xp");
   return total ?? 0;
 }
 
 progression.get("/progression/summary", async (c) => {
-  const [xp, pending] = await Promise.all([playerXp(c), stmt(c,
-    `SELECT count(*) count FROM challenge_participants p JOIN challenges c ON c.id=p.challenge
-      WHERE p.member=? AND p.status='invited' AND c.cancelled=0 AND c.ends>unixepoch()`, me(c)).first<number>("count")]);
+  const xp = await playerXp(c);
   const level = playerLevel(xp);
-  return c.json({ level: level.level, title: level.title, xp, pending: pending ?? 0 });
+  return c.json({ level: level.level, title: level.title, xp, pending: 0 });
 });
 
 progression.get("/members/:id/progress-summary", async (c) => {
@@ -124,7 +121,7 @@ progression.get("/members/:id/progress-summary", async (c) => {
     stmt(c, `SELECT
       (SELECT coalesce(sum(xp),0) FROM badges WHERE member=?1) +
       (SELECT coalesce(sum(xp),0) FROM mission_rewards WHERE member=?1) +
-      (SELECT count(*)*?2 FROM challenge_rewards WHERE member=?1) AS xp`, memberId, challengeXp),
+      (SELECT count(*)*?2 FROM challenge_rewards WHERE member=?1) AS xp`, memberId, legacyChallengeXp),
     stmt(c, factsSql, memberId),
   ]);
   if (!active.results.length) fail(404, "Integrante ausente");
@@ -140,7 +137,7 @@ progression.get("/progression", async (c) => {
     playerXp(c),
     stmt(c, `SELECT title,earned,xp FROM mission_rewards WHERE member=?1
       UNION ALL SELECT c.title,r.earned,?2 xp FROM challenge_rewards r JOIN challenges c ON c.id=r.challenge
-        WHERE r.member=?1 ORDER BY earned DESC LIMIT 15`, me(c), challengeXp).all<PlayerProgress["rewards"][number]>(),
+        WHERE r.member=?1 ORDER BY earned DESC LIMIT 15`, me(c), legacyChallengeXp).all<PlayerProgress["rewards"][number]>(),
   ]);
   const level = playerLevel(xp);
   const badges: BadgeProgress[] = badgeCatalog.flatMap(({ metric, secret, ...badge }) => {
@@ -154,8 +151,8 @@ progression.get("/progression", async (c) => {
 });
 
 progression.post("/progression/sync", async (c) => {
-  const [unlocked, missions] = await Promise.all([reconcileBadges(c), reconcileMissions(c)]);
-  return c.json({ unlocked, missions });
+  const unlocked = await reconcileBadges(c);
+  return c.json({ unlocked, missions: [] });
 });
 
 progression.put("/progression/featured", async (c) => {

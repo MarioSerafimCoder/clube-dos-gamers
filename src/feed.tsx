@@ -17,7 +17,7 @@ import {
 import type { Person } from "./api";
 import { ReactionPicker } from "./reaction-picker";
 import { AchievementSprite } from "./achievement-icon";
-import { clearFeedCache, currentFeed, invalidateHomeFeed, readFeedCache, rememberFeed, subscribeFeedCache, writeFeedCache, type CachedFeed } from "./feed-cache";
+import { patchFeedViews, clearFeedCache, currentFeed, readFeedCache, subscribePostState, rememberFeed, subscribeFeedCache, writeFeedCache, type CachedFeed } from "./feed-cache";
 import { watchForeground } from "./foreground-refresh";
 import { announceFeedPost } from "./feed-events";
 type Page = { items: FeedPost[]; next: string | null; revision: number };
@@ -35,18 +35,61 @@ interface Comment {
   reactionCounts: Record<string, number>;
   reactionMembers: { kind: string; name: string; member: string }[];
 }
-function Gallery({ images, priority = false }: { images: number[]; priority?: boolean }) {
+function ProfileThumbnail({ id }: { id: number }) {
+  const generated = useRef<string | null>(null);
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      if (generated.current) URL.revokeObjectURL(generated.current);
+    };
+  }, []);
+  return <img src={imageUrl(id)} loading="lazy" decoding="async" alt="Fotografia da publicação"
+    onLoad={(event) => {
+      const image = event.currentTarget;
+      const edge = 192;
+      if (generated.current || Math.max(image.naturalWidth, image.naturalHeight) <= edge) return;
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = edge;
+      const context = canvas.getContext("2d");
+      if (!context) return;
+      const crop = Math.min(image.naturalWidth, image.naturalHeight);
+      context.drawImage(image, (image.naturalWidth - crop) / 2, (image.naturalHeight - crop) / 2, crop, crop, 0, 0, edge, edge);
+      canvas.toBlob((blob) => {
+        if (!blob || !mounted.current || !image.isConnected || generated.current) return;
+        generated.current = URL.createObjectURL(blob);
+        image.src = generated.current;
+      }, "image/webp", 0.82);
+    }} />;
+}
+
+function Gallery({ images, priority = false, onLike }: { images: number[]; priority?: boolean; onLike?: () => void }) {
+  const lastTap = useRef<{ image: number; at: number } | null>(null);
+  const [pulse, setPulse] = useState(0);
+  const [position, setPosition] = useState(0);
   const [active, setActive] = useState<number | null>(null),
     [touch, setTouch] = useState<number | null>(null);
   return (
     <>
-      <div className={"gallery images-" + images.length}>
+      <div className="post-carousel" onScroll={(event) => setPosition(Math.round(event.currentTarget.scrollLeft / event.currentTarget.clientWidth))}>
         {images.map((id, i) => (
           <button
             className="image-button"
             key={id}
-            aria-label={"Ampliar foto " + (i + 1)}
-            onClick={() => setActive(i)}
+            aria-label={"Foto " + (i + 1) + ": toque duas vezes para curtir"}
+            onClick={(event) => {
+              if (event.detail === 0) { setActive(i); return; }
+              const now = Date.now();
+              const previous = lastTap.current;
+              if (previous?.image === id && now - previous.at < 300) {
+                onLike?.();
+                setPulse(now);
+                lastTap.current = null;
+              } else {
+                lastTap.current = { image: id, at: now };
+              }
+            }}
           >
             <img
               src={imageUrl(id)}
@@ -58,6 +101,8 @@ function Gallery({ images, priority = false }: { images: number[]; priority?: bo
           </button>
         ))}
       </div>
+      <div className="row between gallery-controls"><small aria-live="polite">{position + 1} / {images.length}</small><button className="text-button" aria-label={"Ampliar foto " + (position + 1)} onClick={() => setActive(position)}>Ampliar foto</button></div>
+      {pulse > 0 && <span key={pulse} className="photo-like-pulse" aria-hidden="true">♥</span>}
       {active !== null && (
         <Modal
           title={"Foto " + (active + 1) + " de " + images.length}
@@ -117,7 +162,10 @@ function Comments({ postId, focusComment, onClose, onCommentCount }: { postId: n
   const query = useQuery<Comment[]>("/posts/" + postId + "/comments", version),
     directory = useQuery<Person[]>(mentionSearch !== null && !clubPeople.length ? "/members" : null, version),
     people = clubPeople.length ? clubPeople : directory.data ?? [];
+  const submission = useRef<{ text: string; id: string } | null>(null);
+  const [drafts, setDrafts] = useState<Comment[]>([]);
   const comments = [
+    ...drafts.filter((draft) => !query.data?.some((item) => item.id === draft.id)),
     ...(query.data ?? []),
     ...older.filter((c) => !query.data?.some((n) => n.id === c.id)),
   ];
@@ -135,10 +183,10 @@ function Comments({ postId, focusComment, onClose, onCommentCount }: { postId: n
     <div>
       <strong>{comment.authorName ?? "Integrante"}</strong>
       <p>{comment.body}</p>
-      <small>{date(comment.created)}</small>
-      {!nested && <button className="text-button" onClick={() => setReplyTo(comment)}>Responder</button>}
-      {(comment.author === member.id || member.role === "admin") && <button className="text-button" onClick={() => setEdit(comment)}>Editar comentário</button>}
-      {(comment.author === member.id || member.role === "admin") && <button className="text-button" onClick={() => setRemove(comment)}>Excluir comentário</button>}
+      <small>{comment.id < 0 ? "Enviando…" : date(comment.created)}</small>
+      {comment.id > 0 && !nested && <button className="text-button" onClick={() => setReplyTo(comment)}>Responder</button>}
+      {comment.id > 0 && (comment.author === member.id || member.role === "admin") && <button className="text-button" onClick={() => setEdit(comment)}>Editar comentário</button>}
+      {comment.id > 0 && (comment.author === member.id || member.role === "admin") && <button className="text-button" onClick={() => setRemove(comment)}>Excluir comentário</button>}
       <button className="text-button comment-share" aria-label="Compartilhar comentário" onClick={() => {
         navigator.clipboard.writeText(location.origin + "/#/?post=" + postId + "&comment=" + comment.id)
           .then(() => setError("Link do comentário copiado"), () => setError("Não foi possível copiar o link"));
@@ -171,8 +219,17 @@ function Comments({ postId, focusComment, onClose, onCommentCount }: { postId: n
     <ErrorBox error={error} />
     {replyTo && <p className="muted replying-to">Respondendo a {replyTo.authorName ?? "um integrante"} <button className="text-button" type="button" onClick={() => setReplyTo(null)}>Cancelar</button></p>}
     <ActionForm label={replyTo ? "Responder" : "Comentar"} done={() => { invalidateQueries("/posts/" + postId + "/comments"); setCommentText(""); setMentionIds([]); setMentionSearch(null); setReplyTo(null); }} submit={async (data) => {
-      const result = await api<{ comments: number }>("/posts/" + postId + "/comments", "POST", { body: data.get("body"), parent: replyTo?.id ?? null, mentions: mentionIds });
-      onCommentCount(result.comments);
+      const temporary = -Date.now();
+      const draft: Comment = { id: temporary, author: member.id, authorName: member.name, body: String(data.get("body")), created: Date.now() / 1000, parent: replyTo?.id ?? null, myReaction: null, reactionCounts: {}, reactionMembers: [] };
+      const signature = JSON.stringify([draft.body, draft.parent, mentionIds]);
+      if (submission.current?.text !== signature) submission.current = { text: signature, id: crypto.randomUUID() };
+      setDrafts((items) => [...items, draft]); setCommentText("");
+      try {
+        const result = await api<{ id: number; comments: number }>("/posts/" + postId + "/comments", "POST", { body: draft.body, parent: draft.parent, mentions: mentionIds, requestId: submission.current.id });
+        submission.current = null;
+        setDrafts((items) => items.map((item) => item.id === temporary ? { ...item, id: result.id } : item));
+        onCommentCount(result.comments);
+      } catch (failure) { setDrafts((items) => items.filter((item) => item.id !== temporary)); setCommentText(draft.body); throw failure; }
     }}>
       <TextArea label="Seu comentário" name="body" required rows={2} value={commentText} onChange={(event) => {
         const value = event.currentTarget.value; setCommentText(value);
@@ -196,6 +253,7 @@ function Comments({ postId, focusComment, onClose, onCommentCount }: { postId: n
 const PostCard = memo(function PostCard({ priority = false, post: p, focusComment, onChange, onDelete }: { priority?: boolean; post: FeedPost; focusComment?: number; onChange: (id: number, patch: Partial<FeedPost>) => void; onDelete: (id: number) => void }) {
   const { member, notify } = useSession();
   const [comments, setComments] = useState(Boolean(focusComment)),
+    [spoilerOpen, setSpoilerOpen] = useState(false),
     [edit, setEdit] = useState(false),
     [remove, setRemove] = useState(false),
     [busy, setBusy] = useState(false),
@@ -207,33 +265,37 @@ const PostCard = memo(function PostCard({ priority = false, post: p, focusCommen
   const count = optimistic?.count ?? p.likes;
   useEffect(() => { setOptimistic(null); }, [p.likedByMe, p.likes]);
   useEffect(() => { setSaved(Boolean(p.savedByMe)); }, [p.savedByMe]);
+  const likeLock = useRef(false), saveLock = useRef(false);
   const person: Person = { id: p.author, name: p.authorName ?? "Integrante", nickname: p.authorNickname ?? null,
     profile: "{}", avatar: p.authorAvatar ?? null, cover: null, character: p.authorCharacter ?? null };
   async function like() {
-    if (busy) return;
+    if (likeLock.current) return;
+    likeLock.current = true;
     setBusy(true);
     setError("");
     setOptimistic({ liked: !liked, count: count + (liked ? -1 : 1) });
     try {
       const result = await api<{ likes: number; likedByMe: boolean }>("/posts/" + p.id + "/like", liked ? "DELETE" : "PUT");
       setOptimistic({ liked: result.likedByMe, count: result.likes });
+      patchFeedViews(member.id, p.id, result);
       onChange(p.id, result);
     } catch (e) {
       setOptimistic(null);
       setError((e as Error).message);
     } finally {
-      setBusy(false);
+      likeLock.current = false; setBusy(false);
     }
   }
   async function toggleSaved() {
-    if (saveBusy) return;
+    if (saveLock.current) return;
+    saveLock.current = true;
     const previous = saved; setSaved(!saved); setSaveBusy(true); setError("");
     try {
       const result = await api<{ saved: boolean }>("/posts/" + p.id + "/save", saved ? "DELETE" : "PUT");
-      invalidateHomeFeed(member.id);
+      patchFeedViews(member.id, p.id, { savedByMe: result.saved });
       onChange(p.id, { savedByMe: result.saved });
     } catch (failure) { setSaved(previous); setError((failure as Error).message); }
-    finally { setSaveBusy(false); }
+    finally { saveLock.current = false; setSaveBusy(false); }
   }
   const activityLabels: Record<string, string> = {
     "catalog.playing": "Começou a jogar", "catalog.finished": "Jogo zerado", "cycle.played": "Jogo do mês iniciado",
@@ -243,7 +305,6 @@ const PostCard = memo(function PostCard({ priority = false, post: p, focusCommen
   const activityReference = p.activityRef?.split(":").at(-1);
   const activityDestination = p.activityKind === "meeting" && p.meeting ? "#/encontro/" + p.meeting
     : p.activityKind === "list" && activityReference ? "#/listas/" + activityReference
-      : p.activityKind === "challenge" && activityReference ? "#/desafios/" + activityReference
         : p.activityKind === "cycle.played" || p.activityKind === "cycle.finished" ? "#/ciclo/" + activityReference
           : ["catalog.playing", "catalog.finished", "recommendation"].includes(p.activityKind ?? "")
             ? "#/jogo/" + (p.externalGameId != null ? "igdb-" + p.externalGameId : p.game)
@@ -266,7 +327,7 @@ const PostCard = memo(function PostCard({ priority = false, post: p, focusCommen
           <Icon name="arrow" />
         </a>
       )}
-      {p.images.length > 0 && <Gallery priority={priority} images={p.images} />}
+      {p.images.length > 0 && <Gallery priority={priority} images={p.images} onLike={() => { if (!liked) void like(); }} />}
     </>
   );
   return (
@@ -347,12 +408,12 @@ const PostCard = memo(function PostCard({ priority = false, post: p, focusCommen
         <p className="small"><a href={"#/jogo/igdb-" + p.externalGameId}>Ficha do jogo relacionado →</a></p>
       )}
       {p.spoiler ? (
-        <details className="spoiler">
+        <details className="spoiler" onToggle={(event) => setSpoilerOpen(event.currentTarget.open)}>
           <summary>
             <Icon name="shield" /> Esta publicação contém spoilers{" "}
             <span>Toque para revelar</span>
           </summary>
-          {content}
+          {spoilerOpen && content}
         </details>
       ) : (
         content
@@ -389,7 +450,7 @@ const PostCard = memo(function PostCard({ priority = false, post: p, focusCommen
         <button className={saved ? "selected text-button post-save" : "text-button post-save"}
           aria-label={saved ? "Remover dos salvos" : "Salvar publicação"} title={saved ? "Remover dos salvos" : "Salvar publicação"}
           aria-pressed={saved} disabled={saveBusy} onClick={() => void toggleSaved()}>
-          <Icon name="pin" /> <span>{saved ? "Salvo" : "Salvar"}</span>
+          <Icon name="bookmark" /> <span>{saved ? "Salvo" : "Salvar"}</span>
         </button>
         <button
           className="icon-button"
@@ -475,14 +536,16 @@ const feedPageUrl = (filter: string, cursor?: string) => {
 const authorizationFailed = (failure: unknown) => failure instanceof ApiError && (failure.status === 401 || failure.status === 403);
 
 interface FeedProps {
-  active?: boolean; filter?: string; focus?: number; focusComment?: number; onReady?: () => void;
+  grid?: boolean; active?: boolean; filter?: string; focus?: number; focusComment?: number; onReady?: () => void;
 }
 export function Feed(props: FeedProps) {
   const { member } = useSession();
   const normalizedFilter = new URLSearchParams(props.filter).toString();
   return <FeedView key={member.id + ":" + normalizedFilter} {...props} filter={normalizedFilter} memberId={member.id} />;
 }
-function FeedView({ active = true, filter: normalizedFilter = "", focus, focusComment, onReady, memberId }: FeedProps & { memberId: string }) {
+function FeedView({ grid = false, active = true, filter: normalizedFilter = "", focus, focusComment, onReady, memberId }: FeedProps & { memberId: string }) {
+  const [layout, setLayout] = useState(grid ? "grid" : "list");
+  const [opened, setOpened] = useState<number | null>(null);
   const globalFeed = !normalizedFilter;
   const [snapshot] = useState(() => currentFeed(memberId, normalizedFilter));
   const [items, setItems] = useState<FeedPost[]>(snapshot?.items ?? []), [newPosts, setNewPosts] = useState<FeedPost[]>([]),
@@ -508,6 +571,14 @@ function FeedView({ active = true, filter: normalizedFilter = "", focus, focusCo
     setNewPosts((current) => current.map((post) => post.id === id ? { ...post, ...patch } : post));
     setTarget((post) => post?.id === id ? { ...post, ...patch } : post);
   }, []);
+  useEffect(() => subscribePostState((account, id, patch) => {
+    if (account !== memberId) return;
+    if (patch.savedByMe === false && new URLSearchParams(normalizedFilter).has("saved")) {
+      setItems((current) => current.filter((post) => post.id !== id));
+    } else {
+      updatePost(id, patch);
+    }
+  }), [memberId, normalizedFilter, updatePost]);
   const removePost = useCallback((id: number) => {
     setItems((current) => current.filter((post) => post.id !== id));
     setNewPosts((current) => current.filter((post) => post.id !== id));
@@ -626,6 +697,7 @@ function FeedView({ active = true, filter: normalizedFilter = "", focus, focusCo
         const post = await api<FeedPost>("/posts/" + id);
         const existing = itemsRef.current.some((item) => item.id === post.id);
         if (existing) updatePost(post.id, post);
+        else if (!globalFeed && ((new URLSearchParams(normalizedFilter).get("author") && new URLSearchParams(normalizedFilter).get("author") !== post.author) || new URLSearchParams(normalizedFilter).has("saved"))) return;
         else if (!globalFeed || window.scrollY < 120) setItems((current) => sortPosts([post, ...current]));
         else setNewPosts((current) => sortPosts([post, ...current]));
       } catch (failure) {
@@ -663,7 +735,9 @@ function FeedView({ active = true, filter: normalizedFilter = "", focus, focusCo
     try {
       const page = await api<Page>(feedPageUrl(normalizedFilter, cursor), "GET", undefined, signal);
       if (signal?.aborted || nextRef.current !== cursor) return;
-      setItems((current) => sortPosts([...page.items, ...current])); setNext(page.next);
+      setItems((current) => sortPosts([...page.items, ...current]));
+      setNext(page.next);
+      return page.items.find((post) => !itemsRef.current.some((loaded) => loaded.id === post.id))?.id;
     } catch (failure) {
       if (signal?.aborted) return;
       if (authorizationFailed(failure)) await clearForUnauthorized(); else setError((failure as Error).message);
@@ -672,10 +746,10 @@ function FeedView({ active = true, filter: normalizedFilter = "", focus, focusCo
   loadMoreRef.current = () => { void loadMore(); };
   useEffect(() => {
     const node = sentinel.current;
-    if (!active || !node || typeof IntersectionObserver !== "function") return;
+    if (!active || layout === "grid" || !node || typeof IntersectionObserver !== "function") return;
     const observer = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) loadMoreRef.current(); }, { rootMargin: "500px 0px" });
     observer.observe(node); return () => observer.disconnect();
-  }, [ready, active]);
+  }, [ready, active, layout]);
 
   const posts = items, hasVisiblePosts = posts.length > 0;
   return <>
@@ -688,7 +762,27 @@ function FeedView({ active = true, filter: normalizedFilter = "", focus, focusCo
     {newPosts.length > 0 && <button className="new-posts-indicator" type="button" onClick={() => {
       setItems((current) => sortPosts([...newPosts, ...current])); setNewPosts([]); window.scrollTo({ top: 0, behavior: "smooth" });
     }}>{newPosts.length} {newPosts.length === 1 ? "nova publicação" : "novas publicações"}</button>}
-    {posts.map((post, index) => <PostCard priority={index === 0} key={post.id} post={post} focusComment={post.id === focus ? focusComment : undefined} onChange={updatePost} onDelete={removePost} />)}
+    {grid && <div className="tabs profile-view-switch" role="group" aria-label="Visualização das publicações">
+      <button aria-pressed={layout === "grid"} onClick={() => setLayout("grid")}>Grade</button>
+      <button aria-pressed={layout === "list"} onClick={() => setLayout("list")}>Lista</button>
+    </div>}
+    {layout === "grid" ? <div className="profile-post-grid">{posts.map((post) => <button className="profile-post-tile" key={post.id}
+      aria-label={post.spoiler ? "Abrir publicação com spoiler" : "Abrir publicação de " + post.authorName} onClick={() => setOpened(post.id)}>
+      {post.spoiler ? <span><Icon name="shield" />Spoiler</span> : post.images.length ? <ProfileThumbnail key={post.images[0]} id={post.images[0]} /> : <span className="profile-text-tile"><Icon name="comment" />{post.body || post.activityTitle}</span>}
+      {post.images.length > 1 && <span className="profile-gallery-count" aria-label={post.images.length + " fotografias"}>▣ {post.images.length}</span>}
+    </button>)}</div> : posts.map((post, index) => <PostCard priority={index === 0} key={post.id} post={post} focusComment={post.id === focus ? focusComment : undefined} onChange={updatePost} onDelete={removePost} />)}
+    {opened !== null && posts.some((post) => post.id === opened) && <Modal title="Publicação" className="profile-post-dialog" close={() => setOpened(null)}>
+      <div className="row between"><button className="secondary" disabled={posts[0]?.id === opened} onClick={() => setOpened(posts[posts.findIndex((post) => post.id === opened) - 1].id)}>Publicação anterior</button>
+      <button className="secondary" disabled={loadingMore || (posts.at(-1)?.id === opened && !next)} onClick={async () => {
+        const post = posts[posts.findIndex((item) => item.id === opened) + 1];
+        if (post) setOpened(post.id);
+        else {
+          const nextId = await loadMore();
+          if (nextId !== undefined) setOpened((current) => current === opened ? nextId : current);
+        }
+      }}>Próxima publicação</button></div>
+      <PostCard key={opened} post={posts.find((post) => post.id === opened)!} onChange={updatePost} onDelete={(id) => { removePost(id); setOpened(null); }} />
+    </Modal>}
     <div ref={sentinel} aria-hidden="true" />
     {next && <button className="secondary wide" disabled={loadingMore} onClick={() => void loadMore()}>{loadingMore ? "Carregando…" : "Mais conversas do clube"}</button>}
     {loadingMore && <p className="muted small" role="status">Carregando conversas…</p>}

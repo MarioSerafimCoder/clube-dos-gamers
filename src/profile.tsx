@@ -31,8 +31,9 @@ import { upload } from "./images";
 import { AchievementCollection } from "./achievement-collection";
 import { ThemeEntry } from "./theme-entry";
 const CharacterEditor = lazy(() => import("./character-editor"));
+const RetrospectiveSummary = lazy(() => import("./retrospective"));
+const Collection = lazy(() => import("./collection"));
 const Journey = lazy(() => import("./journey"));
-const AffinityPanel = lazy(() => import("./affinity").then((module) => ({ default: module.AffinityPanel })));
 
 type ProfileProgress = { level: number; title: string; xp: number; played: number };
 
@@ -75,7 +76,7 @@ export function ProfilePage({ id, journey }: { id: string; journey?: boolean }) 
   const [edit, setEdit] = useState(false),
     [characterOpen, setCharacterOpen] = useState(false),
     [cheer, setCheer] = useState(false),
-    [install, setInstall] = useState(false);
+    [install, setInstall] = useState(false), [settingsOpen, setSettingsOpen] = useState(false);
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
     (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const android = /Android/i.test(navigator.userAgent);
@@ -160,27 +161,30 @@ export function ProfilePage({ id, journey }: { id: string; journey?: boolean }) 
           {!!p.games?.length && (
             <p className="muted">Jogos favoritos · {p.games.join(", ")}</p>
           )}
-          {ownProfile && <ThemeEntry appearance={member.appearance ?? {
-            theme: "retro", consoleTheme: null, mode: "dark", reducedMotion: false, sound: false, volume: 30, haptic: false,
-          }} memberId={member.id} />}
           {ownProfile && <div className="profile-actions">
-            {member.role === "admin" && <a className="secondary" href="#/admin"><Icon name="shield" /><span>Administração</span></a>}
-            {canEditCharacter && <button className="secondary" onClick={() => setCharacterOpen(true)}>
-              <Icon name="user" /><span>{person.character ? "Editar personagem" : "Criar personagem"}</span>
-            </button>}
-            <button className="secondary" onClick={() => setEdit(true)}>
-              <Icon name="edit" /><span>Editar perfil</span>
-            </button>
-            {android && !standalone && <a className="secondary profile-install" href="/downloads/clube-dos-gamers.apk" download="clube-dos-gamers.apk">
-              <Icon name="plus" /><span>Baixar app Android</span>
-            </a>}
-            {ios && !standalone && <button type="button" className="secondary profile-install" onClick={() => setInstall(true)}>
-              <Icon name="plus" /><span>Salvar app</span>
-            </button>}
+            <button className="secondary" onClick={() => setEdit(true)}><Icon name="edit" />Editar perfil</button>
+            <button className="icon-button" aria-label="Configurações do perfil" onClick={() => setSettingsOpen(true)}><Icon name="gear" /></button>
           </div>}
+          {settingsOpen && ownProfile && <Modal title="Configurações do perfil" close={() => setSettingsOpen(false)}>
+            <a className="secondary" href="#/configuracoes">Configurações da conta</a>
+            <ThemeEntry appearance={member.appearance ?? {
+              theme: "retro", consoleTheme: null, mode: "dark", reducedMotion: false, sound: false, volume: 30, haptic: false,
+            }} memberId={member.id} />
+            <div className="profile-actions">
+              {member.role === "admin" && <a className="secondary" href="#/admin"><Icon name="shield" />Administração</a>}
+              {canEditCharacter && <button className="secondary" onClick={() => { setSettingsOpen(false); setCharacterOpen(true); }}>
+                <Icon name="user" />{person.character ? "Editar personagem" : "Criar personagem"}
+              </button>}
+              {android && !standalone && <a className="secondary profile-install" href="/downloads/clube-dos-gamers.apk" download="clube-dos-gamers.apk">
+                <Icon name="plus" />Baixar app Android
+              </a>}
+              {ios && !standalone && <button type="button" className="secondary profile-install" onClick={() => { setSettingsOpen(false); setInstall(true); }}>
+                <Icon name="plus" />Salvar app
+              </button>}
+            </div>
+          </Modal>}
         </div>
       </section>
-      {id !== member.id && <Suspense fallback={null}><AffinityPanel memberId={id} /></Suspense>}
       <div className="tabs profile-tabs" role="group" aria-label="Seções do perfil">
         <button aria-pressed={tab === "posts"} onClick={() => setTab("posts")}>
           Publicações
@@ -189,20 +193,22 @@ export function ProfilePage({ id, journey }: { id: string; journey?: boolean }) 
           aria-pressed={tab === "history"}
           onClick={() => setTab("history")}
         >
-          Participação
+          Histórico e participação
         </button>
+        {ownProfile && <button aria-pressed={tab === "saved"} onClick={() => setTab("saved")}>Salvos</button>}
+        <button aria-pressed={tab === "collection"} onClick={() => setTab("collection")}>Acervo</button>
         {id === member.id && <button aria-pressed={tab === "journey"} onClick={() => setTab("journey")}>Minha jornada</button>}
       </div>
       {id === member.id && <nav className="profile-shortcuts" aria-label="Atalhos do perfil">
         <a className="secondary" href="#/listas"><Icon name="game" /><span>Listas de jogos</span></a>
-        <a className="secondary" href="#/desafios"><Icon name="people" /><span>Desafios</span></a>
       </nav>}
-      {tab === "posts" ? (
-        <Feed filter={"author=" + id} />
-      ) : tab === "journey" && id === member.id ? (
+      {tab === "saved" && ownProfile ? <Feed grid filter="saved=1" /> : tab === "posts" ? (
+        <Feed grid filter={"author=" + id} />
+      ) : tab === "collection" ? <Suspense fallback={<Loading />}><Collection memberId={id} /></Suspense> : tab === "journey" && id === member.id ? (
         <Suspense fallback={<Loading />}><Journey key={id} /></Suspense>
       ) : (
         <>
+          {ownProfile && <Suspense fallback={<Loading />}><RetrospectiveSummary /></Suspense>}
           <section className="card">
             <h2>Jogos experimentados</h2>
             <ErrorBox error={history.error} retry={history.retry} />

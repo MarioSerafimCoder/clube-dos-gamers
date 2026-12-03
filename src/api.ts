@@ -270,6 +270,7 @@ export interface CatalogGame {
   ratingAverage?: number | null;
   ratingCount?: number;
   reviewCount?: number;
+  clubCycles?: { id: number; month: string; played: number; finished: number }[];
   experiences?: { id: number; status: "played" | "finished"; occurred: number }[];
   myReview?: { id: number; post: number; score: number | null; created: number; updated: number; body: string; spoiler: number } | null;
 }

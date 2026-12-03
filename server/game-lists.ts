@@ -17,8 +17,8 @@ const format = (row: ListRow): GameList => ({
 gameLists.get("/game-lists", async (c) => {
   const club = c.req.query("scope") === "club";
   const { results } = await stmt(c, `SELECT ${fields} FROM game_lists l JOIN members m ON m.id=l.owner
-    WHERE l.id<? AND ${club ? "l.shared=1 AND m.status='active'" : "l.owner=?"} ORDER BY l.id DESC LIMIT 31`,
-    before(c), ...(club ? [] : [me(c)]),
+    WHERE l.id<? AND ${club ? "l.shared=1 AND m.status='active'" : "l.owner=?"} ${c.req.query("owner") ? "AND l.owner=?" : ""} ORDER BY l.id DESC LIMIT 31`,
+    before(c), ...(club ? [] : [me(c)]), ...(c.req.query("owner") ? [c.req.query("owner")!] : []),
   ).all<ListRow>();
   const page = results.slice(0, 30);
   return c.json({ items: page.map(format), next: results.length > 30 ? page.at(-1)?.id ?? null : null });

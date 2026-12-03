@@ -1,13 +1,15 @@
-import { useRef, useState } from "react";
+import { lazy, Suspense, useRef, useState } from "react";
 import type { Memory, MemoryAlbum, MemoryOptions } from "../shared/memories";
 import { api, date, imageUrl, invalidateQueries, useQuery } from "./api";
 import { useClub } from "./context";
 import { ActionForm, Empty, ErrorBox, Field, Loading, Modal, TextArea } from "./ui";
 
+const RetrospectiveSummary = lazy(() => import("./retrospective"));
 type Page = { items: Memory[]; next: number | null };
 type AlbumEdit = MemoryAlbum & { images: { image: number; featured: number }[] };
 export default function MemoriesPage({ selected }: { selected?: string }) {
   const { member, people, notify } = useClub();
+  const [group, setGroup] = useState<"month" | "game" | "meeting">("month");
   const [filters, setFilters] = useState("");
   const [pageId, setPageId] = useState<number>();
   const [photo, setPhoto] = useState<number>();
@@ -22,12 +24,22 @@ export default function MemoriesPage({ selected }: { selected?: string }) {
   const album = useQuery<AlbumEdit>(selected ? "/memories/albums/" + selected : null);
   const photos = useQuery<Page>(edit ? "/memories" : null);
   const items = page.data?.items ?? [];
+  const groups = new Map<string, { item: Memory; index: number }[]>();
+  const months = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", month: "long", year: "numeric" });
+  items.forEach((item, index) => {
+    const label = selected ? "" : group === "month" ? months.format(item.created * 1000) :
+      group === "game" ? item.gameTitle ?? "Sem jogo vinculado" : item.meetingTitle ?? "Sem encontro vinculado";
+    const entries = groups.get(label) ?? [];
+    entries.push({ item, index });
+    groups.set(label, entries);
+  });
   const current = photo !== undefined ? items[photo] : undefined;
   const person = (id: string) => people.find((person) => person.id === id)?.name;
   const refresh = () => invalidateQueries("/memories", "/memories/options", "/memories/albums/" + selected);
 
   return <>
     <h1>{album.data?.title ?? "Memórias do clube"}</h1>
+    {!selected && <Suspense fallback={null}><RetrospectiveSummary scope="club" /></Suspense>}
     {album.data?.description && <p>{album.data.description}</p>}
     {selected ? <div className="row journal-actions">
       <a href="#/memorias">Voltar à galeria</a>
@@ -51,6 +63,9 @@ export default function MemoriesPage({ selected }: { selected?: string }) {
     </section>}
     {!selected && <section className="card">
       <h2>Linha do tempo</h2>
+      <label>Agrupar fotos por<select value={group} onChange={(event) => setGroup(event.currentTarget.value as typeof group)}>
+        <option value="month">Mês</option><option value="game">Jogo</option><option value="meeting">Encontro</option>
+      </select></label>
       <ActionForm label="Filtrar galeria" submit={async (data) => {
         const filter = new URLSearchParams();
         for (const key of ["period", "meeting", "game", "member", "special"]) {
@@ -78,12 +93,15 @@ export default function MemoriesPage({ selected }: { selected?: string }) {
     <ErrorBox error={options.error || page.error || album.error} retry={page.retry} />
     {page.loading && <Loading />}
     {!page.loading && !items.length && <Empty icon="photo">As fotos publicadas no feed ou em encontros aparecem aqui.</Empty>}
-    <div className="memory-grid">
-      {items.map((item, index) => <button className="memory-tile" key={item.id} onClick={() => setPhoto(index)}>
+    {[...groups].map(([label, entries]) => <section key={label} aria-label={label || "Fotografias do álbum"}>
+      {label && <h3>{label}</h3>}
+      <div className="memory-grid">
+      {entries.map(({ item, index }) => <button className="memory-tile" key={item.id} onClick={() => setPhoto(index)}>
         <img src={imageUrl(item.id)} loading="lazy" alt={item.caption || item.meetingTitle || "Memória do clube"} />
         <small>{item.featured ? "Destaque · " : ""}{date(item.created)}</small>
       </button>)}
-    </div>
+      </div>
+    </section>)}
     <div className="row journal-actions">
       {pageId && <button className="text-button" onClick={() => setPageId(undefined)}>Voltar ao início da galeria</button>}
       {page.data?.next && <button className="secondary" onClick={() => setPageId(page.data!.next!)}>Mais fotos</button>}

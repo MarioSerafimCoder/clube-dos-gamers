@@ -10,9 +10,24 @@ games.get("/games", (c) =>
   ),
 );
 games.get("/games/:id", (c) =>
-  one(c, `SELECT g.*,s.external_id externalId FROM games g
-    LEFT JOIN game_sources s ON s.game=g.id WHERE g.id=?`, c.req.param("id")),
+  one(c, `SELECT g.*,s.external_id externalId,coalesce(p.favorite,0) favorite,coalesce(p.wishlist,0) wishlist FROM games g
+    LEFT JOIN personal_games p ON p.provider='club' AND p.external_id=g.id AND p.member=?
+    LEFT JOIN game_sources s ON s.game=g.id WHERE g.id=?`, me(c), c.req.param("id")),
 );
+games.patch("/games/:id/preferences", async (c) => {
+  const gameId = id.parse(Number(c.req.param("id")));
+  const patch = await body(c, z.strictObject({ favorite: z.boolean().optional(), wishlist: z.boolean().optional() })
+    .refine(({ favorite, wishlist }) => favorite !== undefined || wishlist !== undefined));
+  const row = await stmt(c, `INSERT INTO personal_games(member,provider,external_id,favorite,wishlist)
+    SELECT ?1,'club',g.id,coalesce(?3,0),coalesce(?4,0) FROM games g
+    WHERE g.id=?2 AND NOT EXISTS(SELECT 1 FROM game_sources WHERE game=g.id AND provider='igdb')
+    ON CONFLICT(member,provider,external_id) DO UPDATE SET
+    favorite=coalesce(?3,personal_games.favorite),wishlist=coalesce(?4,personal_games.wishlist),updated=unixepoch()
+    RETURNING favorite,wishlist`, me(c), gameId, patch.favorite === undefined ? null : +patch.favorite,
+    patch.wishlist === undefined ? null : +patch.wishlist).first();
+  if (!row) fail(404, "Jogo manual indisponível");
+  return c.json(row);
+});
 games.post("/games", async (c) => {
   admin(c);
   const g = await body(c, game);

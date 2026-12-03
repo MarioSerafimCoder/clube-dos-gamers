@@ -44,16 +44,15 @@ import "./evolution06.css";
 import "./social.css";
 import "./club.css";
 import "./console-themes.css";
+import "./evolution10.css";
 const Admin = lazy(() => import("./admin"));
 const Onboarding = lazy(() => import("./onboarding"));
 const GameLists = lazy(() => import("./game-lists"));
-const Challenges = lazy(() => import("./challenges"));
 const PushSettings = lazy(() => import("./push-settings"));
 const Memories = lazy(() => import("./memories"));
 const Calendar = lazy(() => import("./calendar"));
 const AppearanceSettings = lazy(() => import("./appearance-settings"));
 const ConsoleThemeSettings = lazy(() => import("./console-theme-settings"));
-const AffinityPreference = lazy(() => import("./affinity").then((module) => ({ default: module.AffinityPreference })));
 const Composer = lazy(() => import("./feed-composer").then((module) => ({ default: module.Composer })));
 const GamesPage = lazy(() => import("./games").then((module) => ({ default: module.GamesPage })));
 const GamePage = lazy(() => import("./games").then((module) => ({ default: module.GamePage })));
@@ -139,8 +138,8 @@ function App() {
     });
   }, [member?.id, member?.status]);
   const routeSection = route.split("?")[0].split("/").filter(Boolean)[0] ?? "";
-  const loadDirectory = member?.status === "active" && (["clube", "ciclo", "jogo", "encontro", "admin", "desafios", "listas"].includes(routeSection) || composer !== null);
-  const needsGameOptions = ["admin", "desafios", "listas"].includes(routeSection) || route.split("?")[0] === "/jogos/votacoes";
+  const loadDirectory = member?.status === "active" && (["clube", "ciclo", "jogo", "encontro", "admin", "listas"].includes(routeSection) || composer !== null);
+  const needsGameOptions = ["admin", "listas"].includes(routeSection) || route.split("?")[0] === "/jogos/votacoes";
   const loadGames = member?.status === "active" && (needsGameOptions || composer !== null);
   const directory = useQuery<Person[]>(
       loadDirectory ? "/members" : null,
@@ -169,7 +168,7 @@ function App() {
     if (member?.status !== "active") return;
     const recover = () => {
       void api("/progression/sync", "POST", {}).then(() =>
-        invalidateQueries("/progression", "/missions", "/notifications"), () => {});
+        invalidateQueries("/progression", "/notifications"), () => {});
     };
     window.addEventListener("online", recover);
     return () => window.removeEventListener("online", recover);
@@ -406,7 +405,7 @@ function App() {
                 href === ""
                   ? section === ""
                   : href === "clube"
-                    ? ["clube", "encontros", "encontro", "calendario", "memorias", "desafios"].includes(section)
+                    ? ["clube", "encontros", "encontro", "calendario", "memorias"].includes(section)
                     : section === href.split("/")[0] ||
                     (section === "ciclo" && href === "jogos") ||
                     (section === "jogo" && href === "jogos") ||
@@ -491,7 +490,6 @@ function App() {
                         configuracoes: "Configurações",
                         introducao: "Primeiro acesso",
                         listas: "Listas",
-                        desafios: "Desafios",
                         memorias: "Memórias",
                         calendario: "Calendário",
                         admin: "Administração",
@@ -565,8 +563,6 @@ function App() {
                 <Suspense fallback={<Loading />}><Memories key={parts[1]} selected={parts[1]} /></Suspense>
               ) : section === "calendario" ? (
                 <Suspense fallback={<Loading />}><Calendar /></Suspense>
-              ) : section === "desafios" ? (
-                  <Suspense fallback={<Loading />}><Challenges key={route} selected={parts[1]} quickNew={new URLSearchParams(route.split("?")[1]).get("novo") === "1"} /></Suspense>
               ) : section === "listas" ? (
                 <Suspense fallback={<Loading />}><GameLists key={parts[1]} selected={parts[1]} /></Suspense>
               ) : section === "introducao" ? (
@@ -623,7 +619,6 @@ function QuickActions({ close, compose }: { close: () => void; compose: () => vo
       <button className="quick-action" onClick={compose}><Icon name="plus" /><span><strong>Publicar no feed</strong><small>Compartilhe uma ideia ou conquista</small></span></button>
       <button className="quick-action" onClick={compose}><Icon name="photo" /><span><strong>Compartilhar foto</strong><small>Adicione fotos e uma legenda</small></span></button>
       <a className="quick-action" href="#/jogos/explorar" onClick={close}><Icon name="check" /><span><strong>Avaliar jogo</strong><small>Encontre o jogo e abra sua ficha</small></span></a>
-      <a className="quick-action" href="#/desafios?novo=1" onClick={close}><Icon name="calendar" /><span><strong>Criar desafio</strong><small>Convide o clube para jogar</small></span></a>
     </div>
   </Modal>;
 }
@@ -825,8 +820,8 @@ function Notifications() {
   const filters = [["all", "Todas"], ["interactions", "Interações"], ["achievements", "Conquistas"], ["club", "Clube"]] as const;
   const filtered = query.data.filter((item) => filter === "all" ||
     (filter === "interactions" && ["like", "comment", "mention"].includes(item.kind)) ||
-    (filter === "achievements" && ["achievement", "mission"].includes(item.kind)) ||
-    (filter === "club" && !["like", "comment", "mention", "achievement", "mission"].includes(item.kind)));
+    (filter === "achievements" && item.kind === "achievement") ||
+    (filter === "club" && !["like", "comment", "mention", "achievement"].includes(item.kind)));
   const periods = new Map<string, Notice[]>();
   const localDay = (seconds: number) => new Date(seconds * 1000).toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
   const today = localDay(Date.now() / 1000), todayMs = new Date(today + "T12:00:00-03:00").getTime();
@@ -841,8 +836,7 @@ function Notifications() {
       return /^\d+$/.test(post) ? "#/?post=" + post + (comment && /^\d+$/.test(comment) ? "&comment=" + comment : "") : "#/";
     }
     return item.kind === "cycles" ? "#/ciclo/" + item.ref : item.kind === "meetings" ? "#/encontro/" + item.ref
-      : item.kind === "polls" ? "#/jogos/votacoes" : item.kind === "challenge" ? "#/desafios/" + item.ref
-      : ["achievement", "mission"].includes(item.kind) ? "#/perfil/" + member.id + "/jornada" : "#/";
+      : item.kind === "polls" ? "#/jogos/votacoes" : item.kind === "achievement" ? "#/perfil/" + member.id + "/jornada" : "#/";
   };
   return <>
     <h1>Novidades do clube</h1>
@@ -864,7 +858,7 @@ function Notifications() {
       {periods.get(period)!.map((item) => {
         const icon: "heart" | "comment" | "people" | "game" | "check" | "calendar" | "shield" | "bell" =
           item.kind === "like" ? "heart" : item.kind === "comment" ? "comment" : item.kind === "mention" ? "people"
-          : ["cycles", "challenge"].includes(item.kind) ? "game" : item.kind === "polls" || item.kind === "mission" ? "check"
+          : item.kind === "cycles" ? "game" : item.kind === "polls" ? "check"
           : item.kind === "meetings" ? "calendar" : item.kind === "admin" ? "shield" : "bell";
         return <article className={"notice-row " + (!item.seen ? "unread" : "")} key={item.id}>
           <a className="notice-target" href={destination(item)} aria-label={(item.message || labels[item.kind] || "Novidade no clube") + ", " + date(item.created)} onClick={() => {
@@ -920,7 +914,7 @@ function Settings({
           Encerrar sessão neste dispositivo
         </button>
       </section>
-      <Suspense fallback={<Loading />}><AppearanceSettings appearance={appearance} update={updateAppearance} />{!member.disabled?.includes("social") && <><SocialPrivacySettings /><AffinityPreference /></>}{!member.disabled?.includes("webPush") && <PushSettings />}</Suspense>
+      <Suspense fallback={<Loading />}><AppearanceSettings appearance={appearance} update={updateAppearance} />{!member.disabled?.includes("social") && <><SocialPrivacySettings /></>}{!member.disabled?.includes("webPush") && <PushSettings />}</Suspense>
       <section className="card">
         <h2>Acessibilidade</h2>
         <label className="check">

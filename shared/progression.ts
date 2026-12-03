@@ -1,3 +1,6 @@
+// XP já registrado por confirmação antes da descontinuação.
+export const legacyChallengeXp = 20;
+
 export const rarityNames = {
   common: "Comum", uncommon: "Incomum", rare: "Rara", epic: "Épica", legendary: "Lendária",
 } as const;

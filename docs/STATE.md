@@ -1,5 +1,9 @@
 # Estado do Clube dos Gamers
 
+## Evolução 10 · 03/12/2026
+
+Implementação local com perfil em grade, acervo próprio, ações otimistas, retrospectivas e retirada dos módulos descontinuados. Typecheck, build, 33 testes de backend e a suíte de navegador passaram. Os últimos ajustes passaram nas verificações direcionadas em Chromium e WebKit móvel. A publicação aguarda homologação e conferência de franquias. A migration 0031 preserva tabelas, conquistas e XP. Estado atual, testes e pendências no [relatório da evolução](../EVOLUCAO_10.md).
+
 ## Administração do proprietário · 02/12/2026
 
 Somente uma sessão ativa com o email verificado `marioserafim.da@gmail.com` recebe acesso administrativo no servidor. A migration `0030_owner_admin.sql` ajusta os papéis persistidos e impede que o primeiro novo cadastro receba administração. O perfil do proprietário tem atalho para Administração. A lista permite remover e restaurar o acesso de outros integrantes; remover bloqueia a conta e revoga suas sessões. O convite abre o aplicativo de email do proprietário com o link oficial, sem serviço de envio adicional. O cadastro pelo Google permanece aberto. A alteração usa somente Worker e D1 existentes; não acrescenta integração, plano ou consumo faturável. Validação local: `pnpm typecheck` e `pnpm test`.
