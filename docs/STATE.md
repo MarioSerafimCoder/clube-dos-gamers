@@ -1,5 +1,13 @@
 # Estado do Clube dos Gamers
 
+## Ficha de jogo: biblioteca pessoal e contexto do Clube · 03/12/2026 · local
+
+A ficha tem cabeçalho compacto, ações com rótulos e estados selecionados, progresso em seletor e estrelas pessoais antes dos conteúdos secundários. O jogo do mês mostra progresso e nota separados com atalho para a participação, sem migrar ou sobrescrever dados. A consulta autenticada existente `/cycles/current` é reaproveitada pelo cache de 60 segundos: uma leitura adicional por janela de cache, sem integração, serviço, dependência ou cobrança nova. Backend e banco permanecem iguais. A lista completa de plataformas pode ser aberta pelo cabeçalho; não há datas por plataforma no contrato para determinar as originais.
+
+Notas resumidas e sinopse com prévia precedem a indicação e as resenhas. Conteúdo da IGDB é identificado como idioma original; temas conhecidos são traduzidos localmente. O aviso de ficha parcial explica quais detalhes podem faltar. Contadores têm singular e plural e o feed de resenhas tem mensagem própria. O formulário sugere a nota pessoal para uma nova resenha, preserva a nota de uma resenha editada e explica a independência entre os registros, com o mesmo controle visual de estrelas. Não usa tradução externa.
+
+Validação: `pnpm typecheck`, `pnpm test` (35/35) e dez cenários direcionados em WebKit passaram, cobrindo cache, falhas da IGDB/CDN, acesso à lista de plataformas, contexto mensal, reversão de progresso após erro e envio de nota na resenha em 390 e 1280 px. Capturas locais em `.local/game-ux-*.png`. Os seletores dos testes existentes foram atualizados. Esta revisão ainda não foi publicada; validação em iPhone físico pendente.
+
 ## Abertura com pixels e giro em cascata · 03/12/2026 · publicada
 
 O código `4526f83` foi enviado à branch `codex/aplicativo-android` e publicado no Worker dedicado, versão `b2e51bd7-2507-4075-84a5-8d4147ad4471`. O domínio oficial entrega JavaScript e CSS idênticos ao build local. Manifesto e service worker responderam HTTP 200; `/api/me` e `/api/posts` responderam HTTP 401 com `private, no-store`. Os três cenários de montagem, espiral após a montagem e movimento reduzido passaram também no domínio oficial em WebKit/iPhone emulado, com sessão simulada e sem alterar dados reais.

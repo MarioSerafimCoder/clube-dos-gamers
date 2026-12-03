@@ -97,7 +97,7 @@ test("clique no catálogo abre a ficha durante indisponibilidade da IGDB", async
   await expect(page.getByRole("heading", { name: summary.title })).toBeVisible();
   status = 200;
   await page.getByRole("button", { name: "Atualizar detalhes" }).click();
-  await page.locator("summary").filter({ hasText: /^Sinopse$/ }).click();
+  await expect(page.getByRole("heading", { name: "Sobre o jogo" })).toBeVisible();
   await expect(page.getByText("Sinopse carregada")).toBeVisible();
   await expect(page.getByRole("button", { name: "Atualizar detalhes" })).toHaveCount(0);
 });

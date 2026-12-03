@@ -549,14 +549,14 @@ const feedPageUrl = (filter: string, cursor?: string) => {
 const authorizationFailed = (failure: unknown) => failure instanceof ApiError && (failure.status === 401 || failure.status === 403);
 
 interface FeedProps {
-  grid?: boolean; active?: boolean; filter?: string; focus?: number; focusComment?: number; onReady?: () => void;
+  emptyMessage?: string; grid?: boolean; active?: boolean; filter?: string; focus?: number; focusComment?: number; onReady?: () => void;
 }
 export function Feed(props: FeedProps) {
   const { member } = useSession();
   const normalizedFilter = new URLSearchParams(props.filter).toString();
   return <FeedView key={member.id + ":" + normalizedFilter} {...props} filter={normalizedFilter} memberId={member.id} />;
 }
-function FeedView({ grid = false, active = true, filter: normalizedFilter = "", focus, focusComment, onReady, memberId }: FeedProps & { memberId: string }) {
+function FeedView({ emptyMessage, grid = false, active = true, filter: normalizedFilter = "", focus, focusComment, onReady, memberId }: FeedProps & { memberId: string }) {
   const [layout, setLayout] = useState(grid ? "grid" : "list");
   const [opened, setOpened] = useState<number | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -775,7 +775,7 @@ function FeedView({ grid = false, active = true, filter: normalizedFilter = "", 
       {[0, 1].map((index) => <article className="feed-skeleton" key={index}><div className="feed-skeleton-author"><span className="skeleton-block avatar" /><span className="feed-skeleton-lines"><i /><i /></span></div><i className="feed-skeleton-line" /><i className="feed-skeleton-line short" />{index === 0 && <span className="feed-skeleton-media" />}<div className="feed-skeleton-footer"><i /><i /></div></article>)}
     </div>}
     {target && <section className="focused-post" aria-label="Publicação solicitada"><p className="muted small">Publicação aberta por link</p><PostCard post={target} focusComment={focusComment} onChange={updatePost} onDelete={removePost} /></section>}
-    {ready && !loading && !hasVisiblePosts && !target && <Empty icon="comment">Laços começam com uma boa conversa. Compartilhe sua primeira experiência.</Empty>}
+    {ready && !loading && !hasVisiblePosts && !target && <Empty icon="comment">{emptyMessage ?? "Laços começam com uma boa conversa. Compartilhe sua primeira experiência."}</Empty>}
     {newPosts.length > 0 && <button className="new-posts-indicator" type="button" onClick={() => {
       setItems((current) => sortPosts([...newPosts, ...current])); setNewPosts([]); window.scrollTo({ top: 0, behavior: "smooth" });
     }}>{newPosts.length} {newPosts.length === 1 ? "nova publicação" : "novas publicações"}</button>}

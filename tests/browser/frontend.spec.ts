@@ -514,8 +514,8 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
   await expect(page.getByRole("link", { name: /Outro jogo/ })).toBeVisible();
   await page.getByRole("link", { name: /Jogo retrô fictício/ }).click();
   await page.screenshot({ path: screenshots + "/game-detail-390.png", fullPage: true });
-  await page.getByRole("button", { name: "Zerei", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Zerei", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("combobox", { name: "Seu progresso pessoal" }).selectOption("finished");
+  await expect(page.getByRole("combobox", { name: "Seu progresso pessoal" })).toHaveValue("finished");
   await page.getByRole("button", { name: "Salvar em Quero jogar" }).click();
   await expect(page.getByRole("button", { name: "Salvar em Quero jogar" })).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Favoritar jogo" }).click();
@@ -538,7 +538,7 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
   await page.getByRole("button", { name: "Fechar", exact: true }).last().click();
   await page.getByRole("button", { name: "Escrever resenha" }).click();
   await page.getByLabel("Sua resenha").fill("Uma aventura que vale a viagem.");
-  await page.getByLabel("Avaliação opcional").selectOption("5");
+  await page.getByRole("button", { name: "5 de 5 na resenha", exact: true }).click();
   await page.getByRole("button", { name: "Publicar resenha" }).click();
   await expect(page.getByText("Uma aventura que vale a viagem.", { exact: true })).toBeVisible();
   await page.screenshot({ path: screenshots + "/game-reviews-390.png", fullPage: true });

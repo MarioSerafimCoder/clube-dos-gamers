@@ -83,3 +83,33 @@ dialog[open], .comments { animation: panel-enter 180ms ease-out; }
 @keyframes max-level-celebration {
   40% { scale: 1.04; filter: brightness(1.28); }
 }
+
+/* Game detail: personal library first, discovery next, club actions in context. */
+.external-game-detail { gap: 16px; }
+.external-game-detail .external-game-hero { min-height: 190px; }
+.external-game-detail .hero-placeholder { display: none; }
+.external-game-detail .hero-info { align-items: center; }
+.external-game-detail .game-action-toolbar { margin: 0; }
+.external-game-detail .game-icon-actions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: 100%; gap: 8px; }
+.external-game-detail .game-icon-actions > button { width: 100%; height: auto; min-height: 44px; font: inherit; gap: 6px; padding: 8px; white-space: normal; }
+.external-game-detail .game-icon-actions > button[aria-pressed="true"] { background: var(--focus); color: var(--bg); border-color: var(--focus); }
+.game-progress-select { display: flex; align-items: center; gap: 16px; font-weight: 600; }
+.game-progress-select select { width: auto; flex: 1; min-height: 44px; }
+.game-month-context { padding: 12px; border-inline-start: 3px solid var(--focus); margin-bottom: 12px; }
+.game-month-context p { margin: 6px 0; }
+.game-synopsis h2, .game-nomination h2 { margin-top: 0; }
+.external-game-detail .club-rating-summary span { font-family: var(--font); font-variant-numeric: tabular-nums; }
+#game-technical { scroll-margin-top: 85px; }
+@media (max-width: 600px) {
+  .external-game-detail .external-game-hero { min-height: 156px; }
+  .external-game-detail .hero-info h1 { font-size: 22px; line-height: 1.2; }
+  .external-game-detail .external-cover { width: 72px; flex: 0 0 72px; }
+  .external-game-detail .hero-info { padding: 12px; }
+  .external-game-detail .game-icon-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .external-game-detail .personal-game-card { padding: 12px; }
+  .external-game-detail .personal-rating { flex-wrap: wrap; gap: 6px; }
+  .external-game-detail .star-picker { flex-wrap: wrap; }
+  .game-review-section .row.between { flex-wrap: wrap; gap: 12px; }
+}
+.game-progress-select select { min-width: 0; color: var(--text); background-color: var(--surface); border: 1px solid var(--border); }
+.external-game-detail .game-month-context { margin-top: 12px; font-size: 13px; }
