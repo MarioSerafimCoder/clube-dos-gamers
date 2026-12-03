@@ -60,10 +60,12 @@ function ProfileProgressStats({ data, loading, own }: { data?: ProfileProgress; 
       title={item.kind === "games" ? "Jogos registrados como jogados" : item.kind === "xp" ? "XP total" : data.title}>
       <span className="profile-stat-label"><svg className="profile-stat-icon" viewBox="0 0 16 16" shapeRendering="crispEdges" aria-hidden="true"><path d={statPixels[item.kind]} /></svg>{item.label}</span>
       <strong>{item.value}</strong>
-      {own && item.kind === "xp" && <button className="icon-button xp-guide-button" type="button" aria-label="Como ganhar XP?" onClick={() => setOpen(true)}><Icon name="info" /></button>}
     </div>) : [0, 1, 2].map((item) => <span className="profile-stat-placeholder" key={item} />)}
     {data && tier && <div className="profile-xp-meter">
-      <div className="row between"><strong>{data.title}</strong><small>{next ? (next.xp - data.xp).toLocaleString("pt-BR") + " XP para o nível " + next.level : "Nível máximo"}</small></div>
+      <div className="profile-xp-heading">
+        <div className="row between"><strong>{data.title}</strong><small>{next ? (next.xp - data.xp).toLocaleString("pt-BR") + " XP para o nível " + next.level : "Nível máximo"}</small></div>
+        {own && <button className="icon-button xp-guide-button" type="button" aria-label="Como ganhar XP?" onClick={() => setOpen(true)}><Icon name="info" /></button>}
+      </div>
       <div role="progressbar" aria-label="Experiência até o próximo nível" aria-valuemin={0} aria-valuemax={next ? next.xp-tier.xp : 1}
         aria-valuenow={next ? Math.max(0,data.xp-tier.xp) : 1} className="profile-xp-track">
         <span style={{ width: next ? Math.max(0,Math.min(100,100*(data.xp-tier.xp)/(next.xp-tier.xp))) + "%" : "100%" }} />

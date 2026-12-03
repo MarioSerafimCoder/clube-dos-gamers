@@ -81,7 +81,8 @@ test("grade preserva spoilers, abre uma publicação e reverte curtida recusada"
     const url = new URL(route.request().url()), path = url.pathname;
     if (path === "/api/me") return route.fulfill({ json: { ...author, role: "member", status: "active" } });
     if (path === "/api/members/" + author.id) return route.fulfill({ json: author });
-    if (path.endsWith("/progress-summary")) return route.fulfill({ json: { xp: 25, level: 1, played: 1 } });
+    if (path.endsWith("/progress-summary")) return route.fulfill({ json: { xp: 25, level: 1, title: "Novato", played: 1 } });
+    if (path === "/api/progression/xp") return route.fulfill({ json: { rules: [], today: [], history: [] } });
     if (path === "/api/posts") return route.fulfill({ json: { items: posts, next: null, revision: 1 } });
     if (path.endsWith("/comments")) { commentsReads++; return route.fulfill({ json: [] }); }
     if (path.endsWith("/like")) { await new Promise((resolve) => setTimeout(resolve, 250)); return route.fulfill({ status: fail ? 503 : 200, json: fail ? { error: "Falha simulada" } : { likes: 1, likedByMe: true } }); }
@@ -90,12 +91,22 @@ test("grade preserva spoilers, abre uma publicação e reverte curtida recusada"
   });
   await page.goto("/#/perfil/" + author.id);
   await expect(page.locator(".profile-post-tile")).toHaveCount(6);
+  const xpGuide = page.getByRole("button", { name: "Como ganhar XP?" });
   for (const width of [320, 390, 768, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     const columns = await page.locator(".profile-post-grid").evaluate((node) => getComputedStyle(node).gridTemplateColumns.split(" ").length);
     expect(columns).toBe(3);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    const button = await xpGuide.boundingBox();
+    const progressText = await page.locator(".profile-xp-heading > .row").boundingBox();
+    const xpTotal = await page.getByRole("group", { name: "XP total: 25" }).boundingBox();
+    expect(button!.x).toBeGreaterThanOrEqual(progressText!.x + progressText!.width);
+    expect(button!.y).toBeGreaterThanOrEqual(xpTotal!.y + xpTotal!.height);
   }
+  await xpGuide.click();
+  const xpDialog = page.getByRole("dialog", { name: "Como ganhar XP?" });
+  await expect(xpDialog).toBeVisible();
+  await xpDialog.getByRole("button", { name: "Fechar", exact: true }).click();
   await expect.poll(() => page.locator(".profile-post-tile img").first().evaluate((node: HTMLImageElement) => node.naturalWidth)).toBe(192);
   expect(commentsReads).toBe(0);
   await expect(page.getByText("Texto secreto", { exact: true })).toHaveCount(0);
