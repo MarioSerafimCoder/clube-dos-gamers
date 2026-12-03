@@ -1,5 +1,14 @@
 import { test, expect } from "@playwright/test";
 
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    if (navigator.serviceWorker) Object.defineProperty(navigator.serviceWorker, "register", {
+      configurable: true,
+      value: () => Promise.reject(new Error("Service worker desativado para interceptar a API deste teste")),
+    });
+  });
+});
+
 test("a abertura mantém o controle girando até a sessão responder", async ({ page }) => {
   let releaseScript!: () => void;
   let releaseSession!: () => void;
@@ -26,7 +35,7 @@ test("a abertura mantém o controle girando até a sessão responder", async ({ 
     releaseScript();
     await sessionRequest;
     await expect(splash).toBeVisible();
-    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.evaluate(() => { document.documentElement.dataset.reducedMotion = "true"; });
     await expect(controller).toHaveCSS("animation-name", "none");
     releaseSession();
     await expect(page.getByRole("button", { name: "Entrar no clube", exact: true })).toBeVisible();
@@ -86,8 +95,56 @@ test("o personagem se anima no perfil e no cabeçalho móvel", async ({ page }) 
   await expect(avatar).toHaveCSS("animation-name", "character-idle");
   const start = await avatar.evaluate((canvas) => getComputedStyle(canvas).transform);
   await expect.poll(() => avatar.evaluate((canvas) => getComputedStyle(canvas).transform)).not.toBe(start);
-  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.evaluate(() => { document.documentElement.dataset.reducedMotion = "true"; });
   await expect(avatar).toHaveCSS("animation-name", "none");
+});
+
+test("curtir e salvar destacam o estado no celular mesmo com movimento reduzido", async ({ page }, testInfo) => {
+  let liked = false, saved = false;
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.route("**/api/**", (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/me") return route.fulfill({ json: { id: "mobile-actions", name: "Teste", status: "active", role: "member",
+      appearance: { theme: "retro", consoleTheme: "gameboy", mode: "light", reducedMotion: false, sound: false, volume: 30, haptic: false } } });
+    if (path === "/api/posts") return route.fulfill({ json: { revision: 1, next: null, items: [
+      { id: 40, author: "another-member", authorName: "Integrante", body: "Teste de ações", created: 1700000000,
+        link: null, game: null, meeting: null, images: [], mentions: [], spoiler: 0, pinned: 0, likes: Number(liked), likedByMe: liked,
+        savedByMe: saved, comments: 0 },
+    ] } });
+    if (path === "/api/posts/40/like") {
+      liked = route.request().method() === "PUT";
+      return route.fulfill({ json: { likedByMe: liked, likes: Number(liked) } });
+    }
+    if (path === "/api/posts/40/save") {
+      saved = route.request().method() === "PUT";
+      return route.fulfill({ json: { saved } });
+    }
+    return route.fulfill({ status: 404, json: { error: "Indisponível" } });
+  });
+  await page.goto("/");
+  const post = page.locator("article.post").filter({ hasText: "Teste de ações" });
+  const like = post.locator(".post-like"), save = post.locator(".post-save");
+  const activate = (button: typeof like) => testInfo.project.use.hasTouch ? button.tap() : button.click();
+  await expect(like).toHaveAttribute("aria-pressed", "false");
+  await expect(save).toHaveAttribute("aria-pressed", "false");
+  await activate(like);
+  await activate(save);
+  await expect(like).toHaveCSS("background-color", "rgb(159, 33, 68)");
+  await expect(save).toHaveCSS("background-color", "rgb(34, 98, 61)");
+  await expect(like.locator("svg")).toHaveCSS("animation-name", "action-pulse");
+  await expect(save.locator("svg")).toHaveCSS("animation-name", "action-pulse");
+  await page.evaluate(() => { document.documentElement.dataset.reducedMotion = "true"; });
+  await expect(like.locator("svg")).toHaveCSS("animation-name", "none");
+  await expect(save.locator("svg")).toHaveCSS("animation-name", "none");
+  await expect(like).toHaveCSS("background-color", "rgb(159, 33, 68)");
+  await expect(save).toHaveCSS("background-color", "rgb(34, 98, 61)");
+  await activate(like);
+  await activate(save);
+  await expect(like).toHaveAttribute("aria-pressed", "false");
+  await expect(save).toHaveAttribute("aria-pressed", "false");
+  await expect(like).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(save).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
 });
 
 test("trocar o filtro do acervo descarta uma página antiga em trânsito", async ({ page }) => {
@@ -131,12 +188,6 @@ test("trocar o filtro do acervo descarta uma página antiga em trânsito", async
 });
 
 test("grade preserva spoilers, abre uma publicação e reverte curtida recusada", async ({ page }) => {
-  await page.addInitScript(() => {
-    if (navigator.serviceWorker) Object.defineProperty(navigator.serviceWorker, "register", {
-      configurable: true,
-      value: () => Promise.reject(new Error("Service worker desativado para interceptar a API deste teste")),
-    });
-  });
   const author = { id: "grid-owner", name: "Jogador", nickname: "jogador", profile: "{}", avatar: null, cover: null };
   const posts = [1, 2, 3, 4, 5, 6].map((id) => ({ id, author: author.id, authorName: author.name, body: id === 2 ? "Texto secreto" : "Publicação " + id,
     link: null, game: null, meeting: null, spoiler: id === 2 ? 1 : 0, pinned: 0, created: 1700000000 + id,

@@ -622,12 +622,6 @@ button:active,
   color: var(--muted);
   gap: 7px;
 }
-.post-footer .selected {
-  color: var(--red);
-}
-.post-footer .selected svg {
-  animation: pop 0.2s ease;
-}
 .pinned {
   font-size: 11px;
   color: var(--light-green);

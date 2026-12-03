@@ -5,8 +5,24 @@ button:not(:disabled):active, .button:active { transform: scale(.96); }
 button:disabled { cursor: not-allowed; opacity: .55; }
 button[aria-pressed="true"] { color: var(--action-selected); }
 .game-icon-actions button[aria-pressed="true"] svg, .post-footer button[aria-pressed="true"] svg { fill: currentColor; }
-.game-icon-actions button[aria-pressed="true"], .post-footer button[aria-pressed="true"], .star.active { animation: action-pulse 180ms ease-out; }
-.post-footer .selected:first-child { color: var(--red); }
+.game-icon-actions button[aria-pressed="true"], .star.active { animation: action-pulse 180ms ease-out; }
+.post-footer :is(.post-like, .post-save) {
+  min-height: 44px;
+  padding-inline: .5rem;
+  border: 1px solid transparent;
+  border-radius: 8px;
+}
+.post-footer button.post-like[aria-pressed="true"] {
+  color: #fff;
+  background-color: #9f2144;
+  border-color: #c44b69;
+}
+.post-footer button.post-save[aria-pressed="true"] {
+  color: #fff;
+  background-color: #22623d;
+  border-color: #3d9061;
+}
+.post-footer .post-action-pulse { animation: action-pulse 240ms ease-out; }
 .tabs button, .tabs a, .game-progress-options button { min-height: 44px; }
 .profile-post-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 3px; }
 .profile-post-tile { position: relative; aspect-ratio: 1; min-width: 0; width: 100%; padding: 0; overflow: hidden; border: 0; border-radius: 0; background: var(--surface); color: var(--text); }

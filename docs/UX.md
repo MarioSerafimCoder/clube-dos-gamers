@@ -4,6 +4,8 @@ Na abertura, a tela de carregamento mostra o controle girando enquanto o app ini
 
 A página inicial começa com o cartão compacto do Jogo do Mês, com capa, plataforma, ano, progresso individual e acesso ao ciclo. As publicações começam logo abaixo. A navegação principal usa Início, Jogos, Criar, Clube e Perfil. Para publicar texto ou fotos, abra Criar na navegação.
 
+No feed, Curtir fica rosa-escuro e Salvar fica verde quando ativados. Os ícones respondem ao toque com um pulso curto. Com movimento reduzido, o estado continua visível pela cor.
+
 A central Clube começa pelo encontro do mês. A administração propõe datas e confirma o encontro em diálogos. Cada integrante abre a disponibilidade para marcar suas opções. Em seguida ficam as indicações, a votação e o sorteio, depois os integrantes e os acessos a calendário, memórias e desafios.
 
 O compositor comprime fotos antes do envio e exibe prévias removíveis. Publicações podem associar jogo, encontro, link, spoiler e menções. A galeria amplia fotos em dialog e permite deslizar para trocar. Spoilers ocultam texto, links e fotos. Comentários, edição, exclusão e fixação usam as permissões do backend. Compartilhamento usa um link privado. Links para publicações antigas percorrem a paginação até localizar o item.

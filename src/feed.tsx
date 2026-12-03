@@ -276,6 +276,7 @@ const PostCard = memo(function PostCard({ priority = false, post: p, focusCommen
   useEffect(() => { setOptimistic(null); }, [p.likedByMe, p.likes]);
   useEffect(() => { setSaved(Boolean(p.savedByMe)); }, [p.savedByMe]);
   const likeLock = useRef(false), saveLock = useRef(false);
+  const [likePulse, setLikePulse] = useState(0), [savePulse, setSavePulse] = useState(0);
   const person: Person = { id: p.author, name: p.authorName ?? "Integrante", nickname: p.authorNickname ?? null,
     profile: "{}", avatar: p.authorAvatar ?? null, cover: null, character: p.authorCharacter ?? null };
   async function like() {
@@ -284,6 +285,7 @@ const PostCard = memo(function PostCard({ priority = false, post: p, focusCommen
     setBusy(true);
     setError("");
     setOptimistic({ liked: !liked, count: count + (liked ? -1 : 1) });
+    setLikePulse((pulse) => pulse + 1);
     try {
       const result = await api<{ likes: number; likedByMe: boolean }>("/posts/" + p.id + "/like", liked ? "DELETE" : "PUT");
       setOptimistic({ liked: result.likedByMe, count: result.likes });
@@ -300,6 +302,7 @@ const PostCard = memo(function PostCard({ priority = false, post: p, focusCommen
     if (saveLock.current) return;
     saveLock.current = true;
     const previous = saved; setSaved(!saved); setSaveBusy(true); setError("");
+    setSavePulse((pulse) => pulse + 1);
     try {
       const result = await api<{ saved: boolean }>("/posts/" + p.id + "/save", saved ? "DELETE" : "PUT");
       patchFeedViews(member.id, p.id, { savedByMe: result.saved });
@@ -441,13 +444,13 @@ const PostCard = memo(function PostCard({ priority = false, post: p, focusCommen
       )}
       <footer className="post-footer">
         <button
-          className={liked ? "selected text-button" : "text-button"}
+          className="text-button post-like"
           disabled={busy}
           onClick={like}
           aria-label={count + " Curtidas"}
           aria-pressed={liked === true}
         >
-          <Icon name="heart" /> {count} <span>Curtidas</span>
+          <Icon name="heart" key={likePulse} className={likePulse ? "post-action-pulse" : undefined} /> {count} <span>Curtidas</span>
         </button>
         <button
           className="text-button"
@@ -457,10 +460,10 @@ const PostCard = memo(function PostCard({ priority = false, post: p, focusCommen
         >
           <Icon name="comment" /> {p.comments} <span>Comentários</span>
         </button>
-        <button className={saved ? "selected text-button post-save" : "text-button post-save"}
+        <button className="text-button post-save"
           aria-label={saved ? "Remover dos salvos" : "Salvar publicação"} title={saved ? "Remover dos salvos" : "Salvar publicação"}
           aria-pressed={saved} disabled={saveBusy} onClick={() => void toggleSaved()}>
-          <Icon name="bookmark" /> <span>{saved ? "Salvo" : "Salvar"}</span>
+          <Icon name="bookmark" key={savePulse} className={savePulse ? "post-action-pulse" : undefined} /> <span>{saved ? "Salvo" : "Salvar"}</span>
         </button>
         <button
           className="icon-button"
