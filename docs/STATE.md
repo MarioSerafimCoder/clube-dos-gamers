@@ -1,12 +1,12 @@
 # Estado do Clube dos Gamers
 
-## Ficha de jogo: biblioteca pessoal e contexto do Clube · 03/12/2026 · local
+## Ficha de jogo: biblioteca pessoal e contexto do Clube · 03/12/2026 · publicada
 
 A ficha tem cabeçalho compacto, ações com rótulos e estados selecionados, progresso em seletor e estrelas pessoais antes dos conteúdos secundários. O jogo do mês mostra progresso e nota separados com atalho para a participação, sem migrar ou sobrescrever dados. A consulta autenticada existente `/cycles/current` é reaproveitada pelo cache de 60 segundos: uma leitura adicional por janela de cache, sem integração, serviço, dependência ou cobrança nova. Backend e banco permanecem iguais. A lista completa de plataformas pode ser aberta pelo cabeçalho; não há datas por plataforma no contrato para determinar as originais.
 
 Notas resumidas e sinopse com prévia precedem a indicação e as resenhas. Conteúdo da IGDB é identificado como idioma original; temas conhecidos são traduzidos localmente. O aviso de ficha parcial explica quais detalhes podem faltar. Contadores têm singular e plural e o feed de resenhas tem mensagem própria. O formulário sugere a nota pessoal para uma nova resenha, preserva a nota de uma resenha editada e explica a independência entre os registros, com o mesmo controle visual de estrelas. Não usa tradução externa.
 
-Validação: `pnpm typecheck`, `pnpm test` (35/35) e dez cenários direcionados em WebKit passaram, cobrindo cache, falhas da IGDB/CDN, acesso à lista de plataformas, contexto mensal, reversão de progresso após erro e envio de nota na resenha em 390 e 1280 px. Capturas locais em `.local/game-ux-*.png`. Os seletores dos testes existentes foram atualizados. Esta revisão ainda não foi publicada; validação em iPhone físico pendente.
+Validação: `pnpm typecheck`, `pnpm test` (35/35) e dez cenários direcionados em WebKit passaram, cobrindo cache, falhas da IGDB/CDN, acesso à lista de plataformas, contexto mensal, reversão de progresso após erro e envio de nota na resenha em 390 e 1280 px. Capturas locais em `.local/game-ux-*.png`. Os seletores dos testes existentes foram atualizados. O código `87af50d` foi enviado à branch `codex/aplicativo-android` e publicado no Worker dedicado, versão `9812260f-313e-4942-8d0c-b99c5a3565f3`, mantendo recursos e plano Free já conferidos nesta sessão. JavaScript e CSS do domínio conferem byte a byte com o build local. Manifesto e service worker retornaram 200 e as APIs privadas retornaram 401 sem sessão. Os dois cenários da ficha em 390 e 1280 px passaram também no domínio oficial com API simulada, sem alterar dados reais. Validação em iPhone físico pendente.
 
 ## Abertura com pixels e giro em cascata · 03/12/2026 · publicada
 
