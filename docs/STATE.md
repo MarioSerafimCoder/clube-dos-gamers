@@ -1,5 +1,15 @@
 # Estado do Clube dos Gamers
 
+## Abertura com pixels e giro em cascata · 03/12/2026 · local
+
+Preparação da publicação: TypeScript e 35 testes locais passaram. Os 12 cenários direcionados WebKit passaram, incluindo montagem antes do giro, movimento reduzido do sistema e do Clube, retomada do personagem, pulsos em toques repetidos, cores e reversão de Curtir e Salvar após recusa da API. As suítes que simulam a sessão bloqueiam o service worker para manter a interceptação. O painel confirmou Workers Free, banco dedicado existente e leituras/escritas D1 agregadas abaixo de 70% das franquias. O dry-run de produção confirmou os bindings existentes. Nenhum recurso, migration ou serviço novo acompanha a publicação.
+
+Sequência ajustada: os pixels primeiro montam o controle sem rotação. Só após a montagem, o giro abre os pixels em uma espiral circular, com atraso radial de até 260 ms, e recompõe o controle ao fim de cada volta. A prévia foi atualizada; publicação e validação física desta versão continuam pendentes.
+
+A abertura monta o controle a partir de pixels dispersos e anima cada pixel ao redor do centro durante o giro. O texto visível de carregamento foi removido; o status permanece nomeado para leitores de tela. A resposta da sessão encerra a abertura imediatamente, sem duração mínima. Movimento reduzido do iOS ou do Clube apresenta a silhueta completa e estática. A implementação usa HTML e CSS locais, sem biblioteca, API, serviço ou consumo adicional das franquias compartilhadas. As coordenadas são geradas em CSS externo para preservar a CSP existente.
+
+Validação local: `pnpm typecheck`, `pnpm test` (35/35), gerador com `--check` e `git diff --check` passaram. Quatro cenários direcionados passaram em WebKit com iPhone emulado, medindo montagem, rotação e atraso entre colunas, movimento reduzido do sistema e do Clube e saída após sessão atrasada. Prévia em `.local/startup-preview/clube-dos-gamers-motion.webm`. Esta animação nova não foi publicada nem testada em iPhone físico. A confirmação anterior do proprietário no iOS 26, Safari e Tela de Início se refere à animação publicada: os três sintomas anteriores desapareceram ao desligar Reduzir Movimento do sistema.
+
 ## Microinterações do feed no iPhone · 03/12/2026
 
 O código `855be47` foi publicado no Worker `576a63fe-49ca-4c42-92b5-007123c19bad`. Curtir fica rosa-escuro e Salvar fica verde quando ativos, com pulso no ícone ao tocar. O estado selecionado conserva as cores com movimento reduzido. Quatro cenários passaram no domínio oficial em WebKit com iPhone emulado e dados de teste, cobrindo a abertura, o avatar, os botões e a reversão de curtida recusada. Typecheck e 35 testes de backend passaram. A publicação não altera APIs, banco ou serviços.

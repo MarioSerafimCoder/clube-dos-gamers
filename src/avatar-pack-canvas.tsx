@@ -12,13 +12,15 @@ export default function PackCanvas({ character, face = false, still = false, cel
     const canvas = ref.current!;
     const media = matchMedia("(prefers-reduced-motion: reduce)");
     let cancelled = false, visible = typeof IntersectionObserver !== "function";
+    let suspended = false;
     let sheet: HTMLCanvasElement | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const start = performance.now();
     function render() {
       clearTimeout(timer);
       if (!sheet || cancelled) return;
-      const moving = !still && enabled && !reduced && !media.matches && visible && !document.hidden;
+      const moving = !still && enabled && !reduced && document.documentElement.dataset.reducedMotion !== "true"
+        && !media.matches && visible && !document.hidden && !suspended;
       drawPack(canvas, sheet, character, moving ? performance.now() - start : 0, face, celebrate);
       if (framing && !item) {
         const copy = document.createElement("canvas"); copy.width = copy.height = 96;
@@ -47,12 +49,24 @@ export default function PackCanvas({ character, face = false, still = false, cel
     const observer = typeof IntersectionObserver === "function"
       ? new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; render(); }) : undefined;
     observer?.observe(canvas);
+    // Installed iOS apps can suspend a page without unmounting React. Restart
+    // the timer on pageshow as well as visibilitychange, with one timer only.
+    const suspend = () => { suspended = true; render(); };
+    const resume = () => { suspended = false; render(); };
+    const preferences = new MutationObserver(render);
+    preferences.observe(document.documentElement, { attributes: true, attributeFilter: ["data-reduced-motion"] });
+    window.addEventListener("pagehide", suspend);
+    window.addEventListener("pageshow", resume);
     setStatus("Carregando personagem");
     const recipe = item ? { ...character, ...Object.fromEntries(packKinds.map(kind => [kind, kind === item ? character[kind] : "none"])), head: item === "head" ? character.head : "none" } as PackCharacter : character;
     void composePack(recipe).then(value => { if (!cancelled) { sheet = value; setStatus("Personagem"); render(); } }).catch(() => { if (!cancelled) setStatus("Falha ao carregar personagem"); });
     media.addEventListener("change", render);
     document.addEventListener("visibilitychange", render);
-    return () => { cancelled = true; clearTimeout(timer); observer?.disconnect(); media.removeEventListener("change", render); document.removeEventListener("visibilitychange", render); };
+    return () => {
+      cancelled = true; clearTimeout(timer); observer?.disconnect(); preferences.disconnect();
+      media.removeEventListener("change", render); document.removeEventListener("visibilitychange", render);
+      window.removeEventListener("pagehide", suspend); window.removeEventListener("pageshow", resume);
+    };
   }, [character, enabled, reduced, face, still, celebrate, item, framing]);
   return <><canvas ref={ref} width={96} height={96} className="pixel-character" role={still ? undefined : "img"} aria-hidden={still || undefined} aria-label={still ? undefined : status} />{status.startsWith("Falha") && <span role="alert">{status}</span>}</>;
 }

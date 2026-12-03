@@ -450,7 +450,7 @@ const PostCard = memo(function PostCard({ priority = false, post: p, focusCommen
           aria-label={count + " Curtidas"}
           aria-pressed={liked === true}
         >
-          <Icon name="heart" key={likePulse} className={likePulse ? "post-action-pulse" : undefined} /> {count} <span>Curtidas</span>
+          <span key={likePulse} className={`post-action-icon${likePulse ? " post-action-pulse" : ""}`} aria-hidden="true"><Icon name="heart" /></span> {count} <span>Curtidas</span>
         </button>
         <button
           className="text-button"
@@ -463,7 +463,7 @@ const PostCard = memo(function PostCard({ priority = false, post: p, focusCommen
         <button className="text-button post-save"
           aria-label={saved ? "Remover dos salvos" : "Salvar publicação"} title={saved ? "Remover dos salvos" : "Salvar publicação"}
           aria-pressed={saved} disabled={saveBusy} onClick={() => void toggleSaved()}>
-          <Icon name="bookmark" key={savePulse} className={savePulse ? "post-action-pulse" : undefined} /> <span>{saved ? "Salvo" : "Salvar"}</span>
+          <span key={savePulse} className={`post-action-icon${savePulse ? " post-action-pulse" : ""}`} aria-hidden="true"><Icon name="bookmark" /></span> <span>{saved ? "Salvo" : "Salvar"}</span>
         </button>
         <button
           className="icon-button"

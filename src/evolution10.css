@@ -22,7 +22,12 @@ button[aria-pressed="true"] { color: var(--action-selected); }
   background-color: #22623d;
   border-color: #3d9061;
 }
-.post-footer .post-action-pulse { animation: action-pulse 240ms ease-out; }
+.post-footer .text-button .post-action-icon { display: inline-flex; flex: 0 0 auto; transform-origin: center; }
+.post-footer .post-action-pulse { animation: post-action-pulse 320ms ease-out; }
+@keyframes post-action-pulse {
+  0%, 100% { transform: scale(1); }
+  40% { transform: scale(1.35); }
+}
 .tabs button, .tabs a, .game-progress-options button { min-height: 44px; }
 .profile-post-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 3px; }
 .profile-post-tile { position: relative; aspect-ratio: 1; min-width: 0; width: 100%; padding: 0; overflow: hidden; border: 0; border-radius: 0; background: var(--surface); color: var(--text); }

@@ -1,6 +1,6 @@
 # Experiência do Clube dos Gamers
 
-Na abertura, a tela de carregamento mostra o controle girando enquanto o app inicializa e verifica a sessão. Com a preferência de movimento reduzido, o ícone fica estático.
+Na abertura, pixels dispersos se juntam para formar o controle sem rotação. Depois de montado, o controle gira: os pixels se abrem em uma espiral circular com atraso pela distância ao centro e recompõem a silhueta ao fim de cada volta. Só o controle aparece na tela; o status de carregamento fica disponível para leitores de tela. A abertura termina assim que a sessão responde, mesmo no meio da animação. Com movimento reduzido do sistema ou do Clube, o controle aparece completo e estático. HTML e CSS locais iniciam o efeito antes do React, sem biblioteca, requisição de API ou consumo adicional nas franquias compartilhadas. O gerador `scripts/generate-startup-controller.mjs` mantém a silhueta e as coordenadas em CSS externo, respeitando a CSP existente.
 
 A página inicial começa com o cartão compacto do Jogo do Mês, com capa, plataforma, ano, progresso individual e acesso ao ciclo. As publicações começam logo abaixo. A navegação principal usa Início, Jogos, Criar, Clube e Perfil. Para publicar texto ou fotos, abra Criar na navegação.
 
