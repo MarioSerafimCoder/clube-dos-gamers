@@ -41,8 +41,8 @@ export function GameQuickActions({ id, personal, rating = false, cycle, provider
     }
   };
   return <><div className="game-icon-actions">
-    <button className="icon-button" aria-label="Favoritar jogo" aria-pressed={!!state?.favorite} disabled={!state || busy} onClick={() => void change("favorite")}><Icon name="heart" /></button>
-    <button className="icon-button" aria-label="Salvar em Quero jogar" aria-pressed={!!state?.wishlist || state?.status === "want"} disabled={!state || busy} onClick={() => void change("wishlist")}><Icon name="bookmark" /></button>
+    <button className="icon-button game-favorite-action" aria-label="Favoritar jogo" aria-pressed={!!state?.favorite} disabled={!state || busy} onClick={() => void change("favorite")}><Icon name="heart" /></button>
+    <button className="icon-button game-save-action" aria-label="Salvar em Quero jogar" aria-pressed={!!state?.wishlist || state?.status === "want"} disabled={!state || busy} onClick={() => void change("wishlist")}><Icon name="bookmark" /></button>
   </div>
   {rating && <div className="star-picker collection-stars" role="group" aria-label="Sua avaliação">
     {[1,2,3,4,5].map((score) => <button key={score} type="button" disabled={!state || busy}

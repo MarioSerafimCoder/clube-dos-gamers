@@ -1,5 +1,9 @@
 # Estado do Clube dos Gamers
 
+## Destaque das ações dos jogos · 03/12/2026 · local
+
+Salvar selecionado fica amarelo e Favoritar selecionado fica rosa, tanto nos ícones abaixo das capas quanto na ficha. As estrelas avaliadas ficam amarelas com contorno escuro. As cores independem do tema, preservando desmarcação e reversão após erro. Alteração somente na interface, sem chamadas adicionais, serviços, dependências ou aumento do consumo das franquias; compatível com ZERO_COST_POLICY.md. Validação local: `pnpm typecheck`, `pnpm test` (35/35) e cenários de navegador em 390 e 1280 px, incluindo seleção, recarga, desmarcação e falha ao salvar. Sem publicação em produção.
+
 ## Ficha de jogo: biblioteca pessoal e contexto do Clube · 03/12/2026 · publicada
 
 A ficha tem cabeçalho compacto, ações com rótulos e estados selecionados, progresso em seletor e estrelas pessoais antes dos conteúdos secundários. O jogo do mês mostra progresso e nota separados com atalho para a participação, sem migrar ou sobrescrever dados. A consulta autenticada existente `/cycles/current` é reaproveitada pelo cache de 60 segundos: uma leitura adicional por janela de cache, sem integração, serviço, dependência ou cobrança nova. Backend e banco permanecem iguais. A lista completa de plataformas pode ser aberta pelo cabeçalho; não há datas por plataforma no contrato para determinar as originais.

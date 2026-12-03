@@ -483,10 +483,10 @@ export function ExternalGamePage({ id }: { id: string }) {
         <div className="game-action-toolbar">
 
           <div className="game-icon-actions" aria-label="Ações do jogo">
-            <button type="button" className="icon-button secondary" aria-label="Favoritar jogo" title="Favoritar jogo"
+            <button type="button" className="icon-button secondary game-favorite-action" aria-label="Favoritar jogo" title="Favoritar jogo"
               aria-pressed={activePersonal.favorite} disabled={busy || !privateData}
               onClick={() => void savePersonal({ favorite: !activePersonal.favorite })}><Icon name="heart" /><span>{activePersonal.favorite ? "Favorito" : "Favoritar"}</span></button>
-            <button type="button" className="icon-button secondary" aria-label="Salvar em Quero jogar" title="Salvar em Quero jogar"
+            <button type="button" className="icon-button secondary game-save-action" aria-label="Salvar em Quero jogar" title="Salvar em Quero jogar"
               aria-pressed={(activePersonal.wishlist || activePersonal.status === "want")} disabled={busy || !privateData}
               onClick={() => void savePersonal({ wishlist: !(activePersonal.wishlist || activePersonal.status === "want"), ...(activePersonal.status === "want" ? { status: null } : {}) })}><Icon name="bookmark" /><span>Quero jogar</span></button>
             <GameShare game={{ provider: "igdb", id: externalId, title: game.title }} showLabel />

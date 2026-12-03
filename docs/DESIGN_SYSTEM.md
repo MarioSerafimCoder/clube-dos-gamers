@@ -12,6 +12,8 @@ Fontsource fornece Inter Variable e Pixelify Sans Variable sob SIL Open Font Lic
 
 ## Componentes
 
+Nas fichas e nos ícones abaixo dos jogos, Salvar selecionado tem fundo amarelo e Favoritar selecionado tem fundo rosa. Estrelas avaliadas ficam amarelas com contorno escuro para leitura nos temas claros. Esses estados persistem independentemente do tema e de movimento reduzido; desmarcar ou uma falha na gravação restaura o estado correspondente.
+
 src/ui.tsx fornece ícones, avatar, campos, formulário com feedback, modal nativo, estados vazio/erro/carregando, capa e controles de conquistas. As telas usam cards, seletores nativos, progress, details e dialog. O modal mantém o foco e retorna ao controle de origem. No mobile, ele ocupa a base da tela.
 
 Controles de navegação e botões usam áreas de toque de 44 px. As ações compactas do perfil e os sprites usam 40 px, com espaçamento de 4 ou 8 px entre alvos. O foco usa contorno laranja. O contraste de texto principal e secundário atende a leitura sobre fundo e superfície. Verde militar funciona como preenchimento ou contorno. Feedback destrutivo usa vermelho. Animações respeitam prefers-reduced-motion. Safe areas são aplicadas ao rodapé e aos modais.
