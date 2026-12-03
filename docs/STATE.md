@@ -1,5 +1,9 @@
 # Estado do Clube dos Gamers
 
+## Microinterações do feed no iPhone · 03/12/2026
+
+O código `855be47` foi publicado no Worker `576a63fe-49ca-4c42-92b5-007123c19bad`. Curtir fica rosa-escuro e Salvar fica verde quando ativos, com pulso no ícone ao tocar. O estado selecionado conserva as cores com movimento reduzido. Quatro cenários passaram no domínio oficial em WebKit com iPhone emulado e dados de teste, cobrindo a abertura, o avatar, os botões e a reversão de curtida recusada. Typecheck e 35 testes de backend passaram. A publicação não altera APIs, banco ou serviços.
+
 ## Tela de abertura e personagem no celular · 03/12/2026
 
 O domínio oficial serve o código `a3860c8`, na versão do Worker `d854629c-ca61-4baf-9613-7a919d8b7b39`. O controle é desenhado no HTML e gira até a verificação de sessão. O personagem se anima no perfil e no cabeçalho após a primeira leitura do feed. As animações respeitam movimento reduzido. A publicação usa os recursos existentes e o consumo diário de Workers e D1 estava abaixo de 70%. Typecheck, 35 testes de backend e dois cenários de navegador passaram. Os dois cenários foram repetidos no domínio oficial em Pixel 7 emulado, com respostas de teste para a API.
