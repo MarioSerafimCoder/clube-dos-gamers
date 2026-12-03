@@ -1,8 +1,12 @@
 # Estado do Clube dos Gamers
 
+## Ícone de ajuda do XP · 03/12/2026
+
+O ícone tem uma área própria ao lado do texto de progresso, acima da barra de XP. O código `80298b4` foi publicado no Worker `e5672de1-9a89-4b92-bcef-f25aee4a125a`, com o Worker e banco dedicados existentes. Typecheck, 35 testes de backend e checagens do perfil de 320 a 1280 px passaram. O teste de posicionamento e abertura do guia passou também no domínio oficial com dados de teste.
+
 ## Revisão e publicação da Evolução 10 · 03/12/2026
 
-O domínio oficial está com o código `f4b4ca8` da branch `codex/aplicativo-android`, versão do Worker `0326d70a-996d-4067-a420-4a532f13e017`. O D1 dedicado recebeu as migrations 0033 e 0034 e está sem pendências. O painel confirmou Workers Free, requisições e operações D1 abaixo de 70% das franquias, e foi registrado um ponto de recuperação antes da mudança.
+O código `f4b4ca8` da branch `codex/aplicativo-android` foi publicado na versão do Worker `0326d70a-996d-4067-a420-4a532f13e017`. O D1 dedicado recebeu as migrations 0033 e 0034 e está sem pendências. O painel confirmou Workers Free, requisições e operações D1 abaixo de 70% das franquias, e foi registrado um ponto de recuperação antes da mudança.
 
 O feed tem prioridade sobre o jogo do mês, recupera erros de primeira leitura e o perfil próprio reaproveita dados da sessão. O cartão traz cinco abas com ícones, engrenagem no topo e animação no avatar em destaque. Os temas preservam a escolha confirmada. A paginação cancela respostas de filtros antigos. Há 100 níveis e XP por ações confirmadas, com deduplicação por bytes para novas fotos sem legenda e respeito à pausa da Jornada no D1. Detalhes no [relatório de progressão](../PROGRESSION_V3.md) e em [Performance](PERFORMANCE.md).
 
