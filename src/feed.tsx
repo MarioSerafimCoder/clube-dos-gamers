@@ -557,7 +557,6 @@ export function Feed(props: FeedProps) {
   return <FeedView key={member.id + ":" + normalizedFilter} {...props} filter={normalizedFilter} memberId={member.id} />;
 }
 function FeedView({ emptyMessage, grid = false, active = true, filter: normalizedFilter = "", focus, focusComment, onReady, memberId }: FeedProps & { memberId: string }) {
-  const [layout, setLayout] = useState(grid ? "grid" : "list");
   const [opened, setOpened] = useState<number | null>(null);
   const [attempt, setAttempt] = useState(0);
   const globalFeed = !normalizedFilter;
@@ -763,10 +762,10 @@ function FeedView({ emptyMessage, grid = false, active = true, filter: normalize
   loadMoreRef.current = () => { void loadMore(); };
   useEffect(() => {
     const node = sentinel.current;
-    if (!active || layout === "grid" || !node || typeof IntersectionObserver !== "function") return;
+    if (!active || grid || !node || typeof IntersectionObserver !== "function") return;
     const observer = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) loadMoreRef.current(); }, { rootMargin: "500px 0px" });
     observer.observe(node); return () => observer.disconnect();
-  }, [ready, active, layout]);
+  }, [ready, active, grid]);
 
   const posts = items, hasVisiblePosts = posts.length > 0;
   return <>
@@ -779,11 +778,7 @@ function FeedView({ emptyMessage, grid = false, active = true, filter: normalize
     {newPosts.length > 0 && <button className="new-posts-indicator" type="button" onClick={() => {
       setItems((current) => sortPosts([...newPosts, ...current])); setNewPosts([]); window.scrollTo({ top: 0, behavior: "smooth" });
     }}>{newPosts.length} {newPosts.length === 1 ? "nova publicação" : "novas publicações"}</button>}
-    {grid && <div className="tabs profile-view-switch" role="group" aria-label="Visualização das publicações">
-      <button aria-pressed={layout === "grid"} onClick={() => setLayout("grid")}>Grade</button>
-      <button aria-pressed={layout === "list"} onClick={() => setLayout("list")}>Lista</button>
-    </div>}
-    {layout === "grid" ? <div className="profile-post-grid">{posts.map((post) => <button className="profile-post-tile" key={post.id}
+    {grid ? <div className="profile-post-grid">{posts.map((post) => <button className="profile-post-tile" key={post.id}
       aria-label={post.spoiler ? "Abrir publicação com spoiler" : "Abrir publicação de " + post.authorName} onClick={() => setOpened(post.id)}>
       {post.spoiler ? <span><Icon name="shield" />Spoiler</span> : post.images.length ? <ProfileThumbnail key={post.images[0]} id={post.images[0]} /> : <span className="profile-text-tile"><Icon name="comment" />{post.body || post.activityTitle}</span>}
       {post.images.length > 1 && <span className="profile-gallery-count" aria-label={post.images.length + " fotografias"}>▣ {post.images.length}</span>}

@@ -50,7 +50,6 @@ button[aria-pressed="true"] { color: var(--action-selected); }
 .profile-post-tile > span:not(.profile-gallery-count) { display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 8px; padding: 10px; }
 .profile-text-tile { font-family: var(--font); font-size: clamp(11px,2.7vw,17px); line-height: 1.4; height: 100%; overflow: hidden; overflow-wrap: anywhere; }
 .profile-gallery-count { position: absolute; top: 6px; right: 6px; background: #000b; color: white; padding: 3px 6px; border-radius: 4px; font: 12px var(--font); }
-.profile-view-switch { justify-content: flex-end; }
 .profile-actions > .icon-button { min-width: 44px; min-height: 44px; color: var(--color-surface-text, var(--text)); }
 .profile-post-dialog { width: min(680px, 100%); }
 .post { position: relative; border-inline: 0; box-shadow: none; }

@@ -1,5 +1,9 @@
 # Estado do Clube dos Gamers
 
+## Grade fixa no perfil · 03/12/2026
+
+Publicações e salvos no perfil abrem sempre na grade de três colunas. Cada item abre a publicação ao toque. A remoção do seletor é local à interface e não altera o consumo das franquias.
+
 ## Correções da revisão de qualidade · 03/12/2026 · local
 
 O sino usa o maior ID de notificação exibido na abertura para delimitar a leitura automática e preservar avisos recebidos depois. O seletor carrega as próximas listas pelo cursor, mantendo a seleção atual. O acervo busca os totais na primeira página de Todos e os reaproveita entre filtros e páginas. Nas recomendações, a exclusão de jogos já conhecidos é consultada somente quando a solicitação de similares retorna candidatos.
