@@ -1,6 +1,6 @@
 # Progressão RPG do Clube dos Gamers
 
-Versão local para homologação. O perfil mostra o nível, título, XP, barra e distância até o próximo nível. O painel **Como ganhar XP?** usa as regras, os contadores do dia e as recompensas devolvidos pelo servidor. A engrenagem foi para o topo do cartão e as cinco abas receberam ícones com nomes acessíveis.
+Publicada no domínio oficial em 03/12/2026. O perfil mostra o nível, título, XP, barra e distância até o próximo nível. O painel **Como ganhar XP?** usa as regras, os contadores do dia e as recompensas devolvidos pelo servidor. A engrenagem foi para o topo do cartão e as cinco abas receberam ícones com nomes acessíveis.
 
 ## Curva e recompensas
 
