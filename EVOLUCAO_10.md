@@ -1,6 +1,6 @@
 # Evolução 10 do Clube dos Gamers
 
-Alterações locais para homologação. A versão é destinada à homologação no domínio `clubedosgamers.marioserafim.com.br`.
+Versão publicada para homologação no domínio `clubedosgamers.marioserafim.com.br`.
 
 ## Alterações
 
@@ -45,3 +45,5 @@ Na última amostra consolidada da Home, a primeira publicação apareceu em 276 
 - A revisão final valida o isolamento das preferências manuais, escritas parciais concorrentes e miniaturas na grade.
 - A sincronização confirmada do feed entre abas usa o canal do navegador. Entre dispositivos, a leitura seguinte obtém o estado persistido.
 - O teste com conta real e aparelho físico fica para a homologação do proprietário.
+
+O commit `c77eb66` foi enviado ao GitHub e publicado no Worker dedicado `09807313-f27b-496c-b1e5-4e1a17f98c09`. Migrations 0031 e 0032 aplicadas, sem pendências. Home, manifesto, service worker e módulos de perfil/acervo responderam HTTP 200. Os bundles verificados coincidem byte a byte com o build local. O acervo e as rotas privadas retornaram 401 sem sessão. A contagem das preferências IGDB foi preservada após a migration.

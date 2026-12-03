@@ -2,7 +2,7 @@
 
 ## Evolução 10 · 03/12/2026
 
-Implementação local com perfil em grade, acervo próprio, ações otimistas, retrospectivas e retirada dos módulos descontinuados. Typecheck, build, 33 testes de backend e a suíte de navegador passaram. Os últimos ajustes passaram nas verificações direcionadas em Chromium e WebKit móvel. A publicação aguarda homologação e conferência de franquias. A migration 0031 preserva tabelas, conquistas e XP. Estado atual, testes e pendências no [relatório da evolução](../EVOLUCAO_10.md).
+Evolução 10 online para homologação no domínio oficial. Código em `c77eb66` na branch `codex/aplicativo-android`. Worker dedicado na versão `09807313-f27b-496c-b1e5-4e1a17f98c09`. Migrations 0031 e 0032 aplicadas ao D1 dedicado e lista remota sem pendências. Favoritos e Quero jogar incluem jogos manuais, e a grade gera miniaturas em memória. Typecheck, build, 33 testes de backend e verificações direcionadas de navegador aprovados. O domínio entregou o JavaScript do build local e rejeitou consultas privadas sem sessão. O plano Workers Free e o consumo abaixo de 70% foram conferidos no painel antes da publicação. Detalhes no [relatório da evolução](../EVOLUCAO_10.md).
 
 ## Administração do proprietário · 02/12/2026
 
