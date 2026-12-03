@@ -246,10 +246,11 @@ test("grade preserva spoilers, abre uma publicação e reverte curtida recusada"
   await expect(dialog.getByText("Texto secreto")).toBeVisible();
   await dialog.getByRole("button", { name: "Fechar", exact: true }).click();
   await expect(page.locator(".profile-post-tile")).toHaveCount(6);
-  await page.getByRole("button", { name: "Lista", exact: true }).click();
-  await expect(page.locator("article.post")).toHaveCount(6);
+  await expect(page.getByRole("group", { name: "Visualização das publicações" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Lista", exact: true })).toHaveCount(0);
   await page.emulateMedia({ reducedMotion: "reduce" });
-  expect(await page.locator("article.post").first().evaluate((node) => getComputedStyle(node).animationName)).toBe("none");
+  await page.locator(".profile-post-tile").first().click();
+  expect(await dialog.locator("article.post").evaluate((node) => getComputedStyle(node).animationName)).toBe("none");
 });
 
 test("o acervo mantém favorito e avaliação após recarregar", async ({ page }) => {
