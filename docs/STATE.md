@@ -1,6 +1,6 @@
 # Estado do Clube dos Gamers
 
-## Capas do Clube e cards do acervo · 04/12/2026 · validado localmente
+## Capas do Clube e cards do acervo · 04/12/2026 · publicada
 
 A central Clube mostra capa, título, plataforma e ano do jogo do mês com os dados do ciclo existente. No Acervo do perfil, título e progresso ficam sobre a capa, Favoritar e Salvar ocupam controles de 44 px no canto e a nota pessoal abre um diálogo com estrelas de 44 px. O foco retorna ao botão de origem também no WebKit. Os cards não oferecem mais adicionar a lista nem compartilhar. O acesso às listas permanece no cabeçalho.
 
@@ -8,7 +8,9 @@ Quero jogar e os demais filtros reaproveitam capas da primeira página de Todos 
 
 Typecheck, build e os 36 testes de projeto passaram. Seis cenários direcionados passaram no Chromium e oito no WebKit, cobrindo 320, 390 e 1280 px, capas entre filtros, paginação, persistência, falhas de gravação, foco e a ficha existente. O contraste do rodapé foi medido em pelo menos 4,5:1 nos cinco temas em claro e escuro; a sobreposição preserva texto branco. Capturas com dados fictícios em `.local/screenshots/collection-covers-*.png` e `club-cover-*.png`. Homologação em celular físico pendente.
 
-Antes da publicação, o painel autenticado confirmou Workers Free, 1.134/100.000 requisições e 160/200.000 eventos no dia. D1 agregado: 1,1 milhão/5 milhões de linhas lidas, 1,27 mil/100 mil escritas e 25,02 MB/5 GB; 10/10 bancos existentes. Somente o Worker e o D1 dedicados atuais serão reutilizados. A consulta de assinaturas pelo conector recebeu 403 por falta de `billing:read`; o painel resolveu a verificação de plano.
+Antes da publicação, o painel autenticado confirmou Workers Free, 1.134/100.000 requisições e 160/200.000 eventos no dia. D1 agregado: 1,1 milhão/5 milhões de linhas lidas, 1,27 mil/100 mil escritas e 25,02 MB/5 GB; 10/10 bancos existentes. Somente o Worker e o D1 dedicados atuais foram reutilizados. A consulta de assinaturas pelo conector recebeu 403 por falta de `billing:read`; o painel resolveu a verificação de plano.
+
+O código `f07f079` foi publicado no Worker `clube-dos-gamers`, versão `9e7ce593-0cf9-493c-986c-7b4385f1273d`. Home, manifesto e service worker responderam 200; JavaScript inicial, CSS e módulos de Clube, Acervo e ações dos jogos coincidiram byte a byte com o build local. As APIs de sessão, publicações, acervo e central do clube responderam 401 sem autenticação com `private, no-store`. Os três cenários de capas e cards passaram também no domínio oficial em WebKit com iPhone emulado e dados fictícios, sem gravar dados reais. Teste do integrante no celular físico pendente.
 
 ## Tarefas recorrentes · 04/12/2026 · validado localmente com pendências
 
