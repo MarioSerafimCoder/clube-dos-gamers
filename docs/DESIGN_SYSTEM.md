@@ -12,7 +12,7 @@ Fontsource fornece Inter Variable e Pixelify Sans Variable sob SIL Open Font Lic
 
 ## Componentes
 
-Nas fichas e nos ícones abaixo dos jogos, Salvar selecionado tem fundo amarelo e Favoritar selecionado tem fundo rosa. Estrelas avaliadas ficam amarelas com contorno escuro para leitura nos temas claros. Esses estados persistem independentemente do tema e de movimento reduzido; desmarcar ou uma falha na gravação restaura o estado correspondente.
+Nas fichas e nos controles dos jogos, Salvar selecionado tem fundo amarelo e Favoritar selecionado tem fundo rosa. No acervo do perfil, os dois controles ficam sobre a capa, em círculos de 44 px com fundo escuro; título e progresso usam texto branco sobre degradê escuro. A nota fica na faixa inferior e abre o seletor de estrelas em diálogo. No catálogo, as ações continuam abaixo da capa. Estrelas avaliadas ficam amarelas com contorno escuro para leitura nos temas claros. Esses estados persistem independentemente do tema e de movimento reduzido; desmarcar ou uma falha na gravação restaura o estado correspondente.
 
 src/ui.tsx fornece ícones, avatar, campos, formulário com feedback, modal nativo, estados vazio/erro/carregando, capa e controles de conquistas. As telas usam cards, seletores nativos, progress, details e dialog. O modal mantém o foco e retorna ao controle de origem. No mobile, ele ocupa a base da tela.
 

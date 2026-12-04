@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { api, invalidateQueries, type CatalogGame } from "./api";
-import { ErrorBox, Icon } from "./ui";
+import { ErrorBox, Icon, Modal } from "./ui";
 
-export function GameQuickActions({ id, personal, rating = false, cycle, provider = "igdb" }: { id: number; personal?: CatalogGame["personal"]; rating?: boolean; cycle?: number; provider?: "club" | "igdb" }) {
+export function GameQuickActions({ id, personal, rating = false, ratingDialog = false, title, cycle, provider = "igdb" }: { id: number; personal?: CatalogGame["personal"]; rating?: boolean; ratingDialog?: boolean; title?: string; cycle?: number; provider?: "club" | "igdb" }) {
   const [state, setState] = useState(personal), [busy, setBusy] = useState(false), [error, setError] = useState("");
+  const [ratingOpen, setRatingOpen] = useState(false);
   const lock = useRef(false);
   useEffect(() => { if (!lock.current) setState(personal); }, [personal]);
   const change = async (field: "favorite" | "wishlist") => {
@@ -32,6 +33,7 @@ export function GameQuickActions({ id, personal, rating = false, cycle, provider
       invalidateQueries("/collection", "/retrospective", ...(cycle
         ? ["/cycles/" + cycle, "/cycles/" + cycle + "/participants", "/cycles/current", "/club/month", "/archive"]
         : ["/catalog/games/" + id, "/catalog/personal", "/recommendations"]));
+      setRatingOpen(false);
     } catch (failure) {
       setState(previous);
       setError((failure as Error).message);
@@ -40,14 +42,24 @@ export function GameQuickActions({ id, personal, rating = false, cycle, provider
       setBusy(false);
     }
   };
+  const picker = <div className="star-picker collection-stars" role="group" aria-label="Sua avaliação">
+    {[1,2,3,4,5].map((score) => <button key={score} type="button" disabled={!state || busy}
+      aria-label={"Avaliar com " + score + (score === 1 ? " estrela" : " estrelas")} aria-pressed={state?.rating === score}
+      className={score <= (state?.rating ?? 0) ? "star active" : "star"} onClick={() => void rate(score)}>★</button>)}
+  </div>;
   return <><div className="game-icon-actions">
     <button className="icon-button game-favorite-action" aria-label="Favoritar jogo" aria-pressed={!!state?.favorite} disabled={!state || busy} onClick={() => void change("favorite")}><Icon name="heart" /></button>
     <button className="icon-button game-save-action" aria-label="Salvar em Quero jogar" aria-pressed={!!state?.wishlist || state?.status === "want"} disabled={!state || busy} onClick={() => void change("wishlist")}><Icon name="bookmark" /></button>
   </div>
-  {rating && <div className="star-picker collection-stars" role="group" aria-label="Sua avaliação">
-    {[1,2,3,4,5].map((score) => <button key={score} type="button" disabled={!state || busy}
-      aria-label={"Avaliar com " + score + (score === 1 ? " estrela" : " estrelas")} aria-pressed={state?.rating === score}
-      className={score <= (state?.rating ?? 0) ? "star active" : "star"} onClick={() => void rate(score)}>★</button>)}
-  </div>}
-  <ErrorBox error={error} /></>;
+  {rating && (ratingDialog ? <button className="collection-rating" disabled={!state || busy} aria-haspopup="dialog"
+    aria-label={state?.rating ? "Sua avaliação: " + state.rating + " de 5. Alterar avaliação" : "Avaliar jogo"}
+    onClick={(event) => { event.currentTarget.focus({ preventScroll: true }); setRatingOpen(true); }}>
+    <span className={state?.rating ? "collection-rating-star rated" : "collection-rating-star"} aria-hidden="true">★</span>
+    <span>{state?.rating ? <><strong>{state.rating}<small>/5</small></strong><small>Sua nota</small></> : "Avaliar"}</span>
+    <Icon name="arrow" width="14" height="14" />
+  </button> : picker)}
+  {ratingOpen && <Modal title="Sua avaliação" close={() => setRatingOpen(false)} className="collection-rating-dialog">
+    {title && <p><strong>{title}</strong></p>}{picker}<ErrorBox error={error} />
+  </Modal>}
+  {!ratingOpen && <ErrorBox error={error} />}</>;
 }

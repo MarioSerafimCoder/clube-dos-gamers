@@ -62,10 +62,34 @@ button[aria-pressed="true"] { color: var(--action-selected); }
 .game-progress-options strong { flex-basis: 100%; }
 .game-progress-options button { font-family: var(--font); background: transparent; border: 1px solid transparent; }
 .game-progress-options button[aria-pressed="true"] { border-color: currentColor; background: var(--surface); }
-.collection-game { min-width: 0; padding: 12px; }
-.collection-game > a:first-child { display: grid; gap: 8px; }
-.collection-game > a:first-child img { width: 100%; aspect-ratio: 3/4; object-fit: cover; }
-.collection-game .game-icon-actions { justify-content: flex-start; }
+.game-grid.collection-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 160px), 1fr)); gap: 16px; }
+.card.collection-game { position: relative; min-width: 0; align-self: start; margin: 0; padding: 0; border-radius: 12px; box-shadow: 0 4px 12px #00000012; }
+.collection-artwork { position: relative; display: block; isolation: isolate; color: #fff; text-decoration: none; border-radius: 11px 11px 0 0; overflow: hidden; }
+.collection-artwork .game-cover { border-radius: 0; }
+.collection-artwork .game-cover > span { display: none; }
+.collection-artwork::after { content: ""; position: absolute; inset: 28% 0 0; z-index: 1; background: linear-gradient(transparent, #101016cc 62%, #101016f5); pointer-events: none; }
+.collection-caption { position: absolute; inset: auto 12px 12px; z-index: 2; display: grid; gap: 4px; color: #fff; text-shadow: 0 1px 3px #0008; overflow-wrap: anywhere; }
+.collection-caption strong { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; font-size: 15px; line-height: 1.3; }
+:root .collection-game .collection-caption small { color: #fff; font-size: 11px; font-weight: 500; }
+.collection-game .game-icon-actions { position: absolute; top: 8px; right: 8px; z-index: 3; display: flex; flex-wrap: nowrap; gap: 4px; }
+.collection-game .game-icon-actions .icon-button { width: 44px; height: 44px; color: #fff; background: #151318e8; border: 1px solid #ffffff40; border-radius: 50%; box-shadow: 0 2px 8px #0003; }
+.collection-controls { padding: 0 10px; }
+.collection-rating { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 56px; padding: 8px 0; border: 0; border-radius: 0; background: transparent; color: var(--text); text-align: start; font-family: var(--font); }
+.collection-rating > span:nth-child(2) { display: grid; gap: 2px; flex: 1; min-width: 0; font-size: 12px; }
+.collection-rating strong { font-size: 16px; line-height: 1; }
+.collection-rating small { color: var(--muted); font-size: 10px; font-weight: 400; }
+.collection-rating strong small { display: inline; margin-left: 2px; font-size: 12px; }
+.collection-rating-star { font-size: 25px; color: var(--muted); }
+.collection-rating-star.rated { color: #facc15; -webkit-text-stroke: .6px #854d0e; }
+.collection-secondary { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; border-top: 1px solid var(--border); padding-block: 4px; }
+.collection-secondary:empty { display: none; }
+.collection-secondary > * { flex: 1; }
+.collection-secondary .nominate-action.compact { margin: 0; }
+.collection-game .collection-secondary .nominate-action button { min-height: 44px; background: transparent; border-color: transparent; color: var(--text); padding-inline: 0; font-size: 12px; text-align: start; justify-content: start; }
+.collection-secondary > a { display: flex; align-items: center; min-height: 44px; font-size: 12px; }
+.collection-rating-dialog .star-picker { justify-content: center; }
+.collection-rating-dialog .star { min-width: 44px; }
+.collection-artwork:focus-visible { outline-offset: 3px; }
 .game-grid .game-list-card { display: flex; flex-direction: column; gap: 8px; padding: 8px; border: 1px solid var(--border); border-radius: 10px; }
 .game-list-card .game-icon-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .game-list-card .game-icon-actions .icon-button { width: 100%; min-height: 44px; border: 1px solid var(--border); border-radius: 8px; }

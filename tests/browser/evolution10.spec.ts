@@ -286,18 +286,19 @@ test("o acervo mantém favorito e avaliação após recarregar", async ({ page }
   await page.getByRole("button", { name: "Acervo", exact: true }).click();
   const card = page.locator(".collection-game").filter({ hasText: "Jogo IGDB #" + game });
   const favorite = card.getByRole("button", { name: "Favoritar jogo" });
-  const stars = card.getByRole("button", { name: "Avaliar com 4 estrelas" });
   await favorite.click();
   await expect(favorite).toHaveAttribute("aria-pressed", "true");
-  await stars.click();
-  await expect(stars).toHaveAttribute("aria-pressed", "true");
-  await expect(stars).toBeEnabled();
+  await card.getByRole("button", { name: "Avaliar jogo", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Avaliar com 4 estrelas" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const rating = card.getByRole("button", { name: "Sua avaliação: 4 de 5. Alterar avaliação" });
+  await expect(rating).toBeEnabled();
   await page.reload();
   await page.getByRole("button", { name: "Acervo", exact: true }).click();
   await expect(favorite).toHaveAttribute("aria-pressed", "true");
-  await expect(stars).toHaveAttribute("aria-pressed", "true");
+  await expect(rating).toBeVisible();
   await expect(card.getByRole("button", { name: "Salvar em Quero jogar" })).toHaveAttribute("aria-pressed", "true");
-  await expect(card.getByRole("button", { name: "Adicionar a uma lista" })).toBeVisible();
+  await expect(card.getByRole("button", { name: "Adicionar a uma lista" })).toHaveCount(0);
   await page.waitForFunction(() => performance.getEntriesByType("resource").some(entry => new URL(entry.name).pathname === "/api/game-lists"));
   const listReads: string[] = [];
   page.on("request", request => {
@@ -324,6 +325,11 @@ test("o acervo pagina sem recalcular totais e o seletor alcança listas antigas"
     }
     if (pathname === "/api/game-lists") return route.fulfill({ json: searchParams.has("before")
       ? { items: lists.slice(30), next: null } : { items: lists.slice(0, 30), next: 2 } });
+    if (pathname === "/api/catalog/games/100") return route.fulfill({ json: {
+      ...game, year: 2000, platforms: [], genres: [], themes: [], developers: [], publishers: [], franchises: [], modes: [],
+      alternatives: [], artworks: [], screenshots: [], similar: [], experiences: [], clubCycles: [],
+      personal: { status: null, wishlist: true, favorite: false, rating: null },
+    } });
     if (route.request().method() === "POST" && pathname.endsWith("/items")) {
       savedList = pathname;
       return route.fulfill({ status: 201, json: { id: 1 } });
@@ -335,9 +341,10 @@ test("o acervo pagina sem recalcular totais e o seletor alcança listas antigas"
   await page.getByRole("button", { name: "Acervo", exact: true }).click();
   await expect(page.getByRole("button", { name: "Quero jogar 12" })).toBeVisible();
   await page.getByRole("button", { name: "Próximos jogos" }).click();
-  await expect(page.getByRole("link", { name: "Jogo da segunda página", exact: true }).last()).toBeVisible();
+  await expect(page.getByRole("link", { name: "Ver Jogo da segunda página", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Quero jogar 12" })).toBeVisible();
   expect(reads).toEqual(["?filter=all", "?filter=all&counts=0&before=100"]);
+  await page.goto("/#/jogo/igdb-100");
   await page.getByRole("button", { name: "Adicionar a uma lista" }).click();
   const picker = page.getByRole("dialog");
   const select = picker.getByLabel("Minha lista");

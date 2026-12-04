@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { date, useQuery, type ClubMonth, type Meeting } from "./api";
+import { date, json, useQuery, type ClubMonth, type GameDetails, type Meeting } from "./api";
 import { useClub } from "./context";
-import { Avatar, Empty, ErrorBox, Icon, Loading } from "./ui";
+import { Avatar, Empty, ErrorBox, GameCover, Icon, Loading } from "./ui";
 import { MeetingPlanner } from "./meetings";
 import { MonthlyNominations, NominationPicker } from "./nomination";
 
@@ -80,7 +80,10 @@ export function ClubPage() {
       {meetingFirst ? pollCard : meetingCard}
       {month.data.cycle && <section className="card club-activity" aria-labelledby="club-current-game">
         <div className="club-activity-heading"><span className="club-hub-icon"><Icon name="game" /></span><h2 id="club-current-game">Jogo do mês</h2></div>
-        <a href={"#/ciclo/" + month.data.cycle.id}>{month.data.cycle.title}</a>
+        <a className="club-current-game" href={"#/ciclo/" + month.data.cycle.id}>
+          <GameCover title={month.data.cycle.title} cover={json<GameDetails>(month.data.cycle.details, {}).cover} />
+          <span><strong>{month.data.cycle.title}</strong><small>{month.data.cycle.platform} · {month.data.cycle.year}</small><span>Acompanhar o ciclo <Icon name="arrow" width="14" height="14" /></span></span>
+        </a>
       </section>}
 
     </>}
