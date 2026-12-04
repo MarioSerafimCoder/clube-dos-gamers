@@ -661,6 +661,14 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     await db.prepare("DELETE FROM member_onboarding WHERE member=?").bind((await call("/me", "GET", undefined, admin)).data.id).run();
     assert.equal((await call("/me", "GET", undefined, admin)).data.onboardingStep, null);
     assert.equal((await call("/onboarding/start", "POST", {}, admin)).data.step, 0);
+    await call("/onboarding", "PUT", { block: "month" }, admin, 409);
+    await call("/onboarding", "PUT", { step: 0 }, admin);
+    assert.equal((await call("/onboarding", "PUT", { block: "identity" }, admin)).data.step, 3);
+    await call("/onboarding", "PUT", { step: 3, favoriteConsole: "SNES" }, admin);
+    assert.equal((await call("/onboarding", "PUT", { block: "preferences", genres: ["RPG"] }, admin)).data.step, 6);
+    assert.equal((await call("/onboarding", "PUT", { block: "month" }, admin)).data.step, 10);
+    assert.equal((await call("/onboarding/start", "POST", {}, admin)).data.step, 10);
+    assert.equal(JSON.parse((await call("/me", "GET", undefined, admin)).data.profile).favoriteConsole, "SNES");
   });
   await t.test("XP de ações tem cotas compartilhadas e confirmações idempotentes", async () => {
     await call("/progression/xp", "GET", undefined, "", 401);

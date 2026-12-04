@@ -3,7 +3,7 @@ test("performance comparativa móvel", async ({ page, context }) => {
   test.setTimeout(90000);
   await page.setViewportSize({width:390,height:844});
   await page.goto("/");
-  const registration = await page.request.post("/api/register", {headers:{Origin:"http://127.0.0.1:8788"},data:{name:"Performance",email:`perf-${Date.now()}@example.test`,password:"performance-local-123!"}});
+  const registration = await page.request.post("/api/register", {headers:{Origin:`http://127.0.0.1:${process.env.CLUB_TEST_PORT ?? "8788"}`},data:{name:"Performance",email:`perf-${Date.now()}@example.test`,password:"performance-local-123!"}});
   expect(registration.ok()).toBe(true);
   await page.evaluate(async () => {
     for(let i=0;i<12;i++) await fetch("/api/posts",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({body:"Publicação de desempenho "+i,link:null,game:null,spoiler:false,mentions:[],images:[]})});

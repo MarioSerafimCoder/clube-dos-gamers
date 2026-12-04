@@ -67,6 +67,7 @@ export function PollCard({ poll: p }: { poll: Poll }) {
       <p className="muted small">
         {closed ? "Encerrada em " : "Encerra em "}{date(p.closes)}
       </p>
+      {closed && p.month && <p>Empates na posição de corte podem levar mais de três jogos ao sorteio.</p>}
       {closed && !p.month && results.data?.tied && !winner && <p>Empate. A administração confirma o vencedor.</p>}
       <ErrorBox error={results.error} retry={results.retry} />
       <ErrorBox error={error} />

@@ -63,7 +63,7 @@ test("o feed principal recupera a primeira leitura e consulta o jogo depois", as
     return route.fulfill({ status: 404, json: { error: "Indisponível" } });
   });
   await page.goto("/");
-  const failure = page.getByRole("alert").filter({ hasText: "O servidor está temporariamente indisponível." });
+  const failure = page.getByRole("alert").filter({ hasText: "Não foi possível carregar as publicações" });
   await expect(failure).toBeVisible();
   await expect.poll(() => reads.includes("/api/cycles/current")).toBeTruthy();
   expect(reads.indexOf("/api/posts")).toBeLessThan(reads.indexOf("/api/cycles/current"));
@@ -193,7 +193,7 @@ test("grade preserva spoilers, abre uma publicação e reverte curtida recusada"
   const author = { id: "grid-owner", name: "Jogador", nickname: "jogador", profile: "{}", avatar: null, cover: null };
   const posts = [1, 2, 3, 4, 5, 6].map((id) => ({ id, author: author.id, authorName: author.name, body: id === 2 ? "Texto secreto" : "Publicação " + id,
     link: null, game: null, meeting: null, spoiler: id === 2 ? 1 : 0, pinned: 0, created: 1700000000 + id,
-    images: id < 3 ? [id, id + 10] : [], mentions: [], likes: 0, likedByMe: false, comments: 0 }));
+    images: id < 3 ? [id, id + 10] : id === 4 ? [id] : [], mentions: [], likes: 0, likedByMe: false, comments: 0 }));
   let commentsReads = 0, fail = true;
   await page.route("**/api/**", async (route) => {
     const url = new URL(route.request().url()), path = url.pathname;
@@ -209,8 +209,25 @@ test("grade preserva spoilers, abre uma publicação e reverte curtida recusada"
   });
   await page.goto("/#/perfil/" + author.id);
   await expect(page.locator(".profile-post-tile")).toHaveCount(6);
+  for (const theme of ["snes", "playstation", "gameboy", "gameboy-color", "megadrive"]) {
+    for (const mode of ["light", "dark"]) {
+      const contrast = await page.locator(".profile-text-tile").first().evaluate((tile, { theme, mode }) => {
+        document.documentElement.dataset.consoleTheme = theme;
+        document.documentElement.dataset.appearanceMode = mode;
+        function luminance(rgb: string) {
+          const [r, g, b] = rgb.match(/\d+/g)!.map(Number).map(v => v / 255)
+            .map(v => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+          return .2126 * r + .7152 * g + .0722 * b;
+        }
+        const ink = luminance(getComputedStyle(tile).color);
+        const surface = luminance(getComputedStyle(tile.parentElement!).backgroundColor);
+        return (Math.max(ink, surface) + .05) / (Math.min(ink, surface) + .05);
+      }, { theme, mode });
+      expect(contrast, theme + " " + mode).toBeGreaterThanOrEqual(4.5);
+    }
+  }
   const xpGuide = page.getByRole("button", { name: "Como ganhar XP?" });
-  for (const width of [320, 390, 768, 1280]) {
+  for (const width of [320, 390, 430, 768, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     const columns = await page.locator(".profile-post-grid").evaluate((node) => getComputedStyle(node).gridTemplateColumns.split(" ").length);
     expect(columns).toBe(3);
@@ -254,7 +271,7 @@ test("grade preserva spoilers, abre uma publicação e reverte curtida recusada"
 });
 
 test("o acervo mantém favorito e avaliação após recarregar", async ({ page }) => {
-  const origin = "http://127.0.0.1:8788";
+  const origin = `http://127.0.0.1:${process.env.CLUB_TEST_PORT ?? "8788"}`;
   const registration = await page.request.post("/api/register", { headers: { Origin: origin }, data: {
     email: "acervo-e10@example.test", name: "Acervo de teste", password: "senha-local-acervo-123456!",
   } });

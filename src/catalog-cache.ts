@@ -115,7 +115,7 @@ function subscribeConnection(update: () => void) {
   };
 }
 export const useCatalogOnline = () => useSyncExternalStore(subscribeConnection, () => navigator.onLine);
-export function useCatalogQuery<T>(path: string | null) {
+export function useCatalogQuery<T>(path: string | null, cacheOnly = false) {
   const [state, set] = useState<{ path: string; data?: T; error?: string; loading: boolean; limited?: boolean }>();
   const [retry, setRetry] = useState<{ path: string | null }>();
   useEffect(() => {
@@ -130,6 +130,10 @@ export function useCatalogQuery<T>(path: string | null) {
         : undefined);
       if (signal.aborted) return;
       if (hit) set({ path: key, data: hit.data, loading: false, limited: hit.limited });
+      if (cacheOnly) {
+        if (!hit) set({ path: key, loading: false });
+        return;
+      }
       if ((hit?.fresh && !refresh) || !navigator.onLine) {
         if (!hit) set({ path: key, error: "Sem conexão e sem dados armazenados para esta consulta.", loading: false });
         return;
@@ -147,7 +151,7 @@ export function useCatalogQuery<T>(path: string | null) {
     void load(path, retry?.path === path);
     window.addEventListener("online", reconnect);
     return () => { controller.abort(); window.removeEventListener("online", reconnect); };
-  }, [path, retry]);
+  }, [path, retry, cacheOnly]);
   const result = state?.path === path ? state : undefined;
   return { ...result, loading: result?.loading ?? !!path, retry: () => setRetry({ path }) };
 }

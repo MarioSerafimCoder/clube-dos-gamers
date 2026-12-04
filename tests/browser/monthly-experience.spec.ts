@@ -1,6 +1,6 @@
 import { test, expect, type APIRequestContext } from "@playwright/test";
 
-const origin = "http://127.0.0.1:8788";
+const origin = `http://127.0.0.1:${process.env.CLUB_TEST_PORT ?? "8788"}`;
 const password = "senha-local-e2e-123456!";
 
 async function call(
@@ -58,6 +58,13 @@ test("central mensal mantém indicações, disponibilidade e administração em 
     for (const game of games.slice(2, 4)) {
       await call(page.request, `/polls/${poll.id}/nominations`, "POST", { game: game.id });
     }
+    await page.reload();
+    await next.getByRole("button", { name: "Gerenciar minhas 3 indicações" }).click();
+    const manage = page.getByRole("dialog", {name: "Gerenciar minhas 3 indicações"});
+    for (const game of games.slice(1, 4)) await expect(manage.getByRole("listitem").filter({hasText: game.title})).toBeVisible();
+    await manage.getByLabel("Jogo do catálogo").selectOption(String(games[4].id));
+    await manage.getByRole("button", {name: "Substituir uma indicação"}).click();
+    await expect(page.getByRole("dialog", {name: "Substituir indicação"}).getByRole("button", {name: games[3].title})).toBeVisible();
     await page.goto("/#/jogo/" + games[4].id);
     await page.reload();
     await expect(page.getByText("3/3 indicações utilizadas")).toBeVisible();
@@ -94,6 +101,14 @@ test("central mensal mantém indicações, disponibilidade e administração em 
     await expect(available).toHaveAttribute("aria-pressed", "true");
     await expect(available).toContainText("1 disponíveis");
 
+    const summary = await call(memberContext.request, "/club/month");
+    // An already confirmed future meeting takes priority over this planning poll.
+    if (meetingURL.endsWith("/" + summary.meeting?.id)) {
+      expect(summary.meeting.myAvailability).toBe(1);
+      await memberPage.goto("/#/clube");
+      await memberPage.getByRole("link", {name: "Ver minha resposta"}).click();
+      await expect(memberPage.getByRole("dialog", {name: "Sua disponibilidade"})).toBeVisible();
+    }
     await page.reload();
     await page.getByRole("button", { name: "Confirmar encontro" }).click();
     const confirm = page.getByRole("dialog", { name: "Confirmar encontro" });

@@ -68,6 +68,7 @@
 :root[data-console-theme] .secondary,
 :root[data-console-theme] .icon-button,
 :root[data-console-theme] .text-button { color: var(--color-text); }
+:root[data-console-theme] .profile-card .icon-button,
 :root[data-console-theme] .card .text-button,
 :root[data-console-theme] .modal-inner .text-button,
 :root[data-console-theme] .modal-inner > header .icon-button,

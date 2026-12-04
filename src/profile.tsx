@@ -75,9 +75,12 @@ function ProfileProgressStats({ data, loading, own }: { data?: ProfileProgress; 
   </div>;
 }
 
-export function ProfilePage({ id, journey }: { id: string; journey?: boolean }) {
+const profileSections = { posts: "", history: "historico", saved: "salvos", collection: "acervo", journey: "jornada" };
+
+export function ProfilePage({ id, section = "" }: { id: string; section?: string }) {
   const { version, member, notify } = useClub();
-  const [tab, setTab] = useState(journey && id === member.id ? "journey" : "posts");
+  const tab = Object.entries(profileSections).find(([key, path]) => path === section &&
+    (id === member.id || (key !== "saved" && key !== "journey")))?.[0] ?? "posts";
   const query = useQuery<Person>("/members/" + id, version),
     progress = useQuery<ProfileProgress>("/members/" + id + "/progress-summary", version),
     achievements = useQuery<EarnedBadge[]>("/members/" + id + "/achievements", version),
@@ -148,7 +151,7 @@ export function ProfilePage({ id, journey }: { id: string; journey?: boolean }) 
           <ErrorBox error={achievements.error} retry={achievements.retry} />
           {achievements.loading && !achievements.data && <Loading label="Carregando conquistas" />}
           {achievements.data && <AchievementCollection badges={achievements.data} name={person.name} compact />}
-          <div className="profile-facts">
+          {(p.favoriteGame || p.favoriteConsole || p.firstConsole || p.birthday || p.genres?.length || p.games?.length) ? <details><summary>Preferências e detalhes</summary><div className="profile-facts">
             {p.favoriteGame && (
               <span>
                 Jogo favorito <strong>{p.favoriteGame}</strong>
@@ -179,6 +182,7 @@ export function ProfilePage({ id, journey }: { id: string; journey?: boolean }) 
           {!!p.games?.length && (
             <p className="muted">Jogos favoritos · {p.games.join(", ")}</p>
           )}
+          </details> : null}
           {ownProfile && <div className="profile-actions">
             <button className="secondary" onClick={() => setEdit(true)}><Icon name="edit" />Editar perfil</button>
           </div>}
@@ -211,10 +215,10 @@ export function ProfilePage({ id, journey }: { id: string; journey?: boolean }) 
           ["journey", "Minha jornada", "trophy"],
         ] as const).filter(([value]) => ownProfile || (value !== "saved" && value !== "journey")).map(([value, label, icon]) => (
           <button type="button" key={value} aria-label={label} title={label}
-            aria-pressed={tab === value} onClick={() => setTab(value)}><Icon name={icon} /></button>
+            aria-pressed={tab === value} onClick={() => { location.hash = "/perfil/" + id + (profileSections[value] ? "/" + profileSections[value] : ""); }}><Icon name={icon} /><span>{value === "history" ? "Histórico" : value === "journey" ? "Jornada" : label}</span></button>
         ))}
       </div>
-      {tab === "saved" && ownProfile ? <Feed grid filter="saved=1" /> : tab === "posts" ? (
+      {tab === "saved" && ownProfile ? <><h2>Publicações salvas</h2><Feed grid filter="saved=1" /></> : tab === "posts" ? (
         <Feed grid filter={"author=" + id} />
       ) : tab === "collection" ? <Suspense fallback={<Loading />}><Collection memberId={id} /></Suspense> : tab === "journey" && id === member.id ? (
         <Suspense fallback={<Loading />}><Journey key={id} /></Suspense>

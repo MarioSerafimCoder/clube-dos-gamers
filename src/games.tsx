@@ -42,21 +42,14 @@ export function GamesPage({ tab = "explorar" }: { tab?: string }) {
     <>
       <h1>Jogos</h1>
       <div className="tabs">
-        <a href="#/jogos/explorar" aria-current={tab === "explorar" || tab === "catalogo" ? "page" : undefined}>
+        <a href="#/jogos/explorar" aria-current={tab === "explorar" || tab === "catalogo" || tab === "recomendacoes" ? "page" : undefined}>
           Explorar
         </a>
         <a href="#/jogos/acervo" aria-current={tab === "acervo" ? "page" : undefined}>
           Acervo do clube
         </a>
-        <a
-          href="#/jogos/votacoes"
-          aria-current={tab === "votacoes" ? "page" : undefined}
-        >
-          Votações
-        </a>
-        <a href="#/jogos/recomendacoes" aria-current={tab === "recomendacoes" ? "page" : undefined}>Para você</a>
-        <a href="#/listas">Listas</a>
       </div>
+      {(tab === "explorar" || tab === "catalogo" || tab === "recomendacoes") && <div className="row journal-actions"><a href="#/jogos/recomendacoes" aria-current={tab === "recomendacoes" ? "page" : undefined}>Para você</a><a href="#/clube">Decisões do clube</a></div>}
       {tab === "votacoes" ? (
         <MonthlyNominations><Polls /></MonthlyNominations>
       ) : tab === "recomendacoes" ? (
@@ -65,7 +58,7 @@ export function GamesPage({ tab = "explorar" }: { tab?: string }) {
         <>
           <CurrentGame />
           <section className="card">
-            <h2>Nosso acervo</h2>
+            <h2>Acervo do clube</h2><a href="#/listas">Listas de jogos</a>
             <ActionForm
               label="Filtrar acervo"
               submit={async (d) => {

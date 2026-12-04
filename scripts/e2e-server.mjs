@@ -28,7 +28,7 @@ const configuration = {
       migrations_dir: resolve("migrations"),
     },
   ],
-  vars: { ORIGIN: "http://127.0.0.1:8788", ALLOW_PASSWORD_SIGNUP: "true" },
+  vars: { ORIGIN: `http://127.0.0.1:${process.env.CLUB_TEST_PORT ?? "8788"}`, ALLOW_PASSWORD_SIGNUP: "true" },
 };
 writeFileSync(config, JSON.stringify(configuration));
 writeFileSync(
@@ -61,7 +61,7 @@ const worker = spawn(
     "--ip",
     "127.0.0.1",
     "--port",
-    "8788",
+    process.env.CLUB_TEST_PORT ?? "8788",
     "--config",
     config,
     "--persist-to",

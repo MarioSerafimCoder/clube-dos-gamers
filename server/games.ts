@@ -114,17 +114,19 @@ games.get("/club/month", async (c) => {
     stmt(c, `SELECT p.*,
       (SELECT count(*) FROM nominations n WHERE n.poll=p.id) nominations,
       (SELECT count(*) FROM nominations n WHERE n.poll=p.id AND n.member=?) myNominations,
+      EXISTS(SELECT 1 FROM votes WHERE poll=p.id AND member=?) hasVoted,
       (SELECT count(*) FROM nominations n JOIN votes v ON v.poll=n.poll AND v.nomination=n.id WHERE n.poll=p.id) votes
-      FROM polls p WHERE p.id=(${openMonthlyPoll})`, me(c)),
+      FROM polls p WHERE p.id=(${openMonthlyPoll})`, me(c), me(c)),
     stmt(c, `SELECT m.*,
       (SELECT count(*) FROM slots s WHERE s.meeting=m.id) slotCount,
       (SELECT count(*) FROM availability a JOIN slots s ON s.id=a.slot WHERE s.meeting=m.id) availabilityCount,
+      EXISTS(SELECT 1 FROM slots s JOIN availability a ON a.slot=s.id WHERE s.meeting=m.id AND a.member=?) myAvailability,
       (SELECT status FROM attendance WHERE meeting=m.id AND member=?) myAttendance
       FROM meetings m WHERE (m.planning=1 AND m.planning_month=strftime('%Y-%m','now','-3 hours'))
         OR (m.planning=0 AND m.starts>=unixepoch('now','-3 hours','start of month','+3 hours')
           AND m.starts<unixepoch('now','-3 hours','start of month','+1 month','+3 hours'))
       ORDER BY CASE WHEN m.planning=0 AND m.starts>=unixepoch() THEN 0 WHEN m.planning=1 THEN 1 ELSE 2 END,
-        CASE WHEN m.starts<unixepoch() THEN -m.starts ELSE m.starts END,m.id LIMIT 1`, me(c)),
+        CASE WHEN m.starts<unixepoch() THEN -m.starts ELSE m.starts END,m.id LIMIT 1`, me(c), me(c)),
     stmt(c, `SELECT p.*,g.title winnerTitle FROM polls p LEFT JOIN games g ON g.id=p.winner
       WHERE p.month IS NOT NULL AND p.closes<=unixepoch() ORDER BY p.month DESC LIMIT 1`),
   ]);

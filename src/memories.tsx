@@ -1,6 +1,6 @@
 import { lazy, Suspense, useRef, useState } from "react";
 import type { Memory, MemoryAlbum, MemoryOptions } from "../shared/memories";
-import { api, date, imageUrl, invalidateQueries, useQuery } from "./api";
+import { api, date, imageUrl, invalidateQueries, useQuery, type Person } from "./api";
 import { useClub } from "./context";
 import { ActionForm, Empty, ErrorBox, Field, Loading, Modal, TextArea } from "./ui";
 
@@ -8,7 +8,7 @@ const RetrospectiveSummary = lazy(() => import("./retrospective"));
 type Page = { items: Memory[]; next: number | null };
 type AlbumEdit = MemoryAlbum & { images: { image: number; featured: number }[] };
 export default function MemoriesPage({ selected }: { selected?: string }) {
-  const { member, people, notify } = useClub();
+  const { member, notify } = useClub();
   const [group, setGroup] = useState<"month" | "game" | "meeting">("month");
   const [filters, setFilters] = useState("");
   const [pageId, setPageId] = useState<number>();
@@ -16,6 +16,10 @@ export default function MemoriesPage({ selected }: { selected?: string }) {
   const [edit, setEdit] = useState<"new" | "edit">();
   const [remove, setRemove] = useState(false);
   const touch = useRef<number | undefined>(undefined);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const directory = useQuery<Person[]>(filterOpen || photo !== undefined ? "/members" : null);
+  const people = directory.data ?? [];
+  const directoryStatus = directory.error ? <ErrorBox error={directory.error} retry={directory.retry} /> : directory.loading ? <Loading label="Carregando integrantes" /> : !people.length ? <p>Nenhum integrante disponível.</p> : null;
   const options = useQuery<MemoryOptions>("/memories/options");
   const params = new URLSearchParams(filters);
   if (selected) params.set("album", selected);
@@ -35,11 +39,12 @@ export default function MemoriesPage({ selected }: { selected?: string }) {
   });
   const current = photo !== undefined ? items[photo] : undefined;
   const person = (id: string) => people.find((person) => person.id === id)?.name;
+  const participants = current ? (JSON.parse(current.participants) as string[]).map(person).filter(Boolean) : [];
   const refresh = () => invalidateQueries("/memories", "/memories/options", "/memories/albums/" + selected);
 
   return <>
     <h1>{album.data?.title ?? "Memórias do clube"}</h1>
-    {!selected && <Suspense fallback={null}><RetrospectiveSummary scope="club" /></Suspense>}
+
     {album.data?.description && <p>{album.data.description}</p>}
     {selected ? <div className="row journal-actions">
       <a href="#/memorias">Voltar à galeria</a>
@@ -47,8 +52,8 @@ export default function MemoriesPage({ selected }: { selected?: string }) {
         <button className="secondary" onClick={() => setEdit("edit")}>Editar álbum</button>
         <button className="text-button" onClick={() => setRemove(true)}>Excluir álbum</button>
       </>}
-    </div> : <section className="card">
-      <h2>Álbuns</h2>
+    </div> : <details className="card">
+      <summary>Álbuns</summary>
       <button className="secondary" onClick={() => setEdit("new")}>Criar álbum</button>
       {options.data?.albums.map((entry) => <div className="list-row row" key={entry.id}>
         {entry.cover && <img className="memory-thumb" src={imageUrl(entry.cover)} loading="lazy" alt="" />}
@@ -60,39 +65,42 @@ export default function MemoriesPage({ selected }: { selected?: string }) {
           <button className="text-button" onClick={() => { setFilters("meeting=" + entry.id); setPageId(undefined); }}>{entry.title}</button>
         </div>)}
       </details> : null}
-    </section>}
-    {!selected && <section className="card">
-      <h2>Linha do tempo</h2>
+    </details>}
+    {!selected && <div className="row journal-actions">
+      <button className="secondary" onClick={() => setFilterOpen(true)}>Filtrar fotos{filters ? " · filtros ativos" : ""}</button>
+      {filters && <button className="text-button" onClick={() => { setFilters(""); setPageId(undefined); }}>Limpar filtros</button>}
+    </div>}
+    {filterOpen && <Modal title="Filtrar fotos" close={() => setFilterOpen(false)}>
+      {directoryStatus}
       <label>Agrupar fotos por<select value={group} onChange={(event) => setGroup(event.currentTarget.value as typeof group)}>
         <option value="month">Mês</option><option value="game">Jogo</option><option value="meeting">Encontro</option>
       </select></label>
       <ActionForm label="Filtrar galeria" submit={async (data) => {
         const filter = new URLSearchParams();
         for (const key of ["period", "meeting", "game", "member", "special"]) {
-          const value = data.get(key);
+          const value = key === "member" && !directory.data ? params.get(key) : data.get(key);
           if (value) filter.set(key, String(value));
         }
-        setFilters(filter.toString()); setPageId(undefined);
+        setFilters(filter.toString()); setPageId(undefined); setFilterOpen(false);
       }}>
         <div className="form-grid">
-          <Field name="period" label="Ano ou mês (AAAA ou AAAA-MM)" pattern={"[0-9]{4}(-[0-9]{2})?"} />
-          <label>Encontro<select name="meeting">
+          <Field name="period" defaultValue={params.get("period") ?? ""} label="Ano ou mês (AAAA ou AAAA-MM)" pattern={"[0-9]{4}(-[0-9]{2})?"} />
+          <label>Encontro<select name="meeting" defaultValue={params.get("meeting") ?? ""}>
             <option value="">Todos</option>{options.data?.meetings.map((entry) => <option key={entry.id} value={entry.id}>{entry.title}</option>)}
           </select></label>
-          <label>Jogo<select name="game">
+          <label>Jogo<select name="game" defaultValue={params.get("game") ?? ""}>
             <option value="">Todos</option>{options.data?.games.map((entry) => <option key={entry.id} value={entry.id}>{entry.title}</option>)}
           </select></label>
-          <label>Integrante<select name="member">
+          <label>Integrante<select key={directory.data ? "ready" : "waiting"} name="member" disabled={directory.loading || !!directory.error} defaultValue={params.get("member") ?? ""}>
             <option value="">Todos</option>{people.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
           </select></label>
         </div>
-        <label className="check"><input type="checkbox" name="special" value="1" /> Só registros destacados</label>
+        <label className="check"><input type="checkbox" name="special" defaultChecked={params.has("special")} value="1" /> Só registros destacados</label>
       </ActionForm>
-      {filters && <button className="text-button" onClick={() => { setFilters(""); setPageId(undefined); }}>Limpar filtros</button>}
-    </section>}
-    <ErrorBox error={options.error || page.error || album.error} retry={page.retry} />
+    </Modal>}
+    <ErrorBox error={options.error} retry={options.retry} /><ErrorBox error={page.error} retry={page.retry} /><ErrorBox error={album.error} retry={album.retry} />
     {page.loading && <Loading />}
-    {!page.loading && !items.length && <Empty icon="photo">As fotos publicadas no feed ou em encontros aparecem aqui.</Empty>}
+    {!page.error && !page.loading && !items.length && <Empty icon="photo">{filters ? "Nenhuma foto corresponde aos filtros." : "As fotos publicadas no feed ou em encontros aparecem aqui."}</Empty>}
     {[...groups].map(([label, entries]) => <section key={label} aria-label={label || "Fotografias do álbum"}>
       {label && <h3>{label}</h3>}
       <div className="memory-grid">
@@ -106,6 +114,7 @@ export default function MemoriesPage({ selected }: { selected?: string }) {
       {pageId && <button className="text-button" onClick={() => setPageId(undefined)}>Voltar ao início da galeria</button>}
       {page.data?.next && <button className="secondary" onClick={() => setPageId(page.data!.next!)}>Mais fotos</button>}
     </div>
+    {!selected && <Suspense fallback={null}><RetrospectiveSummary scope="club" /></Suspense>}
     {current && <Modal title="Foto do clube" close={() => setPhoto(undefined)}>
       <img className="memory-full" src={imageUrl(current.id)} alt={current.caption || "Memória do clube"}
         onTouchStart={(event) => { touch.current = event.touches[0]?.clientX; }}
@@ -115,9 +124,11 @@ export default function MemoriesPage({ selected }: { selected?: string }) {
             setPhoto(Math.max(0, Math.min(items.length - 1, photo + (from > to ? 1 : -1))));
           touch.current = undefined;
         }} />
+      {directoryStatus}
       {current.caption && <p className="prose">{current.caption}</p>}
-      <p>{[person(current.author), current.gameTitle, current.meetingTitle].filter(Boolean).join(" · ")}</p>
-      <p>{(JSON.parse(current.participants) as string[]).map(person).filter(Boolean).join(", ")}</p>
+      {person(current.author) && <p>Publicado por <strong>{person(current.author)}</strong></p>}
+      {participants.length > 0 && <p>Participantes: {participants.join(", ")}</p>}
+      <p>{[current.gameTitle, current.meetingTitle].filter(Boolean).join(" · ")}</p>
       <div className="row journal-actions">
         <button className="secondary" disabled={!photo} onClick={() => setPhoto((old) => old! - 1)}>Anterior</button>
         <button className="secondary" disabled={photo === items.length - 1} onClick={() => setPhoto((old) => old! + 1)}>Próxima</button>

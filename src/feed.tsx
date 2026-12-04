@@ -548,6 +548,9 @@ const feedPageUrl = (filter: string, cursor?: string) => {
 };
 const authorizationFailed = (failure: unknown) => failure instanceof ApiError && (failure.status === 401 || failure.status === 403);
 
+const feedFailure = (failure: unknown) => failure instanceof ApiError && failure.status === 429
+  ? failure.message : "Não foi possível carregar as publicações";
+
 interface FeedProps {
   emptyMessage?: string; grid?: boolean; active?: boolean; filter?: string; focus?: number; focusComment?: number; onReady?: () => void;
 }
@@ -559,6 +562,8 @@ export function Feed(props: FeedProps) {
 function FeedView({ emptyMessage, grid = false, active = true, filter: normalizedFilter = "", focus, focusComment, onReady, memberId }: FeedProps & { memberId: string }) {
   const [opened, setOpened] = useState<number | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [pullStatus, setPullStatus] = useState("");
+  const manual = useRef(false), refreshButton = useRef<HTMLButtonElement>(null);
   const globalFeed = !normalizedFilter;
   const [snapshot] = useState(() => currentFeed(memberId, normalizedFilter));
   const [items, setItems] = useState<FeedPost[]>(snapshot?.items ?? []), [newPosts, setNewPosts] = useState<FeedPost[]>([]),
@@ -612,7 +617,7 @@ function FeedView({ emptyMessage, grid = false, active = true, filter: normalize
     const updatedCurrent = current.map((post) => changed.get(post.id) ?? post).filter((post) => !deleted.has(post.id));
     const newestLoaded = current[0];
     const additions = update.posts.filter((post) => !currentIds.has(post.id) && newerThan(post, newestLoaded));
-    const atTop = window.scrollY < 120;
+    const atTop = manual.current || window.scrollY < 120;
     itemsRef.current = sortPosts([...updatedCurrent, ...(atTop ? additions : [])]);
     setItems(itemsRef.current);
     setNewPosts((existing) => {
@@ -644,12 +649,13 @@ function FeedView({ emptyMessage, grid = false, active = true, filter: normalize
       try {
         const page = await api<Page>(feedPageUrl(normalizedFilter), "GET", undefined, controller.signal);
         if (!active) return;
+        if (!Array.isArray(page?.items) || !Number.isFinite(page.revision)) throw Error();
         receivedPage = true;
         setItems(page.items); setNext(page.next); setRevision(page.revision); setError(""); signalReady();
       } catch (failure) {
         if (!active || (!timedOut && (failure as Error).name === "AbortError")) return;
         if (authorizationFailed(failure)) { receivedPage = true; await clearForUnauthorized(); return; }
-        setLoading(false); setError(timedOut ? "O feed demorou para responder." : (failure as Error).message);
+        setLoading(false); setError(timedOut ? "O feed demorou para responder." : feedFailure(failure));
         callbackRef.current?.();
       } finally { clearTimeout(timeout); }
     })();
@@ -667,9 +673,10 @@ function FeedView({ emptyMessage, grid = false, active = true, filter: normalize
 
   const lastSync = useRef(Date.now());
   const sync = useCallback(async (signal: AbortSignal) => {
-    if (!globalFeed || !readyRef.current || document.hidden || !navigator.onLine) return;
+    if (!globalFeed || !readyRef.current || document.hidden) return;
     let more = true;
-    while (more && !signal.aborted && !document.hidden && navigator.onLine) {
+    while (more && !signal.aborted && !document.hidden) {
+      if (!navigator.onLine) throw Error();
       const response = await api<FeedUpdate>("/posts/updates?since=" + revisionRef.current, "GET", undefined, signal);
       if (signal.aborted) return;
       applyUpdate(response); more = Boolean(response.hasMore);
@@ -678,21 +685,80 @@ function FeedView({ emptyMessage, grid = false, active = true, filter: normalize
   useEffect(() => {
     if (!ready || !globalFeed || !active) return;
     const controller = new AbortController();
-    let running = false;
-    const run = async () => {
-      if (running || document.hidden || !navigator.onLine) return;
-      running = true;
-      try { await sync(controller.signal); lastSync.current = Date.now(); }
-      catch (failure) {
-        if (authorizationFailed(failure)) await clearForUnauthorized();
-        else throw failure;
-      } finally { running = false; }
+    let running: Promise<void> | undefined;
+    const run = () => {
+      if (!running) running = sync(controller.signal).then(() => { lastSync.current = Date.now(); })
+        .catch(async failure => {
+          if (authorizationFailed(failure)) await clearForUnauthorized();
+          throw failure;
+        }).finally(() => { running = undefined; });
+      return running;
     };
+    let timer: number | undefined;
+    const refresh = async () => {
+      if (manual.current) return;
+      manual.current = true;
+      clearTimeout(timer);
+      setPullStatus("Atualizando…");
+      try {
+        if (!navigator.onLine) throw Error();
+        await run();
+        if (controller.signal.aborted) return;
+        setPullStatus("Feed em dia");
+        setError("");
+        timer = window.setTimeout(() => setPullStatus(""), 2000);
+      } catch (failure) {
+        if (!controller.signal.aborted && !authorizationFailed(failure))
+          setPullStatus(navigator.onLine ? feedFailure(failure) : "Sem conexão");
+      } finally { manual.current = false; }
+    };
+    const button = refreshButton.current;
+    const main = button?.closest("main");
+    let start: {x: number; y: number} | undefined;
+    let armed = false;
+    const cancel = () => {
+      if (start && !manual.current) setPullStatus("");
+      start = undefined; armed = false;
+    };
+    const begin = (e: TouchEvent) => {
+      cancel();
+      if (manual.current || window.scrollY > 0 || e.touches.length !== 1 || document.querySelector("dialog[open]") ||
+        (e.target instanceof Element && e.target.closest(".post-carousel, input, textarea, select"))) return;
+      clearTimeout(timer);
+      start = {x: e.touches[0].clientX, y: e.touches[0].clientY};
+    };
+    const move = (e: TouchEvent) => {
+      if (!start) return;
+      if (e.touches.length !== 1) return cancel();
+      const dx = e.touches[0].clientX - start.x, dy = e.touches[0].clientY - start.y;
+      if (dy < 0 || (Math.abs(dx) > 6 && Math.abs(dx) >= dy)) return cancel();
+      if (dy < 6) { armed = false; setPullStatus(""); return; }
+      if (e.cancelable) e.preventDefault();
+      armed = dy >= 72;
+      setPullStatus(armed ? "Solte para atualizar" : "Puxe para atualizar");
+    };
+    const end = (event: TouchEvent) => {
+      const point = event.changedTouches[0];
+      const accepted = armed && start && point && !event.touches.length &&
+        point.clientY - start.y >= 72 && point.clientY - start.y > Math.abs(point.clientX - start.x);
+      cancel();
+      if (accepted) void refresh();
+    };
+    button?.addEventListener("click", refresh);
+    main?.addEventListener("touchstart", begin, { passive: true });
+    main?.addEventListener("touchmove", move, { passive: false });
+    main?.addEventListener("touchend", end);
+    main?.addEventListener("touchcancel", cancel);
     const stop = watchForeground(run, 45000);
     if (Date.now() - lastSync.current > 45000) void run().catch(() => {});
-    const refresh = () => { void run().catch(() => {}); };
-    window.addEventListener("clube-feed-refresh", refresh);
-    return () => { stop(); controller.abort(); window.removeEventListener("clube-feed-refresh", refresh); };
+    return () => {
+      stop(); controller.abort(); clearTimeout(timer); setPullStatus("");
+      button?.removeEventListener("click", refresh);
+      main?.removeEventListener("touchstart", begin);
+      main?.removeEventListener("touchmove", move);
+      main?.removeEventListener("touchend", end);
+      main?.removeEventListener("touchcancel", cancel);
+    };
   }, [ready, globalFeed, sync, clearForUnauthorized, snapshot, active]);
 
   useEffect(() => subscribeFeedCache((account, view) => {
@@ -724,6 +790,13 @@ function FeedView({ emptyMessage, grid = false, active = true, filter: normalize
     window.addEventListener("clube-feed-post", announce);
     return () => window.removeEventListener("clube-feed-post", announce);
   }, [updatePost, clearForUnauthorized, globalFeed]);
+
+  useEffect(() => {
+    if (pullStatus === "Feed em dia" && newPosts.length) {
+      setItems(current => sortPosts([...newPosts, ...current]));
+      setNewPosts([]);
+    }
+  }, [pullStatus, newPosts]);
 
   const focusInTimeline = !!focus && items.some((post) => post.id === focus);
   useEffect(() => {
@@ -769,6 +842,11 @@ function FeedView({ emptyMessage, grid = false, active = true, filter: normalize
 
   const posts = items, hasVisiblePosts = posts.length > 0;
   return <>
+    {globalFeed && ready && <div className="row journal-actions">
+      <button className="text-button" ref={refreshButton} disabled={pullStatus === "Atualizando…"}>
+        {pullStatus === "Sem conexão" || pullStatus === "Não foi possível carregar as publicações" ? "Tentar novamente" : "Atualizar feed"}
+      </button><span role="status">{pullStatus}</span>
+    </div>}
     <ErrorBox error={error} retry={!ready ? () => { setError(""); setLoading(true); setAttempt((value) => value + 1); } : undefined} />
     {loading && !ready && <div className="feed-skeletons" role="status" aria-label="Carregando publicações">
       {[0, 1].map((index) => <article className="feed-skeleton" key={index}><div className="feed-skeleton-author"><span className="skeleton-block avatar" /><span className="feed-skeleton-lines"><i /><i /></span></div><i className="feed-skeleton-line" /><i className="feed-skeleton-line short" />{index === 0 && <span className="feed-skeleton-media" />}<div className="feed-skeleton-footer"><i /><i /></div></article>)}

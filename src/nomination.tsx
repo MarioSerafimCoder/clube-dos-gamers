@@ -109,10 +109,13 @@ export function NominationPicker({ details, close }: { details?: PollDetails; cl
   const options = games.data ?? [];
   const nomineeId = selected?.id ?? "";
   const saved = useQuery<import("../shared/collection").CollectionPage>(poll && !member.disabled?.includes("personal") ? "/collection?filter=want&counts=0" : null);
-  return <Modal title="Indicar um jogo" close={close} className="club-dialog">
+  const mine = poll?.options.filter(option => option.member === member.id) ?? [];
+  return <Modal title={mine.length >= 3 ? "Gerenciar minhas 3 indicações" : "Indicar um jogo"} close={close} className="club-dialog">
     <ErrorBox error={query?.error} retry={query?.retry} />
     <ErrorBox error={games.error} retry={games.retry} />
     {!poll && query?.loading ? <Loading /> : !poll ? <p>As indicações estão encerradas.</p> : <>
+      {mine.length > 0 && <><h3>Minhas indicações</h3><ul>{mine.map(option => <li key={option.id}>{option.title}</li>)}</ul>
+        {mine.length >= 3 && <p>Escolha um novo jogo para substituir uma indicação.</p>}</>}
       {!!saved.data?.items.length && <details><summary>Indicar do meu Quero jogar</summary>{saved.data.items.map((game) => <div className="list-row" key={game.id}><span>{game.title}</span><NominateGame game={{ provider: game.provider, id: game.id, title: game.title }} details={details} compact onSaved={close} /></div>)}</details>}
       <label>Jogo do catálogo
         <select value={nomineeId} onChange={(event) => setSelected(options.find((game) => game.id === Number(event.target.value)) ?? null)}>

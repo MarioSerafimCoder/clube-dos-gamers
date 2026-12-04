@@ -89,8 +89,8 @@ export function CatalogExplorer() {
   if (from) params.set("from", from);
   if (to) params.set("to", to);
   if (sort !== "auto") params.set("sort", sort);
-  const path = config.data?.enabled ? "/catalog/explore?" + params.toString() + "&offset=0" : null;
-  const results = useCatalogQuery<CatalogPage>(path);
+  const path = !config.loading ? "/catalog/explore?" + params.toString() + "&offset=0" : null;
+  const results = useCatalogQuery<CatalogPage>(path, !config.data?.enabled);
   const pageKey = navigationKey + "position";
   useEffect(() => {
     try { localStorage.setItem(navigationKey + "filters", JSON.stringify({ search, platforms, genres, themes, decade, year, from, to, sort, savedVersion: 2 })); } catch { /* Optional storage. */ }
@@ -126,7 +126,7 @@ export function CatalogExplorer() {
     if (!restoring && !loadedOffsets.current.length) setNext(results.data?.next ?? null);
   }, [results.data, restoring]);
   const loadMore = async () => {
-    if (!path || !next || request.current || restoring) return;
+    if (!config.data?.enabled || !path || !next || request.current || restoring) return;
     const controller = new AbortController();
     request.current = controller;
     setLoadingMore(true);
@@ -159,7 +159,7 @@ export function CatalogExplorer() {
   // At most one speculative page per visit and only on a suitable connection.
   const prefetched = useRef<string | null>(null);
   useEffect(() => {
-    if (!path || !next || restoring || !results.data?.items.length || !sentinel.current || !navigator.onLine || prefetched.current === path) return;
+    if (!config.data?.enabled || !path || !next || restoring || !results.data?.items.length || !sentinel.current || !navigator.onLine || prefetched.current === path) return;
     const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
     if (!connection || connection.saveData || connection.effectiveType !== "4g" || typeof IntersectionObserver === "undefined") return;
     const controller = new AbortController();
@@ -179,7 +179,7 @@ export function CatalogExplorer() {
       controller.abort();
       speculation.current = undefined;
     };
-  }, [next, path, restoring, results.data]);
+  }, [next, path, restoring, results.data, config.data?.enabled]);
   function savePosition() {
     try { localStorage.setItem(pageKey, JSON.stringify({ path, offsets: loadedOffsets.current.slice(0, 7), scroll: window.scrollY })); } catch { /* Optional storage. */ }
   }
@@ -198,9 +198,9 @@ export function CatalogExplorer() {
     setPlatforms([]); setGenres([]); setThemes([]); setDecade(""); setYear(""); setFrom(""); setTo(""); setSearch(""); setSort("auto");
   };
   const maxYear = config.data?.maxYear ?? 2006;
-  if (config.loading) return <Loading />;
-  if (config.error) return <ErrorBox error={config.error} retry={config.retry} />;
-  if (!config.data?.enabled) return <p className="muted">A exploração da IGDB ainda não está configurada.</p>;
+  if (config.loading || (!config.data?.enabled && results.loading)) return <Loading />;
+  if (config.error && !items.length) return <><ErrorBox error="Não foi possível consultar a IGDB." retry={config.retry} /><a className="secondary" href="#/jogos/acervo">Ver acervo do clube</a></>;
+  if (!config.data?.enabled && !items.length) return <><p className="muted">A exploração da IGDB ainda não está configurada.</p><a className="secondary" href="#/jogos/acervo">Ver acervo do clube</a></>;
   const options = filterQuery.data;
   return (
     <section className="game-explorer" aria-label="Explorar jogos">
@@ -249,7 +249,7 @@ export function CatalogExplorer() {
         </div>
       )}
       {filterQuery.error && <ErrorBox error={filterQuery.error} retry={filterQuery.retry} />}
-      <ErrorBox error={results.error} retry={results.retry} />
+      <ErrorBox error={results.error && "A IGDB está temporariamente indisponível."} retry={results.retry} />
       {results.error && !items.length && <a className="secondary" href="#/jogos/acervo">Ver acervo do clube</a>}
       <p className="muted small">Lançamentos até {maxYear} · Metadados e imagens da IGDB</p>
       {!online && <p className="muted small" role="status">Sem conexão · exibindo jogos armazenados.</p>}
@@ -270,10 +270,10 @@ export function CatalogExplorer() {
           </a>
           <NominateGame game={{ provider: "igdb", id: game.id, title: game.title, year: game.year, platform: game.platforms[0] }} compact />
         </div>; })}
-      </div> : !results.loading ? <Empty>{next ? "Nenhum jogo neste trecho do ranking. Continue para os próximos resultados." : term ? "Nenhum jogo encontrado com esta busca e estes filtros." : "Não encontramos jogos para estes filtros."}</Empty> : null}
+      </div> : !results.loading && !results.error ? <Empty>{next ? "Nenhum jogo neste trecho do ranking. Continue para os próximos resultados." : term ? "Nenhum jogo encontrado com esta busca e estes filtros." : "Não encontramos jogos para estes filtros."}</Empty> : null}
       <div ref={sentinel} aria-hidden="true" />
       <ErrorBox error={pageError} />
-      {next && <button className="secondary wide" onClick={() => void loadMore()} disabled={loadingMore}>{loadingMore ? "Carregando…" : "Carregar mais jogos"}</button>}
+      {next && config.data?.enabled && <button className="secondary wide" onClick={() => void loadMore()} disabled={loadingMore}>{loadingMore ? "Carregando…" : "Carregar mais jogos"}</button>}
       {!next && items.length > 0 && <p className="muted small end-of-catalog">Fim destes resultados.</p>}
       {filtersOpen && <Modal title="Filtrar jogos" close={() => setFiltersOpen(false)} className="filter-dialog">
         {!options && <Loading />}
@@ -343,7 +343,7 @@ export function CatalogSearch({ onImport }: { onImport?: (game: Game) => void })
         </select>
       </label>}
       <p className="muted">Lançamentos até {config.data.maxYear} · Dados e imagens da IGDB</p>
-      <ErrorBox error={results.error} retry={results.retry} />
+      <ErrorBox error={results.error && "A IGDB está temporariamente indisponível."} retry={results.retry} />
       {term.length >= 2 && results.loading && <Loading />}
       {!results.loading && results.data?.length === 0 && <p>Nenhum jogo encontrado.</p>}
       {!selected && results.data?.map((entry) => (

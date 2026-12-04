@@ -65,7 +65,8 @@ export async function api<T = unknown>(
     body: binary ? data : data === undefined ? undefined : JSON.stringify(data),
   });
   const result = (await response.json().catch((error: unknown) => {
-    if (!(error instanceof SyntaxError)) throw error;
+    if (signal?.aborted) throw error;
+    if (response.status === 429) throw new ApiError(429, "Muitas requisições. Aguarde um momento e tente novamente.");
     throw new ApiError(response.status, response.ok
       ? "O servidor enviou uma resposta inesperada."
       : "O servidor está temporariamente indisponível.");
@@ -314,6 +315,7 @@ export interface Meeting {
   planning_month?: string | null;
   slotCount?: number;
   availabilityCount?: number;
+  myAvailability?: number;
   myAttendance?: "yes" | "maybe" | "no" | null;
 }
 export interface MeetingFull extends Meeting {
@@ -333,6 +335,7 @@ export interface Poll {
   drawn_at?: number | null;
   draw_state?: "complete" | "needs_admin" | "preserved" | null;
   nominations?: number;
+  hasVoted?: number;
   myNominations?: number;
   votes?: number;
 }

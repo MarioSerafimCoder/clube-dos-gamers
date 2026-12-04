@@ -1,5 +1,15 @@
 # Estado do Clube dos Gamers
 
+## Tarefas recorrentes · 04/12/2026 · validado localmente com pendências
+
+A partir de `f356547`, a interface apresenta atualização incremental no Início, seleção direta de fotos em Criar, filtros sob demanda em Memórias e ações do mês na central Clube. Perfil e Jogos ganharam destinos com rótulos visíveis. A introdução aceita três blocos e mantém o progresso anterior. Os comportamentos e os contratos estão em `docs/UX.md` e `docs/API.md`.
+
+O contraste medido sobre o bloco renderizado ficou entre 4,87:1 e 11,53:1 nas dez combinações de tema e modo. No Game Boy claro, chegou a 9,86:1.
+
+Typecheck e 36 testes de projeto passaram. Os sete cenários direcionados passaram em Chromium e WebKit, incluindo gesto, Memórias, falha da IGDB, seletor de fotos e recuperação de Configurações. A suíte ampla passou em Chromium desktop e Android. No WebKit, a suíte ampla falhou na asserção do tema antes da sessão (esperado Game Boy, recebido vazio). Houve também timeouts em rodadas concorrentes. A publicação aguarda a conferência atual de plano e consumo agregado: a conexão Cloudflare recusou a leitura de assinaturas por falta de billing:read.
+
+Com dados fictícios, um gesto completo sem paginação adicional fez uma consulta a `/posts/updates`. Gestos cancelados fizeram zero. Abrir o filtro de Memórias pela primeira vez fez uma consulta a `/members`. Ampliar a foto e reabrir o filtro dentro da validade do cache reutilizaram o diretório. Cada página extra de revisões requer uma leitura se o servidor sinalizar `hasMore`. A projeção mensal verifica voto e disponibilidade do integrante dentro do lote D1 existente. A introdução agrupa gravações no D1 por bloco. Estas medições locais não quantificam linhas D1 nem uso agregado da conta. Não houve migração, serviço novo ou publicação. O seletor nativo e o gesto do navegador aguardam homologação física em iPhone e Android.
+
 ## Grade fixa no perfil · 03/12/2026 · publicada
 
 Publicações e salvos no perfil abrem sempre na grade de três colunas. Cada item abre a publicação ao toque. A remoção do seletor é local à interface e não altera o consumo das franquias.

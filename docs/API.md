@@ -54,7 +54,7 @@ A tela deve ocultar texto, link e fotos de posts com spoiler até o clique. Vinc
 | GET /cycles/:id/participants | Membro, progresso e nota quando disponível. |
 | PUT /cycles/:id/progress | `{status}` em new, playing, tried, finished, skip. |
 | PUT /cycles/:id/rating | `{score}`, inteiro de 1 a 5. |
-| GET /club/month | Projeção autenticada com `cycle`, `poll` mensal aberta, `meeting` do mês civil de Fortaleza e `draw` mais recente encerrado. Cada campo pode ser nulo. A prioridade do encontro é confirmado futuro, disponibilidade aberta e realizado. A lista `/meetings` inclui os demais meses. |
+| GET /club/month | Projeção autenticada com `cycle`, `poll` mensal aberta, `meeting` do mês civil de Fortaleza e `draw` mais recente encerrado. Cada campo pode ser nulo. A prioridade do encontro é confirmado futuro, disponibilidade aberta e realizado. O campo `poll.hasVoted` indica se o integrante já votou. O campo `meeting.myAvailability` indica se ele marcou pelo menos uma opção de data. A lista `/meetings` inclui os demais meses. |
 | GET /polls/monthly | Detalhe da primeira votação mensal aberta no mesmo formato de `/polls/:id`, incluindo autor das indicações e voto da sessão. Responde `null` quando a janela estiver fechada. Requer integrante ativo. |
 | GET ou POST /polls | Lista por before. Administrador cria com `{title,opens,closes}`. |
 | GET /nominations | Banco histórico de indicações, paginado por before. |
@@ -158,7 +158,7 @@ Todas as rotas de catálogo abaixo exigem membro ativo. A busca e a exploração
 
 ## Introdução, acervo, listas e recomendações
 
-O retorno privado de `GET /api/me` inclui `onboardingStep`. Contas anteriores podem iniciar a introdução por `POST /api/onboarding/start`. Cada `PUT /api/onboarding` valida e grava somente a etapa informada. O progresso pode ser retomado em outro dispositivo.
+O retorno privado de `GET /api/me` inclui `onboardingStep`. Contas anteriores podem iniciar a introdução por `POST /api/onboarding/start`. O `PUT /api/onboarding` aceita a etapa numérica original ou um bloco opcional (`block` igual a `identity`, `preferences` ou `month`). Cada bloco grava respostas e avanço em lote. O progresso numérico continua monotônico: 0–2 correspondem à identidade, 3–5 às preferências, 6–9 ao jogo do mês e 10 à conclusão. O progresso pode ser retomado em outro dispositivo.
 
 `GET /api/collection?filter=want&before=ID` retorna `{items,next,counts}` da conta autenticada, com até 24 jogos. Os filtros incluem `all`, `want`, `favorite`, `playing`, `played`, `finished`, `rated` e `reviewed`. `GET|POST /api/game-lists` consulta ou cria listas. A lista coletiva aceita `scope=club&owner=ID` e mostra apenas listas compartilhadas de integrantes ativos. `GET|PUT|DELETE /api/game-lists/:id` exige autoria ou compartilhamento conforme o método. Inclusão de jogos exige autoria em `POST /api/game-lists/:id/items`. Remoções usam `DELETE /api/game-lists/:id/items/:item`. A ordenação recebe o conjunto completo de itens em `PUT /api/game-lists/:id/order`.
 

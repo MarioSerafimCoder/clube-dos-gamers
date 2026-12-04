@@ -38,7 +38,6 @@ import { Home } from "./home-widgets";
 import { usePaged } from "./paged";
 import { AchievementIcon } from "./achievement-icon";
 import { clearFeedCache, subscribeFeedCache } from "./feed-cache";
-import { requestFeedRefresh } from "./feed-events";
 
 import "./style.css";
 import "./experience.css";
@@ -80,7 +79,6 @@ function App() {
     [oauthError, setOauthError] = useState(""),
     [route, setRoute] = useState(location.hash.slice(1) || "/"),
     [quickActions, setQuickActions] = useState(false),
-    [refreshingHome, setRefreshingHome] = useState(false),
     [homeFeedReady, setHomeFeedReady] = useState(false),
     [homeVisited, setHomeVisited] = useState(location.hash === "" || location.hash === "#/"),
     [socialReady, setSocialReady] = useState(false),
@@ -89,10 +87,11 @@ function App() {
     [composer, setComposer] = useState<{
       meeting?: number;
       game?: SharedGame;
+      files?: File[];
     } | null>(null),
     [toast, setToast] = useState<{ message: string; expression?: Expression; achievement?: string; cue?: FeedbackCue } | null>(null),
     [loggingOut, setLoggingOut] = useState(false);
-  const activeRoute = useRef(route), homeScroll = useRef(0), touchStart = useRef<number | null>(null),
+  const activeRoute = useRef(route), homeScroll = useRef(0),
     sessionCheckRef = useRef<() => Promise<void>>(async () => {});
   const [appearanceOverride, setAppearanceOverride] = useState<{ id: string; settings: Appearance }>();
   useEffect(() => {
@@ -365,12 +364,6 @@ function App() {
     focusComment = Number(routeParams.get("comment")) || undefined;
   const feature = pageFeature(route);
   const paused = feature && member.disabled?.includes(feature);
-  const refreshHome = () => {
-    if (refreshingHome) return;
-    setRefreshingHome(true);
-    requestFeedRefresh();
-    window.setTimeout(() => setRefreshingHome(false), 700);
-  };
   const nav = [
     ["", "Início", "home"],
     ["jogos", "Jogos", "game"],
@@ -514,23 +507,10 @@ function App() {
             </div>
           </header>
           <div className={"content-grid " + (section ? "single-page" : "home-grid")}>
-            {homeVisited && <main id={section ? undefined : "main-content"} tabIndex={-1} className="route-content" hidden={!!section}
-              onTouchStart={(event) => { touchStart.current = event.touches[0]?.clientY ?? null; }}
-              onTouchEnd={(event) => {
-                const delta = (event.changedTouches[0]?.clientY ?? 0) - (touchStart.current ?? 0);
-                touchStart.current = null;
-                if (!section && window.scrollY <= 0 && delta > 72) refreshHome();
-              }}>
-              {refreshingHome && <span className="sr-only" role="status">Atualizando o feed…</span>}
+            {homeVisited && <main id={section ? undefined : "main-content"} tabIndex={-1} className="route-content" hidden={!!section}>
               <Home active={!section} focus={focus} focusComment={focusComment} onReady={() => setHomeFeedReady(true)} />
             </main>}
             <main id={section ? "main-content" : undefined} hidden={!section} tabIndex={-1} className="route-content" key={section}
-              onTouchStart={(event) => { touchStart.current = event.touches[0]?.clientY ?? null; }}
-              onTouchEnd={(event) => {
-                const delta = (event.changedTouches[0]?.clientY ?? 0) - (touchStart.current ?? 0);
-                touchStart.current = null;
-                if (!section && window.scrollY <= 0 && delta > 72) refreshHome();
-              }}
               onClickCapture={(event) => {
                 if (event.target instanceof Element && event.target.closest(".tabs a, .tabs button")) playFeedback("select");
               }}>
@@ -557,7 +537,7 @@ function App() {
                 parts[1] === member.id ? <Suspense fallback={<Loading />}><ConsoleThemeSettings appearance={appearance} update={updateAppearance} /></Suspense>
                   : <Empty>As preferências de aparência são privadas. <a href={"#/perfil/" + member.id}>Voltar ao meu perfil</a></Empty>
               ) : section === "perfil" ? (
-                <Suspense fallback={<Loading />}><ProfilePage key={parts.slice(1).join("/")} id={parts[1] ?? member.id} journey={parts[2] === "jornada"} /></Suspense>
+                <Suspense fallback={<Loading />}><ProfilePage key={parts[1] ?? member.id} id={parts[1] ?? member.id} section={parts[2]} /></Suspense>
               ) : section === "memorias" ? (
                 <Suspense fallback={<Loading />}><Memories key={parts[1]} selected={parts[1]} /></Suspense>
               ) : section === "calendario" ? (
@@ -591,9 +571,9 @@ function App() {
         </div>
       </div>
       {navigation(true)}
-      {quickActions && <QuickActions close={() => setQuickActions(false)} compose={() => { setQuickActions(false); setComposer({}); }} />}
+      {quickActions && <QuickActions close={() => setQuickActions(false)} compose={(files) => { setQuickActions(false); setComposer({files}); }} />}
       {composer && (
-        <Suspense fallback={null}><Composer meeting={composer.meeting} game={composer.game} close={() => setComposer(null)} /></Suspense>
+        <Suspense fallback={null}><Composer meeting={composer.meeting} game={composer.game} initialFiles={composer.files} close={() => setComposer(null)} /></Suspense>
       )}
       {toast && (
         <div className={toast.cue === "max-level" ? "toast max-level-toast" : "toast"} role="status">
@@ -612,11 +592,13 @@ function App() {
     </Session.Provider></Club.Provider>
   );
 }
-function QuickActions({ close, compose }: { close: () => void; compose: () => void }) {
+function QuickActions({ close, compose }: { close: () => void; compose: (files?: File[]) => void }) {
+  const picker = useRef<HTMLInputElement>(null);
   return <Modal title="Criar no clube" close={close} className="quick-actions-dialog" swipeToClose>
     <div className="quick-actions-grid">
-      <button className="quick-action" onClick={compose}><Icon name="plus" /><span><strong>Publicar no feed</strong><small>Compartilhe uma ideia ou conquista</small></span></button>
-      <button className="quick-action" onClick={compose}><Icon name="photo" /><span><strong>Compartilhar foto</strong><small>Adicione fotos e uma legenda</small></span></button>
+      <button className="quick-action" onClick={() => compose()}><Icon name="plus" /><span><strong>Publicar no feed</strong><small>Compartilhe uma ideia ou conquista</small></span></button>
+      <button className="quick-action" onClick={() => picker.current?.click()}><Icon name="photo" /><span><strong>Compartilhar foto</strong><small>Adicione fotos e uma legenda</small></span></button>
+      <input hidden ref={picker} type="file" accept="image/*" multiple onChange={event => compose(Array.from(event.currentTarget.files ?? []))} />
       <a className="quick-action" href="#/jogos/explorar" onClick={close}><Icon name="check" /><span><strong>Avaliar jogo</strong><small>Encontre o jogo e abra sua ficha</small></span></a>
     </div>
   </Modal>;
@@ -908,7 +890,7 @@ function Settings({
     <>
       <h1>Seu espaço, suas escolhas</h1>
       <section className="card">
-        <h2>Conta e privacidade</h2>
+        <h2>Conta</h2>
         <p>
           As publicações e os dados dos encontros são acessíveis aos integrantes
           aprovados do clube.
@@ -925,14 +907,15 @@ function Settings({
           Encerrar sessão neste dispositivo
         </button>
       </section>
-      <Suspense fallback={<Loading />}><AppearanceSettings appearance={appearance} update={updateAppearance} />{!member.disabled?.includes("social") && <><SocialPrivacySettings /></>}{!member.disabled?.includes("webPush") && <PushSettings />}</Suspense>
+      <Suspense fallback={<Loading />}><AppearanceSettings appearance={appearance} update={updateAppearance} /></Suspense>
       <section className="card">
-        <h2>Acessibilidade</h2>
+        <h3>Animação de personagens</h3>
         <label className="check">
           <input type="checkbox" checked={characterMotion} onChange={(event) => setCharacterMotion(event.currentTarget.checked)} />
           Animar personagens neste dispositivo
         </label>
       </section>
+      <Suspense fallback={<Loading />}> {!member.disabled?.includes("social") && <><SocialPrivacySettings /></>}{!member.disabled?.includes("webPush") && <PushSettings />} </Suspense>
       <section className="card">
         <h2>Leve o clube com você</h2>
         <p>

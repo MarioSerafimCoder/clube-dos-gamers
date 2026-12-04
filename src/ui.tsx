@@ -199,7 +199,7 @@ export function Modal({
       ref={ref}
       className={className}
       aria-label={title}
-      onCancel={close}
+      onCancel={event => { if (event.target === event.currentTarget) close(); }}
       onClick={(e) => {
         if (e.target === e.currentTarget) close();
       }}

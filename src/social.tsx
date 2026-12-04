@@ -102,7 +102,7 @@ export function SocialPrivacySettings() {
   const { version } = useClub(), query = useQuery<Preference[]>("/activity/preferences", version);
   const [busy, setBusy] = useState<string | null>(null), [error, setError] = useState("");
   return <section className="card social-preferences">
-    <h2>Compartilhamento automático</h2>
+    <h2>Privacidade</h2><h3>Compartilhamento automático</h3>
     <p className="muted">Tudo começa desativado. Escolha quais marcos podem aparecer no feed privado do clube.</p>
     {query.loading && !query.data && <Loading />}
     <ErrorBox error={query.error ?? error} retry={query.retry} />
