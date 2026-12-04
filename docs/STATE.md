@@ -469,3 +469,5 @@ Conferência pelo painel autenticado resolveu a pendência de custo descrita aci
 ## Capas do acervo e abertura do perfil · 04/12/2026
 
 O acervo completa título e capa ausentes dos jogos IGDB em um lote de até 24 IDs, pelo serviço e cache existentes. Uma falha preserva os registros pessoais. A consulta é opcional e respeita os limites existentes da integração. Pode acrescentar uma consulta IGDB por página sem metadados no cache, sem nova chamada Worker pelo navegador ou consulta D1. O perfil carrega a biblioteca de conquistas sob demanda para reduzir seu módulo inicial. Typecheck e os 36 testes passaram.
+
+Correção 6c0bef0 publicada no Worker dedicado, versão cd286082-33df-4eda-87f0-6a6fed88cb22. Typecheck, 36 testes e dois cenários WebKit de perfil/acervo aprovados. Home respondeu 200. A melhora percebida de tempo aguarda teste do integrante.
