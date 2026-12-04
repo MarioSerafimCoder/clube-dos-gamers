@@ -562,6 +562,8 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     const myCollection = (await call("/collection?filter=want", "GET", undefined, member)).data;
     assert.ok(myCollection.items.some((item) => item.id === 1970 && item.status === "playing"));
     assert.ok(myCollection.counts.want > 0);
+    const withCover = myCollection.items.find(item => item.id === 1970);
+    assert.ok(withCover.cover, "Acervo recupera capa de jogo salvo diretamente da IGDB");
     const withoutTotals = (await call("/collection?filter=want&counts=0", "GET", undefined, member)).data;
     assert.deepEqual(withoutTotals, { items: myCollection.items, next: myCollection.next });
     const isolatedCollection = (await call("/collection?filter=want&owner=" + memberId, "GET", undefined, admin)).data;

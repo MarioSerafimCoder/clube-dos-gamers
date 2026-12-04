@@ -28,7 +28,7 @@ import {
 } from "./ui";
 import { Feed } from "./feed";
 import { upload } from "./images";
-import { AchievementCollection } from "./achievement-collection";
+const AchievementCollection = lazy(() => import("./achievement-collection").then(module => ({ default: module.AchievementCollection })));
 import { ThemeEntry } from "./theme-entry";
 const CharacterEditor = lazy(() => import("./character-editor"));
 const RetrospectiveSummary = lazy(() => import("./retrospective"));
@@ -150,7 +150,7 @@ export function ProfilePage({ id, section = "" }: { id: string; section?: string
           {progress.error && <small className="muted" role="status">Indicadores indisponíveis.</small>}
           <ErrorBox error={achievements.error} retry={achievements.retry} />
           {achievements.loading && !achievements.data && <Loading label="Carregando conquistas" />}
-          {achievements.data && <AchievementCollection badges={achievements.data} name={person.name} compact />}
+          {achievements.data && <Suspense fallback={null}><AchievementCollection badges={achievements.data} name={person.name} compact /></Suspense>}
           {(p.favoriteGame || p.favoriteConsole || p.firstConsole || p.birthday || p.genres?.length || p.games?.length) ? <details><summary>Preferências e detalhes</summary><div className="profile-facts">
             {p.favoriteGame && (
               <span>

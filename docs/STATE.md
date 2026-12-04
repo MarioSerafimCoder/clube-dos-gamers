@@ -465,3 +465,7 @@ A conta foi conferida no painel antes do deploy: Workers Free com 721/100.000 re
 Commit 56d4617 publicado no Worker clube-dos-gamers, versão 6b367817-8a9d-40b6-acd9-1c6a09a4ff72. Home, manifesto e service worker responderam 200. JavaScript e CSS coincidem com o build local. APIs de sessão e publicações responderam 401 sem autenticação com private, no-store.
 
 Conferência pelo painel autenticado resolveu a pendência de custo descrita acima. Workers Free confirmado, 475/100.000 requisições e 100/200.000 eventos no dia. D1 agregado com 559,92 mil/5 milhões de linhas lidas, 780/100 mil escritas e 25,02 MB/5 GB. Reutilizados os recursos dedicados existentes. Permanecem as pendências WebKit e de homologação física já registradas.
+
+## Capas do acervo e abertura do perfil · 04/12/2026
+
+O acervo completa título e capa ausentes dos jogos IGDB em um lote de até 24 IDs, pelo serviço e cache existentes. Uma falha preserva os registros pessoais. A consulta é opcional e respeita os limites existentes da integração. Pode acrescentar uma consulta IGDB por página sem metadados no cache, sem nova chamada Worker pelo navegador ou consulta D1. O perfil carrega a biblioteca de conquistas sob demanda para reduzir seu módulo inicial. Typecheck e os 36 testes passaram.

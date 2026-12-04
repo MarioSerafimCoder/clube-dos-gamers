@@ -547,3 +547,9 @@ catalog.post("/catalog/import", async (c) => {
   ]);
   return c.json(result[2].results[0]);
 });
+
+export async function collectionMetadata(c: C, ids: number[]) {
+  if (!ids.length || !enabled(c)) return [];
+  const rows = await query(c, "games", `fields ${gameFields}; where id = (${ids.join(",")}) & ${retro(c)}; limit 24;`, z.array(record));
+  return rows.map(item);
+}

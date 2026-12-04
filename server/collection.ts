@@ -1,3 +1,4 @@
+import { collectionMetadata } from "./catalog";
 import { z } from "zod";
 import { me, router, stmt } from "./core";
 
@@ -53,6 +54,16 @@ collection.get("/collection", async (c) => {
       sum(status='playing') playing,sum(status IN ('played','finished')) played,sum(status='finished') finished,
       sum(rating IS NOT NULL) rated,sum(review IS NOT NULL) reviewed FROM entries`, me(c)),
   ]);
-  const items = page.results.slice(0, 24) as { cursor: number }[];
+  const items = page.results.slice(0, 24) as { cursor: number; id: number; provider: string; cover: string | null; title: string }[];
+  const missing = items.filter(game => game.provider === "igdb" && !game.cover);
+  if (missing.length) {
+    try {
+      const metadata = await collectionMetadata(c, missing.map(game => game.id));
+      for (const game of missing) {
+        const detail = metadata.find(entry => entry.id === game.id);
+        if (detail) { game.cover = detail.cover ?? null; game.title = detail.title; }
+      }
+    } catch { /* Personal records remain available when optional metadata is unavailable. */ }
+  }
   return c.json({ items, next: page.results.length > 24 ? items.at(-1)?.cursor : null, counts: totals?.results[0] });
 });
