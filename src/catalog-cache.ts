@@ -11,7 +11,7 @@ const gamesFields = new Set(("id title year release alternatives platforms platf
 let connection: Promise<IDBDatabase> | undefined;
 function database() {
   return connection ??= new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open("clube-igdb-public", 3);
+    const request = indexedDB.open("clube-igdb-public", 4);
     request.onupgradeneeded = () => { if (request.result.objectStoreNames.contains("entries")) request.result.deleteObjectStore("entries"); request.result.createObjectStore("entries", { keyPath: "key" }); };
     request.onsuccess = () => resolve(request.result);
     request.onerror = request.onblocked = () => reject(new Error("Cache indisponível"));

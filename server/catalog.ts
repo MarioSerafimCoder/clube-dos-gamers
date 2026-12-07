@@ -273,8 +273,8 @@ async function saveDetail(c: C, entry: PublicDetail) {
     stmt(c, "DELETE FROM catalog_resolution WHERE lease_until<? AND retry_at<? AND igdb_id NOT IN (SELECT igdb_id FROM catalog_metadata)", now, now),
     stmt(c, "DELETE FROM catalog_provider_budget WHERE day<date('now','-8 days')"),
   ]);
-  const edge = new Request(new URL("/__catalog/v3/" + yearLimit(c) + "/" + entry.id, c.req.url));
-  await (await caches.open("club-catalog-v3")).put(edge, Response.json(entry, { headers: { "Cache-Control": "public, max-age=2592000" } })).catch(() => {});
+  const edge = new Request(new URL("/__catalog/v4/" + yearLimit(c) + "/" + entry.id, c.req.url));
+  await (await caches.open("club-catalog-v4")).put(edge, Response.json(entry, { headers: { "Cache-Control": "public, max-age=2592000" } })).catch(() => {});
 }
 async function resolveMedia(c: C, row: z.infer<typeof record>, base: PublicDetail, previous?: PublicDetail) {
   const now = Date.now();
@@ -320,8 +320,8 @@ async function detail(c: C, game: number, fresh = false): Promise<PublicDetail> 
   const work = (async (): Promise<PublicDetail> => {
     let previous: PublicDetail | undefined;
     if (!fresh) {
-      const edge = new Request(new URL("/__catalog/v3/" + yearLimit(c) + "/" + game, c.req.url));
-      try { previous = await (await (await caches.open("club-catalog-v3")).match(edge))?.json<PublicDetail>(); if (previous) c.header("X-Catalog-Cache", "L2"); } catch { /* Optional. */ }
+      const edge = new Request(new URL("/__catalog/v4/" + yearLimit(c) + "/" + game, c.req.url));
+      try { previous = await (await (await caches.open("club-catalog-v4")).match(edge))?.json<PublicDetail>(); if (previous) c.header("X-Catalog-Cache", "L2"); } catch { /* Optional. */ }
       if (!previous && mediaAllowed(c)) try {
         const stored = await stmt(c, "SELECT payload,accessed FROM catalog_metadata WHERE igdb_id=? AND schema_version=?", game, catalogSchema).first<{ payload: string; accessed: number }>();
         if (stored) {
@@ -330,7 +330,7 @@ async function detail(c: C, game: number, fresh = false): Promise<PublicDetail> 
           if (mediaAllowed(c)) {
             c.executionCtx.waitUntil((async () => {
               if (stored.accessed < Date.now() - catalogValidity.negative) await stmt(c, "UPDATE catalog_metadata SET accessed=? WHERE igdb_id=?", Date.now(), game).run();
-              await (await caches.open("club-catalog-v3")).put(edge, Response.json(previous, { headers: { "Cache-Control": "public, max-age=2592000" } }));
+              await (await caches.open("club-catalog-v4")).put(edge, Response.json(previous, { headers: { "Cache-Control": "public, max-age=2592000" } }));
             })().catch(() => {}));
           }
         }

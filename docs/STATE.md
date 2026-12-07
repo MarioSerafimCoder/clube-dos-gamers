@@ -1,5 +1,15 @@
 # Estado do Clube dos Gamers
 
+## YouTube automático · 07/12/2026 · publicado e testado com vídeos reais
+
+YouTube Data API v3 ativada pelo proprietário no projeto dedicado `clube-dos-gamers`. Chave dedicada restrita à API e armazenada como segredo do Worker. Os quatro bindings de verificação/orçamento estão configurados: até 20 buscas e 100 unidades/dia, com verificação válida até **08/12/2026, 15:29:37 (America/Sao_Paulo)**. Renovar somente após nova conferência oficial e dos painéis; nenhuma renovação automática, cobrança, upgrade ou crédito promocional usado como prova de franquia. A ficha informa quando configuração/orçamento suspende a busca.
+
+Publicado no Worker dedicado, versão `9833f1fb-443d-44b2-85c2-46c09ab18278`. Revisão 4 de IndexedDB/L2/L3 invalida fichas negativas anteriores. A busca examina 25 resultados na mesma chamada, mantém título/ano/plataforma obrigatórios e rejeita subtítulos adicionais; regressão cobre Battletoads & Double Dragon. `videos.list` reconfere o título e gameplay. Apenas PLAYING confirma reprodução; carregar iframe não cancela mais o timeout.
+
+Validação autenticada real em viewport 390×844: Battletoads Mega Drive (262942), Super Mario World (1070), Super Mario 64 (1074) e God of War/PS2 (549) carregaram banner IGDB, capa original, miniatura YouTube e reproduziram vídeo com tempo avançando, `paused=false` e `readyState=4`. Battletoads recebeu gameplay pela busca automática; os demais, pela associação IGDB validada no YouTube. IDs e tempos em CATALOG_MEDIA_AUDIT.md. Sem iframe antes do clique; player 16:9 sem overflow. Emulação não substitui aparelho físico.
+
+Typecheck, build, 48 testes e 22 cenários Chromium de vídeo/cache aprovados. Módulo publicado da ficha idêntico ao build. Home 200; três APIs privadas com 401/private/no-store sem sessão. Antes de publicar: Workers Free, 1.166/100.000 requisições e 148/200.000 eventos; D1 agregado 1,04M/5M leituras, 1,3k/100k escritas, 25,06 MB/5 GB. Google confirmou 100 buscas e 10.000 consultas/dia, inicialmente sem consumo. Após os testes, D1 registrou reservas de 4 buscas/7 unidades, incluindo duas buscas diretas de auditoria reservadas antes da rede. Nenhuma migration, dependência ou recurso novo.
+
 ## Correção urgente das mídias · 07/12/2026 · publicada
 
 Corrigido `game_type.name` para `game_type.type`: o campo inexistente causava HTTP 400 na IGDB e acionava a ficha básica sem banner/vídeo. Também removida a ficha vazia fabricada quando somente dados pessoais chegavam antes dos metadados. Publicado no Worker dedicado, versão `1a128667-5e7d-44bd-a8bd-1a4a0eeb301c`. Sem migration, integração nova ou aumento de chamadas; reaproveita a consulta existente.

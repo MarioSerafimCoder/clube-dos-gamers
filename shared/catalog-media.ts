@@ -29,5 +29,11 @@ export function relevantVideo(g: MediaIdentity, title: string) {
   const suffix = candidate.split(" " + original + " ")[1] ?? "";
   if (/^\s*(?:[2-9]|ii|iii|iv|vi|vii|viii|ix)\b/.test(suffix)) return false;
   const aliases = g.platformIds.flatMap(id => platformAliases[id] ?? []);
-  return [...aliases, ...g.platforms.map(words)].some(p => candidate.includes(" " + p + " ")) && videoKind(title) !== "video";
+  const platforms = [...aliases, ...g.platforms.map(words)];
+  // An extra subtitle immediately after the game name identifies another edition/game.
+  // Only release/platform metadata or a video descriptor may follow the exact title.
+  const continuation = suffix.trimStart();
+  const markers = [String(g.year), ...platforms, "sega", "nintendo", "gameplay", "walkthrough", "longplay", "playthrough", "trailer", "teaser", "commercial", "full game"];
+  if (!markers.some(marker => continuation === marker || continuation.startsWith(marker + " "))) return false;
+  return platforms.some(p => candidate.includes(" " + p + " ")) && videoKind(title) !== "video";
 }

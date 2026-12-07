@@ -169,6 +169,13 @@ export function ExternalGamePage({ id }: { id: string }) {
           </div>
         </section>
         {video && <GameVideo key={video.id} video={video} candidates={game.videos} online={online} />}
+        {online && game.media?.diagnostic && game.media.status === "retry" && <p className="muted small" role="status">
+          {game.media.diagnostic.includes("unverified") || game.media.diagnostic === "youtube_key_missing"
+            ? "A busca automática de vídeos aguarda verificação da configuração pelo administrador."
+            : game.media.diagnostic === "youtube_budget_exhausted"
+              ? "O limite diário de busca de vídeos foi atingido. A busca será retomada após a renovação do limite."
+              : "A busca automática de vídeos está temporariamente indisponível. Tente atualizar a mídia mais tarde."}
+        </p>}
         {online && (!video || mayRefreshMedia) && <div className="game-media-update">
           {mayRefreshMedia && <button type="button" className="text-button" disabled={query.refreshing} onClick={query.retry}>
             <Icon name="reload" width="16" height="16" /> {query.refreshing ? "Atualizando mídia…" : "Atualizar mídia"}

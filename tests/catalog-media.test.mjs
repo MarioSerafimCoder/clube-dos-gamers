@@ -28,6 +28,8 @@ test("20 identidades rejeitam edição, sequência, mod e análise incorretos", 
     for (const bad of [good+" remastered", good+" review", good+" mod", good.replace(String(game.year),"2025"), good.replace(game.title,game.title+" 3"), good.replace(game.platforms[0],"Unknown Console")])
       assert.equal(relevantVideo(game,bad),false,bad);
   }
+  assert.equal(relevantVideo(identities[0], "1993 Battletoads & Double Dragon: The Ultimate Team (Sega Genesis) Game Playthrough Video Game"), false);
+  assert.equal(relevantVideo(identities[0], "Battletoads Legacy Collection 1993 Sega Genesis gameplay"), false);
   const images = [
     {id:"portrait",width:1200,height:1800,kind:"artwork"},
     {id:"small",width:320,height:180,kind:"artwork"},

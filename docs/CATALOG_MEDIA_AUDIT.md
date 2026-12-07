@@ -1,5 +1,42 @@
 # Auditoria local de mídia e cache · Clube dos Gamers
 
+## Homologação real · 07/12/2026 · publicada
+
+Esta seção atualiza as pendências das auditorias históricas abaixo. Versão publicada `9833f1fb-443d-44b2-85c2-46c09ab18278`, Worker e D1 dedicados existentes, migration 0036 já aplicada anteriormente. API ativada pelo proprietário; chave dedicada restrita à YouTube Data API v3 e guardas configurados como segredos. Sem criação de recurso, plano pago, expansão de cota ou uso de créditos promocionais como prova de franquia.
+
+### Evidências de provedores reais
+
+Sessão de membro ativo no domínio oficial, Chrome conectado e viewport de 390×844. Todas as capas carregaram na CDN IGDB (264×352); todos os banners carregaram 1280×720 e todas as miniaturas YouTube 480×360. O contêiner do player mediu 351×197,4375 (16:9), sem overflow. Não havia iframe antes do clique.
+
+| Jogo / identidade IGDB | Banner IGDB | Vídeo YouTube e origem da descoberta | Reprodução efetiva no iframe |
+|---|---|---|---|
+| Battletoads, Mega Drive, 1993 / 262942 | ar44o5 | lcH9tSbSW5U / busca YouTube | 6,808557 → 11,150718 s |
+| Super Mario World, SNES, 1990 / 1070 | ar3nae | Vxg5eOPmzHI / associação IGDB | 7,782691 → 13,105983 s |
+| Super Mario 64, Nintendo 64, 1996 / 1074 | ar3nab | b7FoucuWU1s / associação IGDB | 8,655157 → 13,693567 s |
+| God of War, PlayStation 2, 2005 / 549 | j11tguq3dy5fqmpsipsp | 8xZlEqhKAP0 / associação IGDB | 5,493170 → 9,697885 s |
+
+Em todas as duas leituras por jogo: elemento HTMLVideoElement real com `paused=false`, `readyState=4`, tempo avançando e player da aplicação com `aria-busy=false`. Leitura DOM do vídeo dentro do iframe, sem chamar métodos privados do YouTube. As respostas públicas persistidas no D1 confirmaram schema 4, status resolved e `validated=true` para os quatro IDs. Battletoads tem origem youtube; os demais, igdb. A captura do vídeo no navegador pode mostrar a superfície de mídia preta; a prova de reprodução utilizada é o avanço do elemento de vídeo, não o screenshot nem o evento load.
+
+O caso de Battletoads identificou duas falhas reais de cobertura/identidade: cinco resultados não incluíam um gameplay com ano obrigatório, e um resultado de Battletoads & Double Dragon compartilhava título parcial/ano/plataforma. Corrigidos com 25 resultados na mesma busca e rejeição conservadora de subtítulos adicionais. O candidato escolhido exige os mesmos sinais anteriores e foi validado público/processado/incorporável, sem restrição regional. Nenhuma exceção manual ou ID de vídeo foi adicionado ao resolvedor.
+
+O timeout relatado na rodada anterior não se reproduziu nesta sessão: Super Mario World avançou mais de cinco segundos entre as medições. Corrigida a confirmação prematura no código anterior, que cancelava timeout no load do iframe. Agora somente PLAYING confirma reprodução. Não se atribui a causa do timeout anterior a essa correção sem evidência de rede daquela sessão. Os quatro casos atuais não estabelecem cobertura universal ou homologação de aparelho físico.
+
+### Custo e configuração
+
+Painel Google: API ativada, chave dedicada restrita à API; cotas recorrentes de 100 buscas e 10.000 consultas/dia, consumo inicial zero. A conta Cloud Billing está em teste gratuito, sem upgrade; seus créditos não são a franquia utilizada para atestar o YouTube. Conferidas as páginas oficiais de [cotas](https://developers.google.com/youtube/data/determine_quota_cost), [extensão mediante auditoria](https://developers.google.com/youtube/data/guides/quota_and_compliance_audits) e [quotaExceeded/403](https://developers.google.com/youtube/data/reference/rest/v3/errors). Não houve pedido de expansão ou pagamento.
+
+Painel pré-publicação: Workers Free, 1.166/100.000 requisições, 148/200.000 eventos. D1 agregado: 1,04M/5M leituras, 1,3k/100k escritas, 25,06 MB/5 GB; 10/10 bancos existentes. Apenas recursos dedicados atuais usados. Bindings iniciais: 20 buscas e 100 unidades/dia, verificação até **08/12/2026, 15:29:37 America/Sao_Paulo**. Guardas continuam falhando fechados e a ficha informa suspensão por configuração/orçamento. Renovação exige nova verificação, sem cron ou extensão automática.
+
+Duas buscas diretas de auditoria foram reservadas no contador D1 antes da rede para inspecionar 5/25 candidatos; uma delas também fez videos.list. As reservas finais no D1 foram 4 buscas e 7 unidades, incluindo validação dos quatro jogos. Reservas conservadoras não são devolvidas; não equivalem ao consumo instantâneo do provedor. Na conferência intermediária, o painel Google ainda mostrava 3 buscas/1 consulta, com atraso de métricas. A integração usa deduplicação, lease, cache e reservas já implementados.
+
+### Verificações desta publicação
+
+Typecheck, build e 48 testes de projeto aprovados. Uma rodada intermediária falhou no teste existente do limitador: a leitura que esperava 429 recebeu 200. A causa não foi isolada; a repetição completa passou sem alterar o limitador ou seu teste. Os 22 cenários Chromium de vídeo/cache passaram após as alterações finais. Cobrem timeout sem PLAYING, cancelamento após PLAYING, invalidação automática do cache negativo schema 3, aviso de verificação expirada, fallback de candidato, privacidade, reconexão e layouts. Esses testes continuam usando fixtures; estão separados das quatro reproduções reais acima.
+
+Módulo publicado `external-game-C8_6OZty.js` respondeu 200 e coincidiu byte a byte com o build local. Home 200, CSP permite somente youtube-nocookie.com para esse iframe. Sem sessão: `/api/me`, `/api/posts` e `/api/catalog/games/262942?metadata=1` responderam 401 com private, no-store. Não houve gravação de registros pessoais durante os testes reais. A pasta output/ anterior foi preservada fora do commit.
+
+## Registro histórico da auditoria local
+
 Data: 07/12/2026. Escopo: versão local, contratos do catálogo, autorização, consultas IGDB, normalização, imagens, vídeos, CSP, cache do navegador, Cache API, persistência D1 e regressões automatizadas. As alterações locais anteriores foram preservadas. Não houve deploy, migration remota, criação de recursos ou chamadas reais IGDB/YouTube nesta execução.
 
 ## Achados e correções

@@ -35,6 +35,11 @@ export function GameVideo({ video: initial, candidates = [], online }: { video: 
       if (event.origin !== playerOrigin || event.source !== player.current?.contentWindow || typeof event.data !== "string") return;
       try {
         const message = JSON.parse(event.data);
+        if ((message?.event === "onStateChange" && message.info === 1) ||
+            (message?.event === "infoDelivery" && message.info?.playerState === 1)) {
+          setPlayback("ready");
+          return;
+        }
         if (message?.event !== "onError") return;
         const code = message.info ?? message.data;
         if (candidate + 1 < videos.length) { setCandidate(candidate + 1); setThumbnailFailed(false); setPlayback("loading"); }
@@ -55,12 +60,11 @@ export function GameVideo({ video: initial, candidates = [], online }: { video: 
   if (!youtubeVideoId.test(video.id)) return null;
 
   const onLoad = () => {
-    // Subscribe to embed errors without loading a third-party script into the app.
-    // The iframe also displays YouTube's own messages when it cannot play a video.
+    // Loading the document is not proof of playback. Only PLAYING clears the timeout.
     const frame = player.current?.contentWindow;
     frame?.postMessage(JSON.stringify({ event: "listening" }), playerOrigin);
     frame?.postMessage(JSON.stringify({ event: "command", func: "addEventListener", args: ["onError"] }), playerOrigin);
-    setPlayback(current => current === "loading" ? "ready" : current);
+    frame?.postMessage(JSON.stringify({ event: "command", func: "addEventListener", args: ["onStateChange"] }), playerOrigin);
   };
   const error = !online ? "Sem conexão para reproduzir o vídeo."
     : playback === "restricted" ? "O responsável pelo vídeo restringiu a reprodução fora do YouTube."

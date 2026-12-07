@@ -37,7 +37,7 @@ export async function youtubeVideos(c: C, game: MediaIdentity, primary: CatalogV
     let candidates = primary.slice(0, 5);
     if (searches) {
       const search = z.object({ items: z.array(z.object({ id: z.object({ videoId: z.string().regex(youtubeVideoId) }), snippet: z.object({ title: z.string() }) })) })
-        .parse(await get("search", { part: "snippet", type: "video", videoEmbeddable: "true", videoSyndicated: "true", maxResults: "5", q: videoSearchTerm(game) }));
+        .parse(await get("search", { part: "snippet", type: "video", videoEmbeddable: "true", videoSyndicated: "true", maxResults: "25", q: videoSearchTerm(game) }));
       const discoveries: CatalogVideo[] = search.items.filter(i => relevantVideo(game, i.snippet.title) && videoKind(i.snippet.title) === "gameplay")
         .map(i => ({ id: i.id.videoId, name: i.snippet.title, kind: "gameplay", source: "youtube" }));
       const unique = new Map<string, CatalogVideo>();
@@ -53,7 +53,7 @@ export async function youtubeVideos(c: C, game: MediaIdentity, primary: CatalogV
     const videos = candidates.flatMap(candidate => {
       const v = result.items.find(v => v.id === candidate.id);
       if (!v || !v.status.embeddable || v.status.privacyStatus !== "public" || v.status.uploadStatus !== "processed" || v.contentDetails.regionRestriction) return [];
-      if (candidate.source === "youtube" && !relevantVideo(game, v.snippet.title)) return [];
+      if (candidate.source === "youtube" && (!relevantVideo(game, v.snippet.title) || videoKind(v.snippet.title) !== "gameplay")) return [];
       const thumbnail = v.snippet.thumbnails.high?.url ?? v.snippet.thumbnails.medium?.url;
       if (!thumbnail || !/^https:\/\/i\.ytimg\.com\//.test(thumbnail)) return [];
       return [{ ...candidate, thumbnail, validated: true }];

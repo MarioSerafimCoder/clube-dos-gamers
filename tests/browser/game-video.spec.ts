@@ -15,7 +15,7 @@ const game = {
   video: { id: "AAAAAAAAAAA", kind: "trailer" },
 };
 
-async function fixture(page: Page, { error, brokenPoster = false, brokenCover = false }: { error?: number; brokenPoster?: boolean; brokenCover?: boolean } = {}) {
+async function fixture(page: Page, { error, playing = true, brokenPoster = false, brokenCover = false }: { error?: number; playing?: boolean; brokenPoster?: boolean; brokenCover?: boolean } = {}) {
   const requests: string[] = [];
   const metadata: { detail: Record<string, unknown> } = { detail: game };
   page.on("request", request => requests.push(request.url()));
@@ -27,7 +27,7 @@ async function fixture(page: Page, { error, brokenPoster = false, brokenCover = 
   await page.route("https://i.ytimg.com/**", route => brokenPoster ? route.fulfill({ status: 404 }) : route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360"><rect width="640" height="360" fill="#357586"/></svg>' }));
   await page.route("https://www.youtube-nocookie.com/**", route => route.fulfill({
     contentType: "text/html",
-    body: '<main>Player simulado</main>' + (error && !route.request().url().includes("BBBBBBBBBBB") ? '<script>addEventListener("message",e=>{if(JSON.parse(e.data).func==="addEventListener") parent.postMessage(JSON.stringify({event:"onError",info:' + error + '}),e.origin)})</script>' : ""),
+    body: '<main>Player simulado</main>' + (error && !route.request().url().includes("BBBBBBBBBBB") ? '<script>addEventListener("message",e=>{if(JSON.parse(e.data).func==="addEventListener") parent.postMessage(JSON.stringify({event:"onError",info:' + error + '}),e.origin)})</script>' : playing ? '<script>addEventListener("message",e=>{const m=JSON.parse(e.data);if(m.func==="addEventListener"&&m.args[0]==="onStateChange")parent.postMessage(JSON.stringify({event:"onStateChange",info:1}),e.origin)})</script>' : ""),
   }));
   await page.route("**/api/**", route => {
     const { pathname, searchParams } = new URL(route.request().url());
@@ -84,6 +84,58 @@ test("só carrega o player após interação e desmonta ao perder conexão ou tr
   expect(requests.filter(url => url.includes("/api/catalog/games/123?metadata=1"))).toHaveLength(1);
 });
 
+test("iframe carregado sem reprodução mantém timeout e oferece recuperação", async ({ page }) => {
+  await fixture(page, { playing: false });
+  await page.goto("/#/jogo/igdb-123");
+  await page.clock.install();
+  await page.getByRole("button", { name: "Reproduzir Trailer" }).click();
+  await expect(page.frameLocator("iframe").getByText("Player simulado")).toBeVisible();
+  await expect(page.locator(".game-video-frame")).toHaveAttribute("aria-busy", "true");
+  await page.clock.fastForward(13000);
+  await expect(page.locator(".game-video").getByRole("alert")).toContainText("Não foi possível carregar");
+  await expect(page.locator(".game-video iframe")).toHaveCount(0);
+});
+
+test("evento PLAYING confirma reprodução e cancela o timeout", async ({ page }) => {
+  await fixture(page);
+  await page.goto("/#/jogo/igdb-123");
+  await page.clock.install();
+  await page.getByRole("button", { name: "Reproduzir Trailer" }).click();
+  await expect(page.locator(".game-video-frame")).toHaveAttribute("aria-busy", "false");
+  await page.clock.fastForward(13000);
+  await expect(page.locator(".game-video iframe")).toHaveCount(1);
+  await expect(page.locator(".game-video").getByRole("alert")).toHaveCount(0);
+});
+
+test("ativação invalida ficha negativa da revisão anterior sem ação manual", async ({ page }) => {
+  const { requests } = await fixture(page);
+  await page.goto("/manifest.webmanifest");
+  await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const req = indexedDB.open("clube-igdb-public", 3);
+      req.onupgradeneeded = () => req.result.createObjectStore("entries", { keyPath: "key" });
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    await new Promise<void>(resolve => {
+      const tx = db.transaction("entries", "readwrite");
+      tx.objectStore("entries").put({ key: "detail:123", value: { id: 123, title: "Cache negativo antigo", video: null }, until: Date.now() + 86400000, accessed: Date.now(), bytes: 200 });
+      tx.oncomplete = () => { db.close(); resolve(); };
+    });
+  });
+  await page.goto("/#/jogo/igdb-123");
+  await expect(page.getByRole("button", { name: "Reproduzir Trailer" })).toBeVisible();
+  expect(requests.filter(url => url.includes("/api/catalog/games/123?metadata=1"))).toHaveLength(1);
+});
+
+test("verificação expirada informa a suspensão da busca automática", async ({ page }) => {
+  const { metadata } = await fixture(page);
+  metadata.detail = { ...game, media: { schema: 4, status: "retry", diagnostic: "youtube_free_quota_unverified", updated: Date.now(), expires: Date.now() + 86400000 } };
+  await page.goto("/#/jogo/igdb-123");
+  await expect(page.getByText("A busca automática de vídeos aguarda verificação da configuração pelo administrador.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Reproduzir Trailer" })).toBeVisible();
+});
+
 for (const error of [100, 150]) test(`mostra a falha ${error} do embed com miniatura indisponível`, async ({ page }) => {
   await fixture(page, { error, brokenPoster: true });
   await page.goto("/#/jogo/igdb-123");
@@ -126,7 +178,7 @@ test("ficha antiga atualiza somente a mídia solicitada pelo integrante", async 
   await expect(refresh).toBeEnabled();
   await expect.poll(() => page.evaluate(async () => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
-      const req = indexedDB.open("clube-igdb-public", 3);
+      const req = indexedDB.open("clube-igdb-public", 4);
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => reject(req.error);
     });
@@ -165,11 +217,11 @@ test("erro de metadados não vira ficha vazia quando os registros pessoais chega
 
 test("resolução automática enriquece a ficha e L1 conserva o resultado completo", async ({ page }) => {
   const { metadata, requests } = await fixture(page);
-  metadata.detail = { ...game, video: null, media: { schema: 3, status: "pending", updated: Date.now(), expires: Date.now() + 2000 } };
+  metadata.detail = { ...game, video: null, media: { schema: 4, status: "pending", updated: Date.now(), expires: Date.now() + 2000 } };
   await page.goto("/#/jogo/igdb-123");
   await expect(page.getByRole("heading", { name: game.title, exact: true })).toBeVisible();
   await expect(page.locator("iframe")).toHaveCount(0);
-  metadata.detail = { ...game, media: { schema: 3, status: "resolved", updated: Date.now(), expires: Date.now() + 604800000 } };
+  metadata.detail = { ...game, media: { schema: 4, status: "resolved", updated: Date.now(), expires: Date.now() + 604800000 } };
   await expect(page.getByRole("button", { name: "Reproduzir Trailer" })).toBeVisible();
   const reads = () => requests.filter(url => url.includes("/api/catalog/games/123?metadata=1")).length;
   expect(reads()).toBe(2);
@@ -177,7 +229,7 @@ test("resolução automática enriquece a ficha e L1 conserva o resultado comple
   await expect(page.getByRole("button", { name: "Reproduzir Trailer" })).toBeVisible();
   expect(reads()).toBe(2);
   await page.evaluate(async () => {
-    const db = await new Promise<IDBDatabase>(resolve => { const req = indexedDB.open("clube-igdb-public", 3); req.onsuccess = () => resolve(req.result); });
+    const db = await new Promise<IDBDatabase>(resolve => { const req = indexedDB.open("clube-igdb-public", 4); req.onsuccess = () => resolve(req.result); });
     await new Promise<void>(resolve => {
       const tx = db.transaction("entries", "readwrite"), store = tx.objectStore("entries");
       const req = store.get("detail:123");
