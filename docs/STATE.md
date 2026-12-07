@@ -1,5 +1,13 @@
 # Estado do Clube dos Gamers
 
+## Correção urgente das mídias · 07/12/2026 · publicada
+
+Corrigido `game_type.name` para `game_type.type`: o campo inexistente causava HTTP 400 na IGDB e acionava a ficha básica sem banner/vídeo. Também removida a ficha vazia fabricada quando somente dados pessoais chegavam antes dos metadados. Publicado no Worker dedicado, versão `1a128667-5e7d-44bd-a8bd-1a4a0eeb301c`. Sem migration, integração nova ou aumento de chamadas; reaproveita a consulta existente.
+
+Typecheck, build, 48 testes de projeto e três cenários Chromium direcionados passaram. Teste de regressão rejeita o campo inválido. Validação autenticada real confirmou Super Mario World com banner carregado 1280×720, capa, thumbnail e botão Gameplay; a tentativa de reprodução do iframe terminou em timeout neste ambiente, portanto reprodução efetiva não foi homologada. Battletoads Mega Drive (IGDB 262942) retornou banner oficial ar44o5 e capa, mas nenhum vídeo na IGDB. Não se inventou vídeo nem se restaurou exceção manual. Busca complementar YouTube continua pendente de ativação/chave.
+
+Painel pré-publicação confirmou Workers Free, 1.063/100.000 requisições, 142/200.000 eventos e D1 agregado com 953,32 mil/5 milhões de leituras, 1,24 mil/100 mil escritas, 25,06 MB/5 GB. Nenhum recurso ou serviço pago acrescentado. A validação anterior apenas com fixtures não detectou o campo inválido; agora há regressão e conferência com resposta real.
+
 ## Publicação das fichas e mídias · 07/12/2026 · online para teste
 
 Código `a7024ae` enviado à branch `codex/aplicativo-android` do repositório oficial e publicado no Worker dedicado `clube-dos-gamers`, versão `3551e2d7-55c7-4a8b-a80a-9925354d9e89`, no domínio oficial. Migration aditiva `0036_catalog_media_cache.sql` aplicada no D1 existente; Wrangler confirmou zero pendências. Backup prévio privado em `.local/performance-backups/pre-0036-catalog-media.sql`, fora do Git. Nenhum recurso ou plano novo.

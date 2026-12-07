@@ -37,3 +37,9 @@ Medições e limites da validação estão em [CATALOG_MEDIA_AUDIT.md](CATALOG_M
 O painel autenticado confirmou a existência do projeto Google Cloud dedicado `clube-dos-gamers` e a YouTube Data API v3 ainda desativada. A ativação apresenta aceite dos termos do produto e depende da ação do proprietário. O aviso de crédito promocional da conta não é usado como prova de franquia gratuita. Nenhuma API, chave, faturamento ou recurso remoto foi alterado nesta etapa.
 
 O resolvedor agora prioriza gameplay na IGDB e pesquisa gameplay no YouTube mesmo quando só há trailer. Reservas e validação continuam obrigatórias; a revisão do cache público é 3 para não manter a escolha anterior de trailer. A funcionalidade remota depende da ativação da API, chave restrita a YouTube Data API v3 no backend, conferência das cotas, migration 0036 e publicação com os limites comprovados. Não expor a chave no frontend nem em referrers de navegador.
+
+## Correção da consulta detalhada · 07/12/2026
+
+A consulta usa `game_type.type`, conforme o [contrato Game Type da IGDB](https://api-docs.igdb.com/#game-type), em vez de `game_type.name`. O campo inválido fazia a API rejeitar a ficha completa e acionava o fallback básico sem imagens/vídeos. A regressão agora simula HTTP 400 para o campo inexistente e exige a categoria normalizada. A correção reaproveita a consulta existente e reduz o caminho de fallback, sem integração, dependência, migration ou aumento de franquia.
+
+Na interface, os registros pessoais que chegam primeiro não fabricam uma ficha vazia com título numérico. A ficha aguarda metadados válidos ou mostra o erro com opção de tentar novamente. A leitura continua autenticada.

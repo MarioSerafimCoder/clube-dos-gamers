@@ -43,7 +43,7 @@ const record = z.object({
     publisher: z.boolean().optional(),
   })),
   game_modes: optionalList(name),
-  game_type: name.extend({ id }).optional().catch(undefined),
+  game_type: z.object({ id, type: z.string() }).optional().catch(undefined),
   parent_game: z.object({ id, name: z.string(), first_release_date: z.number().optional() }).optional().catch(undefined),
   version_parent: z.object({ id, name: z.string() }).optional().catch(undefined),
   cover: image.optional().catch(undefined),
@@ -60,7 +60,7 @@ const record = z.object({
   url: z.string().url().refine((url) => URL.canParse(url) && new URL(url).origin === "https://www.igdb.com").optional().catch(undefined),
 });
 const gameFields = "id,name,first_release_date,platforms.id,platforms.name,genres.id,genres.name,themes.id,themes.name,cover.image_id,rating,rating_count,total_rating,total_rating_count";
-const detailFields = "id,name,first_release_date,summary,storyline,alternative_names.name,platforms.id,platforms.name,genres.id,genres.name,themes.id,themes.name,franchises.name,involved_companies.company.name,involved_companies.developer,involved_companies.publisher,game_modes.name,game_type.id,game_type.name,parent_game.id,parent_game.name,parent_game.first_release_date,version_parent.id,version_parent.name,cover.image_id,screenshots.image_id,screenshots.width,screenshots.height,artworks.image_id,artworks.width,artworks.height,similar_games.id,similar_games.name,similar_games.first_release_date,similar_games.platforms.id,similar_games.platforms.name,similar_games.cover.image_id,rating,rating_count,aggregated_rating,aggregated_rating_count,total_rating,total_rating_count,url";
+const detailFields = "id,name,first_release_date,summary,storyline,alternative_names.name,platforms.id,platforms.name,genres.id,genres.name,themes.id,themes.name,franchises.name,involved_companies.company.name,involved_companies.developer,involved_companies.publisher,game_modes.name,game_type.id,game_type.type,parent_game.id,parent_game.name,parent_game.first_release_date,version_parent.id,version_parent.name,cover.image_id,screenshots.image_id,screenshots.width,screenshots.height,artworks.image_id,artworks.width,artworks.height,similar_games.id,similar_games.name,similar_games.first_release_date,similar_games.platforms.id,similar_games.platforms.name,similar_games.cover.image_id,rating,rating_count,aggregated_rating,aggregated_rating_count,total_rating,total_rating_count,url";
 const detailVideoFields = ",videos.name,videos.video_id";
 const enabled = (c: C) => Boolean(c.env.IGDB_CLIENT_ID && c.env.IGDB_CLIENT_SECRET);
 const yearLimit = (c: C) => {
@@ -220,7 +220,7 @@ function item(row: z.infer<typeof record>) {
     publishers: row.involved_companies?.filter((n) => n.publisher).map((n) => n.company.name) ?? [],
     developers: row.involved_companies?.filter((n) => n.developer).map((n) => n.company.name) ?? [],
     modes: row.game_modes?.map((n) => n.name) ?? [],
-    category: row.game_type?.name,
+    category: row.game_type?.type,
     parent: row.parent_game ?? row.version_parent,
     synopsis: row.summary,
     storyline: row.storyline,

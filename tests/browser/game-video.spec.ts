@@ -154,6 +154,15 @@ test("arte da ficha substitui uma capa que falhou", async ({ page }) => {
   await expect.poll(() => cover.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
 });
 
+test("erro de metadados não vira ficha vazia quando os registros pessoais chegam primeiro", async ({ page }) => {
+  await fixture(page);
+  await page.route("**/api/catalog/games/123?metadata=1", route => route.fulfill({ status: 503, json: { error: "IGDB indisponível" } }));
+  await page.goto("/#/jogo/igdb-123");
+  await expect(page.getByText("IGDB indisponível", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Jogo IGDB #123" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Buscar vídeo no YouTube" })).toHaveCount(0);
+});
+
 test("resolução automática enriquece a ficha e L1 conserva o resultado completo", async ({ page }) => {
   const { metadata, requests } = await fixture(page);
   metadata.detail = { ...game, video: null, media: { schema: 3, status: "pending", updated: Date.now(), expires: Date.now() + 2000 } };

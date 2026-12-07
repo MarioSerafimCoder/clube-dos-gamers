@@ -43,8 +43,7 @@ export function ExternalGamePage({ id }: { id: string }) {
   const [reviewDelete, setReviewDelete] = useState(false);
   const [galleryIndex, setGalleryIndex] = useState<number | null>(null);
   const privateData = online ? privateQuery.data : undefined;
-  const game = (query.data || privateData) && {
-    id: externalId, title: "Jogo IGDB #" + externalId,
+  const game = query.data && {
     artworks: [], screenshots: [], alternatives: [], platforms: [], genres: [], themes: [],
     developers: [], publishers: [], franchises: [], modes: [], similar: [],
     externalRatingCount: 0, criticRatingCount: 0,

@@ -33,6 +33,7 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
           assert.equal(request.headers.get("Authorization"), "Bearer fixture");
           const query = await request.text();
           igdbRequests.push({ path: url.pathname, query });
+          if (query.includes("game_type.name")) return Response.json([{ cause: "Invalid field", status: 400, message: "Invalid field name: game_type.name" }], { status: 400 });
           if (url.pathname.endsWith("/games")) assert.match(query, /first_release_date < 1167609600/);
           if (url.pathname.endsWith("/multiquery")) return Response.json([
             { name: "platforms", result: [{ id: 19, name: "Super Nintendo Entertainment System" }] },
@@ -48,7 +49,7 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
             return Response.json([{ id: 1980, name: "Ficha básica", first_release_date: 789000000 }]);
           }
           return Response.json([{ id: 1970, name: "Jogo fictício de catálogo",
-            first_release_date: 789000000, platforms: [{ id: 19, name: "SNES" }],
+            game_type: { id: 1, type: "Main Game" }, first_release_date: 789000000, platforms: [{ id: 19, name: "SNES" }],
             genres: [{ id: 12, name: "Role-playing (RPG)" }],
             themes: [{ id: 19, name: "Horror" }],
             alternative_names: [{ name: "Título alternativo" }],
@@ -548,6 +549,8 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     const publicDetail = (await call("/catalog/games/1970?metadata=1", "GET", undefined, member)).data;
     assert.equal(publicDetail.video.id, "BBBBBBBBBBB");
     assert.equal(publicDetail.video.kind, "gameplay");
+    assert.equal(publicDetail.category, "Main Game");
+    assert.ok(igdbRequests.some(({ query }) => query.includes("game_type.type")));
     assert.equal(publicDetail.video.validated, false);
     assert.ok(igdbRequests.length <= detailRequestsBefore + 1);
     assert.ok(igdbRequests.some(({ query }) => /videos\.name,videos\.video_id; where id = 1970 &/.test(query)));
