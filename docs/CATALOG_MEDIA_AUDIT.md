@@ -107,3 +107,11 @@ Após o pedido para disponibilizar gameplay, o resolvedor passou a escolher game
 O painel Google Cloud autenticado confirmou o projeto dedicado `clube-dos-gamers`, API YouTube Data API v3 desativada e aceite de termos na página de ativação. A criação de credencial e o aceite aguardam ação do proprietário, conforme política de controle do navegador. Não houve ativação, chave, migration, faturamento ou publicação remota. O aviso de avaliação promocional não foi tratado como prova de franquia gratuita.
 
 Validação deste complemento: typecheck e build local aprovados; testes de mídia 11/11 e 17/17 cenários Chromium de vídeo/cache. A suíte completa passou 48/48 após as correções finais.
+
+## Publicação para teste no celular · 07/12/2026
+
+O código `a7024ae` foi enviado ao GitHub, branch `codex/aplicativo-android`, e publicado no domínio oficial na versão `3551e2d7-55c7-4a8b-a80a-9925354d9e89`. A migration 0036 foi aplicada no D1 dedicado existente com backup privado prévio. Plano Workers Free e consumo agregado foram conferidos no painel antes da publicação; detalhes em STATE.md. Esta publicação substitui as pendências anteriores de deploy e migration, mas não a homologação de mídias reais.
+
+Os guards de descoberta complementar, L3 e YouTube permaneceram desativados, preservando a política de custo zero e o funcionamento da consulta IGDB existente. O código da integração foi publicado, mas não se declara a busca automática YouTube disponível. Nenhuma chave ou alteração de faturamento foi criada.
+
+Typecheck, build e 48 testes aprovados novamente. Verificação remota confirmou home 200, oito arquivos de interface/manifesto/service worker idênticos ao build, CSP do YouTube e 401 private/no-store em três APIs privadas sem sessão. Sem login real ou gravação de dados de integrantes durante a verificação. Teste em aparelho físico fica a cargo do integrante que solicitou a publicação.

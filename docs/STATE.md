@@ -1,5 +1,13 @@
 # Estado do Clube dos Gamers
 
+## Publicação das fichas e mídias · 07/12/2026 · online para teste
+
+Código `a7024ae` enviado à branch `codex/aplicativo-android` do repositório oficial e publicado no Worker dedicado `clube-dos-gamers`, versão `3551e2d7-55c7-4a8b-a80a-9925354d9e89`, no domínio oficial. Migration aditiva `0036_catalog_media_cache.sql` aplicada no D1 existente; Wrangler confirmou zero pendências. Backup prévio privado em `.local/performance-backups/pre-0036-catalog-media.sql`, fora do Git. Nenhum recurso ou plano novo.
+
+Plano Workers Free confirmado no painel antes da publicação: 966/100.000 requisições e 140/200.000 eventos no dia; D1 agregado com 877,37 mil/5 milhões de linhas lidas, 1,19 mil/100 mil escritas e 25,04 MB/5 GB, com 10/10 bancos existentes. A API de assinaturas recebeu 403 por falta de billing:read, resolvido pela leitura do painel. As novas operações opcionais permanecem bloqueadas pelos guards de configuração não habilitados nesta publicação; a resolução complementar, persistência L3 e busca YouTube não foram ativadas. Os metadados e vídeos recebidos pela consulta IGDB existente, a interface e o cache local/edge estão publicados. A chave YouTube permanece ausente.
+
+Typecheck, build e 48 testes passaram nesta rodada. A home, o manifesto, o service worker e os módulos JS/CSS da ficha e catálogo responderam 200; os oito arquivos verificados coincidiram byte a byte com o build local, e a home referenciou o bundle novo. CSP confirmou youtube-nocookie.com. `/api/me`, `/api/posts` e a ficha IGDB responderam 401 com private/no-store sem sessão. As rodadas locais anteriores de navegador estão registradas abaixo; teste autenticado no celular físico aguarda o integrante. O PDF local de capturas em output/ não foi versionado.
+
 ## Gameplay prioritário do YouTube · 07/12/2026 · aguardando ativação da API
 
 O resolvedor local prioriza gameplay e pesquisa no YouTube mesmo quando a IGDB fornece apenas trailer. Trailer válido permanece como alternativa. O cache público passa à revisão 3 para invalidar seleções antigas. Teste novo confirma descoberta e validação de gameplay com trailer IGDB presente. Typecheck, build, 48 testes de projeto e 17 cenários Chromium passaram. O impacto continua limitado por reservas atômicas e pelos gates da política de custo zero.
