@@ -152,3 +152,9 @@ O código `a7024ae` foi enviado ao GitHub, branch `codex/aplicativo-android`, e 
 Os guards de descoberta complementar, L3 e YouTube permaneceram desativados, preservando a política de custo zero e o funcionamento da consulta IGDB existente. O código da integração foi publicado, mas não se declara a busca automática YouTube disponível. Nenhuma chave ou alteração de faturamento foi criada.
 
 Typecheck, build e 48 testes aprovados novamente. Verificação remota confirmou home 200, oito arquivos de interface/manifesto/service worker idênticos ao build, CSP do YouTube e 401 private/no-store em três APIs privadas sem sessão. Sem login real ou gravação de dados de integrantes durante a verificação. Teste em aparelho físico fica a cargo do integrante que solicitou a publicação.
+
+## Identidade geral e capas ausentes · 07/12/2026 · correção local
+
+Golden Axe e Flimbo’s Quest exercitam somente o matcher geral: ele escolhe uma plataforma de console reconhecida quando Linux/PC aparece primeiro, e aceita aliases C64 e grafias com ou sem apóstrofo. O filtro ainda exige identidade, plataforma e classificação de gameplay, rejeitando continuações e títulos incompatíveis. Tobal 2 (IGDB 1662) tem a capa IGDB `co2u6p`; o endpoint privado do acervo recupera em lote capas ausentes e o teste Chromium verifica que essa imagem aparece no cartão. A fixture não representa uma validação remota do estado do integrante.
+
+A revisão 5 invalida resultados negativos anteriores nos três caches; o service worker v4 remove o bundle estático antigo. A leitura de IndexedDB travada perde prioridade após dois segundos para que a ficha possa solicitar os metadados autenticados. Typecheck e 48 testes de projeto passaram. A validação Chromium direcionada passou 28/28 após corrigir o fixture Tobal. Mídias e consumo real dos três registros na produção ainda precisam de verificação após publicar; não extrapolar os resultados simulados anteriores para toda a biblioteca.

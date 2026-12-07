@@ -130,7 +130,7 @@ test("ativação invalida ficha negativa da revisão anterior sem ação manual"
 
 test("verificação expirada informa a suspensão da busca automática", async ({ page }) => {
   const { metadata } = await fixture(page);
-  metadata.detail = { ...game, media: { schema: 4, status: "retry", diagnostic: "youtube_free_quota_unverified", updated: Date.now(), expires: Date.now() + 86400000 } };
+  metadata.detail = { ...game, media: { schema: 5, status: "retry", diagnostic: "youtube_free_quota_unverified", updated: Date.now(), expires: Date.now() + 86400000 } };
   await page.goto("/#/jogo/igdb-123");
   await expect(page.getByText("A busca automática de vídeos aguarda verificação da configuração pelo administrador.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Reproduzir Trailer" })).toBeVisible();
@@ -178,7 +178,7 @@ test("ficha antiga atualiza somente a mídia solicitada pelo integrante", async 
   await expect(refresh).toBeEnabled();
   await expect.poll(() => page.evaluate(async () => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
-      const req = indexedDB.open("clube-igdb-public", 4);
+      const req = indexedDB.open("clube-igdb-public", 5);
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => reject(req.error);
     });
@@ -217,11 +217,11 @@ test("erro de metadados não vira ficha vazia quando os registros pessoais chega
 
 test("resolução automática enriquece a ficha e L1 conserva o resultado completo", async ({ page }) => {
   const { metadata, requests } = await fixture(page);
-  metadata.detail = { ...game, video: null, media: { schema: 4, status: "pending", updated: Date.now(), expires: Date.now() + 2000 } };
+  metadata.detail = { ...game, video: null, media: { schema: 5, status: "pending", updated: Date.now(), expires: Date.now() + 2000 } };
   await page.goto("/#/jogo/igdb-123");
   await expect(page.getByRole("heading", { name: game.title, exact: true })).toBeVisible();
   await expect(page.locator("iframe")).toHaveCount(0);
-  metadata.detail = { ...game, media: { schema: 4, status: "resolved", updated: Date.now(), expires: Date.now() + 604800000 } };
+  metadata.detail = { ...game, media: { schema: 5, status: "resolved", updated: Date.now(), expires: Date.now() + 604800000 } };
   await expect(page.getByRole("button", { name: "Reproduzir Trailer" })).toBeVisible();
   const reads = () => requests.filter(url => url.includes("/api/catalog/games/123?metadata=1")).length;
   expect(reads()).toBe(2);
@@ -229,7 +229,7 @@ test("resolução automática enriquece a ficha e L1 conserva o resultado comple
   await expect(page.getByRole("button", { name: "Reproduzir Trailer" })).toBeVisible();
   expect(reads()).toBe(2);
   await page.evaluate(async () => {
-    const db = await new Promise<IDBDatabase>(resolve => { const req = indexedDB.open("clube-igdb-public", 4); req.onsuccess = () => resolve(req.result); });
+    const db = await new Promise<IDBDatabase>(resolve => { const req = indexedDB.open("clube-igdb-public", 5); req.onsuccess = () => resolve(req.result); });
     await new Promise<void>(resolve => {
       const tx = db.transaction("entries", "readwrite"), store = tx.objectStore("entries");
       const req = store.get("detail:123");

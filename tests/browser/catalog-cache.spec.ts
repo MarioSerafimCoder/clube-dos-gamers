@@ -2,6 +2,18 @@ import { expect, test } from "@playwright/test";
 
 test.use({ serviceWorkers: "block" });
 
+test("IndexedDB travado não bloqueia metadados autenticados", async ({ page }) => {
+  await page.addInitScript(() => { indexedDB.open = (() => ({})) as typeof indexedDB.open; });
+  await page.route("**/api/**", route => {
+    const url = new URL(route.request().url());
+    if (url.pathname === "/api/me") return route.fulfill({ json: { id: "cache-test", name: "Integrante", role: "member", status: "active" } });
+    if (url.pathname === "/api/catalog/games/42" && url.searchParams.has("metadata")) return route.fulfill({ json: { id: 42, title: "Ficha sem bloqueio", platforms: [], screenshots: [], artworks: [] } });
+    return route.fulfill({ json: null });
+  });
+  await page.goto("/#/jogo/igdb-42");
+  await expect(page.getByRole("heading", { name: "Ficha sem bloqueio" })).toBeVisible();
+});
+
 test("limita o IndexedDB e exibe a ficha vencida durante falha e recuperação", async ({ page }) => {
   let status = 200;
   let calls = 0;
@@ -21,7 +33,7 @@ test("limita o IndexedDB e exibe a ficha vencida durante falha e recuperação",
   });
   const inspect = (operation: "expire" | "count") => page.evaluate(async (operation) => {
     const database = await new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open("clube-igdb-public", 4);
+      const request = indexedDB.open("clube-igdb-public", 5);
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
     });

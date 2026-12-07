@@ -30,6 +30,10 @@ test("20 identidades rejeitam edição, sequência, mod e análise incorretos", 
   }
   assert.equal(relevantVideo(identities[0], "1993 Battletoads & Double Dragon: The Ultimate Team (Sega Genesis) Game Playthrough Video Game"), false);
   assert.equal(relevantVideo(identities[0], "Battletoads Legacy Collection 1993 Sega Genesis gameplay"), false);
+  const flimbo = { title: "Flimbo's Quest", year: 1990, platformIds: [15], platforms: ["Commodore C64/128/MAX"] };
+  assert.equal(relevantVideo(flimbo, "C64 Longplay 1990 Flimbos Quest"), true);
+  assert.ok(videoSearchTerm(flimbo).includes("c64"));
+  assert.ok(videoSearchTerm({ title: "Golden Axe", year: 1989, platformIds: [3, 5, 29, 6], platforms: ["Linux", "Wii", "Sega Mega Drive/Genesis", "PC"] }).includes("Sega Mega Drive/Genesis"));
   const images = [
     {id:"portrait",width:1200,height:1800,kind:"artwork"},
     {id:"small",width:320,height:180,kind:"artwork"},

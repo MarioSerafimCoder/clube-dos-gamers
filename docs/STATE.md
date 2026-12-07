@@ -1,5 +1,13 @@
 # Estado do Clube dos Gamers
 
+## Correção geral das mídias do catálogo · 07/12/2026 · local, pendente de publicação
+
+As causas dos jogos informados são tratadas no resolvedor comum: a busca agora usa uma plataforma de console reconhecida mesmo quando a IGDB lista PC/Linux antes (caso Golden Axe), reconhece C64 e normaliza apóstrofos (caso Flimbo’s Quest), sem exceções manuais por título. O acervo já solicita em lote os metadados IGDB de jogos sem capa; Tobal 2 (IGDB 1662) tem capa oficial `co2u6p`, e a fixture do navegador confirma a exibição dessa URL.
+
+A revisão 5 invalida metadados negativos antigos em L1/IndexedDB, L2/Cache API e L3/D1. O service worker passa de cache estático v3 para v4 e elimina bundles antigos na ativação. O IndexedDB fecha conexões em `versionchange`; uma leitura local que não responde em até dois segundos cede lugar à consulta autenticada, sem prender a ficha em “Carregando”. Nenhum serviço, dependência, banco, migration, limite, segredo ou cota foi acrescentado. A atualização revalida dados sob demanda e continua sujeita aos guards existentes de IGDB, YouTube e D1.
+
+`pnpm typecheck` aprovado; `pnpm test` passou 48/48, incluindo build. Os testes Chromium direcionados de cache, capas, vídeo e service worker passaram 28/28. Publicação e verificação real dos três jogos aguardam a checagem atual da franquia agregada e a reconexão do Wrangler. Nenhum segredo foi adicionado ao repositório.
+
 ## YouTube automático · 07/12/2026 · publicado e testado com vídeos reais
 
 YouTube Data API v3 ativada pelo proprietário no projeto dedicado `clube-dos-gamers`. Chave dedicada restrita à API e armazenada como segredo do Worker. Os quatro bindings de verificação/orçamento estão configurados: até 20 buscas e 100 unidades/dia, com verificação válida até **08/12/2026, 15:29:37 (America/Sao_Paulo)**. Renovar somente após nova conferência oficial e dos painéis; nenhuma renovação automática, cobrança, upgrade ou crédito promocional usado como prova de franquia. A ficha informa quando configuração/orçamento suspende a busca.

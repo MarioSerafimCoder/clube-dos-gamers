@@ -3,6 +3,28 @@ import { mkdirSync } from "node:fs";
 
 test.use({ serviceWorkers: "block" });
 
+test("Tobal 2 exibe a capa IGDB recuperada para o acervo", async ({ page }) => {
+  const member = { id: "cover-member", name: "Jogadora", role: "member", status: "active", onboardingStep: 10, profile: "{}" };
+  await page.route("https://images.igdb.com/igdb/image/upload/t_cover_big/co2u6p.jpg", route => route.fulfill({
+    contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="400"><rect width="300" height="400" fill="#284c45"/></svg>',
+  }));
+  await page.route("**/api/**", route => {
+    const { pathname } = new URL(route.request().url());
+    if (pathname === "/api/me" || pathname === "/api/members/cover-member") return route.fulfill({ json: member });
+    if (pathname === "/api/members/cover-member/achievements" || pathname === "/api/members/cover-member/progress-summary") return route.fulfill({ json: [] });
+    if (pathname === "/api/game-lists") return route.fulfill({ json: { items: [] } });
+    if (pathname === "/api/collection") return route.fulfill({ json: { items: [{ id: 1662, provider: "igdb", cycle: null,
+      title: "Tobal 2", cover: "https://images.igdb.com/igdb/image/upload/t_cover_big/co2u6p.jpg", status: "want", wishlist: 1, favorite: 0, rating: null, review: null }], next: null, counts: { all: 1, want: 1 } } });
+    return route.fulfill({ json: null });
+  });
+  await page.goto("/#/perfil/cover-member");
+  await page.getByRole("button", { name: "Acervo", exact: true }).click();
+  const cover = page.getByRole("img", { name: "Capa de Tobal 2" });
+  await expect(cover).toBeVisible();
+  await expect(cover).toHaveAttribute("src", "https://images.igdb.com/igdb/image/upload/t_cover_big/co2u6p.jpg");
+  await expect.poll(() => cover.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+});
+
 for (const width of [320, 390, 1280]) test(`capas e ações integradas no Clube e acervo em ${width}px`, async ({ page }) => {
   await page.setViewportSize({ width, height: 900 });
   const member = { id: "cover-member", name: "Jogadora", role: "member", status: "active", onboardingStep: 10, profile: "{}" };
@@ -60,7 +82,7 @@ for (const width of [320, 390, 1280]) test(`capas e ações integradas no Clube 
   // Public metadata previously seen in the catalog, with no personal fields.
   await page.evaluate(async ({ title, cover }) => {
     await new Promise<void>((resolve, reject) => {
-      const request = indexedDB.open("clube-igdb-public", 4);
+      const request = indexedDB.open("clube-igdb-public", 5);
       request.onupgradeneeded = () => request.result.createObjectStore("entries", { keyPath: "key" });
       request.onerror = () => reject(request.error);
       request.onsuccess = () => {

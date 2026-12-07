@@ -486,7 +486,7 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
   await expect(page.getByRole("heading", { name: "Jogo retrô fictício", exact: true })).toBeVisible();
   await expect.poll(() => page.evaluate(async () => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
-      const req = indexedDB.open("clube-igdb-public", 4);
+      const req = indexedDB.open("clube-igdb-public", 5);
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => reject(req.error);
     });

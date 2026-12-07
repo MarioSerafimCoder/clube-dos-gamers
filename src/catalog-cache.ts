@@ -11,9 +11,12 @@ const gamesFields = new Set(("id title year release alternatives platforms platf
 let connection: Promise<IDBDatabase> | undefined;
 function database() {
   return connection ??= new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open("clube-igdb-public", 4);
+    const request = indexedDB.open("clube-igdb-public", 5);
     request.onupgradeneeded = () => { if (request.result.objectStoreNames.contains("entries")) request.result.deleteObjectStore("entries"); request.result.createObjectStore("entries", { keyPath: "key" }); };
-    request.onsuccess = () => resolve(request.result);
+    request.onsuccess = () => {
+      request.result.onversionchange = () => { request.result.close(); connection = undefined; };
+      resolve(request.result);
+    };
     request.onerror = request.onblocked = () => reject(new Error("Cache indisponível"));
   });
 }
@@ -41,7 +44,7 @@ export function rememberCatalogGame(game: CatalogGame | CatalogGame["similar"][n
   selectedSummary = { ...safeGame(game as Game), id: game.id };
 }
 
-export async function readCatalog<T>(path: string): Promise<{ data: T; fresh: boolean; limited?: boolean } | undefined> {
+async function readStoredCatalog<T>(path: string): Promise<{ data: T; fresh: boolean; limited?: boolean } | undefined> {
   try {
     const key = await keyFor(path);
     const tx = (await database()).transaction("entries", "readwrite");
@@ -63,6 +66,16 @@ export async function readCatalog<T>(path: string): Promise<{ data: T; fresh: bo
     const items = rows.map((row) => row?.value);
     return { data: (ref.page ? { ...ref.page, items } : items) as T, fresh: root.until > Date.now() };
   } catch { return undefined; }
+}
+// Optional browser storage must never prevent an authenticated network request.
+export async function readCatalog<T>(path: string) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      readStoredCatalog<T>(path),
+      new Promise<undefined>(resolve => { timer = setTimeout(() => resolve(undefined), 2000); }),
+    ]);
+  } finally { clearTimeout(timer); }
 }
 async function saveCatalog(path: string, data: unknown) {
   try {
