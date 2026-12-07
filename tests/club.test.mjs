@@ -55,6 +55,8 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
             involved_companies: [{ company: 101, developer: true }, { company: { name: "Estúdio" }, developer: true, publisher: false }],
             game_modes: [{ name: "Single player" }],
             screenshots: [{ image_id: "shot123" }], artworks: [{ image_id: "art123" }],
+            videos: [48, { name: "Trailer", video_id: "invalid/path" },
+              { name: "Gameplay", video_id: "BBBBBBBBBBB" }, { name: "Official Trailer", video_id: "AAAAAAAAAAA" }],
             similar_games: [1972, { id: 1971, name: "Outro jogo", first_release_date: 789000000,
               platforms: [{ id: 19, name: "SNES" }], cover: { image_id: "co124" } }],
             rating: 84, rating_count: 100, aggregated_rating: 78, aggregated_rating_count: 15,
@@ -517,6 +519,8 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     const requestsBeforeRepeat = igdbRequests.length;
     const publicPage = (await call("/catalog/explore?sort=popular&metadata=1", "GET", undefined, member)).data;
     assert.equal(publicPage.items[0].personal, undefined);
+    assert.equal(Object.hasOwn(publicPage.items[0], "video"), false);
+    assert.doesNotMatch(exploreQuery, /videos\./);
     assert.equal(igdbRequests.length, requestsBeforeRepeat);
     await call("/catalog/personal?ids=1970", "GET", undefined, "", 401);
     const overlay = (await call("/catalog/personal?ids=1970", "GET", undefined, member)).data;
@@ -534,6 +538,7 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     assert.doesNotMatch(igdbRequests.at(-1).query, /where id =|sort /);
 
     const before = await db.prepare("SELECT count(*) total FROM games").first();
+    const detailRequestsBefore = igdbRequests.length;
     const detail = (await call("/catalog/games/1970", "GET", undefined, member)).data;
     assert.equal(detail.personal.status, null);
     assert.equal(detail.externalRating, 84);
@@ -541,6 +546,11 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     assert.deepEqual(detail.developers, ["Estúdio"]);
     assert.deepEqual(detail.themes, ["Terror"]);
     const publicDetail = (await call("/catalog/games/1970?metadata=1", "GET", undefined, member)).data;
+    assert.equal(publicDetail.video.id, "BBBBBBBBBBB");
+    assert.equal(publicDetail.video.kind, "gameplay");
+    assert.equal(publicDetail.video.validated, false);
+    assert.ok(igdbRequests.length <= detailRequestsBefore + 1);
+    assert.ok(igdbRequests.some(({ query }) => /videos\.name,videos\.video_id; where id = 1970 &/.test(query)));
     for (const field of ["personal", "myReview", "experiences", "reviewCount", "ratingAverage"])
       assert.equal(Object.hasOwn(publicDetail, field), false);
     assert.equal((await db.prepare("SELECT count(*) total FROM games").first()).total, before.total);

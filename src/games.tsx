@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState, useEffect, useRef } from "react";
-import { CatalogExplorer, ExternalGamePage } from "./catalog";
+import { CatalogExplorer } from "./catalog";
 import { PollCard } from "./poll-card";
 import { CurrentGame } from "./current-game";
 import {
@@ -32,6 +32,7 @@ import { MonthlyNominations, NominateGame } from "./nomination";
 import { GameQuickActions } from "./game-quick-actions";
 import { GameShare } from "./game-share";
 const Recommendations = lazy(() => import("./recommendations"));
+const ExternalGamePage = lazy(() => import("./external-game").then(module => ({ default: module.ExternalGamePage })));
 const AddToGameList = lazy(() => import("./game-lists").then((module) => ({ default: module.AddToGameList })));
 export { CurrentGame };
 export function GamesPage({ tab = "explorar" }: { tab?: string }) {
@@ -139,7 +140,7 @@ export function GamePage({
   cycle?: boolean;
 }) {
   return <MonthlyNominations>{!cycle && id.startsWith("igdb-")
-    ? <ExternalGamePage id={id.slice("igdb-".length)} />
+    ? <Suspense fallback={<Loading />}><ExternalGamePage key={id} id={id.slice("igdb-".length)} /></Suspense>
     : <LocalGamePage id={id} cycle={cycle} />}</MonthlyNominations>;
 }
 function LocalGamePage({
@@ -184,7 +185,7 @@ function LocalGamePage({
   if (query.loading && !query.data) return <Loading />;
   if (query.error) return <ErrorBox error={query.error} retry={query.retry} />;
   const g = query.data!;
-  if (!cycle && g.externalId) return <ExternalGamePage id={String(g.externalId)} />;
+  if (!cycle && g.externalId) return <Suspense fallback={<Loading />}><ExternalGamePage key={g.externalId} id={String(g.externalId)} /></Suspense>;
   const d = json<GameDetails>(g.details, {}),
     my = participants.data?.find((p) => p.member === member.id);
   const localId = cycle ? g.game : g.id;

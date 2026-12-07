@@ -7,12 +7,12 @@ type Game = { id: number } & Record<string, unknown>;
 type Reference = { keys: string[]; page?: { next: string | null; metric: string } };
 const maxEntries = 450;
 const maxBytes = 8_000_000;
-const gamesFields = new Set(("id title year release alternatives platforms platformOptions platformIds genres genreOptions genreIds themes themeOptions themeIds franchises publishers developers modes category parent synopsis storyline source cover screenshots artworks similar externalRating externalRatingCount criticRating criticRatingCount combinedRating combinedRatingCount").split(" "));
+const gamesFields = new Set(("id title year release alternatives platforms platformOptions platformIds genres genreOptions genreIds themes themeOptions themeIds franchises publishers developers modes category parent synopsis storyline source cover coverOriginal coverImageId screenshots artworks similar externalRating externalRatingCount criticRating criticRatingCount combinedRating combinedRatingCount banner images media videos").split(" "));
 let connection: Promise<IDBDatabase> | undefined;
 function database() {
   return connection ??= new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open("clube-igdb-public", 1);
-    request.onupgradeneeded = () => request.result.createObjectStore("entries", { keyPath: "key" });
+    const request = indexedDB.open("clube-igdb-public", 3);
+    request.onupgradeneeded = () => { if (request.result.objectStoreNames.contains("entries")) request.result.deleteObjectStore("entries"); request.result.createObjectStore("entries", { keyPath: "key" }); };
     request.onsuccess = () => resolve(request.result);
     request.onerror = request.onblocked = () => reject(new Error("Cache indisponível"));
   });
@@ -32,8 +32,8 @@ async function keyFor(path: string) {
   const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(path));
   return "query:" + Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
-function safeGame(game: Game) {
-  return Object.fromEntries(Object.entries(game).filter(([key]) => gamesFields.has(key)));
+function safeGame(game: Game, detail = false) {
+  return Object.fromEntries(Object.entries(game).filter(([key]) => gamesFields.has(key) || (detail && key === "video")));
 }
 let selectedSummary: Game | undefined;
 
@@ -86,8 +86,8 @@ async function saveCatalog(path: string, data: unknown) {
       });
       put(key, { keys, page: page && { next: page.next, metric: page.metric } }, catalogValidity.search);
     } else {
-      put(key, type === "detail" ? safeGame(data as Game) : data,
-        type === "detail" ? catalogValidity.metadata : path === "/catalog" ? catalogValidity.config : catalogValidity.filters);
+      put(key, type === "detail" ? safeGame(data as Game, true) : data,
+        type === "detail" ? Math.max(0, ((data as CatalogGame).media?.expires ?? Date.now() + catalogValidity.videos) - Date.now()) : path === "/catalog" ? catalogValidity.config : catalogValidity.filters);
     }
     const entries = await read<Entry[]>(store.getAll());
     let bytes = entries.reduce((sum, entry) => sum + entry.bytes, 0);
@@ -100,8 +100,15 @@ async function saveCatalog(path: string, data: unknown) {
   } catch { /* Browsers may deny or evict storage. */ }
 }
 
+const metadataPending = new Map<string, Promise<unknown>>();
 export async function fetchCatalog<T>(path: string, signal: AbortSignal): Promise<T> {
-  const data = await api<T>(path + (path.includes("?") ? "&" : "?") + "metadata=1", "GET", undefined, signal);
+  let work = metadataPending.get(path);
+  if (!work) {
+    work = api<T>(path + (path.includes("?") ? "&" : "?") + "metadata=1", "GET", undefined, AbortSignal.timeout(20000));
+    metadataPending.set(path, work);
+    void work.finally(() => { if (metadataPending.get(path) === work) metadataPending.delete(path); }).catch(() => {});
+  }
+  const data = await work as T;
   signal.throwIfAborted();
   if (!(kind(path) === "detail" && (data as CatalogGame).limited)) void saveCatalog(path, data);
   return data;
@@ -116,12 +123,14 @@ function subscribeConnection(update: () => void) {
 }
 export const useCatalogOnline = () => useSyncExternalStore(subscribeConnection, () => navigator.onLine);
 export function useCatalogQuery<T>(path: string | null, cacheOnly = false) {
-  const [state, set] = useState<{ path: string; data?: T; error?: string; loading: boolean; limited?: boolean }>();
+  const [state, set] = useState<{ path: string; data?: T; error?: string; loading: boolean; limited?: boolean; refreshing?: boolean; refreshError?: boolean }>();
   const [retry, setRetry] = useState<{ path: string | null }>();
   useEffect(() => {
     if (!path) return;
     const controller = new AbortController();
     const signal = controller.signal;
+    let mediaTimer: ReturnType<typeof setTimeout> | undefined;
+    let polls = 0;
     async function load(key: string, refresh = false) {
       const cached = await readCatalog<T>(key);
       const selection = selectedSummary;
@@ -135,22 +144,29 @@ export function useCatalogQuery<T>(path: string | null, cacheOnly = false) {
         return;
       }
       if ((hit?.fresh && !refresh) || !navigator.onLine) {
+        if (navigator.onLine && (hit?.data as CatalogGame)?.media?.status === "pending" && polls++ < 8) mediaTimer = setTimeout(() => void load(key, true), 2000);
         if (!hit) set({ path: key, error: "Sem conexão e sem dados armazenados para esta consulta.", loading: false });
         return;
       }
+      if (refresh && hit) set({ path: key, data: hit.data, loading: false, limited: hit.limited, refreshing: true });
       try {
         const data = await fetchCatalog<T>(key, signal);
-        if (!signal.aborted) set({ path: key, data, loading: false });
+        if (!signal.aborted) {
+          const partial = (data as CatalogGame).limited;
+          set({ path: key, data: partial && hit && !hit.limited ? hit.data : data, limited: partial, loading: false });
+          if ((data as CatalogGame).media?.status === "pending" && polls++ < 8) mediaTimer = setTimeout(() => void load(key, true), 2000);
+        }
       } catch (error) {
         if (signal.aborted) return;
         const denied = error instanceof ApiError && [401, 403, 404].includes(error.status);
-        set({ path: key, data: denied ? undefined : hit?.data, limited: denied ? undefined : hit?.limited, error: hit && !denied ? undefined : (error as Error).message, loading: false });
+        set({ path: key, data: denied ? undefined : hit?.data, limited: denied ? undefined : hit?.limited,
+          error: hit && !denied ? undefined : (error as Error).message, loading: false, refreshError: refresh && !!hit && !denied });
       }
     }
     const reconnect = () => void load(path);
     void load(path, retry?.path === path);
     window.addEventListener("online", reconnect);
-    return () => { controller.abort(); window.removeEventListener("online", reconnect); };
+    return () => { clearTimeout(mediaTimer); controller.abort(); window.removeEventListener("online", reconnect); };
   }, [path, retry, cacheOnly]);
   const result = state?.path === path ? state : undefined;
   return { ...result, loading: result?.loading ?? !!path, retry: () => setRetry({ path }) };

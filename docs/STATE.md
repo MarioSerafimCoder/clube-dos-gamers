@@ -1,5 +1,43 @@
 # Estado do Clube dos Gamers
 
+## Gameplay prioritário do YouTube · 07/12/2026 · aguardando ativação da API
+
+O resolvedor local prioriza gameplay e pesquisa no YouTube mesmo quando a IGDB fornece apenas trailer. Trailer válido permanece como alternativa. O cache público passa à revisão 3 para invalidar seleções antigas. Teste novo confirma descoberta e validação de gameplay com trailer IGDB presente. Typecheck, build, 48 testes de projeto e 17 cenários Chromium passaram. O impacto continua limitado por reservas atômicas e pelos gates da política de custo zero.
+
+O navegador autenticado confirmou o projeto Google Cloud dedicado Clube dos Gamers (`clube-dos-gamers`), com YouTube Data API v3 ainda desativada. A página exige aceite dos termos do produto; ativação e criação da chave aguardam ação do proprietário. Nenhuma mudança remota foi realizada; não há gameplay novo publicado nesta etapa. Não se usaram créditos promocionais como franquia gratuita comprovada.
+
+## Resolvedor e cache de mídia IGDB · 07/12/2026 · local
+
+Implementados resolvedor genérico de banner e vídeos, remoção de capa/blur no banner e da exceção Battletoads, miniatura YouTube, iframe após clique com alternativa validada, IndexedDB schema 2, L2 versionado e persistência pública L3 em D1 com lease, LRU e backoff. Migration aditiva 0036 validada somente em banco efêmero de teste. Nenhum deploy, alteração de segredo ou recurso remoto.
+
+Novas operações opcionais bloqueadas sem comprovação de franquias e reserva de orçamento, conforme ZERO_COST_POLICY.md. A configuração de produção foi lida apenas pelos nomes dos segredos: `YOUTUBE_API_KEY` ausente; credenciais IGDB existem em produção, mas não no ambiente local. A IGDB preexistente permanece independente do fallback YouTube. Impacto e parâmetros em docs/GAME_PROVIDERS.md.
+
+Typecheck, build local e 47 testes passaram; Chromium direcionado 31/31 e WebKit 17/17. O conjunto de 20 identidades utiliza provedores simulados, não mídia real: os testes confirmaram seleção, validação simulada, cache compartilhado e 42 pedidos externos simulados evitados em 20 releituras. Metas de autenticidade e cobertura real ainda não homologadas. Medições, método, limites e pendências em docs/CATALOG_MEDIA_AUDIT.md. Esta seção substitui, para a versão local, os fallbacks de capa/vídeo descritos nas publicações anteriores abaixo.
+
+## Recuperação de mídia da ficha · 07/12/2026 · publicada
+
+A ficha tenta arte promocional, captura e capa disponíveis, inclusive quando falha uma imagem de fundo. Se a capa falhar, usa arte do próprio jogo quando houver. As fichas antigas permitem Atualizar mídia por solicitação individual, reaproveitando o cache e o limitador existentes. A IGDB tem prioridade para vídeos. Battletoads (Mega Drive, 1993) tem um gameplay do YouTube conferido como alternativa. Outras fichas sem vídeo conferido oferecem uma busca manual. O player só abre após toque. A solução não adiciona API de busca, provisionamento ou serviço pago.
+
+Worker `clube-dos-gamers` publicado na versão `9d089f3f-ffde-48fb-a894-b62918ad4e37`. Workers Free com 463/100.000 requisições e 98/200.000 eventos no dia. D1 agregado com 533,03 mil/5 milhões de linhas lidas, 762/100 mil escritas e 25,04 MB/5 GB. Typecheck, build, 36 testes de projeto, 15 cenários Chromium e 7 WebKit passaram. O YouTube confirmou a incorporação do vídeo de Battletoads por metadados. O domínio serviu o módulo novo e manteve a ficha privada sem autenticação. Reprodução em aparelho físico pendente.
+
+## Ficha IGDB e vídeo sob demanda · 07/12/2026 · publicada
+
+A ficha IGDB usa uma arte de fundo, hierarquia compacta para capa e título, etiquetas de plataforma e gênero, ações em duas colunas e blocos separados para progresso e nota pessoal. A prévia de trailer ou gameplay ocupa toda a largura em 16:9 e usa a captura ou arte da própria ficha. O YouTube recebe o pedido do iframe somente após a interação. A seção fica ausente quando a IGDB não fornece um vídeo identificável. Sair da ficha, trocar de jogo ou perder a conexão desmonta o player.
+
+A consulta detalhada existente passou a incluir os campos de vídeo, com a mesma deduplicação, cache e reserva de franquia da IGDB. Fichas em cache recebem o campo na renovação habitual. Explorar não solicita os campos nem carrega os recursos da ficha. O vídeo é entregue pelo YouTube diretamente ao navegador, sem API faturável, chamadas adicionais ao Worker, operações extras no D1 ou recurso provisionado. Compatível com ZERO_COST_POLICY.md.
+
+Os testes locais simulam IGDB, imagens e YouTube. A matriz visual cobre 320, 390, 768 e 1440 px nos cinco temas em claro e escuro. As capturas de teste ficam em `.local/screenshots/chromium/game-detail/` e `.local/screenshots/mobile-webkit/game-detail/`. A reprodução com vídeos reais e a homologação em aparelho físico permanecem pendentes.
+
+Publicado com os cards do catálogo no Worker dedicado `clube-dos-gamers`, versão `eb8ed42b-39ca-4b4f-a3c9-a6cc80b14bae`. O painel confirmou Workers Free com 438/100.000 requisições e 96/200.000 eventos no dia. D1 agregado: 513,39 mil/5 milhões de linhas lidas, 756/100 mil escritas e 25,04 MB/5 GB. O banco atual foi reaproveitado sem migração. O domínio oficial entregou os módulos da ficha e do catálogo idênticos ao build local e a política de conteúdo já permite o iframe do YouTube em modo de privacidade aprimorada. Sessão e catálogo responderam 401 com `private, no-store` sem autenticação.
+
+## Cards do catálogo IGDB · 07/12/2026 · publicada com a ficha
+
+Explorar usa cards com capa 3:4 até as bordas, nota dos usuários da IGDB convertida para 0–10 quando fornecida, Favoritar/Salvar sobrepostos em controles de 44 px e título Inter semibold em até duas linhas. Plataforma e gênero reaproveitam os metadados recebidos. Progresso e vínculo ao clube ficam no corpo, sem disputar espaço com os controles. A indicação conserva o componente existente, com ícone e o texto “Indicar para votação”, remoção, substituição das três indicações e identificação de jogos já indicados. Skeletons seguem a geometria; o CSS fica restrito à grade e aos cards do catálogo. Ficha, similares, acervo e demais superfícies mantêm seu visual.
+
+Impacto nas franquias: nenhuma nova consulta de API, chamada individual por card, integração ou operação de D1. Capas, cache e endpoints existentes são reaproveitados. O acréscimo de recurso estático é o CSS assíncrono do catálogo, 6,23 kB (1,68 kB gzip) no build local. Não há dependência, backend, migration, recurso de infraestrutura ou serviço novo. Compatível com ZERO_COST_POLICY.md.
+
+Typecheck, build local com dry-run e os 36 testes de projeto passaram. Os 13 cenários novos e 13 regressões de cache, ficha, Clube e acervo passaram em Chromium e WebKit. Na rodada ampla do WebKit, duas verificações de favorito fora do catálogo falharam e passaram na repetição isolada dos cinco cenários de ficha/acervo, sem alterar essas telas ou seus testes. A matriz cobre 320, 375, 390, 430, 768 e 1440 px nos cinco temas em claro e escuro; contraste de título, metadados, etiquetas e indicação é de pelo menos 4,5:1. Também foram verificados erro, carregamento, capas ausentes, notas ausentes e zero, títulos longos, estados de indicação, foco, movimento reduzido, filtros, ordenação, páginas, retorno à rolagem e navegação offline. Os cards não fizeram consultas individuais de ficha. Capturas comparativas com dados simulados e capas ilustrativas em `.local/screenshots/catalog-before-*`, `catalog-after-*` e `catalog-cards-{before,after}-*.png`; WebKit em `.local/screenshots/mobile-webkit/`. Emulação não substitui teste em aparelho físico.
+
 ## Capas do Clube e cards do acervo · 04/12/2026 · publicada
 
 A central Clube mostra capa, título, plataforma e ano do jogo do mês com os dados do ciclo existente. No Acervo do perfil, título e progresso ficam sobre a capa, Favoritar e Salvar ocupam controles de 44 px no canto e a nota pessoal abre um diálogo com estrelas de 44 px. O foco retorna ao botão de origem também no WebKit. Os cards não oferecem mais adicionar a lista nem compartilhar. O acesso às listas permanece no cabeçalho.

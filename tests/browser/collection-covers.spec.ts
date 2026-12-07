@@ -60,7 +60,7 @@ for (const width of [320, 390, 1280]) test(`capas e ações integradas no Clube 
   // Public metadata previously seen in the catalog, with no personal fields.
   await page.evaluate(async ({ title, cover }) => {
     await new Promise<void>((resolve, reject) => {
-      const request = indexedDB.open("clube-igdb-public", 1);
+      const request = indexedDB.open("clube-igdb-public", 3);
       request.onupgradeneeded = () => request.result.createObjectStore("entries", { keyPath: "key" });
       request.onerror = () => reject(request.error);
       request.onsuccess = () => {

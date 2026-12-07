@@ -1,0 +1,109 @@
+# Auditoria local de mídia e cache · Clube dos Gamers
+
+Data: 07/12/2026. Escopo: versão local, contratos do catálogo, autorização, consultas IGDB, normalização, imagens, vídeos, CSP, cache do navegador, Cache API, persistência D1 e regressões automatizadas. As alterações locais anteriores foram preservadas. Não houve deploy, migration remota, criação de recursos ou chamadas reais IGDB/YouTube nesta execução.
+
+## Achados e correções
+
+| Achado | Correção local |
+|---|---|
+| Battletoads tinha uma exceção manual; os demais jogos dependiam apenas de `games.videos`. | Exceção removida; resolvedor por ID IGDB e complemento `/game_videos`. |
+| Banner podia repetir a capa vertical com blur. | Capa removida da seleção horizontal; largura, altura, proporção, prioridade artwork/screenshot e fallback neutro. |
+| Thumbnail do vídeo era artwork, screenshot ou capa. | Miniatura YouTube; falha mantém fundo neutro e botão, sem substituir pela capa. |
+| Apenas um vídeo escolhido, sem validação Data API. | Candidatos, classificação, `videos.list`, fallback secundário pesquisado e próximo candidato validado após erro. |
+| IndexedDB schema 1 não conhecia a estrutura enriquecida. | Schema 2, invalidação dos registros antigos, whitelist pública ampliada, deduplicação e preservação da ficha completa. |
+| Cache API regional não compartilhava descobertas duráveis entre regiões. | `catalog_metadata` no D1 dedicado, L2 aquecido a partir do L3, limite de 1000 fichas e lease compartilhado. |
+| Ausência, indisponibilidade e configuração não eram diferenciadas. | Estados pending/resolved/absent/retry, diagnóstico, resultado negativo de 24 h e backoff. |
+| Descoberta poderia bloquear a ficha ou aumentar o consumo silenciosamente. | Resposta inicial com os dados disponíveis; resolução em background, acompanhamento limitado apenas na ficha e gates de franquia. |
+
+O acesso continua protegido pelo middleware de membro ativo do Worker real. Metadados públicos são separados dos registros pessoais; as respostas HTTP da API continuam privadas/no-store. Nenhum dado pessoal entra no novo cache persistente. O harness de mídia fica exclusivamente em `tests/fixtures/` e não é referenciado pela configuração de produção. A suíte do Worker real valida autenticação e autorização; o harness isolado exercita provedores e cache com dados fictícios.
+
+## Configuração constatada
+
+Consulta somente dos **nomes** dos segredos do Worker dedicado `clube-dos-gamers`: IGDB configurada; **`YOUTUBE_API_KEY` ausente em produção**. A `.dev.vars` local contém apenas o segredo de autenticação, sem credenciais IGDB ou YouTube. Nenhum valor de segredo foi impresso, copiado ou versionado.
+
+As novas operações opcionais permanecem bloqueadas sem comprovação da franquia compartilhada e parâmetros de reserva. O funcionamento IGDB anterior é preservado. A migration `0036_catalog_media_cache.sql` foi validada em D1 efêmero nos testes. Aplicação na base local de desenvolvimento e na produção permanece pendente; nenhum estado privado existente foi migrado para testes.
+
+O contrato operacional e os parâmetros estão em [GAME_PROVIDERS.md](GAME_PROVIDERS.md). A conferência do plano/cota agregada atual do Google não foi possível pela conexão disponível. Não se presume gratuidade com base apenas na existência de uma chave. Não se habilitou cobrança, expansão de cota, outro banco, storage de vídeos, serviço pago ou novo cron.
+
+## Resultados medidos
+
+**Os 20 casos usam respostas simuladas e IDs IGDB sintéticos. Não comprovam disponibilidade, autenticidade visual ou precisão editorial de mídias reais.** A fixture fornece imagens horizontais e vídeos válidos como entradas positivas; os percentuais abaixo verificam o processamento dessas entradas.
+
+| Indicador | Resultado local controlado | Resultado com provedores reais |
+|---|---:|---|
+| Seleção de banner horizontal associado à identidade da fixture | 20/20 (100%) | Não medido |
+| Vídeo confirmado pela resposta simulada de `videos.list` | 20/20 (100%) | Não medido |
+| Correspondência positiva de título/ano/plataforma | 20/20 | Não auditada editorialmente |
+| Rejeição de títulos negativos (edição, sequência, análise, mod, ano ou plataforma incorretos) | 120/120 | Não é estimativa estatística de precisão real |
+| Primeira resposta de metadados, média de 20 fichas | 87.7 ms | Não medido |
+| Resolução concluída no servidor, média de 20 fichas | 201.3 ms | Não medido |
+| Reutilização D1 em outra origem de cache, média | 17.2 ms | Não medido |
+| Acerto nas 20 releituras compartilhadas | 20/20 (100%) | Não medido |
+| Requisições de provedor nas primeiras resoluções | 42 simuladas: 22 IGDB + 20 YouTube | 0 executadas nesta auditoria |
+| Requisições de provedor nas 20 releituras | 0 | Não medido |
+| Requisições evitadas nessa rodada de releituras | 42, comparadas às primeiras resoluções | Não medido |
+| Cota de validação dos 20 jogos | 20 unidades simuladas; 0 buscas (vídeos vieram da IGDB) | 0 de consumo real por este teste |
+| Fallback secundário | Pesquisa e validação simuladas, inclusive após vídeo IGDB indisponível | Bloqueado pela configuração ausente |
+
+O token Twitch acrescenta uma chamada simulada de autenticação, excluída dos 42 pedidos de conteúdo. Há também uma segunda releitura por ficha que verifica L2; ela não entra na média D1 nem no cálculo de 42 pedidos evitados. Os testes de falha e concorrência consomem reservas adicionais fictícias, fora do recorte de 20 jogos.
+
+Os tempos são de API no workerd local, com respostas instantâneas simuladas, limites reais do código e polling de teste a cada 100 ms. Não são LCP, tempo de download de imagens, tempo de player ou desempenho de rede de produção. No aplicativo, o acompanhamento da resolução ocorre a cada dois segundos, até oito vezes. A verificação de L1 no navegador confirmou que recarregar a ficha enriquecida mantém o número de consultas de metadados em duas, sem uma terceira chamada; uma posterior resposta parcial preserva a ficha completa.
+
+Métricas brutas reproduzíveis: `.local/catalog-media-tests/metrics.json` (fora do Git). Executar `node --test tests/catalog-media.test.mjs` após instalar as dependências existentes. A medição pode variar com a carga local; esta rodada ocorreu junto da validação WebKit.
+
+## Conjunto de 20 identidades
+
+| Jogo | Ano | Plataforma da fixture |
+|---|---:|---|
+| Battletoads | 1993 | Sega Genesis |
+| Sonic the Hedgehog | 1991 | Mega Drive |
+| Chrono Trigger | 1995 | SNES |
+| Super Mario World | 1990 | SNES |
+| Castlevania | 1986 | NES |
+| EarthBound | 1994 | SNES |
+| Metal Slug | 1996 | Neo Geo |
+| Street Fighter II | 1991 | Arcade |
+| Resident Evil | 1996 | PlayStation |
+| Final Fantasy VII | 1997 | PlayStation |
+| Super Metroid | 1994 | SNES |
+| The Legend of Zelda | 1986 | NES |
+| Super Mario 64 | 1996 | Nintendo 64 |
+| GoldenEye 007 | 1997 | Nintendo 64 |
+| Shenmue | 1999 | Dreamcast |
+| Sonic Adventure | 1998 | Dreamcast |
+| Halo: Combat Evolved | 2001 | Xbox |
+| Metroid Prime | 2002 | GameCube |
+| Castlevania: Aria of Sorrow | 2003 | Game Boy Advance |
+| God of War | 2005 | PlayStation 2 |
+
+## Typecheck
+
+`pnpm typecheck`: aprovado. A correção final de tipagem do retorno stale não altera o comportamento executável.
+
+## Build
+
+`pnpm build`: aprovado, Vite e Wrangler em dry-run local; nenhum upload/deploy. Bundle Worker: 2726,85 KiB, gzip 484,39 KiB na rodada final. Sem dependências novas.
+
+## Testes automatizados
+
+`pnpm test`: 47/47 aprovados, incluindo o build. A suíte dedicada de mídia também passou novamente 10/10 após acrescentar a métrica de resolução concluída. Cobre seleção horizontal, identidades, L2/L3, descarte de campos pessoais, resolução concorrente, reserva atômica, teto, contador indisponível, ausência de chave, verificação expirada, 429, 503, timeout e preservação de ficha stale.
+
+Chromium: 31/31 cenários direcionados aprovados em catálogo, mídia, cache e service worker. Inclui dez combinações de tema/modo, larguras de 320 a 1440 px, nenhum iframe antes do clique, troca de candidato após erro, proporção, atualização automática, persistência L1, resposta parcial, filtros/páginas/rolagem/offline e ausência de APIs privadas no cache do service worker. Captura de 390 px inspecionada visualmente com arte e thumbnail fictícios.
+
+WebKit/iPhone emulado: 17/17 cenários de mídia e cache aprovados, incluindo as dez combinações de tema/modo e quatro larguras. Não substitui aparelho físico. `git diff --check` aprovado.
+
+## Pendências para homologação real
+
+As metas de 100% de banners **autênticos** e mais de 90% de vídeos **realmente reproduzíveis** permanecem **não verificadas**. Não foram substituídas por percentuais de fixtures. Para medi-las, faltam credenciais IGDB no ambiente local, configuração YouTube com franquia comprovada e orçamento residual verificado, além de conferir visualmente as mídias de cada edição e testar o player real.
+
+A heurística de títulos pode gerar falsos negativos; `videos.list` não assegura reprodução em todo dispositivo, sessão ou país. Não existe outra integração confiável de imagens disponível neste repositório. Se as fontes acessíveis não contiverem uma imagem apropriada, o fundo permanece neutro. Dados ou mídias incorretos não são usados para alcançar metas.
+
+Não foi feita uma varredura exaustiva de segurança de todas as funcionalidades do repositório; as validações de regressão exercitam os contratos existentes e o escopo auditado é mídia/cache do catálogo. Publicação, baseline agregado atual das franquias Cloudflare/Google, teste com sessão real e aparelhos físicos continuam fora desta validação local.
+
+## Complemento · prioridade de gameplay
+
+Após o pedido para disponibilizar gameplay, o resolvedor passou a escolher gameplay antes de trailer e a pesquisar no YouTube mesmo com trailer IGDB presente. Deduplica IDs preservando a classificação do gameplay descoberto. Quando a busca é adiada por falta de chave, verificação ou orçamento, a ficha sem gameplay é revalidada em 24 horas; falha temporária usa um minuto. Schema público/IndexedDB e L2 passam a 3. Os resultados históricos de medição acima correspondem à rodada anterior, sem pretensão de cobertura real.
+
+O painel Google Cloud autenticado confirmou o projeto dedicado `clube-dos-gamers`, API YouTube Data API v3 desativada e aceite de termos na página de ativação. A criação de credencial e o aceite aguardam ação do proprietário, conforme política de controle do navegador. Não houve ativação, chave, migration, faturamento ou publicação remota. O aviso de avaliação promocional não foi tratado como prova de franquia gratuita.
+
+Validação deste complemento: typecheck e build local aprovados; testes de mídia 11/11 e 17/17 cenários Chromium de vídeo/cache. A suíte completa passou 48/48 após as correções finais.

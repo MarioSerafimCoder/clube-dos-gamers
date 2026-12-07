@@ -255,6 +255,13 @@ export interface GameDetails {
   combinedRatingCount?: number;
 }
 export interface CatalogGame {
+  coverOriginal?: string;
+  coverImageId?: string;
+  videos?: import("../shared/catalog-cache").CatalogVideo[];
+  banner?: string;
+  images?: import("../shared/catalog-cache").CatalogImage[];
+  media?: import("../shared/catalog-cache").CatalogMedia;
+  video?: import("../shared/catalog-cache").CatalogVideo | null;
   limited?: boolean;
   id: number;
   title: string;

@@ -21,6 +21,7 @@ export const paths = {
   home: "M3 10 12 3l9 7v11h-6v-7H9v7H3z",
   game: "M6 8h12l3 11h-4l-3-3h-4l-3 3H3z M6 11h5m-2.5-2.5v5M16 11h.01m2 2h.01",
   plus: "M12 4v16M4 12h16",
+  play: "m8 4 12 8-12 8z",
   calendar: "M4 6h16v15H4zM8 3v6m8-6v6M4 11h16",
   user: "M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21v-3c0-5 16-5 16 0v3",
   bell: "M5 17h14l-2-3V9a5 5 0 0 0-10 0v5zM10 21h4",
@@ -302,19 +303,19 @@ export function TextArea({
     </label>
   );
 }
-type GameCoverProps = { cover?: string; title: string; priority?: boolean };
+type GameCoverProps = { cover?: string; fallbackCover?: string; title: string; priority?: boolean };
 export function GameCover(props: GameCoverProps) {
-  return <div className="game-cover"><GameCoverContent key={props.cover ?? ""} {...props} /></div>;
+  return <div className="game-cover"><GameCoverContent key={props.cover ?? props.fallbackCover ?? ""} {...props} /></div>;
 }
 
-function GameCoverContent({ cover, title, priority = false }: GameCoverProps) {
+function GameCoverContent({ cover, fallbackCover, title, priority = false }: GameCoverProps) {
   const [attempt, setAttempt] = useState(0);
   const igdb = cover?.startsWith("https://images.igdb.com/") ?? false;
   // CORS enables the bounded service-worker cache, but the CDN may not
   // authorize cross-origin reads. Ordinary image display does not need CORS.
   const direct = igdb && attempt > 0;
   const larger = igdb && cover?.includes("/t_cover_small/");
-  const imageId = cover?.match(/\/([a-z0-9]+)\.jpg$/)?.[1];
+  const imageId = cover?.match(/\/t_cover_(?:small|big)\/([a-z0-9]+)\.jpg$/)?.[1];
   const source = attempt >= (larger ? 3 : 2) && igdb && imageId
     ? "/api/catalog/cover/cover_big/" + imageId
     : attempt === 2 && larger ? cover?.replace("/t_cover_small/", "/t_cover_big/") : cover;
@@ -330,6 +331,8 @@ function GameCoverContent({ cover, title, priority = false }: GameCoverProps) {
       onError={() => setAttempt((current) => current === attempt ? current + 1 : current)}
       src={source}
     />
+  ) : fallbackCover && fallbackCover !== cover ? (
+    <GameCoverContent key={fallbackCover} cover={fallbackCover} title={title} priority={priority} />
   ) : (
     <>
       <Icon name="game" width="42" height="42" />

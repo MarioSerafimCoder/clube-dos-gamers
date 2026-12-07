@@ -16,6 +16,11 @@ export type Env = {
     IGDB_CLIENT_ID?: string;
     IGDB_CLIENT_SECRET?: string;
     IGDB_MAX_YEAR?: string;
+    YOUTUBE_API_KEY?: string;
+    YOUTUBE_FREE_VERIFIED_UNTIL?: string;
+    YOUTUBE_DAILY_BUDGET?: string;
+    YOUTUBE_DAILY_SEARCH_BUDGET?: string;
+    CATALOG_FREE_VERIFIED_UNTIL?: string;
     RESEND_API_KEY?: string;
     RECOVERY_FROM?: string;
   };

@@ -1,7 +1,7 @@
 import { createContext, useEffect, lazy, Suspense, useContext, useRef, useState, type ReactNode } from "react";
 import { api, invalidateQueries, useQuery, type Game, type PollDetails } from "./api";
 import { useClub } from "./context";
-import { ErrorBox, Loading, Modal } from "./ui";
+import { ErrorBox, Icon, Loading, Modal } from "./ui";
 
 const CatalogSearch = lazy(() => import("./catalog").then((module) => ({ default: module.CatalogSearch })));
 const monthlyPath = "/polls/monthly";
@@ -19,9 +19,10 @@ export function useMonthlyNominations() {
 
 type GameReference = { provider: "club" | "igdb"; id: number; title?: string; year?: number; platform?: string };
 
-export function NominateGame({ game, compact = false, details, onSaved }: {
+export function NominateGame({ game, compact = false, catalogCard = false, details, onSaved }: {
   game: GameReference;
   compact?: boolean;
+  catalogCard?: boolean;
   details?: PollDetails;
   onSaved?: () => void;
 }) {
@@ -77,14 +78,14 @@ export function NominateGame({ game, compact = false, details, onSaved }: {
     return <a className="text-button" href="#/clube">Acompanhar indicações na central do clube</a>;
   }
   const label = isMine ? "Remover minha indicação" : maxed ? "Substituir uma indicação" :
-    compact ? "Indicar" : poll.month ? "Indicar para o próximo mês" : "Indicar nesta votação";
+    compact ? catalogCard ? "Indicar para votação" : "Indicar" : poll.month ? "Indicar para o próximo mês" : "Indicar nesta votação";
   return <div className={"nominate-action" + (compact ? " compact" : "")}>
     {match && !isMine ? <small className="nomination-status">Já indicado por {match.memberNickname ? "@" + match.memberNickname : match.memberName}</small> :
       <button type="button" aria-pressed={optimisticSelected ?? isMine} className={(optimisticSelected ?? isMine) ? "text-button selected" : compact ? "secondary" : "primary"}
         aria-haspopup={maxed && !isMine ? "dialog" : undefined}
         disabled={busy || (!details && query?.loading)}
         onClick={() => maxed && !isMine ? setReplace(true) : void submit()}>
-        {busy ? optimisticSelected ? "✓ Indicado · salvando…" : "Removendo…" : label}
+        {catalogCard ? <><Icon name={(optimisticSelected ?? isMine) ? "check" : maxed ? "reload" : "plus"} width="16" height="16" /><span>{busy ? optimisticSelected ? "Indicado · salvando…" : "Removendo…" : label}</span></> : busy ? optimisticSelected ? "✓ Indicado · salvando…" : "Removendo…" : label}
       </button>}
     {!compact && <small className="muted" aria-live="polite">{mine.length}/3 indicações utilizadas</small>}
     {!replace && <ErrorBox error={error} />}

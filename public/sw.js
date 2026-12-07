@@ -11,7 +11,12 @@ function igdbImage(request, url) {
 async function catalogImage(request, event) {
   const cache = await caches.open(CATALOG_IMAGES).catch(() => undefined);
   const hit = await cache?.match(request).catch(() => undefined);
-  if (hit && Date.now() - Number(hit.headers.get("X-Club-Cached-At")) < imageValidity) return hit;
+  if (hit && Date.now() - Number(hit.headers.get("X-Club-Cached-At")) < imageValidity) {
+    // Cache API insertion order implements bounded LRU without changing freshness.
+    imageWrites = imageWrites.then(async () => { await cache.delete(request); await cache.put(request, hit.clone()); }).catch(() => {});
+    event.waitUntil(imageWrites);
+    return hit;
+  }
   async function refresh() {
     const response = await fetch(request, { cache: "no-cache", credentials: "omit", redirect: "follow" });
     if (!response.ok) return response;

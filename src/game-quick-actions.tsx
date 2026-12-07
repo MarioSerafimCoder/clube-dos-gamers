@@ -47,7 +47,7 @@ export function GameQuickActions({ id, personal, rating = false, ratingDialog = 
       aria-label={"Avaliar com " + score + (score === 1 ? " estrela" : " estrelas")} aria-pressed={state?.rating === score}
       className={score <= (state?.rating ?? 0) ? "star active" : "star"} onClick={() => void rate(score)}>★</button>)}
   </div>;
-  return <><div className="game-icon-actions">
+  return <><div className="game-icon-actions" aria-busy={busy}>
     <button className="icon-button game-favorite-action" aria-label="Favoritar jogo" aria-pressed={!!state?.favorite} disabled={!state || busy} onClick={() => void change("favorite")}><Icon name="heart" /></button>
     <button className="icon-button game-save-action" aria-label="Salvar em Quero jogar" aria-pressed={!!state?.wishlist || state?.status === "want"} disabled={!state || busy} onClick={() => void change("wishlist")}><Icon name="bookmark" /></button>
   </div>
