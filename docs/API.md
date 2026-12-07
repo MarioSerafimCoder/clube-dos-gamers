@@ -9,10 +9,10 @@ Erros de domínio retornam `{error}` e, em validação, `fields`. Better Auth ta
 | Método e caminho | Corpo ou resposta |
 |---|---|
 | GET /providers | Disponibilidade `{google:boolean,recovery:boolean,emailSignup:boolean}` |
-| POST /register | `{name,email,password}`. Cadastro por senha habilitado somente em desenvolvimento local. Cria sessão e integrante ativo. |
+| POST /register | `{name,email,password}`. Cadastro por senha habilitado somente em desenvolvimento local. Cria sessão e integrante pendente de aprovação administrativa. |
 | POST /auth/sign-in/email | `{email,password}`. Sessão persistente no cookie. |
 | POST /auth/sign-out | Objeto vazio. Invalida a sessão. |
-| POST /google | Objeto vazio. Navegar para `url` retornada pelo Better Auth. Exige provedor configurado. Qualquer conta Google pode criar um integrante ativo; para uma conta existente, o e-mail confirmado precisa corresponder. |
+| POST /google | Objeto vazio. Navegar para `url` retornada pelo Better Auth. Exige provedor configurado. Novas contas Google ficam pendentes de aprovação administrativa; para uma conta existente, o e-mail confirmado precisa corresponder. |
 | GET /auth/callback/google | Retorno do Google com state e code. Gerenciado pelo Better Auth. |
 | GET /me | `{id,role,status}` e nome, nickname, avatar, capa, personagem e `appearance` do próprio integrante. |
 | GET /appearance | Preferências visuais do integrante ativo da sessão: tema legado, `consoleTheme`, `mode`, movimento, som, volume e vibração. |

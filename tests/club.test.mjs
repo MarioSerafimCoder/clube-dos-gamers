@@ -122,6 +122,7 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
           ? undefined
           : JSON.stringify(data),
     });
+    assert.equal(res.headers.get("x-robots-tag"), "noindex, nofollow, noarchive");
     const raw = await res.text();
     assert.ok(
       (Array.isArray(status) ? status : [status]).includes(res.status),
@@ -167,10 +168,11 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     await call("/auth/request-password-reset", "POST", { email: "ausente@example.test" }, "", 200, headers);
     assert.equal(await db.prepare("SELECT coalesce(sum(hits),0) AS hits FROM limits").first("hits"), before + 1);
   });
-  await t.test("cadastro aberto, login, acesso ativo e CSRF", async () => {
+  await t.test("cadastro pendente, aprovação administrativa e CSRF", async () => {
     await call("/posts", "GET", undefined, "", 401);
     await call("/register", "POST", { email, name: "Admin", password });
     await db.prepare("UPDATE user SET emailVerified=1 WHERE email=?").bind(email).run();
+    await db.prepare("UPDATE members SET status='active' WHERE id IN (SELECT id FROM user WHERE email=?)").bind(email).run();
     admin = (await call("/auth/sign-in/email", "POST", { email, password }))
       .cookie;
     assert.equal(
@@ -185,6 +187,12 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
       })
     ).cookie;
     memberId = (await call("/me", "GET", undefined, member)).data.id;
+    assert.equal((await call("/me", "GET", undefined, member)).data.status, "pending");
+    for (const path of ["/posts", "/members", "/images/1", "/catalog/games/1970", "/admin/members"]) {
+      await call(path, "GET", undefined, member, 403);
+      await call(path, "GET", undefined, "", 401);
+    }
+    await call("/admin/members/" + memberId, "PUT", { status: "active" }, admin);
     assert.equal((await call("/me", "GET", undefined, member)).data.status, "active");
     await call("/posts", "GET", undefined, member, 200);
     await call("/admin/members", "GET", undefined, member, 403);
@@ -911,6 +919,7 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     assert.ok(JSON.stringify(studio).length < 512);
     const emptyEmail = "avatar-studio@example.test";
     await call("/register", "POST", { email: emptyEmail, name: "Estúdio", password }, "", 200, studioIP);
+    await db.prepare("UPDATE members SET status='active' WHERE id IN (SELECT id FROM user WHERE email=?)").bind(emptyEmail).run();
     const emptySession = (await call("/auth/sign-in/email", "POST", { email: emptyEmail, password }, "", 200, studioIP)).cookie;
     for (const head of ["crown", "laurel"])
       await call("/profile/character", "PUT", { character: { ...studio, head }, previous: null }, emptySession, 403, studioIP);

@@ -107,7 +107,7 @@ access.post("/register", async (c) => {
 });
 access.post("/google", async (c) => {
   if (!google(c)) fail(404, "Google indisponível");
-  // Novos cadastros são abertos e entram como integrantes ativos.
+  // Novas contas ficam pendentes de aprovação administrativa no banco.
   return auth(c).api.signInSocial({
     body: {
       provider: "google",

@@ -29,6 +29,7 @@ const app = router().basePath("/api");
 app.use("*", async (c, next) => {
   c.header("Cache-Control", "private, no-store");
   c.header("X-Content-Type-Options", "nosniff");
+  c.header("X-Robots-Tag", "noindex, nofollow, noarchive");
   const write = !["GET", "HEAD"].includes(c.req.method);
   if (write && c.req.header("Origin") !== c.env.ORIGIN)
     fail(403, "Origem inválida");
@@ -136,7 +137,17 @@ app.onError((err, c) => {
   return c.json({ error: "Erro interno" }, 500);
 });
 export default {
-  fetch: app.fetch,
+  async fetch(request: Request, env: import("./core").Env["Bindings"], ctx: ExecutionContext) {
+    const url = new URL(request.url);
+    const headers = { "X-Robots-Tag": "noindex, nofollow, noarchive", "Cache-Control": "private, no-store" };
+    if (url.origin !== env.ORIGIN) return new Response("Origem indisponível", { status: 404, headers });
+    if (["/sitemap.xml", "/sitemap_index.xml", "/sitemap-index.xml"].includes(url.pathname))
+      return new Response("Aplicativo privado, sem sitemap", { status: 410, headers });
+    const result = await app.fetch(request, env, ctx);
+    const response = new Response(result.body, result);
+    response.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
+    return response;
+  },
   async scheduled(
     event: ScheduledController,
     env: import("./core").Env["Bindings"],
