@@ -271,24 +271,34 @@ button:active,
 .brand {
   display: flex;
   align-items: center;
-  gap: 13px;
-  color: var(--text) !important;
-  font: 500 16px/1.05 var(--display);
+  width: fit-content;
+  min-height: 44px;
   flex-shrink: 0;
 }
-.brand strong {
-  font-size: 29px;
-  color: var(--red);
-  font-weight: 700;
-  letter-spacing: 0.03em;
+.brand-logo,
+.empty-brand-symbol {
+  display: block;
+  background: currentColor;
+  mask-repeat: no-repeat;
+  mask-position: center;
+  mask-size: contain;
 }
-.brand-symbol {
-  border-right: 1px solid var(--border);
-  padding-right: 13px;
+.brand-logo {
+  width: 126px;
+  height: 43px;
+  mask-image: url("/brand/horizontal.svg");
 }
-.brand-symbol svg {
-  width: 32px;
-  height: 32px;
+.empty-brand-symbol {
+  width: 28px;
+  height: 34px;
+  margin: 0 auto;
+  mask-image: url("/brand/symbol.svg");
+}
+.auth .brand-logo,
+.auth-form .brand-logo,
+.auth-story .brand-logo {
+  width: 158px;
+  height: 54px;
 }
 .side-nav {
   display: grid;
@@ -1415,8 +1425,9 @@ dialog::backdrop {
   color: var(--muted);
   font-size: 16px;
 }
-.auth-story .auth-crt {
-  width: 180px;
+.auth-story .auth-crest {
+  width: 132px;
+  height: auto;
   align-self: flex-end;
   margin: 0 0 25px;
 }
@@ -1491,15 +1502,6 @@ dialog::backdrop {
   .content-grid {
     padding-inline: 24px;
   }
-  .brand {
-    gap: 9px;
-  }
-  .brand-symbol {
-    padding-right: 9px;
-  }
-  .brand strong {
-    font-size: 26px;
-  }
 }
 @media (max-width: 767px) {
   body {
@@ -1528,20 +1530,7 @@ dialog::backdrop {
   .topbar .row {
     gap: 3px;
   }
-  .topbar .brand strong { font-size: clamp(18px, 5.4vw, 24px); }
-  .topbar .brand-symbol svg { width: 25px; height: 25px; }
   .topbar .avatar { width: 32px; height: 32px; }
-  .brand {
-    font-size: 13px;
-    gap: 10px;
-  }
-  .brand strong {
-    font-size: 25px;
-  }
-  .brand-symbol svg {
-    width: 29px;
-    height: 29px;
-  }
   .content-grid {
     display: block;
     padding: 12px max(12px, env(safe-area-inset-right)) calc(84px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
@@ -1807,18 +1796,6 @@ dialog::backdrop {
   .topbar .avatar {
     width: 30px;
     height: 30px;
-  }
-  .brand strong {
-    font-size: 23px;
-  }
-  .brand-symbol svg {
-    width: 25px;
-  }
-  .brand-symbol {
-    padding-right: 8px;
-  }
-  .brand {
-    gap: 8px;
   }
   .month-content h2 {
     font-size: 24px;

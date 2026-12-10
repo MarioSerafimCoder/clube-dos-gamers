@@ -4,6 +4,12 @@ Na interface social, Pixelify Sans compõe títulos e Inter compõe texto e cont
 
 Os ícones pixelados e o monitor CRT vieram do kit de design fornecido pelo clube e estão em `public/design/`. A referência mobile de 390 × 844 orienta a identidade e as cinco ações na navegação inferior. Dados e imagens ilustrativos da referência são exclusivos dos testes.
 
+## Marca oficial
+
+O cabeçalho e as telas de acesso usam o logotipo horizontal do PDF vetorial oficial. Uma máscara SVG aplica a cor de texto da superfície, com contraste nos modos claro e escuro. O brasão colorido aparece na apresentação de acesso em telas largas. A prévia social usa a versão horizontal colorida sobre fundo claro.
+
+O símbolo oficial do PDF aparece nos estados vazios genéricos e compõe os ícones do navegador, da PWA, da página offline e do projeto Android. Os arquivos web ficam em `public/brand/` e `public/icon*`. O cache estático v5 substitui a versão anterior e armazena apenas recursos públicos nessas rotas. São arquivos locais, sem chamadas adicionais de API, operações D1, dependências ou serviços.
+
 ## Tokens
 
 As onze cores do briefing são variáveis em :root de src/style.css. Fundo #17151A, superfície #252226, borda #423B3E, texto #F6DFB8, secundário #B2A49B, vermelho #E74736, militar #526843, verde claro #93B779, laranja #E99A50, profundo #1C302A e preto #151318.

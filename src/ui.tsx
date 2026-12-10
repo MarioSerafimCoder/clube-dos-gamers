@@ -10,7 +10,7 @@ import {
 import type { Person } from "./api";
 import { imageUrl } from "./api";
 import { Club, Session } from "./context";
-import { defaultCharacter, readCharacter } from "../shared/character";
+import { readCharacter } from "../shared/character";
 import { PixelCharacter, type Expression } from "./character";
 export const paths = {
   edit: "M4 20h4L20 8l-4-4L4 16v4zM13 7l4 4",
@@ -114,15 +114,8 @@ export function Avatar({
 }
 export function Brand() {
   return (
-    <a className="brand" href="#/">
-      <span className="brand-symbol">
-        <Icon name="game" />
-      </span>
-      <span>
-        CLUBE DOS
-        <br />
-        <strong>GAMERS</strong>
-      </span>
+    <a className="brand" href="#/" aria-label="Clube dos Gamers">
+      <span className="brand-logo" aria-hidden="true" />
     </a>
   );
 }
@@ -136,7 +129,7 @@ export function Empty({
   return (
     <div className="empty">
       {icon === "game"
-        ? <span className="empty-character" aria-hidden="true"><PixelCharacter character={defaultCharacter} /></span>
+        ? <span className="empty-brand-symbol" aria-hidden="true" />
         : <Icon name={icon} />}
       <p>{children}</p>
     </div>

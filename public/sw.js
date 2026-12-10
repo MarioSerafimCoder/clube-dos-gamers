@@ -1,4 +1,4 @@
-const CACHE = "clube-dos-gamers-static-v4";
+const CACHE = "clube-dos-gamers-static-v5";
 const CATALOG_IMAGES = "clube-dos-gamers-igdb-images-v1";
 const imageValidity = 30 * 86400000;
 const maxCatalogImages = 120;
@@ -38,7 +38,7 @@ async function catalogImage(request, event) {
   event.waitUntil(refresh().catch(() => {}));
   return hit;
 }
-const SHELL = ["/offline", "/offline.css", "/design/retro-crt.svg"];
+const SHELL = ["/offline", "/offline.css", "/icon.svg"];
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches
@@ -82,7 +82,7 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(fetch(request).catch(() => caches.match("/offline")));
     return;
   }
-  if (!/^\/(assets\/|design\/|icon|offline\.|theme-bootstrap\.js$)/.test(url.pathname)) return;
+  if (!/^\/(assets\/|brand\/|design\/|icon|offline\.|theme-bootstrap\.js$)/.test(url.pathname)) return;
   event.respondWith(
     caches.match(request).then(
       (cached) =>

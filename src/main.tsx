@@ -623,7 +623,7 @@ function Auth({ onLogin, resetToken, initialError }: { onLogin: () => Promise<vo
             <br />E muitas histórias para compartilhar.
           </p>
         </div>
-        <img src="/design/retro-crt.svg" alt="" className="auth-crt" />
+        <img src="/brand/crest-color.png" alt="" width={287} height={288} className="auth-crest" />
         <small>Nosso clube de jogos retrô.</small>
       </section>
       <section className="auth-form">
