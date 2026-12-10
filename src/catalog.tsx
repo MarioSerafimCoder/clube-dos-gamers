@@ -60,7 +60,7 @@ export function CatalogExplorer() {
   const [from, setFrom] = useState(saved.from);
   const [to, setTo] = useState(saved.to);
   const [sort, setSort] = useState(saved.sort);
-  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [draft, setDraft] = useState<Pick<ExplorerState, "platforms" | "genres" | "themes" | "decade" | "year" | "from" | "to">>();
   const [older, setOlder] = useState<CatalogGame[]>([]);
   const [next, setNext] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -206,7 +206,10 @@ export function CatalogExplorer() {
           <small className="eyebrow">CATÁLOGO IGDB</small>
           <h2>Encontre um jogo</h2>
         </div>
-        <button className="secondary filter-toggle" onClick={() => setFiltersOpen(true)}>
+        <button className="secondary filter-toggle" onClick={(event) => {
+          event.currentTarget.focus({ preventScroll: true });
+          setDraft({ platforms, genres, themes, decade, year, from, to });
+        }}>
           Filtros{activeCount ? ` · ${activeCount}` : ""}
         </button>
       </div>
@@ -293,16 +296,22 @@ export function CatalogExplorer() {
       <ErrorBox error={pageError} />
       {next && config.data?.enabled && <button className="secondary wide" onClick={() => void loadMore()} disabled={loadingMore}>{loadingMore ? "Carregando…" : "Carregar mais jogos"}</button>}
       {!next && items.length > 0 && <p className="muted small end-of-catalog">Fim destes resultados.</p>}
-      {filtersOpen && <Modal title="Filtrar jogos" close={() => setFiltersOpen(false)} className="filter-dialog">
+      {draft && <Modal title="Filtrar jogos" close={() => setDraft(undefined)} className="filter-dialog" footer={
+        <><button className="secondary" onClick={() => setDraft(defaultExplorerState)}>Limpar filtros</button>
+        <button className="primary" onClick={() => {
+          setPlatforms(draft.platforms); setGenres(draft.genres); setThemes(draft.themes);
+          setDecade(draft.decade); setYear(draft.year); setFrom(draft.from); setTo(draft.to);
+          setDraft(undefined);
+        }}>Aplicar filtros</button></>
+      }>
         {!options && <Loading />}
         <div className="filter-sheet">
-          <details open><summary>Consoles</summary><div className="filter-options">{options?.platforms.map((item) => <label className="check" key={item.id}><input type="checkbox" checked={platforms.includes(item.id)} onChange={() => setPlatforms((values) => toggleId(values, item.id))} />{item.name}</label>)}</div></details>
-          <details><summary>Gêneros</summary><div className="filter-options">{options?.genres.map((item) => <label className="check" key={item.id}><input type="checkbox" checked={genres.includes(item.id)} onChange={() => setGenres((values) => toggleId(values, item.id))} />{item.name}</label>)}</div></details>
-          <details><summary>Temas</summary><div className="filter-options">{options?.themes.map((item) => <label className="check" key={item.id}><input type="checkbox" checked={themes.includes(item.id)} onChange={() => setThemes((values) => toggleId(values, item.id))} />{item.name}</label>)}</div></details>
-          <label>Década<select value={decade} onChange={(event) => { setDecade(event.target.value); setYear(""); setFrom(""); setTo(""); }}><option value="">Todas</option>{[1970, 1980, 1990, 2000].map((value) => <option value={value} key={value}>{value}s</option>)}</select></label>
-          <label>Ano específico<select value={year} onChange={(event) => { setYear(event.target.value); setDecade(""); setFrom(""); setTo(""); }}><option value="">Qualquer ano</option>{Array.from({ length: Math.max(0, maxYear - 1969) }, (_, index) => 1970 + index).map((value) => <option value={value} key={value}>{value}</option>)}</select></label>
-          <fieldset className="year-range"><legend>Intervalo personalizado</legend><label>De<input type="number" min={1970} max={maxYear} value={from} onChange={(event) => { setFrom(event.target.value); setDecade(""); setYear(""); }} /></label><label>Até<input type="number" min={1970} max={maxYear} value={to} onChange={(event) => { setTo(event.target.value); setDecade(""); setYear(""); }} /></label></fieldset>
-          <div className="row between"><button className="text-button" onClick={clear}>Limpar tudo</button><button className="primary" onClick={() => setFiltersOpen(false)}>Ver jogos</button></div>
+          <details open><summary>Consoles</summary><div className="filter-options">{options?.platforms.map((item) => <label className="check" key={item.id}><input type="checkbox" checked={draft.platforms.includes(item.id)} onChange={() => setDraft({ ...draft, platforms: toggleId(draft.platforms, item.id) })} />{item.name}</label>)}</div></details>
+          <details><summary>Gêneros</summary><div className="filter-options">{options?.genres.map((item) => <label className="check" key={item.id}><input type="checkbox" checked={draft.genres.includes(item.id)} onChange={() => setDraft({ ...draft, genres: toggleId(draft.genres, item.id) })} />{item.name}</label>)}</div></details>
+          <details><summary>Temas</summary><div className="filter-options">{options?.themes.map((item) => <label className="check" key={item.id}><input type="checkbox" checked={draft.themes.includes(item.id)} onChange={() => setDraft({ ...draft, themes: toggleId(draft.themes, item.id) })} />{item.name}</label>)}</div></details>
+          <label>Década<select value={draft.decade} onChange={(event) => { setDraft({ ...draft, decade: event.target.value, year: "", from: "", to: "" }); }}><option value="">Todas</option>{[1970, 1980, 1990, 2000].map((value) => <option value={value} key={value}>{value}s</option>)}</select></label>
+          <label>Ano específico<select value={draft.year} onChange={(event) => { setDraft({ ...draft, year: event.target.value, decade: "", from: "", to: "" }); }}><option value="">Qualquer ano</option>{Array.from({ length: Math.max(0, maxYear - 1969) }, (_, index) => 1970 + index).map((value) => <option value={value} key={value}>{value}</option>)}</select></label>
+          <fieldset className="year-range"><legend>Intervalo personalizado</legend><label>De<input type="number" min={1970} max={maxYear} value={draft.from} onChange={(event) => { setDraft({ ...draft, from: event.target.value, decade: "", year: "" }); }} /></label><label>Até<input type="number" min={1970} max={maxYear} value={draft.to} onChange={(event) => { setDraft({ ...draft, to: event.target.value, decade: "", year: "" }); }} /></label></fieldset>
         </div>
       </Modal>}
     </section>

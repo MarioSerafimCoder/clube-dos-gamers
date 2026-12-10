@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { date, json, useQuery, type ClubMonth, type GameDetails, type Meeting } from "./api";
+import { date, meetingDate, json, useQuery, type ClubMonth, type GameDetails, type Meeting } from "./api";
 import { useClub } from "./context";
 import { Avatar, Empty, ErrorBox, GameCover, Icon, Loading } from "./ui";
 import { MeetingPlanner } from "./meetings";
@@ -33,7 +33,7 @@ export function ClubPage() {
 
   const members = (items: typeof people) => <div className="club-members-grid">{items.map((person) =>
     <a className="club-member" href={"#/perfil/" + person.id} key={person.id}>
-      <Avatar person={person} still />
+      <Avatar person={person} />
       <span><strong>{person.name}</strong>{person.nickname && <small>@{person.nickname}</small>}</span>
       <Icon name="arrow" width="14" height="14" />
     </a>)}</div>;
@@ -76,8 +76,8 @@ export function ClubPage() {
     <ErrorBox error={month.error} retry={month.retry} />
     {month.loading && !month.data && <Loading label="Carregando atividades do mês" />}
     {month.data && <>
-      {meetingFirst ? meetingCard : pollCard}
-      {meetingFirst ? pollCard : meetingCard}
+      {meetingCard}
+      {pollCard}
       {month.data.cycle && <section className="card club-activity" aria-labelledby="club-current-game">
         <div className="club-activity-heading"><span className="club-hub-icon"><Icon name="game" /></span><h2 id="club-current-game">Jogo do mês</h2></div>
         <a className="club-current-game" href={"#/ciclo/" + month.data.cycle.id}>
@@ -110,7 +110,7 @@ function MeetingStatus({ meeting }: { meeting: Meeting }) {
     {meeting.planning ? <p className="muted">
       {meeting.myAvailability ? "Disponibilidade registrada" : "Disponibilidade aberta"} · {meeting.slotCount ?? 0} opções de data
     </p> : <>
-      <p className="muted">{date(meeting.starts)} · {meeting.location}</p>
+      <p className="muted">{meetingDate(meeting.starts)} · {meeting.location}</p>
       <p className="muted">{past ? "Realizado" : "Confirmado"}{meeting.myAttendance ? " · Sua resposta: " + attendanceLabels[meeting.myAttendance] : ""}</p>
     </>}
   </>;

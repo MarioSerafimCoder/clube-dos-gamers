@@ -39,7 +39,7 @@ for (const preference of ["normal", "ios", "club"] as const) {
     } finally { release(); }
   });
 
-  test(`iPhone: personagem, retomada e pulsos repetidos — ${preference}`, async ({ page }, testInfo) => {
+  test(`iPhone: pulsos repetidos com preferência de movimento — ${preference}`, async ({ page }, testInfo) => {
     await page.emulateMedia({ reducedMotion: preference === "ios" ? "reduce" : "no-preference" });
     const member = { id: "motion-test", name: "Teste de movimento", role: "member", status: "active", profile: "{}",
       character: JSON.stringify({ version: 1, body: "skin-05", hair: "afro-06", eyes: "classic", mouth: "grin",
@@ -65,28 +65,6 @@ for (const preference of ["normal", "ios", "club"] as const) {
       return route.fulfill({ status: 404, json: { error: "Indisponível" } });
     });
     await page.goto("/");
-    const header = page.getByRole("link", { name: "Meu perfil" });
-    const assertAvatar = async (avatar: Locator) => {
-      await expect(avatar).toHaveAttribute("aria-label", "Personagem");
-      const sample = await frames(avatar);
-      if (preference === "normal") expect(sample.transforms > 1 || sample.poses > 1).toBeTruthy();
-      else { expect(sample.transforms).toBe(1); expect(sample.poses).toBe(1); }
-    };
-    await assertAvatar(header.locator("canvas"));
-    await header.click();
-    const avatar = page.locator(".profile-avatar-button canvas");
-    await assertAvatar(avatar);
-    // Synthetic lifecycle coverage; this is not a physical iOS suspension test.
-    await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true })));
-    expect((await frames(avatar)).poses).toBe(1);
-    await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
-    await assertAvatar(avatar);
-    await page.evaluate(() => { location.hash = "/"; });
-    await assertAvatar(header.locator("canvas"));
-    await header.click();
-    await assertAvatar(avatar);
-    await page.evaluate(() => { location.hash = "/"; });
-
     const post = page.locator("article.post").filter({ hasText: "Teste de movimento" });
     for (const [selector, color] of [[".post-like", "rgb(159, 33, 68)"], [".post-save", "rgb(34, 98, 61)"]]) {
       const button = post.locator(selector);

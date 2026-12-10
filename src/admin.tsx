@@ -25,10 +25,9 @@ import { usePaged } from "./paged";
 import { AdminSocial } from "./admin-social";
 import { AdminDiagnostics } from "./admin-diagnostics";
 const seconds = (value: FormDataEntryValue | null) =>
-  Math.floor(new Date(String(value)).getTime() / 1000);
+  Math.floor(Date.parse(String(value) + "-03:00") / 1000);
 const localDate = (s: number) => {
-  const d = new Date(s * 1000);
-  return new Date(d.getTime() - d.getTimezoneOffset() * 60000)
+  return new Date(s * 1000 - 3 * 60 * 60 * 1000)
     .toISOString()
     .slice(0, 16);
 };
@@ -73,7 +72,7 @@ export default function Admin() {
     <>
       <h1>Cuidar do clube</h1>
       <p className="muted">Integrantes, encontros e escolhas compartilhadas.</p>
-      <div className="tabs">
+      <div className="tabs admin-tabs" role="group" aria-label="Seções administrativas">
         {["membros", "jogos", "encontros", "avisos", "imagens", "recursos", "diagnóstico"].map((t) => (
           <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)}>
             {t[0].toUpperCase() + t.slice(1)}

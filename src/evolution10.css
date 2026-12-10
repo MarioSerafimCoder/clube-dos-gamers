@@ -116,13 +116,7 @@ dialog[open], .comments { animation: panel-enter 180ms ease-out; }
 .tabs.profile-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
 .tabs.profile-tabs button { min-width: 0; padding-inline: 0; justify-content: center; }
 
-.profile-xp-heading { display: flex; align-items: center; gap: var(--space-1); }
-.profile-xp-heading > .row { flex: 1; min-width: 0; }
-.profile-xp-heading .xp-guide-button { flex: 0 0 44px; color: inherit; }
 .xp-guide-button svg { width: 16px; height: 16px; }
-.profile-xp-meter { grid-column: 1 / -1; padding-block: .35rem; }
-.profile-xp-track { height: 7px; border-radius: 5px; overflow: hidden; background: var(--border); margin-top: 6px; }
-.profile-xp-track > span { height: 100%; display: block; background: var(--focus); transition: width 240ms ease; }
 @media (max-width: 600px) { dialog.xp-guide { bottom: 0; margin: auto 0 0; width: 100%; max-width: none; border-radius: 16px 16px 0 0; } }
 
 .profile-rank-frame { border-style: solid; border-width: 2px; }

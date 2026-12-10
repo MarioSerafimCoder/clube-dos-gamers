@@ -51,7 +51,7 @@ test("a navegação inferior continua tocável depois de rolar a home no navegad
   });
   await navigation.getByRole("link", { name: "Início" }).click();
   await expect(page.locator("article.post:visible")).toHaveCount(loadedPosts);
-  await expect(page.getByRole("button", { name: "Atualizar feed" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Atualizar feed" })).toHaveCount(1);
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeCloseTo(previousScroll, 0);
   expect(pagesRequested).toBe(0);
   expect(updatesRequested).toBe(0);

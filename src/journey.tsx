@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { bezelLevel, crownLevel, rarityNames, type PlayerProgress, type Rarity } from "../shared/progression";
+import { bezelLevel, rarityNames, type PlayerProgress, type Rarity } from "../shared/progression";
 import { api, date, invalidateQueries, useQuery } from "./api";
 import { useClub } from "./context";
 import { Empty, ErrorBox, Loading, Modal } from "./ui";
@@ -73,8 +73,7 @@ export default function Journey() {
       <p>{xp.toLocaleString("pt-BR")} XP</p>
       {nextLevel && <progress value={xp - level.xp} max={nextLevel.xp - level.xp} aria-label="Experiência até o próximo nível" />}
       <p className="muted">{nextLevel ? (nextLevel.xp - xp) + " XP para o nível " + nextLevel.level : "Nível máximo alcançado"}</p>
-      <p>{level.level >= crownLevel ? "Coroa disponível no editor" : "Coroa no nível " + crownLevel}
-        {level.level < bezelLevel && " · Moldura no nível " + bezelLevel}</p>
+        {level.level < bezelLevel && <p>Moldura no nível {bezelLevel}</p>}
     </section>
     <div className="tabs">
       <button aria-pressed={tab === "badges"} onClick={() => setTab("badges")}>Conquistas</button>

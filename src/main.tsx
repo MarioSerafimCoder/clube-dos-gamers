@@ -21,7 +21,6 @@ import { defaultAppearance, legacyDefaultAppearance, type Appearance } from "../
 import { applyAppearance, broadcastAppearance, clearActiveAppearance, clearAppearanceForLogout, clearQueuedAppearance, readQueuedAppearance, saveAppearanceCache, subscribeAppearance } from "./appearance-client";
 import { pageFeature } from "../shared/features";
 import { feedback, prepareFeedback, type FeedbackCue } from "./feedback";
-import { setCharacterMotion, useCharacterMotion, type Expression } from "./character";
 import {
   ActionForm,
   Avatar,
@@ -47,6 +46,7 @@ import "./social.css";
 import "./club.css";
 import "./console-themes.css";
 import "./evolution10.css";
+import "./experience-v2.css";
 const Admin = lazy(() => import("./admin"));
 const Onboarding = lazy(() => import("./onboarding"));
 const GameLists = lazy(() => import("./game-lists"));
@@ -89,7 +89,7 @@ function App() {
       game?: SharedGame;
       files?: File[];
     } | null>(null),
-    [toast, setToast] = useState<{ message: string; expression?: Expression; achievement?: string; cue?: FeedbackCue } | null>(null),
+    [toast, setToast] = useState<{ message: string; achievement?: string; cue?: FeedbackCue } | null>(null),
     [loggingOut, setLoggingOut] = useState(false);
   const activeRoute = useRef(route), homeScroll = useRef(0),
     sessionCheckRef = useRef<() => Promise<void>>(async () => {});
@@ -248,9 +248,9 @@ function App() {
     document.title = "Clube dos Gamers";
   }, [route]);
   const playFeedback = useCallback((cue: FeedbackCue) => feedback(cue, appearance), [appearance]);
-  const notify = useCallback((message: string, expression?: Expression, cue?: FeedbackCue, achievement?: string) => {
-    setToast({ message, expression, achievement, cue });
-    playFeedback(cue ?? (expression === "celebrate" ? "celebrate" : "confirm"));
+  const notify = useCallback((message: string, cue?: FeedbackCue, achievement?: string) => {
+    setToast({ message, achievement, cue });
+    playFeedback(cue ?? "confirm");
   }, [playFeedback]);
   useEffect(() => {
     if (member?.status !== "active") return;
@@ -263,7 +263,7 @@ function App() {
         clearQueuedAppearance(member.id);
         updateAppearance(saved);
         invalidateQueries("/appearance");
-        notify("Tema sincronizado", undefined, "confirm");
+        notify("Tema sincronizado", "confirm");
       } catch (reason) {
         if (reason instanceof ApiError && [401, 403].includes(reason.status)) clearAppearanceForLogout(member.id);
       }
@@ -433,7 +433,7 @@ function App() {
           {navigation()}
           <div className="sidebar-bottom">
             <a className="row" href={"#/perfil/" + member.id}>
-              <Avatar person={person} still />
+              <Avatar person={person} />
               <span>
                 <strong>{person?.name ?? "Meu perfil"}</strong>
               </span>
@@ -502,7 +502,7 @@ function App() {
                 )}
               </a>
               <a href={"#/perfil/" + member.id} aria-label="Meu perfil">
-                <Avatar person={person} still={!section && !homeFeedReady} />
+                <Avatar person={person} />
               </a>
             </div>
           </header>
@@ -578,7 +578,6 @@ function App() {
       {toast && (
         <div className={toast.cue === "max-level" ? "toast max-level-toast" : "toast"} role="status">
           {toast.achievement ? <AchievementIcon code={toast.achievement} size={40} recent /> : <Icon name="check" />}
-          {toast.expression && person?.character && <Avatar person={person} expression={toast.expression} />}
           {toast.message}
           <button
             className="icon-button"
@@ -885,10 +884,9 @@ function Settings({
   updateAppearance: (value: Appearance) => void;
 }) {
   const { member } = useContextClub();
-  const characterMotion = useCharacterMotion();
   return (
-    <>
-      <h1>Seu espaço, suas escolhas</h1>
+    <div className="settings-list">
+      <h1>Configurações</h1>
       <section className="card">
         <h2>Conta</h2>
         <p>
@@ -896,7 +894,7 @@ function Settings({
           aprovados do clube.
         </p>
         <a className="button secondary" href={"#/perfil/" + member.id}>
-          Editar meu perfil
+          Meu perfil
         </a>
         <a className="button secondary" href="#/introducao">Introdução ao clube</a>
         <button
@@ -908,16 +906,9 @@ function Settings({
         </button>
       </section>
       <Suspense fallback={<Loading />}><AppearanceSettings appearance={appearance} update={updateAppearance} /></Suspense>
-      <section className="card">
-        <h3>Animação de personagens</h3>
-        <label className="check">
-          <input type="checkbox" checked={characterMotion} onChange={(event) => setCharacterMotion(event.currentTarget.checked)} />
-          Animar personagens neste dispositivo
-        </label>
-      </section>
       <Suspense fallback={<Loading />}> {!member.disabled?.includes("social") && <><SocialPrivacySettings /></>}{!member.disabled?.includes("webPush") && <PushSettings />} </Suspense>
       <section className="card">
-        <h2>Leve o clube com você</h2>
+        <h2>Sobre o Clube dos Gamers</h2>
         <p>
           No menu do navegador, escolha “Adicionar à tela de início” ou
           “Instalar aplicativo”, quando disponível.
@@ -931,7 +922,7 @@ function Settings({
           Administração do clube
         </a>
       )}
-    </>
+    </div>
   );
 }
 createRoot(document.getElementById("root")!).render(<App />);

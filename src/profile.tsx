@@ -1,12 +1,12 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import {
   profile as profileSchema,
   type ProfileInput,
 } from "../shared/contracts";
-import { playerLevels, profileFrameMilestones, type EarnedBadge } from "../shared/progression";
+import { profileFrameMilestones, type EarnedBadge } from "../shared/progression";
 import {
   api,
-  date,
+  meetingDate,
   imageUrl,
   json,
   progressNames,
@@ -30,7 +30,6 @@ import { Feed } from "./feed";
 import { upload } from "./images";
 const AchievementCollection = lazy(() => import("./achievement-collection").then(module => ({ default: module.AchievementCollection })));
 import { ThemeEntry } from "./theme-entry";
-const CharacterEditor = lazy(() => import("./character-editor"));
 const RetrospectiveSummary = lazy(() => import("./retrospective"));
 const Collection = lazy(() => import("./collection"));
 const XpGuide = lazy(() => import("./xp-guide"));
@@ -44,10 +43,7 @@ const statPixels = {
   games: "M4 4h8v2h2v2h2v5h-2v2h-2v-2H9v-1H7v1H6v2H4v-2H2V8h2zM6 7v2h2V7zm5 0h2v2h-2z",
 } as const;
 
-function ProfileProgressStats({ data, loading, own }: { data?: ProfileProgress; loading: boolean; own: boolean }) {
-  const [open, setOpen] = useState(false);
-  const tier = data ? playerLevels[data.level - 1] : undefined;
-  const next = data ? playerLevels[data.level] : undefined;
+function ProfileProgressStats({ data, loading }: { data?: ProfileProgress; loading: boolean }) {
   if (!data && !loading) return null;
   const items = data ? [
     { kind: "level" as const, label: "Nível", value: String(data.level) },
@@ -61,21 +57,10 @@ function ProfileProgressStats({ data, loading, own }: { data?: ProfileProgress; 
       <span className="profile-stat-label"><svg className="profile-stat-icon" viewBox="0 0 16 16" shapeRendering="crispEdges" aria-hidden="true"><path d={statPixels[item.kind]} /></svg>{item.label}</span>
       <strong>{item.value}</strong>
     </div>) : [0, 1, 2].map((item) => <span className="profile-stat-placeholder" key={item} />)}
-    {data && tier && <div className="profile-xp-meter">
-      <div className="profile-xp-heading">
-        <div className="row between"><strong>{data.title}</strong><small>{next ? (next.xp - data.xp).toLocaleString("pt-BR") + " XP para o nível " + next.level : "Nível máximo"}</small></div>
-        {own && <button className="icon-button xp-guide-button" type="button" aria-label="Como ganhar XP?" onClick={() => setOpen(true)}><Icon name="info" /></button>}
-      </div>
-      <div role="progressbar" aria-label="Experiência até o próximo nível" aria-valuemin={0} aria-valuemax={next ? next.xp-tier.xp : 1}
-        aria-valuenow={next ? Math.max(0,data.xp-tier.xp) : 1} className="profile-xp-track">
-        <span style={{ width: next ? Math.max(0,Math.min(100,100*(data.xp-tier.xp)/(next.xp-tier.xp))) + "%" : "100%" }} />
-      </div>
-    </div>}
-    {open && data && <Suspense fallback={<Loading />}><XpGuide level={data.level} close={() => setOpen(false)} /></Suspense>}
   </div>;
 }
 
-const profileSections = { posts: "", history: "historico", saved: "salvos", collection: "acervo", journey: "jornada" };
+const profileSections = { posts: "", history: "historico", saved: "salvos", collection: "acervo", journey: "jornada", achievements: "conquistas" };
 
 export function ProfilePage({ id, section = "" }: { id: string; section?: string }) {
   const { version, member, notify } = useClub();
@@ -83,7 +68,7 @@ export function ProfilePage({ id, section = "" }: { id: string; section?: string
     (id === member.id || (key !== "saved" && key !== "journey")))?.[0] ?? "posts";
   const query = useQuery<Person>("/members/" + id, version),
     progress = useQuery<ProfileProgress>("/members/" + id + "/progress-summary", version),
-    achievements = useQuery<EarnedBadge[]>("/members/" + id + "/achievements", version),
+    achievements = useQuery<EarnedBadge[]>(tab === "achievements" ? "/members/" + id + "/achievements" : null, version),
     history = useQuery<{ cycle: number; status: keyof typeof progressNames }[]>(
       tab === "history" ? "/members/" + id + "/history" : null,
       version,
@@ -92,65 +77,36 @@ export function ProfilePage({ id, section = "" }: { id: string; section?: string
       { meeting: number; status: string; title: string; starts: number }[]
     >(tab === "history" ? "/members/" + id + "/meetings" : null, version);
   const [edit, setEdit] = useState(false),
-    [characterOpen, setCharacterOpen] = useState(false),
-    [cheer, setCheer] = useState(false),
+    [guideOpen, setGuideOpen] = useState(false),
     [install, setInstall] = useState(false), [settingsOpen, setSettingsOpen] = useState(false);
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
     (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const android = /Android/i.test(navigator.userAgent);
   const standalone = matchMedia("(display-mode: standalone)").matches ||
     (navigator as Navigator & { standalone?: boolean }).standalone;
-  useEffect(() => {
-    if (!cheer) return;
-    const timer = setTimeout(() => setCheer(false), 1000);
-    return () => clearTimeout(timer);
-  }, [cheer]);
   if (query.loading && !query.data) return <Loading />;
   if (query.error) return <ErrorBox error={query.error} retry={query.retry} />;
   const person = query.data!,
     ownProfile = id === member.id,
-    canEditCharacter = ownProfile && !member.disabled?.includes("characters"),
     p = json<Partial<ProfileInput>>(person.profile, {});
-  if (characterOpen && canEditCharacter) return (
-    <Suspense fallback={<Loading />}>
-      <CharacterEditor
-        key={id}
-        memberId={id}
-        saved={person.character ?? null}
-        close={() => setCharacterOpen(false)}
-        done={(character) => {
-          setCharacterOpen(false);
-          setCheer(Boolean(character));
-          notify(character ? "Personagem salvo" : "Avatar anterior restaurado");
-        }}
-      />
-    </Suspense>
-  );
   const frame = profileFrameMilestones.filter((item) => item.level <= (progress.data?.level ?? 0)).at(-1);
   return (
     <>
       <section className={"card profile-card" + (frame ? " profile-rank-frame" : "")} style={frame ? { borderColor: frame.color } : undefined} aria-label={"Perfil de " + person.name}>
         <div className="profile-body">
           <div className={"profile-identity" + (person.cover ? " profile-identity-with-cover" : "") + (ownProfile ? " profile-identity-own" : "")}>
-            {canEditCharacter ? <button type="button" className="profile-avatar-button" aria-label="Abrir editor de personagem" title="Abrir editor de personagem" onClick={() => setCharacterOpen(true)}>
-              <Avatar person={person} size="large" expression={cheer ? "celebrate" : undefined} />
-            </button> : <div className="profile-avatar-frame">
-              <Avatar person={person} size="large" expression={cheer ? "celebrate" : undefined} />
-            </div>}
+            <div className="profile-avatar-frame"><Avatar person={person} size="large" /></div>
             <div className="profile-identity-copy">
               {person.nickname && <p className="profile-nickname">@{person.nickname}</p>}
               <h1>{person.name}</h1>
-              <p className="prose profile-bio">{p.bio}</p>
+              {p.bio && <p className="prose profile-bio">{p.bio}</p>}
             </div>
             {person.cover && <img className="profile-cover-thumb" src={imageUrl(person.cover)} alt="Foto de capa" />}
             {ownProfile && <button type="button" className="icon-button profile-settings-button" aria-label="Configurações do perfil"
               title="Configurações do perfil" onClick={() => setSettingsOpen(true)}><Icon name="gear" /></button>}
           </div>
-          <ProfileProgressStats data={progress.data} loading={progress.loading} own={ownProfile} />
+          {tab !== "journey" && <ProfileProgressStats data={progress.data} loading={progress.loading} />}
           {progress.error && <small className="muted" role="status">Indicadores indisponíveis.</small>}
-          <ErrorBox error={achievements.error} retry={achievements.retry} />
-          {achievements.loading && !achievements.data && <Loading label="Carregando conquistas" />}
-          {achievements.data && <Suspense fallback={null}><AchievementCollection badges={achievements.data} name={person.name} compact /></Suspense>}
           {(p.favoriteGame || p.favoriteConsole || p.firstConsole || p.birthday || p.genres?.length || p.games?.length) ? <details><summary>Preferências e detalhes</summary><div className="profile-facts">
             {p.favoriteGame && (
               <span>
@@ -185,7 +141,11 @@ export function ProfilePage({ id, section = "" }: { id: string; section?: string
           </details> : null}
           {ownProfile && <div className="profile-actions">
             <button className="secondary" onClick={() => setEdit(true)}><Icon name="edit" />Editar perfil</button>
+            {progress.data && <button className="text-button" onClick={() => setGuideOpen(true)}>Como ganhar XP?</button>}
           </div>}
+          {guideOpen && ownProfile && progress.data && <Suspense fallback={<Loading />}>
+            <XpGuide level={progress.data.level} close={() => setGuideOpen(false)} />
+          </Suspense>}
           {settingsOpen && ownProfile && <Modal title="Configurações do perfil" close={() => setSettingsOpen(false)}>
             <a className="secondary" href="#/configuracoes">Configurações da conta</a>
             <ThemeEntry appearance={member.appearance ?? {
@@ -193,9 +153,6 @@ export function ProfilePage({ id, section = "" }: { id: string; section?: string
             }} memberId={member.id} />
             <div className="profile-actions">
               {member.role === "admin" && <a className="secondary" href="#/admin"><Icon name="shield" />Administração</a>}
-              {canEditCharacter && <button className="secondary" onClick={() => { setSettingsOpen(false); setCharacterOpen(true); }}>
-                <Icon name="user" />{person.character ? "Editar personagem" : "Criar personagem"}
-              </button>}
               {android && !standalone && <a className="secondary profile-install" href="/downloads/clube-dos-gamers.apk" download="clube-dos-gamers.apk">
                 <Icon name="plus" />Baixar app Android
               </a>}
@@ -206,19 +163,23 @@ export function ProfilePage({ id, section = "" }: { id: string; section?: string
           </Modal>}
         </div>
       </section>
-      <div className="tabs profile-tabs" role="group" aria-label="Seções do perfil">
-        {([
-          ["posts", "Publicações", "photo"],
-          ["history", "Histórico e participação", "clock"],
-          ["saved", "Salvos", "bookmark"],
-          ["collection", "Acervo", "game"],
-          ["journey", "Minha jornada", "trophy"],
-        ] as const).filter(([value]) => ownProfile || (value !== "saved" && value !== "journey")).map(([value, label, icon]) => (
-          <button type="button" key={value} aria-label={label} title={label}
-            aria-pressed={tab === value} onClick={() => { location.hash = "/perfil/" + id + (profileSections[value] ? "/" + profileSections[value] : ""); }}><Icon name={icon} /><span>{value === "history" ? "Histórico" : value === "journey" ? "Jornada" : label}</span></button>
-        ))}
-      </div>
-      {tab === "saved" && ownProfile ? <><h2>Publicações salvas</h2><Feed grid filter="saved=1" /></> : tab === "posts" ? (
+      <nav className="profile-navigation" aria-label="Seções do perfil">
+        <div className="tabs profile-tabs">
+          {([["posts", "Publicações", "photo"], ["collection", "Acervo", "game"], ["achievements", "Conquistas", "trophy"]] as const)
+            .map(([value, label, icon]) => <a key={value} aria-current={tab === value ? "page" : undefined}
+              href={"#/perfil/" + id + (profileSections[value] ? "/" + profileSections[value] : "")}><Icon name={icon} />{label}</a>)}
+        </div>
+        <div className="profile-secondary-links">
+          <a aria-current={tab === "history" ? "page" : undefined} href={"#/perfil/" + id + "/historico"}>Histórico e participação</a>
+          {ownProfile && <><a aria-current={tab === "saved" ? "page" : undefined} href={"#/perfil/" + id + "/salvos"}>Salvos</a>
+          <a aria-current={tab === "journey" ? "page" : undefined} href={"#/perfil/" + id + "/jornada"}>Minha jornada</a></>}
+        </div>
+      </nav>
+      {tab === "achievements" ? <>
+          <ErrorBox error={achievements.error} retry={achievements.retry} />
+          {achievements.loading && !achievements.data && <Loading label="Carregando conquistas" />}
+          {achievements.data && <Suspense fallback={null}><AchievementCollection badges={achievements.data} name={person.name} /></Suspense>}
+      </> : tab === "saved" && ownProfile ? <><h2>Publicações salvas</h2><Feed grid filter="saved=1" /></> : tab === "posts" ? (
         <Feed grid filter={"author=" + id} />
       ) : tab === "collection" ? <Suspense fallback={<Loading />}><Collection memberId={id} /></Suspense> : tab === "journey" && id === member.id ? (
         <Suspense fallback={<Loading />}><Journey key={id} /></Suspense>
@@ -249,7 +210,7 @@ export function ProfilePage({ id, section = "" }: { id: string; section?: string
                 href={"#/encontro/" + m.meeting}
               >
                 {m.title}
-                <small>{date(m.starts)}</small>
+                <small>{meetingDate(m.starts)}</small>
               </a>
             ))}
             {!meetings.loading && !meetings.data?.length && (

@@ -73,7 +73,7 @@ test("o feed principal recupera a primeira leitura e consulta o jogo depois", as
   expect(reads.filter((path) => path === "/api/posts")).toHaveLength(2);
 });
 
-test("o personagem se anima no perfil e no cabeçalho móvel", async ({ page }) => {
+test("receita legada usa iniciais no perfil e cabeçalho", async ({ page }) => {
   const character = JSON.stringify({
     version: 1, body: "skin-05", hair: "afro-06", eyes: "classic", mouth: "grin",
     top: "tee-red", bottom: "shorts-blue", shoes: "sandals", face: "none", head: "headphones",
@@ -91,14 +91,10 @@ test("o personagem se anima no perfil e no cabeçalho móvel", async ({ page }) 
   });
   await page.goto("/");
   const header = page.getByRole("link", { name: "Meu perfil" });
-  await expect(header.locator("canvas")).toHaveCSS("animation-name", "character-idle");
+  await expect(header.locator(".avatar")).toHaveText("PD");
   await header.click();
-  const avatar = page.locator(".profile-avatar-button canvas");
-  await expect(avatar).toHaveCSS("animation-name", "character-idle");
-  const start = await avatar.evaluate((canvas) => getComputedStyle(canvas).transform);
-  await expect.poll(() => avatar.evaluate((canvas) => getComputedStyle(canvas).transform)).not.toBe(start);
-  await page.evaluate(() => { document.documentElement.dataset.reducedMotion = "true"; });
-  await expect(avatar).toHaveCSS("animation-name", "none");
+  await expect(page.locator(".profile-avatar-frame .avatar")).toHaveText("PD");
+  await expect(page.locator(".profile-avatar-frame canvas")).toHaveCount(0);
 });
 
 test("curtir e salvar destacam o estado no celular mesmo com movimento reduzido", async ({ page }, testInfo) => {
@@ -233,9 +229,9 @@ test("grade preserva spoilers, abre uma publicação e reverte curtida recusada"
     expect(columns).toBe(3);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     const button = await xpGuide.boundingBox();
-    const progressText = await page.locator(".profile-xp-heading > .row").boundingBox();
+    const edit = await page.getByRole("button", { name: "Editar perfil" }).boundingBox();
     const xpTotal = await page.getByRole("group", { name: "XP total: 25" }).boundingBox();
-    expect(button!.x).toBeGreaterThanOrEqual(progressText!.x + progressText!.width);
+    expect(button!.x).toBeGreaterThanOrEqual(edit!.x + edit!.width);
     expect(button!.y).toBeGreaterThanOrEqual(xpTotal!.y + xpTotal!.height);
   }
   await xpGuide.click();
@@ -283,7 +279,7 @@ test("o acervo mantém favorito e avaliação após recarregar", async ({ page }
   });
   expect(initial.ok()).toBeTruthy();
   await page.goto("/#/perfil/" + me.id);
-  await page.getByRole("button", { name: "Acervo", exact: true }).click();
+  await page.getByRole("link", { name: "Acervo", exact: true }).click();
   const card = page.locator(".collection-game").filter({ hasText: "Jogo IGDB #" + game });
   const favorite = card.getByRole("button", { name: "Favoritar jogo" });
   await favorite.click();
@@ -294,7 +290,7 @@ test("o acervo mantém favorito e avaliação após recarregar", async ({ page }
   const rating = card.getByRole("button", { name: "Sua avaliação: 4 de 5. Alterar avaliação" });
   await expect(rating).toBeEnabled();
   await page.reload();
-  await page.getByRole("button", { name: "Acervo", exact: true }).click();
+  await page.getByRole("link", { name: "Acervo", exact: true }).click();
   await expect(favorite).toHaveAttribute("aria-pressed", "true");
   await expect(rating).toBeVisible();
   await expect(card.getByRole("button", { name: "Salvar em Quero jogar" })).toHaveAttribute("aria-pressed", "true");
@@ -338,7 +334,7 @@ test("o acervo pagina sem recalcular totais e o seletor alcança listas antigas"
     return route.fulfill({ status: 404, json: { error: "Indisponível no teste" } });
   });
   await page.goto("/#/perfil/library-test");
-  await page.getByRole("button", { name: "Acervo", exact: true }).click();
+  await page.getByRole("link", { name: "Acervo", exact: true }).click();
   await expect(page.getByRole("button", { name: "Quero jogar 12" })).toBeVisible();
   await page.getByRole("button", { name: "Próximos jogos" }).click();
   await expect(page.getByRole("link", { name: "Ver Jogo da segunda página", exact: true })).toBeVisible();

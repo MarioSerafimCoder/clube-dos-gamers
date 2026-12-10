@@ -18,7 +18,7 @@ test("Tobal 2 exibe a capa IGDB recuperada para o acervo", async ({ page }) => {
     return route.fulfill({ json: null });
   });
   await page.goto("/#/perfil/cover-member");
-  await page.getByRole("button", { name: "Acervo", exact: true }).click();
+  await page.getByRole("link", { name: "Acervo", exact: true }).click();
   const cover = page.getByRole("img", { name: "Capa de Tobal 2" });
   await expect(cover).toBeVisible();
   await expect(cover).toHaveAttribute("src", "https://images.igdb.com/igdb/image/upload/t_cover_big/co2u6p.jpg");
@@ -94,7 +94,7 @@ for (const width of [320, 390, 1280]) test(`capas e ações integradas no Clube 
     });
   }, { title: titles[1], cover: covers[1] });
   await page.goto("/#/perfil/" + member.id);
-  await page.getByRole("button", { name: "Acervo", exact: true }).click();
+  await page.getByRole("link", { name: "Acervo", exact: true }).click();
   const cards = page.locator(".collection-game");
   for (let index = 0; index < titles.length; index++) {
     await expect(cards.nth(index).getByRole("img", { name: "Capa de " + titles[index] })).toBeVisible();

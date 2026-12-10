@@ -10,7 +10,7 @@ type RecordSet = {
   usage: Record<string, number>; disabled: Feature[]; badges: Badge[]; levels: typeof playerLevels;
   availability: { igdb: boolean; push: boolean };
   history: { member: string; detail: string; created: number }[];
-  rewards: { crownLevel: number; bezelLevel: number };
+  rewards: { bezelLevel: number };
 };
 const usages: Record<string, string> = { members: "Integrantes ativos", badges: "Conquistas atribuídas",
   lists: "Listas de jogos", devices: "Dispositivos com Push", deliveries: "Notificações em fila", albums: "Álbuns",
@@ -48,7 +48,7 @@ export function AdminSocial() {
     </section>
     <section className="card">
       <h2>Progressão</h2>
-      <p>Coroa no nível {data.rewards.crownLevel}. Moldura no nível {data.rewards.bezelLevel}.</p>
+      <p>Moldura no nível {data.rewards.bezelLevel}.</p>
       <details><summary>Níveis e XP</summary>
         {data.levels.map((tier) => <div className="list-row" key={tier.level}>{tier.level} · {tier.title} · {tier.xp} XP</div>)}
       </details>

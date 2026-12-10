@@ -1,6 +1,5 @@
-import { studioUnlockLevels } from "../shared/avatar-studio";
 import { z } from "zod";
-import { badgeCatalog, crownLevel, playerLevel, playerLevels, type BadgeProgress, type Metric, type PlayerProgress } from "../shared/progression";
+import { badgeCatalog, playerLevel, playerLevels, type BadgeProgress, type Metric, type PlayerProgress } from "../shared/progression";
 import { type C, admin, body, fail, me, router, stmt } from "./core";
 import { legacyChallengeXp } from "../shared/progression";
 
@@ -163,7 +162,7 @@ progression.get("/progression", async (c) => {
   const level = playerLevel(xp);
   const badges: BadgeProgress[] = badgeCatalog.flatMap(({ metric, secret, ...badge }) => {
     const unlock = earned.get(badge.code);
-    if (secret && !unlock) return [];
+    if ((secret || metric === "character") && !unlock) return [];
     return [{ ...badge, progress: unlock ? badge.target : Math.min(metrics[metric], badge.target), earned: unlock?.earned ?? null }];
   });
   return c.json<PlayerProgress>({
@@ -200,7 +199,4 @@ progression.get("/members/:id/featured", async (c) => {
   return c.json(results);
 });
 
-progression.get("/progression/cosmetics", async (c) => {
-  const level = playerLevel(await playerXp(c));
-  return c.json({ crown: level.level >= crownLevel, level: level.level, laurel: level.level >= studioUnlockLevels.laurel });
-});
+progression.get("/progression/cosmetics", (c) => c.json({ error: "Os acessórios de personagem foram descontinuados" }, 410));

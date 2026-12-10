@@ -1,10 +1,5 @@
 import { z } from "zod";
 import { id, note, profile } from "../shared/contracts";
-import { characterSchema, readCharacter } from "../shared/character";
-import { normalizePack, packKinds, packUnlock } from "../shared/avatar-pack";
-import { studioUnlockLevel } from "../shared/avatar-studio";
-import { playerLevel } from "../shared/progression";
-import { playerXp } from "./progression";
 import {
   admin,
   before,
@@ -19,7 +14,7 @@ import {
 } from "./core";
 export const members = router();
 const publicFields =
-  "SELECT m.id,u.name,m.nickname,m.profile,m.avatar,m.cover,m.character FROM members m JOIN user u USING(id)";
+  "SELECT m.id,u.name,m.nickname,m.profile,m.avatar,m.cover FROM members m JOIN user u USING(id)";
 members.get("/members", (c) =>
   list(c, publicFields + " WHERE m.status='active' ORDER BY u.name"),
 );
@@ -61,30 +56,7 @@ members.put("/profile", async (c) => {
   if (!result[0].results.length) fail(409, "Imagem indisponível");
   return c.json({ id: me(c) });
 });
-members.put("/profile/character", async (c) => {
-  const { character, previous } = await body(c, z.strictObject({
-    character: characterSchema.nullable(),
-    previous: z.string().max(512).nullable(),
-  }));
-  const head = character?.head;
-  const level = head && studioUnlockLevel(head);
-  if (level && readCharacter(previous)?.head !== head && playerLevel(await playerXp(c)).level < level)
-    fail(403, "Este acessório é liberado no nível " + level);
-  if (character?.version === 3) {
-    const currentLevel = playerLevel(await playerXp(c)).level;
-    for (const kind of packKinds) {
-      const required = packUnlock(character[kind]);
-      if (required && currentLevel < required) fail(403, "Este item é liberado no nível " + required);
-    }
-  }
-  const value = character && JSON.stringify(character.version === 3 ? normalizePack(character) : character);
-  const result = await stmt(c,
-    "UPDATE members SET character=? WHERE id=? AND character IS ? RETURNING character",
-    value, me(c), previous,
-  ).first<{ character: string | null }>();
-  if (!result) fail(409, "O personagem mudou em outra aba. Atualize o perfil para continuar.");
-  return c.json(result);
-});
+members.put("/profile/character", (c) => c.json({ error: "O editor de personagens foi descontinuado" }, 410));
 members.get("/notifications", (c) =>
   list(
     c,

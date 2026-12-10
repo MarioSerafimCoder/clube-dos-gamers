@@ -23,9 +23,9 @@ export function CurrentGame({ compact = false, active = true }: { compact?: bool
   const { myRating } = game;
   const myProgress = game.myProgress ?? (myRating != null ? "tried" : null);
   return <section className={"month-card " + (compact ? "compact" : "")}>
-    <div className="month-content"><small className="eyebrow">JOGO DO MÊS</small><h2>{game.title}</h2>
+    <div className="month-content"><small className="eyebrow">Jogo do mês{compact && game.month ? " · " + game.month.split("-").reverse().join("/") : ""}</small><h2>{game.title}</h2>
       <p className="muted">{game.year} <span>·</span> {game.platform}</p>
-      {myProgress && <p className="muted month-progress">Seu progresso: {progressNames[myProgress]}{myRating !== null && myRating !== undefined ? " · Avaliação " + myRating + "/5" : ""}</p>}
+      {!compact && myProgress && <p className="muted month-progress">Seu progresso: {progressNames[myProgress]}{myRating !== null && myRating !== undefined ? " · Avaliação " + myRating + "/5" : ""}</p>}
       <a className="button cream" href={"#/ciclo/" + game.id}>Ver detalhes <span>→</span></a></div>
     <GameCover cover={details.cover} title={game.title} priority={!compact} />
     {!compact && <footer>{game.participants} {game.participants === 1 ? "integrante participando" : "integrantes participando"}

@@ -93,7 +93,6 @@ export interface Member {
   profile?: string;
   avatar?: number | null;
   cover?: number | null;
-  character?: string | null;
   onboardingStep?: number | null;
   disabled?: Feature[];
   appearance?: Appearance;

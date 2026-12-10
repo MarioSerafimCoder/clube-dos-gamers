@@ -95,7 +95,7 @@ app.get("/me", async (c) => {
   }
   return c.json({ ...member, xp, onboardingStep: preferences?.onboardingStep ?? null,
     name: preferences?.name, nickname: preferences?.nickname, profile: preferences?.profile,
-    avatar: preferences?.avatar, cover: preferences?.cover, character: preferences?.character,
+    avatar: preferences?.avatar, cover: preferences?.cover,
     disabled, appearance: readAppearance(typeof preferences?.appearance === "string" ? preferences.appearance : null) });
 });
 app.use("*", async (c, next) => {
@@ -107,7 +107,7 @@ app.use("*", async (c, next) => {
 
   const write = ["PUT", "POST", "PATCH"].includes(c.req.method);
   const progressionAction = path === "/api/progression/sync" ||
-    (write && /^\/api\/(profile\/character|cycles\/\d+\/(progress|rating)|polls\/\d+\/vote|catalog\/games\/\d+\/(state|rating|reviews)|meetings\/\d+\/contributions)$/.test(path));
+    (write && /^\/api\/(cycles\/\d+\/(progress|rating)|polls\/\d+\/vote|catalog\/games\/\d+\/(state|rating|reviews)|meetings\/\d+\/contributions)$/.test(path));
   const maySendPush = Boolean(c.env.WEB_PUSH_PRIVATE_JWK && (write || path === "/api/notifications"));
   if (!c.res.ok || (!progressionAction && !maySendPush)) return;
   c.executionCtx.waitUntil((async () => {

@@ -1,5 +1,9 @@
 # Estado do Clube dos Gamers
 
+## Experiência V2 · 10/12/2026 · local
+
+A branch `codex/experience-v2` aplica a marca oficial, refina as telas mobile e descontinua o editor de personagens preservando registros históricos. O build local elimina o pacote de sprites e mantém os fluxos privados, os cinco temas e a progressão. A aba Votações, o perfil compacto e os filtros com rodapé fixo estão disponíveis no build local. Nenhum serviço ou recurso remoto foi criado. Medições e escopo de validação em [Experiência V2](EXPERIENCE_V2_REPORT.md).
+
 ## Correção geral das mídias do catálogo · 07/12/2026 · local, pendente de publicação
 
 As causas dos jogos informados são tratadas no resolvedor comum: a busca agora usa uma plataforma de console reconhecida mesmo quando a IGDB lista PC/Linux antes (caso Golden Axe), reconhece C64 e normaliza apóstrofos (caso Flimbo’s Quest), sem exceções manuais por título. O acervo já solicita em lote os metadados IGDB de jogos sem capa; Tobal 2 (IGDB 1662) tem capa oficial `co2u6p`, e a fixture do navegador confirma a exibição dessa URL.

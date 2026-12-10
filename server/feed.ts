@@ -48,7 +48,7 @@ async function sharedPage(c: Parameters<typeof me>[0], ids: number[], next: stri
       coalesce(image_rows.ids,'[]') images,
       coalesce(mention_rows.ids,'[]') mentions,coalesce(mention_rows.details,'[]') mentionDetails,
       ${viewer ? "EXISTS(SELECT 1 FROM likes WHERE post=p.id AND member=?2) likedByMe, EXISTS(SELECT 1 FROM saved_posts WHERE post=p.id AND member=?2) savedByMe," : ""}
-      u.name authorName,m.nickname authorNickname,m.avatar authorAvatar,m.character authorCharacter,g.title gameTitle
+      u.name authorName,m.nickname authorNickname,m.avatar authorAvatar,g.title gameTitle
     FROM requested r CROSS JOIN posts p ON p.id=r.id
       JOIN members m ON m.id=p.author JOIN user u ON u.id=m.id
       LEFT JOIN games g ON g.id=p.game LEFT JOIN game_reviews gr ON gr.post=p.id
@@ -333,7 +333,7 @@ feed.delete("/posts/:id/like", (c) => like(c, false));
 feed.get("/posts/:id/comments", async (c) => {
   const { results } = await stmt(
     c,
-    `SELECT c.id,c.post,c.author,c.body,c.created,c.parent,u.name authorName,m.nickname authorNickname,m.avatar authorAvatar,m.character authorCharacter,
+    `SELECT c.id,c.post,c.author,c.body,c.created,c.parent,u.name authorName,m.nickname authorNickname,m.avatar authorAvatar,
       (SELECT kind FROM comment_reactions WHERE comment=c.id AND member=?) myReaction,
       (SELECT json_group_object(kind,total) FROM (SELECT kind,count(*) total FROM comment_reactions WHERE comment=c.id GROUP BY kind)) reactionCounts,
       (SELECT json_group_array(json_object('kind',r.kind,'name',coalesce(json_extract(m.profile,'$.name'),u.name),'member',m.id)) FROM comment_reactions r JOIN members m ON m.id=r.member JOIN user u ON u.id=m.id WHERE r.comment=c.id) reactionMembers

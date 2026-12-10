@@ -75,7 +75,7 @@ export function CelebrationCenter() {
     });
   }
   return <aside className={"celebration-toast celebration-rarity-" + (active.rarity ?? "common")} role="status" aria-live="polite" onClick={() => { location.hash = active.destination; finish(active); }}>
-    <div className="celebration-art" aria-hidden="true">{badge ? <AchievementSprite code={active.ref} size={64} recent /> : <Avatar person={people.find((person) => person.id === member.id)} size="large" expression="celebrate" />}</div>
+    <div className="celebration-art" aria-hidden="true">{badge ? <AchievementSprite code={active.ref} size={64} recent /> : <Avatar person={people.find((person) => person.id === member.id)} size="large" />}</div>
     <div className="celebration-copy">
       <small>{badge ? rarityNames[active.rarity ?? "common"] : active.kind === "level" ? "SUBIU DE NÍVEL" : active.kind === "cosmetic" ? "NOVO VISUAL" : "CONQUISTA DO CLUBE"}</small>
       <strong>{active.title}</strong>

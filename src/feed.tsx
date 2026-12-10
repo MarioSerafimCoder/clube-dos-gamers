@@ -27,7 +27,6 @@ interface Comment {
   authorName?: string;
   authorNickname?: string | null;
   authorAvatar?: number | null;
-  authorCharacter?: string | null;
   body: string;
   created: number;
   parent: number | null;
@@ -189,7 +188,7 @@ function Comments({ postId, focusComment, onClose, onCommentCount }: { postId: n
     (person.nickname ?? person.name).toLocaleLowerCase("pt-BR").startsWith(mentionSearch.toLocaleLowerCase("pt-BR"))).slice(0, 5);
   const renderComment = (comment: Comment, nested = false) => <div className={"comment" + (nested ? " comment-reply" : "")} key={comment.id} id={"comment-" + comment.id}>
     <Avatar person={{ id: comment.author, name: comment.authorName ?? "Integrante", nickname: comment.authorNickname ?? null,
-      profile: "{}", avatar: comment.authorAvatar ?? null, cover: null, character: comment.authorCharacter ?? null }} still />
+      profile: "{}", avatar: comment.authorAvatar ?? null, cover: null }} />
     <div>
       <strong>{comment.authorName ?? "Integrante"}</strong>
       <p>{comment.body}</p>
@@ -278,7 +277,7 @@ const PostCard = memo(function PostCard({ priority = false, post: p, focusCommen
   const likeLock = useRef(false), saveLock = useRef(false);
   const [likePulse, setLikePulse] = useState(0), [savePulse, setSavePulse] = useState(0);
   const person: Person = { id: p.author, name: p.authorName ?? "Integrante", nickname: p.authorNickname ?? null,
-    profile: "{}", avatar: p.authorAvatar ?? null, cover: null, character: p.authorCharacter ?? null };
+    profile: "{}", avatar: p.authorAvatar ?? null, cover: null };
   async function like() {
     if (likeLock.current) return;
     likeLock.current = true;
@@ -359,7 +358,7 @@ const PostCard = memo(function PostCard({ priority = false, post: p, focusCommen
       </div>}
       <header className="row">
         <a href={"#/perfil/" + p.author} className="row author">
-          <Avatar person={person} still />
+          <Avatar person={person} />
           <span>
             <strong>{person?.name ?? "Integrante"}</strong>
             <small>
@@ -842,9 +841,9 @@ function FeedView({ emptyMessage, grid = false, active = true, filter: normalize
 
   const posts = items, hasVisiblePosts = posts.length > 0;
   return <>
-    {globalFeed && ready && <div className="row journal-actions">
-      <button className="text-button" ref={refreshButton} disabled={pullStatus === "Atualizando…"}>
-        {pullStatus === "Sem conexão" || pullStatus === "Não foi possível carregar as publicações" ? "Tentar novamente" : "Atualizar feed"}
+    {globalFeed && ready && <div className="feed-refresh row">
+      <button className="icon-button" ref={refreshButton} disabled={pullStatus === "Atualizando…"}>
+        <Icon name="reload" /><span className="sr-only">{pullStatus === "Sem conexão" || pullStatus === "Não foi possível carregar as publicações" ? "Tentar novamente" : "Atualizar feed"}</span>
       </button><span role="status">{pullStatus}</span>
     </div>}
     <ErrorBox error={error} retry={!ready ? () => { setError(""); setLoading(true); setAttempt((value) => value + 1); } : undefined} />
@@ -858,7 +857,7 @@ function FeedView({ emptyMessage, grid = false, active = true, filter: normalize
     }}>{newPosts.length} {newPosts.length === 1 ? "nova publicação" : "novas publicações"}</button>}
     {grid ? <div className="profile-post-grid">{posts.map((post) => <button className="profile-post-tile" key={post.id}
       aria-label={post.spoiler ? "Abrir publicação com spoiler" : "Abrir publicação de " + post.authorName} onClick={() => setOpened(post.id)}>
-      {post.spoiler ? <span><Icon name="shield" />Spoiler</span> : post.images.length ? <ProfileThumbnail key={post.images[0]} id={post.images[0]} /> : <span className="profile-text-tile"><Icon name="comment" />{post.body || post.activityTitle}</span>}
+      {post.spoiler ? <span><Icon name="shield" />Spoiler</span> : post.images.length ? <ProfileThumbnail key={post.images[0]} id={post.images[0]} /> : <span className="profile-text-tile"><Icon name="comment" /><span>Publicação de texto</span></span>}
       {post.images.length > 1 && <span className="profile-gallery-count" aria-label={post.images.length + " fotografias"}>▣ {post.images.length}</span>}
     </button>)}</div> : posts.map((post, index) => <PostCard priority={index === 0} key={post.id} post={post} focusComment={post.id === focus ? focusComment : undefined} onChange={updatePost} onDelete={removePost} />)}
     {opened !== null && posts.some((post) => post.id === opened) && <Modal title="Publicação" className="profile-post-dialog" close={() => setOpened(null)}>

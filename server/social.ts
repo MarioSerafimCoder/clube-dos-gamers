@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { bezelLevel, badgeCatalog, crownLevel, playerLevel, playerLevels } from "../shared/progression";
+import { bezelLevel, badgeCatalog, playerLevel, playerLevels } from "../shared/progression";
 import { activityKinds, socialActivityPreference } from "../shared/social";
 import { playerXp } from "./progression";
 import { body, fail, me, router, stmt } from "./core";
@@ -16,15 +16,15 @@ social.get("/celebrations", async (c) => {
   if (!saved) {
     await stmt(c, "INSERT INTO celebration_levels(member,level) VALUES(?,?) ON CONFLICT(member) DO NOTHING", member, level.level).run();
   } else if (saved.level < level.level) {
-    const newLevels = playerLevels.filter((item) => item.level > saved.level && (item.level === level.level || item.level === crownLevel && item.level <= level.level || item.level === bezelLevel && item.level <= level.level));
+    const newLevels = playerLevels.filter((item) => item.level > saved.level && (item.level === level.level || item.level === bezelLevel && item.level <= level.level));
     const updates = newLevels.flatMap((item) => {
-      const award = item.level === crownLevel || item.level === bezelLevel;
+      const award = item.level === bezelLevel;
       const items = [stmt(c, `INSERT INTO celebration_events(member,kind,ref,title,details,xp)
         VALUES(?,'level',?,?,?,0) ON CONFLICT(member,kind,ref) DO NOTHING`, member, String(item.level),
         `Nível ${item.level} · ${item.title}`, "Novo nível alcançado")];
       if (award) items.push(stmt(c, `INSERT INTO celebration_events(member,kind,ref,title,details,xp)
         VALUES(?,'cosmetic',?,?,?,0) ON CONFLICT(member,kind,ref) DO NOTHING`, member, String(item.level),
-        item.level === crownLevel ? "Coroa desbloqueada" : "Moldura desbloqueada", "Item cosmético disponível na personalização do personagem"));
+        "Moldura desbloqueada", "Moldura disponível no perfil"));
       items.push(stmt(c, `INSERT INTO posts(author,body,activity_kind,activity_ref,activity_title)
         SELECT ?,?,'level',? ,? WHERE EXISTS(SELECT 1 FROM social_activity_preferences WHERE member=? AND kind='level' AND enabled=1)
         ON CONFLICT DO NOTHING`, member, `Alcançou o nível ${item.level} · ${item.title}.`, `level:${item.level}`, item.title, member));
@@ -35,7 +35,7 @@ social.get("/celebrations", async (c) => {
     await c.env.DB.batch(updates);
   }
   const { results } = await stmt(c, `SELECT id,member,kind,ref,title,details,xp,created FROM celebration_events
-    WHERE member=? AND kind NOT IN ('mission','challenge') AND acknowledged=0 ORDER BY id LIMIT 30`, member).all();
+    WHERE member=? AND kind NOT IN ('mission','challenge') AND NOT (kind='cosmetic' AND ref='5') AND acknowledged=0 ORDER BY id LIMIT 30`, member).all();
   return c.json((results as Array<z.infer<typeof pending>>).map((item) => {
     const badge = item.kind === "achievement" ? badgeCatalog.find((candidate) => candidate.code === item.ref) : undefined;
     return { ...item, rarity: badge?.rarity ?? null, description: badge?.description ?? item.details,

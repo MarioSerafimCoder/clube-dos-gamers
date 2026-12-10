@@ -28,7 +28,7 @@ test("performance comparativa móvel", async ({ page, context }) => {
     for(let i=0;i<3;i++){
       const openingProfile=Date.now();
       await nav.getByRole("link",{name:"Perfil",exact:true}).click();
-      await expect(page.locator(".profile-shortcuts")).toBeVisible();
+      await expect(page.locator(".profile-navigation")).toBeVisible();
       profileOpens.push(Date.now()-openingProfile);
       const back=Date.now();
       await nav.getByRole("link",{name:"Início",exact:true}).click();

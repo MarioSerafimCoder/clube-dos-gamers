@@ -25,8 +25,7 @@ function rememberQuery(path: string, data: unknown) {
 }
 export function sessionPerson(member: Member): Person {
   return { id: member.id, name: member.name ?? "Meu perfil", nickname: member.nickname ?? null,
-    profile: member.profile ?? "{}", avatar: member.avatar ?? null, cover: member.cover ?? null,
-    character: member.character ?? null };
+    profile: member.profile ?? "{}", avatar: member.avatar ?? null, cover: member.cover ?? null };
 }
 export function primeSessionProfile(member: Member) {
   if (member.name !== undefined) rememberQuery("/members/" + member.id, sessionPerson(member));
@@ -174,6 +173,9 @@ export const json = <T>(text: string, fallback: T): T => {
     return fallback;
   }
 };
+export const meetingDate = (seconds: number) => new Intl.DateTimeFormat("pt-BR", {
+  dateStyle: "short", timeStyle: "short", timeZone: "America/Fortaleza",
+}).format(seconds * 1000);
 export const date = (seconds: number) =>
   new Date(seconds * 1000).toLocaleString("pt-BR", {
     dateStyle: "medium",
@@ -206,7 +208,6 @@ export interface Person {
   profile: string;
   avatar: number | null;
   cover: number | null;
-  character?: string | null;
 }
 export interface Game {
   id: number;

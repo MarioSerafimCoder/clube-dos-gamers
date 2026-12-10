@@ -38,7 +38,7 @@ function milestones(
 
 export const badgeCatalog: Badge[] = [
   ...milestones("registered", "Comunidade", "user", "Conclua o cadastro", [[1, "Player One"]]),
-  ...milestones("character", "Comunidade", "user", "Salve seu primeiro personagem", [[1, "Identidade desbloqueada"]]),
+  ...milestones("character", "Comunidade", "user", "Conquista legada do antigo editor de personagens", [[1, "Identidade desbloqueada"]]),
   ...milestones("played", "Exploração", "game", "Experimente {n} jogo(s) reconhecido(s) pelo clube", [
     [1, "Primeiro contato", "tried"], [3, "Mapa aberto"], [5, "Fora da rota"], [10, "Explorador retrô"],
     [25, "Desbravador"], [50, "Guia de cartuchos"], [100, "Arquivo vivo"],
@@ -93,7 +93,6 @@ export const playerLevels = Array.from({ length: 100 }, (_, index) => {
   const level = index + 1;
   return { level, title: titles.filter(([milestone]) => milestone <= level).at(-1)![1], xp: xpThreshold(level) };
 });
-export const crownLevel = 5;
 export const bezelLevel = 10;
 export const profileFrameMilestones = [
   { level: 25, name: "Moldura de bronze", color: "#c99570" },

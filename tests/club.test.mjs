@@ -899,67 +899,17 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     await call("/game-lists", "GET", undefined, member);
     assert.ok((await call("/admin/social", "GET", undefined, admin)).data.history.length >= 2);
   });
-  await t.test("Personagens validam sprites, isolam a escrita e preservam a foto do perfil", async () => {
-    const character = {
-      version: 1, body: "skin-05", hair: "afro-06", eyes: "classic", mouth: "grin",
-      top: "tee-red", bottom: "shorts-blue", shoes: "sandals", face: "none", head: "headphones",
-    };
-    const path = "/members/" + memberId;
+  await t.test("Editor descontinuado preserva receita, foto e atividade legadas", async () => {
+    const path = "/members/" + memberId, legacy = JSON.stringify({ version: 1, body: "skin-05" });
     const before = (await call(path, "GET", undefined, admin)).data;
-    assert.equal(before.character, null);
-    await call("/profile/character", "PUT", { character, previous: null }, "", 401);
-    await call("/profile/character", "PUT", { character, previous: null, member: "other" }, member, 400);
-    await call("/profile/character", "PUT", {
-      character: { ...character, hair: "constructor" }, previous: null,
-    }, member, 400);
-    const saved = (await call("/profile/character", "PUT", { character, previous: null }, member)).data.character;
-    assert.deepEqual(JSON.parse(saved), character);
-    assert.equal((await call(path, "GET", undefined, admin)).data.character, saved);
-    assert.equal((await call("/members", "GET", undefined, admin)).data.find((entry) => entry.id === memberId).character, saved);
-    await call(path, "GET", undefined, "", 401);
-    await call("/profile/character", "PUT", { character: null, previous: null }, member, 409);
-    await call("/profile/character", "PUT", { character: null, previous: saved }, admin, 409);
-    await call("/profile", "PUT", { name: "Pessoa", nickname: "player", bio: "Olá", avatar: before.avatar ?? undefined }, member);
-    assert.equal((await call(path, "GET", undefined, member)).data.character, saved);
-    const studioIP = { "CF-Connecting-IP": "192.0.2.52" };
-    const studio = {
-      version: 2, shape: "swift", skin: "copper", hairStyle: "braids", hairColor: "teal",
-      hairSprite: "hair-26", torsoSprite: "torso-27", bottomSprite: "bottom-15", expressionSprite: "expression-23",
-      eyes: "keen", iris: "green", brow: "arch", nose: "bridge", mouth: "smirk",
-      beard: "goatee", glasses: "round", head: "headphones", top: "tech", bottom: "cargo",
-      shoes: "boots", gear: "controller", personality: "confident", animation: "wave", backdrop: "grid",
-    };
-    assert.ok(JSON.stringify(studio).length < 512);
-    const emptyEmail = "avatar-studio@example.test";
-    await call("/register", "POST", { email: emptyEmail, name: "Estúdio", password }, "", 200, studioIP);
-    await db.prepare("UPDATE members SET status='active' WHERE id IN (SELECT id FROM user WHERE email=?)").bind(emptyEmail).run();
-    const emptySession = (await call("/auth/sign-in/email", "POST", { email: emptyEmail, password }, "", 200, studioIP)).cookie;
-    for (const head of ["crown", "laurel"])
-      await call("/profile/character", "PUT", { character: { ...studio, head }, previous: null }, emptySession, 403, studioIP);
-    const pack = {
-      version: 3, sex: "male", body: "skin_light", hair: "spiky", torso: "cyberjacket", legs: "cyber",
-      head: "none", accessory: "none", cape: "none", offhand: "none", weapon: "none",
-      hairColor: "hair_blue", primary: "cloth_blue", secondary: "cloth_white", animation: "idle_down",
-    };
-    for (const change of [{ head: "circlet" }, { offhand: "energy_shield" }, { weapon: "necro_staff" }])
-      await call("/profile/character", "PUT", { character: { ...pack, ...change }, previous: null }, emptySession, 403, studioIP);
-    await call("/profile/character", "PUT", { character: { ...pack, torso: "missing" }, previous: null }, emptySession, 400, studioIP);
-    await db.prepare("DELETE FROM user WHERE email=?").bind(emptyEmail).run();
-    await call("/profile/character", "PUT", { character: { ...studio, beard: "unknown" }, previous: saved }, member, 400, studioIP);
-    await call("/profile/character", "PUT", { character: { ...studio, expressionSprite: "expression-99" }, previous: saved }, member, 400, studioIP);
-    assert.equal((await call(path, "GET", undefined, member, 200, studioIP)).data.character, saved);
-    const updated = (await call("/profile/character", "PUT", { character: studio, previous: saved }, member, 200, studioIP)).data.character;
-    assert.deepEqual(JSON.parse(updated), studio);
-    assert.equal((await call(path, "GET", undefined, admin, 200, studioIP)).data.character, updated);
-    await call("/profile/character", "PUT", { character: studio, previous: saved }, member, 409, studioIP);
-    const packSaved = (await call("/profile/character", "PUT", { character: pack, previous: updated }, member, 200, studioIP)).data.character;
-    assert.deepEqual(JSON.parse(packSaved), pack);
-    await call("/profile/character", "PUT", { character: pack, previous: updated }, member, 409, studioIP);
-    await call("/profile/character", "PUT", { character, previous: packSaved }, member, 200, studioIP);
-    await call("/profile/character", "PUT", { character: null, previous: saved }, member);
-    assert.equal((await call(path, "GET", undefined, admin)).data.avatar, before.avatar);
-    await call("/profile/character", "PUT", { character, previous: null }, member);
-    await call("/profile/character", "PUT", { character: null, previous: saved }, member);
+    await db.prepare("UPDATE members SET character=? WHERE id=?").bind(legacy, memberId).run();
+    await call("/profile/character", "PUT", { character: null, previous: legacy }, "", 401);
+    await call("/profile/character", "PUT", { character: null, previous: legacy }, member, 410);
+    await call("/progression/cosmetics", "GET", undefined, member, 410);
+    const updated = (await call(path, "GET", undefined, admin)).data;
+    assert.equal(updated.avatar, before.avatar);
+    assert.equal(updated.character, undefined);
+    assert.equal(await db.prepare("SELECT character FROM members WHERE id=?").bind(memberId).first("character"), legacy);
     const count = await db.prepare("SELECT count(*) count FROM member_activity WHERE member=? AND kind='avatar.created'").bind(memberId).first("count");
     assert.equal(count, 1);
   });

@@ -1,5 +1,7 @@
 # Estúdio de avatar do Clube dos Gamers
 
+> Documentação histórica. A Experiência V2 retirou o editor da aplicação. Consulte a [descontinuação do editor](CHARACTER_DECOMMISSION.md).
+
 O editor utiliza exclusivamente as folhas nativas do RPG Pixel Pack, de Jaineil Rana (JaKing). A arte é CC0 e o compositor e a substituição exata de paleta foram adaptados do código MIT de `docs/app.js`. A licença integral acompanha os assets em `/assets/avatar-pack/LICENSE.txt`.
 
 ## Referências avaliadas

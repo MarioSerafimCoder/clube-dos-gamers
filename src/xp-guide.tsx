@@ -23,8 +23,8 @@ export default function XpGuide({ level, close }: { level: number; close: () => 
       <h3>Histórico recente</h3>
       {query.data.history.map((reward, index) => <div className="list-row" key={index}><span>{reward.title} · {date(reward.earned)}</span><strong>+{reward.xp} XP</strong></div>)}
     </>}
-    <h3>Próximos cosméticos</h3>
-    {[{ level: 5, name: "Coroa" }, { level: 8, name: "Capuz e equipamentos ancestrais" }, { level: 10, name: "Moldura do perfil" }, ...profileFrameMilestones]
+    <h3>Próximas molduras</h3>
+    {profileFrameMilestones
       .filter((item) => item.level > level).map((item) => <div className="list-row" key={item.level}>
         <span>Nível {item.level} · {item.name}</span>
         {"color" in item && <span aria-hidden="true" className="xp-frame-preview" style={{ borderColor: item.color }} />}

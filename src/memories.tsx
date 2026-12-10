@@ -67,22 +67,32 @@ export default function MemoriesPage({ selected }: { selected?: string }) {
       </details> : null}
     </details>}
     {!selected && <div className="row journal-actions">
-      <button className="secondary" onClick={() => setFilterOpen(true)}>Filtrar fotos{filters ? " · filtros ativos" : ""}</button>
+      <button className="secondary" onClick={(event) => {
+        event.currentTarget.focus({ preventScroll: true });
+        setFilterOpen(true);
+      }}>Filtrar fotos{filters ? " · filtros ativos" : ""}</button>
       {filters && <button className="text-button" onClick={() => { setFilters(""); setPageId(undefined); }}>Limpar filtros</button>}
     </div>}
-    {filterOpen && <Modal title="Filtrar fotos" close={() => setFilterOpen(false)}>
+    {filterOpen && <Modal title="Filtrar fotos" close={() => setFilterOpen(false)} className="filter-dialog" footer={
+      <><button type="button" className="secondary" onClick={() => { setFilters(""); setPageId(undefined); setGroup("month"); setFilterOpen(false); }}>Limpar filtros</button>
+      <button type="submit" form="memory-filters" className="primary">Aplicar filtros</button></>
+    }>
       {directoryStatus}
-      <label>Agrupar fotos por<select value={group} onChange={(event) => setGroup(event.currentTarget.value as typeof group)}>
+      <form id="memory-filters" onSubmit={(event) => {
+      event.preventDefault();
+      const data = new FormData(event.currentTarget);
+      const filter = new URLSearchParams();
+      for (const key of ["period", "meeting", "game", "member", "special"]) {
+        const value = key === "member" && !directory.data ? params.get(key) : data.get(key);
+        if (value) filter.set(key, String(value));
+      }
+      const grouping = data.get("group");
+      if (grouping === "month" || grouping === "game" || grouping === "meeting") setGroup(grouping);
+      setFilters(filter.toString()); setPageId(undefined); setFilterOpen(false);
+    }}>
+      <label>Agrupar fotos por<select name="group" defaultValue={group}>
         <option value="month">Mês</option><option value="game">Jogo</option><option value="meeting">Encontro</option>
       </select></label>
-      <ActionForm label="Filtrar galeria" submit={async (data) => {
-        const filter = new URLSearchParams();
-        for (const key of ["period", "meeting", "game", "member", "special"]) {
-          const value = key === "member" && !directory.data ? params.get(key) : data.get(key);
-          if (value) filter.set(key, String(value));
-        }
-        setFilters(filter.toString()); setPageId(undefined); setFilterOpen(false);
-      }}>
         <div className="form-grid">
           <Field name="period" defaultValue={params.get("period") ?? ""} label="Ano ou mês (AAAA ou AAAA-MM)" pattern={"[0-9]{4}(-[0-9]{2})?"} />
           <label>Encontro<select name="meeting" defaultValue={params.get("meeting") ?? ""}>
@@ -96,7 +106,7 @@ export default function MemoriesPage({ selected }: { selected?: string }) {
           </select></label>
         </div>
         <label className="check"><input type="checkbox" name="special" defaultChecked={params.has("special")} value="1" /> Só registros destacados</label>
-      </ActionForm>
+      </form>
     </Modal>}
     <ErrorBox error={options.error} retry={options.retry} /><ErrorBox error={page.error} retry={page.retry} /><ErrorBox error={album.error} retry={album.retry} />
     {page.loading && <Loading />}

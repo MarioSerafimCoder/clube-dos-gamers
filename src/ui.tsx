@@ -1,7 +1,6 @@
 import {
   useContext,
   useEffect,
-  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -9,9 +8,7 @@ import {
 } from "react";
 import type { Person } from "./api";
 import { imageUrl } from "./api";
-import { Club, Session } from "./context";
-import { readCharacter } from "../shared/character";
-import { PixelCharacter, type Expression } from "./character";
+import { Club } from "./context";
 export const paths = {
   edit: "M4 20h4L20 8l-4-4L4 16v4zM13 7l4 4",
   info: "M12 11v6m0-10h.01M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0Z",
@@ -87,30 +84,15 @@ export function Icon({
     </svg>
   );
 }
-export function Avatar({
-  person,
-  size = "",
-  expression,
-  still = false,
-}: {
-  person?: Person;
-  size?: string;
-  expression?: Expression;
-  still?: boolean;
-}) {
-  const club = useContext(Session);
-  const character = useMemo(() => readCharacter(person?.character), [person?.character]);
-  return (
-    <span className={"avatar " + size}>
-      {character && !club?.member.disabled?.includes("characters") ? (
-        <PixelCharacter character={character} expression={expression} face still={still} />
-      ) : person?.avatar ? (
-        <img src={imageUrl(person.avatar)} alt="" loading="lazy" />
-      ) : (
-        (person?.name?.slice(0, 2) ?? "CG").toUpperCase()
-      )}
-    </span>
-  );
+export function Avatar({ person, size = "" }: { person?: Person; size?: string }) {
+  const [failedPhoto, setFailedPhoto] = useState<number>();
+  const initials = person?.name.trim().split(/\s+/u).slice(0, 2)
+    .map((word) => Array.from(word)[0]).join("").toLocaleUpperCase("pt-BR") || "CG";
+  return <span className={"avatar " + size}>
+    {person?.avatar && person.avatar !== failedPhoto
+      ? <img src={imageUrl(person.avatar)} alt="" loading="lazy" onError={() => setFailedPhoto(person.avatar ?? undefined)} />
+      : initials}
+  </span>;
 }
 export function Brand() {
   return (
@@ -168,6 +150,7 @@ export function Modal({
   close,
   className,
   headerAction,
+  footer,
   swipeToClose = false,
 }: {
   title: string;
@@ -175,6 +158,7 @@ export function Modal({
   close: () => void;
   className?: string;
   headerAction?: ReactNode;
+  footer?: ReactNode;
   swipeToClose?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -191,7 +175,7 @@ export function Modal({
   return (
     <dialog
       ref={ref}
-      className={className}
+      className={[className, footer && "dialog-with-footer"].filter(Boolean).join(" ")}
       aria-label={title}
       onCancel={event => { if (event.target === event.currentTarget) close(); }}
       onClick={(e) => {
@@ -222,7 +206,7 @@ export function Modal({
             <Icon name="close" />
           </button>
         </header>
-        {children}
+        {footer ? <><div className="dialog-scroll">{children}</div><footer className="dialog-footer">{footer}</footer></> : children}
       </div>
     </dialog>
   );

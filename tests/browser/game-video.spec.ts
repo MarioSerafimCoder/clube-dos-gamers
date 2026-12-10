@@ -109,7 +109,7 @@ test("evento PLAYING confirma reprodução e cancela o timeout", async ({ page }
 
 test("ativação invalida ficha negativa da revisão anterior sem ação manual", async ({ page }) => {
   const { requests } = await fixture(page);
-  await page.goto("/manifest.webmanifest");
+  await page.goto("/offline");
   await page.evaluate(async () => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
       const req = indexedDB.open("clube-igdb-public", 3);
@@ -267,7 +267,7 @@ test("mantém proporção, ordem e largura da ficha nos dez modos de tema", asyn
           const actions = document.querySelector(".personal-game-card")!.getBoundingClientRect();
           const nomination = document.querySelector(".game-nomination")!.getBoundingClientRect();
           return { width: rect.width, height: rect.height, detailWidth: detail.width,
-            overflow: document.documentElement.scrollWidth - innerWidth, inOrder: actions.bottom <= rect.top && rect.bottom <= nomination.top };
+            overflow: document.documentElement.scrollWidth - innerWidth, inOrder: nomination.bottom <= rect.top && rect.bottom <= actions.top };
         });
         expect(layout.overflow).toBeLessThanOrEqual(0);
         expect(layout.width).toBeCloseTo(layout.detailWidth, 0);

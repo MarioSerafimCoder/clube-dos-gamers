@@ -42,15 +42,16 @@ export function GamesPage({ tab = "explorar" }: { tab?: string }) {
   return (
     <>
       <h1>Jogos</h1>
-      <div className="tabs">
+      <nav className="tabs games-tabs" aria-label="Seções de jogos">
         <a href="#/jogos/explorar" aria-current={tab === "explorar" || tab === "catalogo" || tab === "recomendacoes" ? "page" : undefined}>
           Explorar
         </a>
         <a href="#/jogos/acervo" aria-current={tab === "acervo" ? "page" : undefined}>
           Acervo do clube
         </a>
-      </div>
-      {(tab === "explorar" || tab === "catalogo" || tab === "recomendacoes") && <div className="row journal-actions"><a href="#/jogos/recomendacoes" aria-current={tab === "recomendacoes" ? "page" : undefined}>Para você</a><a href="#/clube">Decisões do clube</a></div>}
+        <a href="#/jogos/votacoes" aria-current={tab === "votacoes" ? "page" : undefined}>Votações</a>
+      </nav>
+      {(tab === "explorar" || tab === "catalogo" || tab === "recomendacoes") && <div className="row journal-actions"><a href="#/jogos/recomendacoes" aria-current={tab === "recomendacoes" ? "page" : undefined}>Para você</a></div>}
       {tab === "votacoes" ? (
         <MonthlyNominations><Polls /></MonthlyNominations>
       ) : tab === "recomendacoes" ? (

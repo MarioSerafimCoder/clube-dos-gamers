@@ -259,7 +259,7 @@ test("filtros, ordenação, páginas, rolagem e navegação offline reaproveitam
   await page.getByRole("button", { name: /Filtros/ }).click();
   const filters = page.getByRole("dialog", { name: "Filtrar jogos" });
   await filters.getByLabel("Super Nintendo", { exact: true }).check();
-  await filters.getByRole("button", { name: "Ver jogos" }).click();
+  await filters.getByRole("button", { name: "Aplicar filtros" }).click();
   await expect.poll(() => state.requests.some(request => request.includes("platforms=19") && request.includes("sort=az"))).toBeTruthy();
   await page.getByRole("button", { name: "Carregar mais jogos" }).click();
   await expect(page.locator(".catalog-game")).toHaveCount(12);

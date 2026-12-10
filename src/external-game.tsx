@@ -127,7 +127,7 @@ export function ExternalGamePage({ id }: { id: string }) {
           <div className="hero-info">
             <div className="external-cover"><GameCover cover={game.cover} fallbackCover={artworks[0]} title={game.title} priority /></div>
             <div className="game-detail-heading">
-              <small className="eyebrow">JOGO DA IGDB</small>
+              <small className="eyebrow">IGDB</small>
               <h1>{game.title}</h1>
               <p>{game.year ?? "Ano indisponível"}{game.category ? " · " + game.category : ""}</p>
               {(platform || game.genres[0]) && <div className="game-detail-chips">
@@ -138,6 +138,9 @@ export function ExternalGamePage({ id }: { id: string }) {
             </div>
           </div>
         </section>
+        {game.synopsis && <section className="card prose game-synopsis"><h2>Sobre o jogo</h2><small className="muted">Texto da IGDB no idioma original</small><p>{game.synopsis.slice(0, 240)}{game.synopsis.length > 240 ? "…" : ""}</p>{(game.synopsis.length > 240 || game.storyline) && <details><summary>Ler mais</summary>{game.synopsis.length > 240 && <p>{game.synopsis.slice(240)}</p>}{game.storyline && <><h3>História</h3><p>{game.storyline}</p></>}</details>}</section>}
+        <section className="card game-nomination"><h2><Icon name="game" /> No Clube</h2><NominateGame game={{ provider: "igdb", id: externalId, title: game.title, year: game.year, platform: game.platforms[0] }} /></section>
+        {video && <GameVideo key={video.id} video={video} candidates={game.videos} online={online} />}
         <div className="game-action-toolbar">
 
           <div className="game-icon-actions" aria-label="Ações do jogo">
@@ -168,7 +171,6 @@ export function ExternalGamePage({ id }: { id: string }) {
             </div>
           </div>
         </section>
-        {video && <GameVideo key={video.id} video={video} candidates={game.videos} online={online} />}
         {online && game.media?.diagnostic && game.media.status === "retry" && <p className="muted small" role="status">
           {game.media.diagnostic.includes("unverified") || game.media.diagnostic === "youtube_key_missing"
             ? "A busca automática de vídeos aguarda verificação da configuração pelo administrador."
@@ -183,7 +185,6 @@ export function ExternalGamePage({ id }: { id: string }) {
           {!video && <a className="text-button" href={youtubeSearch(game.title, platform, game.year)} target="_blank" rel="noopener noreferrer">Buscar vídeo no YouTube</a>}
           {query.refreshError && <small role="status">A mídia não pôde ser atualizada agora. Tente novamente.</small>}
         </div>}
-        <section className="card game-nomination"><h2><Icon name="game" /> No Clube</h2><NominateGame game={{ provider: "igdb", id: externalId, title: game.title, year: game.year, platform: game.platforms[0] }} /></section>
           {currentCycle.data && typeof currentCycle.data.title === "string" && (currentCycle.data.externalId === externalId || (currentCycle.data.year === game.year && normalizeCatalogTerm(currentCycle.data.title) === normalizeCatalogTerm(game.title))) && <aside className="game-month-context"><strong>Este é o jogo do mês</strong><p>Seu progresso no Clube: {({new:"Não comecei",playing:"Jogando",tried:"Experimentei",finished:"Zerei",skip:"Não vou participar"} as Record<string,string>)[currentCycle.data.myProgress ?? "new"] ?? "Sem registro"}{currentCycle.data.myRating != null ? " · Nota " + currentCycle.data.myRating + "/5" : " · Sem nota do mês"}</p><a href={"#/ciclo/" + currentCycle.data.id}>Ver participação no jogo do mês →</a></aside>}
           {!!game.experiences?.length && <div className="card experience-history"><strong>Histórico de experiências</strong>{game.experiences.map((experience) => <div className="list-row" key={experience.id}><span>{experience.status === "finished" ? "Zerei" : "Já joguei"} · {experienceDates(experience.occurred)}</span><button className="text-button" aria-label="Remover registro de experiência" onClick={async () => { await api("/catalog/games/" + externalId + "/experiences/" + experience.id, "DELETE"); refreshGame(); }}>Remover</button></div>)}</div>}
         <section className="card club-rating-summary">
@@ -191,7 +192,6 @@ export function ExternalGamePage({ id }: { id: string }) {
           <div><strong>Nota de usuários IGDB</strong><span>{game.externalRating == null ? "—" : Math.round(game.externalRating) + " / 100"}</span><small>{game.externalRatingCount} avaliações externas</small></div>
           <div><strong>Nota da crítica IGDB</strong><span>{game.criticRating == null ? "—" : Math.round(game.criticRating) + " / 100"}</span><small>{game.criticRatingCount} avaliações externas</small></div>
         </section>
-        {game.synopsis && <section className="card prose game-synopsis"><h2>Sobre o jogo</h2><small className="muted">Texto da IGDB no idioma original</small><p>{game.synopsis.slice(0, 240)}{game.synopsis.length > 240 ? "…" : ""}</p>{(game.synopsis.length > 240 || game.storyline) && <details><summary>Ler mais</summary>{game.synopsis.length > 240 && <p>{game.synopsis.slice(240)}</p>}{game.storyline && <><h3>História</h3><p>{game.storyline}</p></>}</details>}</section>}
         {online && (query.limited || game.limited) && <p className="muted small" role="status">
           Ficha parcial da IGDB: imagens, créditos ou outros detalhes podem estar ausentes. <button className="text-button" onClick={query.retry}>Atualizar detalhes</button>
         </p>}

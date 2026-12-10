@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { badgeCatalog, bezelLevel, crownLevel, playerLevels } from "../shared/progression";
+import { badgeCatalog, bezelLevel, playerLevels } from "../shared/progression";
 import { featureList } from "../shared/features";
 import { admin, body, me, router, stmt, type C } from "./core";
 import { pushConfig } from "./web-push";
@@ -25,7 +25,10 @@ governance.get("/admin/diagnostics", async (c) => {
 
 export function readDisabledFeatures(raw?: string | null) {
   if (!raw) return [];
-  try { return featureList.safeParse(JSON.parse(raw)).data ?? []; } catch { return []; }
+  try {
+    const values: unknown = JSON.parse(raw);
+    return featureList.safeParse(Array.isArray(values) ? values.filter(value => value !== "characters") : values).data ?? [];
+  } catch { return []; }
 }
 export async function disabledFeatures(c: C) {
   return readDisabledFeatures(await stmt(c, "SELECT value FROM settings WHERE key='disabled_features'").first<string>("value"));
@@ -48,7 +51,7 @@ governance.get("/admin/social", async (c) => {
     ORDER BY id DESC LIMIT 12`).all<{ member: string; detail: string; created: number }>();
   return c.json({
     usage, disabled: flags, history, badges: badgeCatalog, levels: playerLevels,
-    rewards: { crownLevel, bezelLevel },
+    rewards: { bezelLevel },
     availability: { igdb: Boolean(c.env.IGDB_CLIENT_ID && c.env.IGDB_CLIENT_SECRET),
       push: Boolean(pushConfig(c.env.WEB_PUSH_PRIVATE_JWK, c.env.ORIGIN)) },
   });

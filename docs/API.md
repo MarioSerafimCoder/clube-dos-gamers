@@ -14,7 +14,7 @@ Erros de domínio retornam `{error}` e, em validação, `fields`. Better Auth ta
 | POST /auth/sign-out | Objeto vazio. Invalida a sessão. |
 | POST /google | Objeto vazio. Navegar para `url` retornada pelo Better Auth. Exige provedor configurado. Novas contas Google ficam pendentes de aprovação administrativa; para uma conta existente, o e-mail confirmado precisa corresponder. |
 | GET /auth/callback/google | Retorno do Google com state e code. Gerenciado pelo Better Auth. |
-| GET /me | `{id,role,status}` e nome, nickname, avatar, capa, personagem e `appearance` do próprio integrante. |
+| GET /me | `{id,role,status}` e nome, nickname, avatar, capa e `appearance` do próprio integrante. |
 | GET /appearance | Preferências visuais do integrante ativo da sessão: tema legado, `consoleTheme`, `mode`, movimento, som, volume e vibração. |
 | PUT /appearance | Atualiza as preferências da própria sessão. `consoleTheme` aceita `snes`, `playstation`, `gameboy`, `gameboy-color`, `megadrive` ou `null`; `mode` aceita `system`, `light` ou `dark`. Clientes antigos podem omitir os dois campos novos e o servidor preserva os valores atuais. |
 
@@ -143,7 +143,7 @@ Todas as rotas de catálogo abaixo exigem membro ativo. A busca e a exploração
 
 ## Personagens
 
-`GET /api/members` e `GET /api/members/:id` incluem `character`, uma string JSON de configuração v1 ou v2, ou `null`. Ambas as rotas mantêm a autorização de membro ativo e `Cache-Control: private, no-store`. `PUT /api/profile/character` recebe `{ character, previous }`. `character` é o objeto de peças ou `null` para mostrar a foto ou iniciais novamente. `previous` é a string exata da leitura anterior ou `null`. Uma alteração concorrente retorna HTTP 409. A API valida as peças, os sprites permitidos e os cosméticos de nível antes de gravar e usa a identidade da sessão na atualização. O motor novo usa os atlas estáticos em `public/assets/avatar/`, sem migration ou serviço externo; configurações v1/v2 antigas continuam legíveis. Consulte o [Estúdio de avatar](AVATAR_STUDIO.md).
+A leitura de perfis e do feed expõe fotos de perfil somente a integrantes ativos. As antigas rotas `PUT /api/profile/character` e `GET /api/progression/cosmetics` retornam HTTP 410 a integrantes autorizados. Consulte a [descontinuação do editor](CHARACTER_DECOMMISSION.md).
 
 ## Jornada e conquistas
 

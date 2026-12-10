@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { api, invalidateQueries, json, useQuery, type Person } from "./api";
 import { useClub } from "./context";
 import type { ProfileInput } from "../shared/contracts";
-import CharacterEditor from "./character-editor";
 import { CurrentGame } from "./games";
 import { ActionForm, ErrorBox, Field, Loading } from "./ui";
 const steps = ["Identidade", "Preferências de jogos", "Jogo do mês"];
@@ -16,7 +15,6 @@ export default function Onboarding({ onProgress }: { onProgress: (step: number) 
   const person = useQuery<Person>("/members/" + member.id, version);
   const [step, setStep] = useState<number>();
   const [error, setError] = useState("");
-  const [editing, setEditing] = useState(false);
   useEffect(() => {
     const controller = new AbortController();
     api<{ step: number }>("/onboarding/start", "POST", {}, controller.signal)
@@ -37,10 +35,7 @@ export default function Onboarding({ onProgress }: { onProgress: (step: number) 
     <p className="muted">Etapa {step + 1} de {steps.length}</p>
     <progress value={step + 1} max={steps.length} aria-label="Progresso da introdução" />
     <h1>{steps[step]}</h1>
-    {step === 0 && <p>Explore jogos retrô, deixe o personagem com a sua cara e descubra o que os amigos estão jogando. Esta introdução é opcional; você pode voltar a qualquer momento.</p>}
-    {step === 0 && !member.disabled?.includes("characters") && <button type="button" className="secondary" onClick={() => setEditing(true)}>
-      {person.data.character ? "Editar personagem" : "Criar personagem"}
-    </button>}
+    {step === 0 && <p>Explore jogos retrô, escolha seu nickname e descubra o que os amigos estão jogando. Esta introdução é opcional; você pode voltar a qualquer momento.</p>}
     {step === 2 && <CurrentGame />}
     <ActionForm key={step} label={step === 2 ? "Entrar no clube" : "Continuar"} submit={async (data) => {
       const input = step === 0 ? { block: "identity", nickname: data.get("nickname") || undefined }
@@ -63,7 +58,5 @@ export default function Onboarding({ onProgress }: { onProgress: (step: number) 
       {step > 0 && <button type="button" className="text-button" onClick={() => setStep(step - 1)}>Voltar</button>}
       <a href="#/" className="text-button">Continuar mais tarde</a>
     </div>
-    {editing && <CharacterEditor saved={person.data.character ?? null} memberId={member.id}
-      close={() => setEditing(false)} done={() => setEditing(false)} />}
   </section>;
 }
