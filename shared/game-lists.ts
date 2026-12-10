@@ -17,4 +17,4 @@ export type GameListItem = Omit<z.infer<typeof gameListItemInput>, "cover"> & { 
 export type GameList = GameListInput & {
   id: number; owner: string; revision: number; created: number; count: number; covers: string[];
 };
-export type GameListDetail = GameList & { items: GameListItem[] };
+export type GameListDetail = GameList & { items: (GameListItem & { favorite: number; saved: number })[] };

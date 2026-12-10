@@ -84,6 +84,7 @@ export type PostInput = z.input<typeof post>;
 export type MeetingInput = z.input<typeof meeting>;
 export type ProfileInput = z.input<typeof profile>;
 export interface Member {
+  xp?: number;
   id: string;
   role: "admin" | "member";
   status: "active" | "pending" | "blocked";
@@ -92,7 +93,6 @@ export interface Member {
   profile?: string;
   avatar?: number | null;
   cover?: number | null;
-  character?: string | null;
   onboardingStep?: number | null;
   disabled?: Feature[];
   appearance?: Appearance;

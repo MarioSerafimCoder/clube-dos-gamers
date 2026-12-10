@@ -1,4 +1,4 @@
-const CACHE = "clube-dos-gamers-static-v3";
+const CACHE = "clube-dos-gamers-static-v5";
 const CATALOG_IMAGES = "clube-dos-gamers-igdb-images-v1";
 const imageValidity = 30 * 86400000;
 const maxCatalogImages = 120;
@@ -11,7 +11,12 @@ function igdbImage(request, url) {
 async function catalogImage(request, event) {
   const cache = await caches.open(CATALOG_IMAGES).catch(() => undefined);
   const hit = await cache?.match(request).catch(() => undefined);
-  if (hit && Date.now() - Number(hit.headers.get("X-Club-Cached-At")) < imageValidity) return hit;
+  if (hit && Date.now() - Number(hit.headers.get("X-Club-Cached-At")) < imageValidity) {
+    // Cache API insertion order implements bounded LRU without changing freshness.
+    imageWrites = imageWrites.then(async () => { await cache.delete(request); await cache.put(request, hit.clone()); }).catch(() => {});
+    event.waitUntil(imageWrites);
+    return hit;
+  }
   async function refresh() {
     const response = await fetch(request, { cache: "no-cache", credentials: "omit", redirect: "follow" });
     if (!response.ok) return response;
@@ -33,7 +38,7 @@ async function catalogImage(request, event) {
   event.waitUntil(refresh().catch(() => {}));
   return hit;
 }
-const SHELL = ["/offline", "/offline.css", "/design/retro-crt.svg"];
+const SHELL = ["/offline", "/offline.css", "/icon.svg"];
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches
@@ -77,7 +82,7 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(fetch(request).catch(() => caches.match("/offline")));
     return;
   }
-  if (!/^\/(assets\/|design\/|icon|offline\.|theme-bootstrap\.js$)/.test(url.pathname)) return;
+  if (!/^\/(assets\/|brand\/|design\/|icon|offline\.|theme-bootstrap\.js$)/.test(url.pathname)) return;
   event.respondWith(
     caches.match(request).then(
       (cached) =>

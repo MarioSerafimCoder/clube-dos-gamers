@@ -2,6 +2,18 @@ import { expect, test } from "@playwright/test";
 
 test.use({ serviceWorkers: "block" });
 
+test("IndexedDB travado não bloqueia metadados autenticados", async ({ page }) => {
+  await page.addInitScript(() => { indexedDB.open = (() => ({})) as typeof indexedDB.open; });
+  await page.route("**/api/**", route => {
+    const url = new URL(route.request().url());
+    if (url.pathname === "/api/me") return route.fulfill({ json: { id: "cache-test", name: "Integrante", role: "member", status: "active" } });
+    if (url.pathname === "/api/catalog/games/42" && url.searchParams.has("metadata")) return route.fulfill({ json: { id: 42, title: "Ficha sem bloqueio", platforms: [], screenshots: [], artworks: [] } });
+    return route.fulfill({ json: null });
+  });
+  await page.goto("/#/jogo/igdb-42");
+  await expect(page.getByRole("heading", { name: "Ficha sem bloqueio" })).toBeVisible();
+});
+
 test("limita o IndexedDB e exibe a ficha vencida durante falha e recuperação", async ({ page }) => {
   let status = 200;
   let calls = 0;
@@ -15,12 +27,13 @@ test("limita o IndexedDB e exibe a ficha vencida durante falha e recuperação",
         ? { id: 42, title, platforms: [], artworks: [], screenshots: [], alternatives: [], similar: [], genres: [], themes: [], publishers: [], developers: [], franchises: [], modes: [] }
         : { error: "IGDB indisponível" } });
     }
+    if (url.pathname === "/api/posts") return route.fulfill({ json: { items: [], next: null, revision: 0 } });
     if (url.searchParams.has("personal")) return route.fulfill({ json: { personal: { status: null, wishlist: false, favorite: false, rating: null } } });
     return route.fulfill({ json: [] });
   });
   const inspect = (operation: "expire" | "count") => page.evaluate(async (operation) => {
     const database = await new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open("clube-igdb-public", 1);
+      const request = indexedDB.open("clube-igdb-public", 5);
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
     });
@@ -81,11 +94,12 @@ test("clique no catálogo abre a ficha durante indisponibilidade da IGDB", async
         ? { ...summary, synopsis: "Sinopse carregada" }
         : { error: "IGDB temporariamente indisponível" } });
     }
+    if (url.pathname === "/api/posts") return route.fulfill({ json: { items: [], next: null, revision: 0 } });
     if (url.searchParams.has("personal")) return route.fulfill({ json: { personal: { status: null, wishlist: false, favorite: false, rating: null } } });
     return route.fulfill({ json: [] });
   });
   await page.goto("/#/jogos");
-  await page.getByRole("link", { name: /Jogo do catálogo/ }).click();
+  await page.getByRole("link", { name: "Jogo do catálogo", exact: true }).click();
   await expect.poll(() => detailRequests).toBe(1);
   await expect(page.getByRole("heading", { name: summary.title })).toBeVisible();
   await expect(page.getByRole("button", { name: "Salvar em Quero jogar" })).toBeEnabled();
@@ -95,6 +109,7 @@ test("clique no catálogo abre a ficha durante indisponibilidade da IGDB", async
   await expect(page.getByRole("heading", { name: summary.title })).toBeVisible();
   status = 200;
   await page.getByRole("button", { name: "Atualizar detalhes" }).click();
+  await expect(page.getByRole("heading", { name: "Sobre o jogo" })).toBeVisible();
   await expect(page.getByText("Sinopse carregada")).toBeVisible();
   await expect(page.getByRole("button", { name: "Atualizar detalhes" })).toHaveCount(0);
 });

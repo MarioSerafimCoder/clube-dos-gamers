@@ -2,6 +2,8 @@
 
 O seletor fica no perfil da própria conta em `#/perfil/:id/temas`, com atalho também em Configurações. Ele apresenta cinco identidades de console e uma miniatura CSS da interface, permite pré-visualização imediata e grava somente depois de “Aplicar tema”. Cancelar restaura a preferência aplicada.
 
+Voltar ao perfil também restaura a última escolha confirmada. A prévia em modo automático acompanha a luminosidade do sistema enquanto o seletor está aberto. Uma escolha salva com conexão descarta a pendência offline anterior do mesmo dispositivo.
+
 ## Identidades e paletas
 
 | ID | Console | Paleta principal |

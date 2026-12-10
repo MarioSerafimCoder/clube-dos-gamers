@@ -1,6 +1,6 @@
 # Clube dos Gamers
 
-Aplicação privada para um clube de amigos que experimenta um jogo retrô por mês. O repositório é público. O feed, as imagens, os perfis e os endereços dos encontros exigem uma conta aprovada.
+Aplicação para um clube de amigos que experimenta um jogo retrô por mês. O repositório é público. Qualquer conta Google pode criar uma conta e entrar; o feed, as imagens, os perfis e os endereços dos encontros exigem uma sessão ativa. Cadastros por senha ficam disponíveis somente no desenvolvimento local.
 
 **Domínio oficial** `clubedosgamers.marioserafim.com.br`
 **Repositório** [MarioSerafimCoder/clube-dos-gamers](https://github.com/MarioSerafimCoder/clube-dos-gamers)
@@ -16,7 +16,7 @@ pnpm build
 pnpm dev
 ```
 
-Abra `http://127.0.0.1:8787` e escolha **Tenho um convite**. Use o e-mail fictício e o código de `.local/convite.json`, informe seu nome e escolha uma senha de pelo menos 12 caracteres. O primeiro cadastro cria o administrador local. Convites posteriores geram integrantes pendentes. Repetir o setup antes do primeiro cadastro renova o convite. Depois do cadastro, use **Entrar**. O setup também cria um jogo fictício e um ciclo do mês.
+Abra `http://127.0.0.1:8787` e escolha **Criar conta**. Informe seu nome, e-mail e uma senha de pelo menos 12 caracteres. A primeira conta local vira administradora; as contas seguintes entram como integrantes ativos. O setup também cria um jogo fictício e um ciclo do mês.
 
 O build empacota a interface e o Worker em modo dry-run. O endereço oficial está reservado na configuração de exemplo. A aplicação está publicada no domínio oficial com Worker e D1 exclusivos.
 

@@ -22,14 +22,12 @@ import {
   TextArea,
 } from "./ui";
 import { usePaged } from "./paged";
-import { AdminMissions } from "./admin-missions";
 import { AdminSocial } from "./admin-social";
 import { AdminDiagnostics } from "./admin-diagnostics";
 const seconds = (value: FormDataEntryValue | null) =>
-  Math.floor(new Date(String(value)).getTime() / 1000);
+  Math.floor(Date.parse(String(value) + "-03:00") / 1000);
 const localDate = (s: number) => {
-  const d = new Date(s * 1000);
-  return new Date(d.getTime() - d.getTimezoneOffset() * 60000)
+  return new Date(s * 1000 - 3 * 60 * 60 * 1000)
     .toISOString()
     .slice(0, 16);
 };
@@ -44,24 +42,16 @@ export default function Admin() {
         status: string;
       }[]
     >(member.role === "admin" ? "/admin/members" : null, version),
-    invites = useQuery<{ email: string; expires: number }[]>(
-      member.role === "admin" ? "/admin/invites" : null,
-      version,
-    );
-  const meetings = usePaged<Meeting>("/meetings", version);
+    meetings = usePaged<Meeting>("/meetings", version);
   const settings = useQuery<{ key: string; value: string }[]>(
     member.role === "admin" ? "/settings" : null,
     version,
   );
   const [tab, setTab] = useState("membros"),
-    [invite, setInvite] = useState<{ email: string; invite: string } | null>(
-      null,
-    ),
     [editingGame, setEditingGame] = useState<number | null>(null),
     [editingMeeting, setEditingMeeting] = useState<number | null>(null),
     [status, setStatus] = useState<{ id: string; status: string } | null>(null),
-    [error, setError] = useState(""),
-    [busy, setBusy] = useState(false);
+    [error, setError] = useState("");
   const usage = useQuery<{ total: number; clubLimit: number; memberLimit: number; members: {owner: string; bytes: number}[] }>(
     member.role === "admin" && tab === "imagens" ? "/admin/image-usage" : null, version,
   );
@@ -81,16 +71,15 @@ export default function Admin() {
   return (
     <>
       <h1>Cuidar do clube</h1>
-      <p className="muted">Convites, encontros e escolhas compartilhadas.</p>
-      <div className="tabs">
-        {["membros", "jogos", "encontros", "avisos", "imagens", "missões", "recursos", "diagnóstico"].map((t) => (
+      <p className="muted">Integrantes, encontros e escolhas compartilhadas.</p>
+      <div className="tabs admin-tabs" role="group" aria-label="Seções administrativas">
+        {["membros", "jogos", "encontros", "avisos", "imagens", "recursos", "diagnóstico"].map((t) => (
           <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)}>
             {t[0].toUpperCase() + t.slice(1)}
           </button>
         ))}
       </div>
       <ErrorBox error={error} />
-      {tab === "missões" && <AdminMissions />}
       {tab === "recursos" && <AdminSocial />}
       {tab === "diagnóstico" && <AdminDiagnostics />}
       {tab === "imagens" && <section className="card">
@@ -109,48 +98,9 @@ export default function Admin() {
       {tab === "membros" && (
         <>
           <section className="card">
-            <h2>Convidar um amigo</h2>
-            <ActionForm
-              label="Criar convite"
-              submit={async (d) =>
-                setInvite(
-                  await api("/admin/invites", "POST", {
-                    email: d.get("email"),
-                  }),
-                )
-              }
-              done={refresh}
-            >
-              <Field
-                label="E-mail do convidado"
-                name="email"
-                type="email"
-                required
-              />
-            </ActionForm>
-            {invite && (
-              <div className="invite-result">
-                <p>Convite para {invite.email}</p>
-                <code>{invite.invite}</code>
-                <button
-                  className="secondary"
-                  onClick={() =>
-                    navigator.clipboard
-                      .writeText(invite.invite)
-                      .then(() => notify("Convite copiado"))
-                      .catch(() => setError("Selecione e copie o convite"))
-                  }
-                >
-                  Copiar convite
-                </button>
-                <p className="muted">
-                  Válido por sete dias. Compartilhe com a pessoa convidada.
-                </p>
-              </div>
-            )}
-          </section>
-          <section className="card">
             <h2>Integrantes</h2>
+            <p>O Clube dos Gamers é privado. Novas contas aguardam sua aprovação antes de acessar os dados do clube.</p>
+            <a className="button secondary" href={"mailto:?subject=" + encodeURIComponent("Convite para o Clube dos Gamers") + "&body=" + encodeURIComponent("Entre no Clube dos Gamers: https://clubedosgamers.marioserafim.com.br")}>Enviar convite por e-mail</a>
             <ErrorBox error={members.error} retry={members.retry} />
             {members.loading && <Loading />}
             {members.data?.map((p) => (
@@ -159,70 +109,22 @@ export default function Admin() {
                   <strong>{p.name}</strong>
                   <small>{p.email}</small>
                   <span className="badge">
-                    {p.status === "active"
-                      ? "Ativo"
-                      : p.status === "pending"
-                        ? "Aguardando aprovação"
-                        : "Bloqueado"}
+                    {p.status === "active" ? "Ativo" : p.status === "pending" ? "Aguardando aprovação" : "Bloqueado"}
                   </span>
                 </div>
                 {p.role !== "admin" && (
                   <div className="row">
-                    {p.status !== "active" && (
-                      <button
-                        className="secondary"
-                        onClick={() =>
-                          setStatus({ id: p.id, status: "active" })
-                        }
-                      >
-                        Aprovar
-                      </button>
-                    )}
-                    {p.status !== "blocked" && (
-                      <button
-                        className="danger"
-                        onClick={() =>
-                          setStatus({ id: p.id, status: "blocked" })
-                        }
-                      >
-                        Bloquear
-                      </button>
-                    )}
+                    <button
+                      className={p.status === "active" ? "danger" : "secondary"}
+                      onClick={() => setStatus({
+                        id: p.id,
+                        status: p.status === "active" ? "blocked" : "active",
+                      })}
+                    >
+                      {p.status === "active" ? "Remover acesso" : p.status === "pending" ? "Aprovar entrada" : "Restaurar acesso"}
+                    </button>
                   </div>
                 )}
-              </div>
-            ))}
-          </section>
-          <section className="card">
-            <h2>Convites pendentes</h2>
-            <ErrorBox error={invites.error} retry={invites.retry} />
-            {invites.data?.map((i) => (
-              <div className="list-row" key={i.email}>
-                <div>
-                  {i.email}
-                  <small>Até {date(i.expires)}</small>
-                </div>
-                <button
-                  className="secondary"
-                  disabled={busy}
-                  onClick={async () => {
-                    setBusy(true);
-                    try {
-                      await api(
-                        "/admin/invites/" + encodeURIComponent(i.email),
-                        "DELETE",
-                      );
-                      refresh();
-                      notify("Convite revogado");
-                    } catch (e) {
-                      setError((e as Error).message);
-                    } finally {
-                      setBusy(false);
-                    }
-                  }}
-                >
-                  Revogar
-                </button>
               </div>
             ))}
           </section>
@@ -384,7 +286,7 @@ export default function Admin() {
         <Modal
           title={
             status.status === "active"
-              ? "Aprovar integrante?"
+              ? "Desbloquear integrante?"
               : "Bloquear integrante?"
           }
           close={() => setStatus(null)}

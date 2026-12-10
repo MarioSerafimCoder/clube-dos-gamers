@@ -1,0 +1,42 @@
+# Privacidade do Clube dos Gamers
+
+Política permanente: aplicativo privado, sem indexação. Escopo exclusivo clubedosgamers.marioserafim.com.br. Nenhuma alteração no portfólio ou blog.
+
+## Não indexação
+
+HTML principal e offline: robots noindex, nofollow, noarchive. Static Assets: X-Robots-Tag global em public/_headers. Worker: mesma diretiva em todas as respostas, inclusive autenticação, redirecionamentos e erros. robots.txt permite rastrear para reconhecer noindex; não é controle de acesso. Sem canonical nem divulgação de sitemap. Endpoints usuais de sitemap retornam 410 pelo Worker, configurados em run_worker_first.
+
+## Acesso e cadastros
+
+Migração 0035 muda somente o gatilho de contas futuras para pending. Não altera integrantes nem sessões existentes. Administrador ativo aprova pelo endpoint PUT /api/admin/members/:id. Conta pendente acessa apenas seu próprio /api/me e rotas de autenticação; demais dados exigem sessão e status active. Operações administrativas exigem papel admin calculado no servidor; escritas pessoais verificam propriedade.
+
+Fotos dos integrantes ficam no D1 dedicado e são entregues por /api/images/:id após autorização, incluindo respostas 304. Rascunhos exigem propriedade. Sem bucket R2 ou URL pública de fotos. Capas públicas de jogos na IGDB não contêm fotografias dos membros. Service worker não armazena respostas /api/; cache offline restrito ao shell e mídia pública do catálogo.
+
+workers_dev e preview_urls permanecem false. O Worker recusa origem diferente de ORIGIN antes de consultar dados. Não habilitar domínios alternativos sem revisar também Static Assets. PWA, manifesto, assetlinks, login Google, recuperação, push e integrações existentes são preservados.
+
+## Custo e validação
+
+Reutiliza Worker Free, D1 e Static Assets existentes. Sem dependência, recurso ou serviço novo. Migração muda um gatilho sem reescrever dados existentes. Nenhuma consulta extra no fluxo autenticado. Typecheck e suíte workerd/D1 verificam não indexação de todas as respostas API, cadastro pendente, aprovação, bloqueio anônimo, mídia, propriedade, revogação, CSRF, recuperação e push.
+
+Em 07/12/2026, Search Console mostrou a home do Clube indexada. Remoção temporária solicitada exclusivamente para o prefixo https://clubedosgamers.marioserafim.com.br/, status em processamento. A exclusão permanente depende de o Google reconhecer noindex; não solicitar indexação deste aplicativo.
+
+## Relatório de publicação — 07/12/2026
+
+Código de segurança: commit 227c70c, enviado ao GitHub na branch codex/aplicativo-android. Worker de produção confirmado na versão f63ae3e5-2ee5-4543-8451-94d46ef03436. Migração 0035 aplicada ao D1 dedicado. Preservadas alterações de catálogo e vídeo já presentes no diretório; não incluídas no commit de privacidade.
+
+| Verificação | Antes | Depois, confirmado em produção |
+|---|---|---|
+| Cabeçalho de não indexação | Ausente na home e API | noindex, nofollow, noarchive em páginas, recursos estáticos e API |
+| Meta robots | Ausente | Presente no shell de login e offline |
+| sitemap.xml | 200 com HTML do fallback SPA | 410, sem sitemap |
+| robots.txt | Conteúdo gerenciado pelo Cloudflare | Texto sem HTML ou sitemap; arquivo próprio permite rastreamento |
+| Novas contas | Gatilho criava integrante ativo | Gatilho cria pending; aprovação por administrador ativo |
+| Dados sem sessão | APIs protegidas | Mantido: 401 em me, posts, members, images, admin e catálogo |
+| Domínio padrão | Configurado desativado | Painel confirma workers.dev e previews desligados; HTTP 404 no endereço padrão |
+| Integrantes existentes | 3 ativos, 1 bloqueado | Contagens preservadas após migração |
+
+Typecheck e 36 testes completos passaram. Um teste adicional passou em workerd cobrindo três variantes de sitemap, origem alternativa e guardas de configuração/HTML/robots. Testes usam dados fictícios e cobrem aprovação, contas pendentes, autorização e propriedade de mídia, sessões, recuperação, push e fluxos existentes. Produção validada por HTTP sem cookies em 15 endpoints, incluindo manifesto e service worker (200). Evidência local detalhada: .local/privacy-production.json e .local/privacy-tests.log, sem dados privados.
+
+Workers Free ($0) confirmado no painel. Nenhum serviço, binding, assinatura, dependência ou recurso novo. Sem consultas adicionais de D1 por requisição. A migração só substitui o gatilho de novas contas. Não foram criadas contas de teste nem enviadas notificações em produção.
+
+Limites: login Google completo, aprovação pela interface e push em aparelhos físicos não foram exercitados com contas reais nesta rodada. A remoção no Google permanece em processamento. A diretiva noindex protege a política de busca; autenticação e autorização são as barreiras efetivas para os dados. Não houve alteração de indexação no domínio principal, blog ou demais subdomínios.

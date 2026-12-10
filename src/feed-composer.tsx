@@ -8,9 +8,11 @@ import { announceFeedPost } from "./feed-events";
 const CatalogSearch = lazy(() => import("./catalog").then((module) => ({ default: module.CatalogSearch })));
 export function Composer({
   close,
+  initialFiles,
   meeting,
   game,
 }: {
+  initialFiles?: File[];
   close: () => void;
   meeting?: number;
   game?: SharedGame;
@@ -23,7 +25,7 @@ export function Composer({
     [showMentions, setShowMentions] = useState(false), [showSpoiler, setShowSpoiler] = useState(false),
     [discardOpen, setDiscardOpen] = useState(false), [catalogOpen, setCatalogOpen] = useState(false);
   const [selectedGame, selectGame] = useState<Game | null>(null);
-  const [files, setFiles] = useState<File[]>([]),
+  const [files, setFiles] = useState<File[]>(initialFiles ?? []),
     [previews, setPreviews] = useState<string[]>([]);
   useEffect(() => {
     const urls = files.map((f) => URL.createObjectURL(f));
@@ -70,7 +72,7 @@ export function Composer({
         }}
       >
         <TextArea
-          autoFocus
+          autoFocus={window.matchMedia("(pointer: fine)").matches}
           label="O que você anda jogando?"
           name="body"
           defaultValue={draft}

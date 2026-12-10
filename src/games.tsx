@@ -1,5 +1,5 @@
-import { lazy, Suspense, useState, useEffect } from "react";
-import { CatalogExplorer, ExternalGamePage } from "./catalog";
+import { lazy, Suspense, useState, useEffect, useRef } from "react";
+import { CatalogExplorer } from "./catalog";
 import { PollCard } from "./poll-card";
 import { CurrentGame } from "./current-game";
 import {
@@ -29,8 +29,10 @@ import {
 } from "./ui";
 import { Feed } from "./feed";
 import { MonthlyNominations, NominateGame } from "./nomination";
+import { GameQuickActions } from "./game-quick-actions";
 import { GameShare } from "./game-share";
 const Recommendations = lazy(() => import("./recommendations"));
+const ExternalGamePage = lazy(() => import("./external-game").then(module => ({ default: module.ExternalGamePage })));
 const AddToGameList = lazy(() => import("./game-lists").then((module) => ({ default: module.AddToGameList })));
 export { CurrentGame };
 export function GamesPage({ tab = "explorar" }: { tab?: string }) {
@@ -40,22 +42,16 @@ export function GamesPage({ tab = "explorar" }: { tab?: string }) {
   return (
     <>
       <h1>Jogos</h1>
-      <div className="tabs">
-        <a href="#/jogos/explorar" aria-current={tab === "explorar" || tab === "catalogo" ? "page" : undefined}>
+      <nav className="tabs games-tabs" aria-label="Seções de jogos">
+        <a href="#/jogos/explorar" aria-current={tab === "explorar" || tab === "catalogo" || tab === "recomendacoes" ? "page" : undefined}>
           Explorar
         </a>
         <a href="#/jogos/acervo" aria-current={tab === "acervo" ? "page" : undefined}>
           Acervo do clube
         </a>
-        <a
-          href="#/jogos/votacoes"
-          aria-current={tab === "votacoes" ? "page" : undefined}
-        >
-          Votações
-        </a>
-        <a href="#/jogos/recomendacoes" aria-current={tab === "recomendacoes" ? "page" : undefined}>Para você</a>
-        <a href="#/listas">Listas</a>
-      </div>
+        <a href="#/jogos/votacoes" aria-current={tab === "votacoes" ? "page" : undefined}>Votações</a>
+      </nav>
+      {(tab === "explorar" || tab === "catalogo" || tab === "recomendacoes") && <div className="row journal-actions"><a href="#/jogos/recomendacoes" aria-current={tab === "recomendacoes" ? "page" : undefined}>Para você</a></div>}
       {tab === "votacoes" ? (
         <MonthlyNominations><Polls /></MonthlyNominations>
       ) : tab === "recomendacoes" ? (
@@ -64,7 +60,7 @@ export function GamesPage({ tab = "explorar" }: { tab?: string }) {
         <>
           <CurrentGame />
           <section className="card">
-            <h2>Nosso acervo</h2>
+            <h2>Acervo do clube</h2><a href="#/listas">Listas de jogos</a>
             <ActionForm
               label="Filtrar acervo"
               submit={async (d) => {
@@ -145,7 +141,7 @@ export function GamePage({
   cycle?: boolean;
 }) {
   return <MonthlyNominations>{!cycle && id.startsWith("igdb-")
-    ? <ExternalGamePage id={id.slice("igdb-".length)} />
+    ? <Suspense fallback={<Loading />}><ExternalGamePage key={id} id={id.slice("igdb-".length)} /></Suspense>
     : <LocalGamePage id={id} cycle={cycle} />}</MonthlyNominations>;
 }
 function LocalGamePage({
@@ -156,7 +152,7 @@ function LocalGamePage({
   cycle?: boolean;
 }) {
   const { version, member, people, notify } = useClub(),
-    query = useQuery<Cycle>("/" + (cycle ? "cycles/" : "games/") + id, version);
+    query = useQuery<Cycle & { favorite?: number; wishlist?: number }> ("/" + (cycle ? "cycles/" : "games/") + id, version);
   const participants = useQuery<
     {
       member: string;
@@ -164,10 +160,33 @@ function LocalGamePage({
       score: number | null;
     }[]
   >(cycle ? "/cycles/" + id + "/participants" : null, version);
+  const [pending, setPending] = useState<{ status?: keyof typeof progressNames; score?: number }>({});
+  const [saving, setSaving] = useState(false), [error, setError] = useState("");
+  const lock = useRef(false);
+  useEffect(() => { if (!lock.current) setPending({}); }, [participants.data]);
+  const register = async (patch: { status: keyof typeof progressNames } | { score: number }) => {
+    if (lock.current) return;
+    const previous = pending;
+    lock.current = true;
+    setPending({ ...pending, ...patch });
+    setSaving(true);
+    setError("");
+    try {
+      await api("/cycles/" + id + ("status" in patch ? "/progress" : "/rating"), "PUT", patch);
+      invalidateQueries("/cycles/" + id, "/cycles/current", "/cycles/" + id + "/participants", "/archive", "/club/month", "/members/" + member.id + "/history", "/retrospective", "/collection", "/recommendations");
+      notify("status" in patch ? "Participação atualizada" : "Avaliação salva", "status" in patch && patch.status === "finished" ? "celebrate" : undefined);
+    } catch (failure) {
+      setPending(previous);
+      setError((failure as Error).message);
+    } finally {
+      lock.current = false;
+      setSaving(false);
+    }
+  };
   if (query.loading && !query.data) return <Loading />;
   if (query.error) return <ErrorBox error={query.error} retry={query.retry} />;
   const g = query.data!;
-  if (!cycle && g.externalId) return <ExternalGamePage id={String(g.externalId)} />;
+  if (!cycle && g.externalId) return <Suspense fallback={<Loading />}><ExternalGamePage key={g.externalId} id={String(g.externalId)} /></Suspense>;
   const d = json<GameDetails>(g.details, {}),
     my = participants.data?.find((p) => p.member === member.id);
   const localId = cycle ? g.game : g.id;
@@ -194,6 +213,7 @@ function LocalGamePage({
       <div className="game-action-toolbar">
         <NominateGame game={{ provider: "club", id: localId }} />
         <div className="game-icon-actions">
+          {!cycle && <GameQuickActions id={localId} provider="club" personal={{ status: null, rating: null, favorite: !!g.favorite, wishlist: !!g.wishlist }} />}
           <Suspense fallback={null}>
             <AddToGameList iconOnly game={{ provider: "club", game: localId, title: g.title, cover: d.cover ?? null }} />
           </Suspense>
@@ -204,56 +224,22 @@ function LocalGamePage({
         <section className="card">
           <h2>Sua participação</h2>
           <ErrorBox error={participants.error} retry={participants.retry} />
-          <ActionForm
-            key={my?.status}
-            className="game-progress-form"
-            label="Atualizar participação"
-            done={() => {
-              invalidateQueries("/cycles/" + id, "/cycles/current", "/cycles/" + id + "/participants", "/archive", "/club/month", "/members/" + member.id + "/history");
-            }}
-            submit={async (d) => {
-              const status = d.get("status");
-              await api("/cycles/" + id + "/progress", "PUT", { status });
-              const completed = status === "finished" && my?.status !== "finished";
-              notify(completed ? "Jogo finalizado!" : "Participação atualizada", completed ? "celebrate" : undefined);
-            }}
-          >
-            <label>
-              Seu progresso
-              <select name="status" defaultValue={my?.status ?? "new"}>
-                {Object.entries(progressNames).map(([v, n]) => (
-                  <option value={v} key={v}>
-                    {n}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </ActionForm>
-          <ActionForm
-            key={"rating" + my?.score}
-            className="game-progress-form"
-            label="Salvar avaliação"
-            done={() => {
-              invalidateQueries("/cycles/" + id, "/cycles/current", "/cycles/" + id + "/participants", "/archive", "/club/month", "/members/" + member.id + "/history");
-              notify("Avaliação salva");
-            }}
-            submit={(d) =>
-              api("/cycles/" + id + "/rating", "PUT", {
-                score: Number(d.get("score")),
-              })
-            }
-          >
-            <label>
-              Sua avaliação
-              <select name="score" defaultValue={my?.score ?? 5}>
-                {[5, 4, 3, 2, 1].map((v) => (
-                  <option key={v} value={v}>
-                    {"★".repeat(v)} · {v} de 5
-                  </option>
-                ))}
-              </select>
-            </label>
-          </ActionForm>
+          <ErrorBox error={error} />
+          <div className="game-progress-options" role="group" aria-label="Seu progresso">
+            <strong>Seu progresso</strong>
+            {(Object.entries(progressNames) as [keyof typeof progressNames,string][]).map(([status, label]) => (
+              <button key={status} type="button" disabled={saving || participants.loading}
+                aria-pressed={(pending.status ?? my?.status ?? "new") === status}
+                onClick={() => void register({ status })}>{label}</button>
+            ))}
+          </div>
+          <div className="star-picker" role="group" aria-label="Sua avaliação no ciclo">
+            {[1,2,3,4,5].map((score) => <button key={score} type="button" disabled={saving || participants.loading}
+              aria-label={"Avaliar ciclo com " + score + (score === 1 ? " estrela" : " estrelas")}
+              aria-pressed={(pending.score ?? my?.score) === score}
+              className={score <= (pending.score ?? my?.score ?? 0) ? "star active" : "star"}
+              onClick={() => void register({ score })}>★</button>)}
+          </div>
         </section>
       )}
       <section className="card prose">

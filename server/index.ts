@@ -5,19 +5,16 @@ import { access, identity } from "./auth";
 import { digest, fail, router, stmt } from "./core";
 import { feed } from "./feed";
 import { games } from "./games";
+import { collection } from "./collection";
 import { catalog } from "./catalog";
 import { meetings } from "./meetings";
 import { members } from "./members";
 import { progression } from "./progression";
 import { achievements } from "./achievements";
-import { missions } from "./missions";
 import { drainProgression } from "./progression-queue";
 import { onboarding } from "./onboarding";
-import { journal } from "./journal";
 import { gameLists } from "./game-lists";
 import { recommendations } from "./recommendations";
-import { affinity } from "./affinity";
-import { challenges } from "./challenges";
 import { deliverPush, deliverScheduledPush, push } from "./push";
 import { runMonthlyCycle } from "./monthly-cycle";
 import { retrospective } from "./retrospective";
@@ -32,6 +29,7 @@ const app = router().basePath("/api");
 app.use("*", async (c, next) => {
   c.header("Cache-Control", "private, no-store");
   c.header("X-Content-Type-Options", "nosniff");
+  c.header("X-Robots-Tag", "noindex, nofollow, noarchive");
   const write = !["GET", "HEAD"].includes(c.req.method);
   if (write && c.req.header("Origin") !== c.env.ORIGIN)
     fail(403, "Origem inválida");
@@ -81,19 +79,24 @@ app.use("*", async (c, next) => {
 app.get("/me", async (c) => {
   const member = c.get("member");
   if (member.status !== "active") return c.json({ ...member, onboardingStep: null, disabled: [] });
-  c.executionCtx.waitUntil(drainProgression(c));
-  const preferences = await stmt(c, `SELECT
-    (SELECT step FROM member_onboarding WHERE member=?1) onboardingStep,
-    (SELECT data FROM appearance_preferences WHERE member=?1) appearance,
-    (SELECT value FROM settings WHERE key='disabled_features') disabled,
-    u.name,m.nickname,m.profile,m.avatar,m.cover,m.character
-    FROM members m JOIN user u ON u.id=m.id WHERE m.id=?1`, member.id)
-    .first<{ onboardingStep: number | null; appearance: string | null; disabled: string | null;
-      name: string; nickname: string | null; profile: string; avatar: number | null; cover: number | null; character: string | null }>();
-  return c.json({ ...member, onboardingStep: preferences?.onboardingStep ?? null,
+  const preferences = c.get("preferences");
+  const disabled = readDisabledFeatures(typeof preferences?.disabled === "string" ? preferences.disabled : null);
+  let xp: number | undefined;
+  if (!disabled.includes("journey")) {
+    c.executionCtx.waitUntil(drainProgression(c));
+    if (preferences.visitedToday) xp = Number(preferences.xp);
+    else {
+      const [, total] = await c.env.DB.batch<{ xp: number }>([
+        stmt(c, `INSERT INTO xp_award(member,kind,ref) VALUES(?,'visit',date('now','-3 hours'))`, member.id),
+        stmt(c, "SELECT xp FROM xp_totals WHERE member=?", member.id),
+      ]);
+      xp = total.results[0]?.xp;
+    }
+  }
+  return c.json({ ...member, xp, onboardingStep: preferences?.onboardingStep ?? null,
     name: preferences?.name, nickname: preferences?.nickname, profile: preferences?.profile,
-    avatar: preferences?.avatar, cover: preferences?.cover, character: preferences?.character,
-    disabled: readDisabledFeatures(preferences?.disabled), appearance: readAppearance(preferences?.appearance) });
+    avatar: preferences?.avatar, cover: preferences?.cover,
+    disabled, appearance: readAppearance(typeof preferences?.appearance === "string" ? preferences.appearance : null) });
 });
 app.use("*", async (c, next) => {
   const path = c.req.path;
@@ -102,9 +105,9 @@ app.use("*", async (c, next) => {
   if (feature && disabled?.includes(feature)) fail(503, "Este recurso está pausado no clube");
   await next();
 
-  const write = ["PUT", "POST"].includes(c.req.method);
-  const progressionAction = path === "/api/me" || path === "/api/progression/sync" ||
-    (write && /^\/api\/(profile\/character|cycles\/\d+\/(progress|rating)|polls\/\d+\/vote|catalog\/games\/\d+\/(state|rating|reviews)|meetings\/\d+\/contributions)$/.test(path));
+  const write = ["PUT", "POST", "PATCH"].includes(c.req.method);
+  const progressionAction = path === "/api/progression/sync" ||
+    (write && /^\/api\/(cycles\/\d+\/(progress|rating)|polls\/\d+\/vote|catalog\/games\/\d+\/(state|rating|reviews)|meetings\/\d+\/contributions)$/.test(path));
   const maySendPush = Boolean(c.env.WEB_PUSH_PRIVATE_JWK && (write || path === "/api/notifications"));
   if (!c.res.ok || (!progressionAction && !maySendPush)) return;
   c.executionCtx.waitUntil((async () => {
@@ -113,7 +116,7 @@ app.use("*", async (c, next) => {
     if (maySendPush && !flags.includes("webPush")) await deliverPush(c);
   })().catch((error) => console.error("Falha em atualização do clube", error.name)));
 });
-for (const module of [feed, games, catalog, meetings, members, media, progression, achievements, missions, onboarding, journal, gameLists, recommendations, affinity, challenges, push, retrospective, memories, calendar, appearance, governance, social])
+for (const module of [feed, games, catalog, collection, meetings, members, media, progression, achievements, onboarding, gameLists, recommendations, push, retrospective, memories, calendar, appearance, governance, social])
   app.route("/", module);
 app.notFound((c) => c.json({ error: "Rota ausente" }, 404));
 app.onError((err, c) => {
@@ -134,7 +137,17 @@ app.onError((err, c) => {
   return c.json({ error: "Erro interno" }, 500);
 });
 export default {
-  fetch: app.fetch,
+  async fetch(request: Request, env: import("./core").Env["Bindings"], ctx: ExecutionContext) {
+    const url = new URL(request.url);
+    const headers = { "X-Robots-Tag": "noindex, nofollow, noarchive", "Cache-Control": "private, no-store" };
+    if (url.origin !== env.ORIGIN) return new Response("Origem indisponível", { status: 404, headers });
+    if (["/sitemap.xml", "/sitemap_index.xml", "/sitemap-index.xml"].includes(url.pathname))
+      return new Response("Aplicativo privado, sem sitemap", { status: 410, headers });
+    const result = await app.fetch(request, env, ctx);
+    const response = new Response(result.body, result);
+    response.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
+    return response;
+  },
   async scheduled(
     event: ScheduledController,
     env: import("./core").Env["Bindings"],
@@ -142,7 +155,6 @@ export default {
     const tasks = await Promise.allSettled([
       env.DB.batch([
         purge,
-        "DELETE FROM invites WHERE expires<=unixepoch()",
         "DELETE FROM limits WHERE bucket < unixepoch()/60-2",
       ].map((sql) => env.DB.prepare(sql))),
       runMonthlyCycle(env, event.scheduledTime),

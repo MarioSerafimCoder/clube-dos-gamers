@@ -17,8 +17,8 @@ const format = (row: ListRow): GameList => ({
 gameLists.get("/game-lists", async (c) => {
   const club = c.req.query("scope") === "club";
   const { results } = await stmt(c, `SELECT ${fields} FROM game_lists l JOIN members m ON m.id=l.owner
-    WHERE l.id<? AND ${club ? "l.shared=1 AND m.status='active'" : "l.owner=?"} ORDER BY l.id DESC LIMIT 31`,
-    before(c), ...(club ? [] : [me(c)]),
+    WHERE l.id<? AND ${club ? "l.shared=1 AND m.status='active'" : "l.owner=?"} ${c.req.query("owner") ? "AND l.owner=?" : ""} ORDER BY l.id DESC LIMIT 31`,
+    before(c), ...(club ? [] : [me(c)]), ...(c.req.query("owner") ? [c.req.query("owner")!] : []),
   ).all<ListRow>();
   const page = results.slice(0, 30);
   return c.json({ items: page.map(format), next: results.length > 30 ? page.at(-1)?.id ?? null : null });
@@ -29,8 +29,12 @@ gameLists.get("/game-lists/:id", async (c) => {
   const [list, items] = await c.env.DB.batch([
     stmt(c, `SELECT ${fields} FROM game_lists l JOIN members m ON m.id=l.owner
       WHERE l.id=? AND (l.owner=? OR (l.shared=1 AND m.status='active'))`, key, me(c)),
-    stmt(c, `SELECT i.id,i.provider,i.game,i.title,i.cover FROM game_list_items i JOIN game_lists l ON l.id=i.list
-      JOIN members m ON m.id=l.owner WHERE l.id=? AND (l.owner=? OR (l.shared=1 AND m.status='active'))
+    stmt(c, `SELECT i.id,i.provider,i.game,i.title,i.cover,coalesce(p.favorite,0) favorite,
+      coalesce(p.wishlist=1 OR p.status='want',0) saved FROM game_list_items i JOIN game_lists l ON l.id=i.list
+      LEFT JOIN game_sources s ON i.provider='club' AND s.provider='igdb' AND s.game=i.game
+      LEFT JOIN personal_games p ON p.member=?2 AND p.provider=CASE WHEN s.external_id IS NULL THEN i.provider ELSE 'igdb' END
+        AND p.external_id=coalesce(s.external_id,i.game)
+      JOIN members m ON m.id=l.owner WHERE l.id=?1 AND (l.owner=?2 OR (l.shared=1 AND m.status='active'))
       ORDER BY CASE WHEN l.ordered=0 THEN i.title END COLLATE NOCASE,i.position,i.id LIMIT 100`, key, me(c)),
   ]);
   const row = list.results[0] as ListRow | undefined;

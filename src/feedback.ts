@@ -1,9 +1,10 @@
 import type { Appearance } from "../shared/appearance";
 
-export type FeedbackCue = "confirm" | "select" | "error" | "achievement" | "level" | "mission" | "item" | "celebrate";
+export type FeedbackCue = "confirm" | "select" | "error" | "achievement" | "level" | "max-level" | "item" | "celebrate";
 const cues: Record<FeedbackCue, number[]> = {
   confirm: [440, 660], select: [392], error: [220, 165], achievement: [523, 659, 784, 1047],
-  level: [330, 440, 554, 660, 880], mission: [392, 523, 587, 784], item: [440, 523, 880], celebrate: [523, 784, 1047],
+  level: [330, 440, 554, 660, 880], item: [440, 523, 880], celebrate: [523, 784, 1047],
+  "max-level": [330, 440, 554, 660, 880, 1109, 1320],
 };
 let audio: AudioContext | undefined;
 let last = 0;

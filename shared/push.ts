@@ -2,7 +2,7 @@ import { z } from "zod";
 
 export const pushLabels = {
   polls: "Votações", cycles: "Jogo do mês", meetings: "Encontros", achievement: "Conquistas",
-  mission: "Missões", challenge: "Desafios", admin: "Comunicados", mention: "Menções", comment: "Comentários",
+  admin: "Comunicados", mention: "Menções", comment: "Comentários",
 } as const;
 export type PushCategory = keyof typeof pushLabels;
 export const pushCategories = Object.keys(pushLabels) as PushCategory[];

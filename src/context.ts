@@ -1,7 +1,6 @@
 import { createContext, useContext } from "react";
 import type { Member } from "../shared/contracts";
 import type { Game, Person } from "./api";
-import type { Expression } from "./character";
 import type { FeedbackCue } from "./feedback";
 import type { Appearance } from "../shared/appearance";
 export type SharedGame = { provider: "club" | "igdb"; id: number; title: string };
@@ -11,7 +10,7 @@ export interface ClubContext {
   games: Game[];
   version: number;
   refresh: () => void;
-  notify: (message: string, expression?: Expression, cue?: FeedbackCue, achievement?: string) => void;
+  notify: (message: string, cue?: FeedbackCue, achievement?: string) => void;
   playFeedback: (cue: FeedbackCue) => void;
   updateAppearance: (next: Appearance) => void;
   compose: (
@@ -22,4 +21,10 @@ export interface ClubContext {
 export const Club = createContext<ClubContext | null>(null);
 export function useClub() {
   return useContext(Club)!;
+}
+
+// Session consumers do not subscribe to directory/game-list updates.
+export const Session = createContext<Pick<ClubContext, "member" | "notify"> | null>(null);
+export function useSession() {
+  return useContext(Session)!;
 }

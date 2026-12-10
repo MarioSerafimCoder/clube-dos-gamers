@@ -12,7 +12,10 @@
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
     "run_worker_first": [
-      "/api/*"
+      "/api/*",
+      "/sitemap.xml",
+      "/sitemap_index.xml",
+      "/sitemap-index.xml"
     ]
   },
   "ratelimits": [
@@ -30,7 +33,8 @@
     }
   ],
   "vars": {
-    "ORIGIN": "http://127.0.0.1:8787"
+    "ORIGIN": "http://127.0.0.1:8787",
+    "ALLOW_PASSWORD_SIGNUP": "true"
   },
   "triggers": {
     "crons": [

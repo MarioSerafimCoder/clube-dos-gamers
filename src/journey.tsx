@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
-import { bezelLevel, crownLevel, rarityNames, type PlayerProgress, type Rarity } from "../shared/progression";
-import type { MissionProgress } from "../shared/missions";
+import { bezelLevel, rarityNames, type PlayerProgress, type Rarity } from "../shared/progression";
 import { api, date, invalidateQueries, useQuery } from "./api";
 import { useClub } from "./context";
 import { Empty, ErrorBox, Loading, Modal } from "./ui";
@@ -13,8 +12,7 @@ const rarityOrder: Rarity[] = ["common", "uncommon", "rare", "epic", "legendary"
 export default function Journey() {
   const { version, member } = useClub();
   const progress = useQuery<PlayerProgress>("/progression", version);
-  const missions = useQuery<{ now: number; items: MissionProgress[] }>("/missions", version);
-  const [tab, setTab] = useState<"badges" | "missions" | "history">("badges");
+  const [tab, setTab] = useState<"badges" | "history">("badges");
   const [category, setCategory] = useState("all");
   const [rarity, setRarity] = useState<Rarity | "all">("all");
   const [status, setStatus] = useState<"all" | "earned" | "locked">("all");
@@ -24,10 +22,10 @@ export default function Journey() {
   const [error, setError] = useState("");
   useEffect(() => {
     const controller = new AbortController();
-    api<{ unlocked: string[]; missions: string[] }>("/progression/sync", "POST", {}, controller.signal)
-      .then(({ unlocked, missions }) => {
-        if (unlocked.length || missions.length) {
-          invalidateQueries("/progression", "/missions", "/progression/cosmetics");
+    api<{ unlocked: string[] }>("/progression/sync", "POST", {}, controller.signal)
+      .then(({ unlocked }) => {
+        if (unlocked.length) {
+          invalidateQueries("/progression", "/progression/cosmetics");
         }
       })
       .catch((failure) => {
@@ -75,12 +73,10 @@ export default function Journey() {
       <p>{xp.toLocaleString("pt-BR")} XP</p>
       {nextLevel && <progress value={xp - level.xp} max={nextLevel.xp - level.xp} aria-label="Experiência até o próximo nível" />}
       <p className="muted">{nextLevel ? (nextLevel.xp - xp) + " XP para o nível " + nextLevel.level : "Nível máximo alcançado"}</p>
-      <p>{level.level >= crownLevel ? "Coroa disponível no editor" : "Coroa no nível " + crownLevel}
-        {level.level < bezelLevel && " · Moldura no nível " + bezelLevel}</p>
+        {level.level < bezelLevel && <p>Moldura no nível {bezelLevel}</p>}
     </section>
     <div className="tabs">
       <button aria-pressed={tab === "badges"} onClick={() => setTab("badges")}>Conquistas</button>
-      <button aria-pressed={tab === "missions"} onClick={() => setTab("missions")}>Missões</button>
       <button aria-pressed={tab === "history"} onClick={() => setTab("history")}>Histórico de XP</button>
     </div>
     <ErrorBox error={error} />
@@ -113,17 +109,6 @@ export default function Journey() {
           {!badge.earned && <progress value={badge.progress} max={badge.target} aria-label={"Progresso de " + badge.title} />}
         </button>)}
       </div>
-    </section>}
-    {tab === "missions" && <section className="card">
-      <h2>Missões da semana</h2>
-      <ErrorBox error={missions.error} retry={missions.retry} />
-      {missions.loading && <Loading />}
-      {missions.data?.items.map((item) => <article className="journey-item" key={item.code}>
-        <small>{item.collective ? "Em grupo" : "Pessoal"} · {item.xp} XP</small>
-        <h3>{item.title}</h3><p>{item.description}</p>
-        <progress value={item.progress} max={item.target} aria-label={"Progresso da missão " + item.title} />
-        <small>{item.rewardEarned ? "Concluída" : item.progress + "/" + item.target} · Até {date(item.ends)}</small>
-      </article>)}
     </section>}
     {tab === "history" && <section className="card">
       <h2>Histórico recente</h2>

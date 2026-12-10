@@ -173,21 +173,21 @@
 }
 :root[data-console-theme="gameboy"][data-appearance-mode="dark"] {
   --color-background: #303832;
-  --color-surface: #5A684C;
-  --color-surface-elevated: #687855;
+  --color-surface: #292E2D;
+  --color-surface-elevated: #475140;
   --color-border: #98A779;
   --color-text: #F1E8CA;
   --color-text-muted: #C7C9A3;
   --color-surface-text: #F1E8CA;
-  --color-surface-muted: #E7E1C1;
+  --color-surface-muted: #CBCCA7;
   --color-primary: #B6C28B;
   --color-primary-contrast: #303832;
   --color-secondary: #515E47;
   --color-accent: #B6C28B;
   --color-accent-text: #B6C28B;
-  --color-surface-accent-text: #E6E1BE;
+  --color-surface-accent-text: #B6C28B;
   --color-warning-text: #D1D3A7;
-  --color-surface-warning-text: #E6E1BE;
+  --color-surface-warning-text: #D1D3A7;
   --color-icon: #F1E8CA;
   --color-icon-active: #B6C28B;
   --color-navigation: #303832;

@@ -271,24 +271,34 @@ button:active,
 .brand {
   display: flex;
   align-items: center;
-  gap: 13px;
-  color: var(--text) !important;
-  font: 500 16px/1.05 var(--display);
+  width: fit-content;
+  min-height: 44px;
   flex-shrink: 0;
 }
-.brand strong {
-  font-size: 29px;
-  color: var(--red);
-  font-weight: 700;
-  letter-spacing: 0.03em;
+.brand-logo,
+.empty-brand-symbol {
+  display: block;
+  background: currentColor;
+  mask-repeat: no-repeat;
+  mask-position: center;
+  mask-size: contain;
 }
-.brand-symbol {
-  border-right: 1px solid var(--border);
-  padding-right: 13px;
+.brand-logo {
+  width: 126px;
+  height: 43px;
+  mask-image: url("/brand/horizontal.svg");
 }
-.brand-symbol svg {
-  width: 32px;
-  height: 32px;
+.empty-brand-symbol {
+  width: 28px;
+  height: 34px;
+  margin: 0 auto;
+  mask-image: url("/brand/symbol.svg");
+}
+.auth .brand-logo,
+.auth-form .brand-logo,
+.auth-story .brand-logo {
+  width: 158px;
+  height: 54px;
 }
 .side-nav {
   display: grid;
@@ -622,12 +632,6 @@ button:active,
   color: var(--muted);
   gap: 7px;
 }
-.post-footer .selected {
-  color: var(--red);
-}
-.post-footer .selected svg {
-  animation: pop 0.2s ease;
-}
 .pinned {
   font-size: 11px;
   color: var(--light-green);
@@ -929,7 +933,6 @@ progress::-moz-progress-bar {
   gap: var(--space-3);
   min-width: 0;
 }
-.profile-avatar-button,
 .profile-avatar-frame {
   display: grid;
   place-items: center;
@@ -942,26 +945,11 @@ progress::-moz-progress-bar {
   background: var(--deep-green);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-surface-text, #fff) 3%, transparent);
 }
-.profile-avatar-button {
-  transition: transform .16s ease, border-color .16s ease, background .16s ease;
-}
-.profile-avatar-button:hover {
-  transform: translateY(-1px);
-  border-color: var(--light-green);
-  background: var(--deep-green);
-}
-.profile-avatar-button:active { transform: scale(.98); }
-.profile-avatar-button:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 3px;
-}
-.profile-avatar-frame > .avatar.large,
-.profile-avatar-button > .avatar.large {
+.profile-avatar-frame > .avatar.large {
   width: 56px;
   height: 56px;
   margin: 0;
   border: 0;
-  border-radius: 7px;
 }
 .profile-identity-with-cover { grid-template-columns: 64px minmax(0, 1fr) 40px; }
 .profile-cover-thumb { width: 40px; height: 40px; border-radius: 8px; object-fit: cover; }
@@ -1139,7 +1127,6 @@ nav.profile-shortcuts {
 }
 .profile-shortcuts a { justify-content: center; }
 .profile-actions button:active,
-.profile-avatar-button:active,
 .profile-achievement-button:active { transform: translateY(1px); }
 .profile-achievement-button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .profile-actions button span { overflow-wrap: anywhere; }
@@ -1169,16 +1156,6 @@ nav.profile-shortcuts {
 }
 .member-admin {
   flex-wrap: wrap;
-}
-.invite-result {
-  background: var(--deep-green);
-  padding: 15px;
-  margin-top: 15px;
-  border-radius: 6px;
-}
-.invite-result code {
-  word-break: break-all;
-  font-size: 12px;
 }
 .notice.unread {
   border-left: 3px solid var(--red);
@@ -1431,8 +1408,9 @@ dialog::backdrop {
   color: var(--muted);
   font-size: 16px;
 }
-.auth-story .auth-crt {
-  width: 180px;
+.auth-story .auth-crest {
+  width: 132px;
+  height: auto;
   align-self: flex-end;
   margin: 0 0 25px;
 }
@@ -1507,15 +1485,6 @@ dialog::backdrop {
   .content-grid {
     padding-inline: 24px;
   }
-  .brand {
-    gap: 9px;
-  }
-  .brand-symbol {
-    padding-right: 9px;
-  }
-  .brand strong {
-    font-size: 26px;
-  }
 }
 @media (max-width: 767px) {
   body {
@@ -1544,20 +1513,7 @@ dialog::backdrop {
   .topbar .row {
     gap: 3px;
   }
-  .topbar .brand strong { font-size: clamp(18px, 5.4vw, 24px); }
-  .topbar .brand-symbol svg { width: 25px; height: 25px; }
   .topbar .avatar { width: 32px; height: 32px; }
-  .brand {
-    font-size: 13px;
-    gap: 10px;
-  }
-  .brand strong {
-    font-size: 25px;
-  }
-  .brand-symbol svg {
-    width: 29px;
-    height: 29px;
-  }
   .content-grid {
     display: block;
     padding: 12px max(12px, env(safe-area-inset-right)) calc(84px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
@@ -1824,18 +1780,6 @@ dialog::backdrop {
     width: 30px;
     height: 30px;
   }
-  .brand strong {
-    font-size: 23px;
-  }
-  .brand-symbol svg {
-    width: 25px;
-  }
-  .brand-symbol {
-    padding-right: 8px;
-  }
-  .brand {
-    gap: 8px;
-  }
   .month-content h2 {
     font-size: 24px;
   }
@@ -2068,65 +2012,11 @@ dialog::backdrop {
   .explore-cover .game-cover { transition: none; }
 }
 
-/* Personagens */
-.pixel-character {
-  display: block;
-  width: 100%;
-  height: 100%;
-  image-rendering: pixelated;
-  transform-origin: bottom center;
-}
-.pixel-character.character-moving {
-  animation: character-idle 2.4s ease-in-out var(--character-delay, 0s) infinite;
-}
-.pixel-character.character-cheer {
-  animation: character-cheer .55s ease-out;
-}
-@keyframes character-idle {
-  50% { transform: translateX(1px) scaleY(.97); }
-}
-@keyframes character-cheer {
-  40% { transform: translateY(-4px) rotate(-3deg); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .pixel-character.character-moving, .pixel-character.character-cheer { animation: none; }
-}
-.profile-edit-actions, .character-actions {
+.profile-edit-actions {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: .5rem;
-}
-.character-preview {
-  display: grid;
-  place-items: center;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--deep-green);
-  padding: .5rem;
-}
-.character-preview .pixel-character {
-  width: 128px;
-  height: 128px;
-}
-.character-tabs {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: .25rem;
-}
-.character-fields, .character-hair {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
-  gap: .5rem;
-}
-.character-hair {
-  grid-column: 1 / -1;
-}
-.character-fields label {
-  min-width: 0;
-}
-.character-actions {
-  justify-content: flex-start;
 }
 
 .journey-item {
@@ -2258,10 +2148,16 @@ dialog::backdrop {
   .profile-stat { grid-template-columns: 1fr; justify-items: center; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .profile-avatar-button, .profile-actions button, .profile-achievement-button { transition: none; }
+  .profile-actions button, .profile-achievement-button { transition: none; }
   .profile-stat-placeholder { animation: none; }
 }
 .calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .2rem; text-align: center; margin-block: .8rem; }
 .calendar-day { display: grid; min-height: 44px; align-content: center; width: 100%; min-width: 0; padding: 0; color: var(--text); background: var(--surface); }
 .calendar-day span { color: var(--light-green); line-height: .65; }
 .calendar-day[aria-pressed=true] { border-color: var(--light-green); outline: 1px solid var(--light-green); }
+
+@media (max-width: 768px), (pointer: coarse) {
+  :root :is(input:not([type="checkbox"], [type="radio"], [type="file"]), textarea, select) {
+    font-size: max(16px, 1rem);
+  }
+}

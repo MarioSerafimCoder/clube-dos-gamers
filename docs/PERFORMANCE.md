@@ -6,6 +6,12 @@ A home busca primeiro o perfil e a primeira página cronológica do feed. Widget
 
 A migration 0024 acrescenta um índice cronológico e uma trilha pequena de mudanças para invalidar páginas e sincronizar alterações. Triggers acompanham publicações, reações, comentários, imagens, resenhas, menções e alterações de perfil. A trilha é limitada a 2.000 eventos. O endpoint de mídia confere autorização e ETag antes de ler o BLOB.
 
+## Retorno ao Início
+
+Durante a navegação na mesma aba, a Home permanece montada e oculta nas outras rotas, preservando cards e rolagem. O agendador de feed e jogo do mês suspende tarefas da Home oculta e da página sem visibilidade. Retornos em menos de 45 segundos dispensam sincronização incremental. Até oito feeds e 100 publicações por feed são reaproveitados em memória por conta e filtro; feeds filtrados revalidam após 60 segundos. Quando a revisão coincide, o servidor encerra a leitura antes de consultar os eventos individuais. Na abertura de uma nova página, a primeira consulta e a leitura de IndexedDB começam em paralelo. A resposta autorizada do servidor prevalece sobre a cópia local.
+
+O teste de navegação móvel retém a resposta incremental, verifica que as publicações já estão disponíveis e conta as requisições à primeira página durante o retorno. As mudanças usam o Worker e D1 existentes, sem novos serviços, dependências ou migrations.
+
 ## Medição sintética do feed
 
 Executado por `pnpm benchmark:feed`, com D1 em memória via Miniflare, cinco leituras por tamanho e dados sintéticos. A comparação usa a consulta anterior de página de 20 itens com subconsultas correlacionadas contra a nova página de 10 IDs, agregações limitadas a essa página e personalização em consulta separada. Tempo é local e não prevê latência de produção.
@@ -39,3 +45,16 @@ O cache compartilhado guarda somente a primeira página global e sem campos pess
 Como referência de custo antes da migração, D1 de produção registrava 1.253.376 bytes, 57.493 consultas de leitura, 57 de escrita e 327.866 linhas lidas nas últimas 24 horas. Os limites e a cobrança de D1 dependem da conta e incluem consultas e linhas lidas/escritas ([preços e franquias de D1](https://developers.cloudflare.com/d1/platform/pricing/)). Triggers adicionam escritas para manter a revisão e a trilha de invalidação. O benchmark sintético não mede esse aumento em produção; depois de publicar, os contadores devem ser conferidos novamente antes de qualquer mudança de plano ou de escala.
 
 O benchmark não mede tráfego simultâneo, CPU do Worker, latência de rede, cache distribuído, download de imagens, aparelhos físicos nem perfis reais. Não extrapolar seus tempos ou contagens como previsão de capacidade.
+
+
+A revisão de 02/12/2026 está detalhada em [AUDITORIA_PERFORMANCE_V2.md](../AUDITORIA_PERFORMANCE_V2.md), incluindo medições, limites da comparação e metas ainda sem comprovação em aparelho físico.
+
+## Abertura do feed e do perfil no app
+
+Na Home, a primeira leitura do feed e a hidratação do cache começam antes da consulta do jogo do mês. A capa do jogo deixa de disputar prioridade com a mídia da primeira publicação. Em caso de erro ou espera superior a 15 segundos, a primeira leitura encerra e o feed oferece nova tentativa. As rotas que abrem diretamente o jogo do mês continuam buscando seus dados de imediato.
+
+O perfil próprio reaproveita em memória os dados da sessão ativa de `/me`, com a validade e a invalidação já usadas por `/members/:id`. A grade adia o redimensionamento das fotos para quando o navegador está ocioso. Os retratos na navegação são estáticos. O avatar do cartão continua animado conforme as preferências de movimento.
+
+O D1 consulta o XP e o registro de acesso do dia junto com o perfil da sessão. Somente o primeiro acesso elegível aguarda a gravação do XP. A limpeza do histórico incremental usa a mesma reserva atômica diária e roda fora da resposta do feed. A correção usa os recursos atuais e reduz chamadas redundantes.
+
+No roteiro do Playwright com latência de 80 ms, download de 200 kB/s, CPU limitada em 4× e 12 publicações sintéticas de texto, a primeira publicação apareceu em 1.387 → 652 ms com cache frio e 1.248 → 1.068 ms com cache quente. Cada número vem de uma execução local. A prioridade do primeiro pedido do feed e a ausência da consulta repetida do cartão próprio foram verificadas nos dois estados do cache. O build final passou nos 34 testes de backend e nas seis verificações direcionadas de navegador, incluindo recuperação após 503, grade, navegação móvel e service worker. A medição em aparelho físico e na rede de produção segue pendente.

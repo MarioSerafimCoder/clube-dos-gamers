@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, date, invalidateQueries, json, useQuery, type Poll, type PollDetails } from "./api";
 import { useClub } from "./context";
 import { ActionForm, ErrorBox, GameCover, Loading, Modal } from "./ui";
@@ -18,8 +18,11 @@ export function PollCard({ poll: p }: { poll: Poll }) {
     [manual, setManual] = useState(false), [revealing, setRevealing] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
-  const total = results.data?.totalVotes ?? 0,
-    selected = results.data?.myVote,
+  const [optimisticVote, setOptimisticVote] = useState<number | undefined>();
+  const voteLock = useRef(false);
+  useEffect(() => { setOptimisticVote(undefined); }, [results.data]);
+  const total = (results.data?.totalVotes ?? 0) + (optimisticVote !== undefined && !results.data?.myVote ? 1 : 0),
+    selected = optimisticVote ?? results.data?.myVote,
     winner = results.data?.winner ?? p.winner;
   const finalists = json<number[]>(results.data?.finalists ?? "[]", []);
   useEffect(() => {
@@ -34,7 +37,9 @@ export function PollCard({ poll: p }: { poll: Poll }) {
     } catch { /* The persisted result remains available without session storage. */ }
   }, [p.id, p.month, results.data?.winner, results.data?.drawn_at]);
   async function vote(n: number) {
-    if (busy) return;
+    if (voteLock.current) return;
+    voteLock.current = true;
+    setOptimisticVote(n);
     setError("");
     setBusy(true);
     try {
@@ -42,9 +47,9 @@ export function PollCard({ poll: p }: { poll: Poll }) {
       invalidateQueries(path, ...(p.month ? ["/polls/monthly", "/club/month"] : []));
       notify("Voto registrado. Você pode alterá-lo até o encerramento.");
     } catch (e) {
-      setError((e as Error).message);
+      setOptimisticVote(undefined); setError((e as Error).message);
     } finally {
-      setBusy(false);
+      voteLock.current = false; setBusy(false);
     }
   }
   return (
@@ -62,6 +67,7 @@ export function PollCard({ poll: p }: { poll: Poll }) {
       <p className="muted small">
         {closed ? "Encerrada em " : "Encerra em "}{date(p.closes)}
       </p>
+      {closed && p.month && <p>Empates na posição de corte podem levar mais de três jogos ao sorteio.</p>}
       {closed && !p.month && results.data?.tied && !winner && <p>Empate. A administração confirma o vencedor.</p>}
       <ErrorBox error={results.error} retry={results.retry} />
       <ErrorBox error={error} />
@@ -82,7 +88,7 @@ export function PollCard({ poll: p }: { poll: Poll }) {
               </div>
             </div>
             <strong>
-              {n.total} {n.total === 1 ? "voto" : "votos"}
+              {n.total + (optimisticVote === n.id ? 1 : 0) - (optimisticVote !== undefined && results.data?.myVote === n.id ? 1 : 0)} votos
             </strong>
           </div>
           <progress

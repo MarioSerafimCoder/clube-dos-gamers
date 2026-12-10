@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Recommendation, RecommendationGroup } from "../shared/recommendations";
 import { api, invalidateQueries, useQuery } from "./api";
+import { MonthlyNominations, NominateGame } from "./nomination";
 import { Empty, ErrorBox, GameCover, Loading } from "./ui";
 
 export default function Recommendations() {
@@ -33,7 +34,7 @@ export default function Recommendations() {
     } catch (reason) { setError((reason as Error).message); }
     finally { setBusy(""); }
   }
-  return <>
+  return <MonthlyNominations>
     <h2>Para jogar em seguida</h2>
     <ErrorBox error={error || query.error} retry={query.error ? query.retry : undefined} />
     {query.data?.hasRelated && !related && <button type="button" className="secondary" onClick={() => setRelated(true)}>Mostrar semelhantes da IGDB</button>}
@@ -51,6 +52,7 @@ export default function Recommendations() {
           <small>{game.platform}</small>
         </a>
         <p className="muted small">{game.reason}</p>
+        {["Salvos para indicar", "Candidatos para o próximo mês"].includes(group.title) && <NominateGame compact game={{ provider: game.provider, id: game.game, title: game.title }} />}
         <div className="row journal-actions">
           <button type="button" className="text-button" aria-pressed={!!game.liked} disabled={!!busy}
             onClick={() => void feedback(game, game.liked ? null : "like")}>{game.liked ? "Curti" : "Curtir sugestão"}</button>
@@ -59,5 +61,5 @@ export default function Recommendations() {
         </div>
       </article>)}</div>
     </section>)}
-  </>;
+  </MonthlyNominations>;
 }

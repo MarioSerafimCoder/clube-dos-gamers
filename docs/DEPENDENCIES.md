@@ -13,6 +13,8 @@ Revisão estática em 27/11/2026 usando licenças, árvores, manifests, configur
 
 Hono, React/React DOM, Zod e Better Auth são dependências de execução distribuídas sob MIT. Vite, TypeScript, Wrangler, tipos Cloudflare/React e Miniflare participam do desenvolvimento. Versões exatas resolvidas constam no pnpm-lock.yaml. A aplicação usa CSS centralizado e fontes auto-hospedadas. Playwright verifica os fluxos completos do frontend em Chromium. Fontsource Inter/Pixelify Sans usam SIL Open Font License. Os SVGs originais do kit fornecido foram extraídos para public/design/. A imagem gameplay.png é uma referência ilustrativa fornecida pelo usuário, usada apenas na suíte de navegador. Nenhum código dos projetos AGPL foi incorporado.
 
+O workspace fixa `ws` 8.23.0 para o Miniflare local, a primeira versão 8.x corrigida para o [CVE-2026-140009](https://github.com/advisories/GHSA-37g9-w4hg-h9qr).
+
 IGDB oferece metadados e exige cliente Twitch e token de aplicação. RAWG oferece API com chave e condições de atribuição. Para o volume mensal do clube, o cadastro manual elimina segredos adicionais, chamadas externas e dependência de disponibilidade. [IGDB](https://api-docs.igdb.com/) · [RAWG](https://rawg.io/apidocs)
 
 A Evolução 02 usa fetch para a IGDB e para o envio opcional pela Resend. Não adiciona SDKs ou pacotes. O cliente precisa de credenciais Twitch do tipo confidencial. A recuperação exige uma credencial Resend com permissão de envio e um remetente verificado.

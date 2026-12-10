@@ -1,5 +1,7 @@
 # Estúdio de avatar do Clube dos Gamers
 
+> Documentação histórica. A Experiência V2 retirou o editor da aplicação. Consulte a [descontinuação do editor](CHARACTER_DECOMMISSION.md).
+
 O editor utiliza exclusivamente as folhas nativas do RPG Pixel Pack, de Jaineil Rana (JaKing). A arte é CC0 e o compositor e a substituição exata de paleta foram adaptados do código MIT de `docs/app.js`. A licença integral acompanha os assets em `/assets/avatar-pack/LICENSE.txt`.
 
 ## Referências avaliadas
@@ -36,6 +38,8 @@ As versões 1 e 2 são lidas pelo contrato histórico e convertidas para versão
 ## Renderização e desempenho
 
 `avatar-pack-renderer.ts` é o compositor central. O componente Canvas é compartilhado pelo editor e pelo componente global de personagem, usado no perfil, feed e outras superfícies existentes. As folhas são carregadas sob demanda com cache de promessas. O cache retém até 32 imagens e 48 folhas com cores substituídas. A animação pausa fora da tela, em aba oculta, ao desativar movimento e com movimento reduzido. Os PNGs usam os Static Assets existentes, sem API externa ou recursos adicionais.
+
+O retrato do perfil e o atalho no cabeçalho exibem a animação. Na Home, a animação do cabeçalho começa depois da primeira leitura do feed. Os avatares repetidos nas publicações e na barra lateral usam retratos estáticos.
 
 ## Validação
 

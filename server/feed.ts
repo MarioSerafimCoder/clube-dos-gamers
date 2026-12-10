@@ -3,6 +3,7 @@ import { post, note, url } from "../shared/contracts";
 import {
   admin,
   before,
+  digest,
   body,
   fail,
   list,
@@ -21,7 +22,7 @@ function feedCacheKey(c: Parameters<typeof me>[0], params: URLSearchParams, revi
   for (const [key, value] of sorted) url.searchParams.append(key, value);
   return new Request(url, { method: "GET" });
 }
-async function sharedPage(c: Parameters<typeof me>[0], ids: number[], next: string | null, revision: number) {
+async function sharedPage(c: Parameters<typeof me>[0], ids: number[], next: string | null, revision: number, viewer?: string) {
   if (!ids.length) return { items: [], next: null, revision } satisfies SharedFeedPage;
   const result = await stmt(c, `WITH requested(id) AS (
       SELECT CAST(value AS INTEGER) FROM json_each(?)
@@ -46,18 +47,20 @@ async function sharedPage(c: Parameters<typeof me>[0], ids: number[], next: stri
       gr.score reviewScore,gr.post isReview,coalesce(like_counts.total,0) likes,coalesce(comment_counts.total,0) comments,
       coalesce(image_rows.ids,'[]') images,
       coalesce(mention_rows.ids,'[]') mentions,coalesce(mention_rows.details,'[]') mentionDetails,
-      u.name authorName,m.nickname authorNickname,m.avatar authorAvatar,m.character authorCharacter,g.title gameTitle
+      ${viewer ? "EXISTS(SELECT 1 FROM likes WHERE post=p.id AND member=?2) likedByMe, EXISTS(SELECT 1 FROM saved_posts WHERE post=p.id AND member=?2) savedByMe," : ""}
+      u.name authorName,m.nickname authorNickname,m.avatar authorAvatar,g.title gameTitle
     FROM requested r CROSS JOIN posts p ON p.id=r.id
       JOIN members m ON m.id=p.author JOIN user u ON u.id=m.id
       LEFT JOIN games g ON g.id=p.game LEFT JOIN game_reviews gr ON gr.post=p.id
       LEFT JOIN like_counts ON like_counts.post=p.id LEFT JOIN comment_counts ON comment_counts.post=p.id
       LEFT JOIN image_rows ON image_rows.post=p.id
       LEFT JOIN mention_rows ON mention_rows.post=p.id
-    ORDER BY p.created DESC,p.id DESC`, JSON.stringify(ids)).all<Record<string, unknown>>();
+    ORDER BY p.created DESC,p.id DESC`, ...(viewer ? [JSON.stringify(ids), viewer] : [JSON.stringify(ids)])).all<Record<string, unknown>>();
   return {
     items: result.results.map((post) => ({
       ...post,
       isReview: Boolean(post.isReview),
+      ...(viewer ? { likedByMe: Boolean(post.likedByMe), savedByMe: Boolean(post.savedByMe) } : {}),
       images: JSON.parse(String(post.images ?? "[]")),
       mentions: JSON.parse(String(post.mentions ?? "[]")),
       mentionDetails: JSON.parse(String(post.mentionDetails ?? "[]")),
@@ -100,12 +103,11 @@ feed.get("/posts", async (c) => {
     filters.push("EXISTS(SELECT 1 FROM saved_posts sp WHERE sp.post=p.id AND sp.member=?)");
     args.push(me(c));
   }
-  const state = await stmt(c, `SELECT revision,cleaned_at,(SELECT min(id) FROM feed_changes) floor FROM feed_state WHERE id=1`)
-    .first<{ revision: number; cleaned_at: number; floor: number | null }>();
+  const state = await stmt(c, "SELECT revision,cleaned_at FROM feed_state WHERE id=1")
+    .first<{ revision: number; cleaned_at: number }>();
   const revision = state?.revision ?? 0;
   if (state && state.cleaned_at < Date.now() / 1000 - 86400) {
-    const claimed = await stmt(c, "UPDATE feed_state SET cleaned_at=unixepoch() WHERE id=1 AND cleaned_at<? RETURNING id", Math.floor(Date.now() / 1000) - 86400).first();
-    if (claimed) c.executionCtx.waitUntil(c.env.DB.prepare("DELETE FROM feed_changes WHERE created<unixepoch()-2592000 OR id<(SELECT max(0,revision-5000) FROM feed_state WHERE id=1)").run().catch(() => {}));
+    c.executionCtx.waitUntil(maintainFeed(c).catch(() => {}));
   }
   const start = performance.now();
   const cacheable = !cursor && !q.saved && !q.author && !q.game && !q.meeting && !q.externalGame && q.reviewsOnly !== "1"
@@ -131,7 +133,7 @@ feed.get("/posts", async (c) => {
     const page = selected.results.slice(0, requestedLimit);
     const last = page.at(-1);
     const next = selected.results.length > requestedLimit && last ? last.created + "." + last.id : null;
-    return sharedPage(c, page.map((post) => post.id), next, revision);
+    return sharedPage(c, page.map((post) => post.id), next, revision, key ? undefined : me(c));
   };
   function buildFilterArgs() {
     const offset = cursor ? 2 : 0;
@@ -152,11 +154,16 @@ feed.get("/posts", async (c) => {
       c.executionCtx.waitUntil(cache.put(key, cached).catch(() => {}));
     } catch { /* Cache is an optional optimization. */ }
   }
-  const items = await personalize(c, page.items);
+  const items = key ? await personalize(c, page.items) : page.items;
   c.header("Server-Timing", "feed;dur=" + (performance.now() - start).toFixed(1) + ";desc=" + (key ? "miss" : "bypass"));
   c.header("X-Feed-Cache", key ? "MISS" : "BYPASS");
   return c.json({ ...page, items });
 });
+
+async function maintainFeed(c: Parameters<typeof me>[0]) {
+  const claimed = await stmt(c, "UPDATE feed_state SET cleaned_at=unixepoch() WHERE id=1 AND cleaned_at<? RETURNING id", Math.floor(Date.now() / 1000) - 86400).first();
+  if (claimed) await c.env.DB.prepare("DELETE FROM feed_changes WHERE created<unixepoch()-2592000 OR id<(SELECT max(0,revision-5000) FROM feed_state WHERE id=1)").run();
+}
 
 feed.get("/posts/interactions", async (c) => {
   const ids = [...new Set((c.req.query("ids") ?? "").split(",").filter(Boolean).map((id) => z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER).parse(id)))].slice(0, 100);
@@ -176,10 +183,10 @@ feed.get("/posts/updates", async (c) => {
     .first<{ revision: number; cleaned_at: number; floor: number | null }>();
   const revision = state?.revision ?? 0, floor = state?.floor ?? revision + 1;
   if (state && state.cleaned_at < Date.now() / 1000 - 86400) {
-    const claimed = await stmt(c, "UPDATE feed_state SET cleaned_at=unixepoch() WHERE id=1 AND cleaned_at<? RETURNING id", Math.floor(Date.now() / 1000) - 86400).first();
-    if (claimed) c.executionCtx.waitUntil(c.env.DB.prepare("DELETE FROM feed_changes WHERE created<unixepoch()-2592000 OR id<(SELECT max(0,revision-5000) FROM feed_state WHERE id=1)").run().catch(() => {}));
+    c.executionCtx.waitUntil(maintainFeed(c).catch(() => {}));
   }
-  if (since < floor - 1) {
+  if (since === revision) return c.json({ reset: false, revision, posts: [], deleted: [], hasMore: false });
+  if (since < floor - 1 || since > revision) {
     const selected = await stmt(c, "SELECT id,created FROM posts ORDER BY created DESC,id DESC LIMIT 10").all<{ id: number; created: number }>();
     const last = selected.results.at(-1);
     const page = await sharedPage(c, selected.results.map((row) => row.id), selected.results.length === 10 && last ? last.created + "." + last.id : null, revision);
@@ -230,6 +237,8 @@ feed.post("/posts", async (c) => {
     JSON.stringify(images),
     images.length,
   );
+  const signature = await digest(JSON.stringify([p.body.trim().toLowerCase(), p.link, p.game, p.externalGame?.id]));
+  const photoOnly = images.length > 0 && !p.body.trim() && !p.link;
   const result = await c.env.DB.batch([
     insert,
     stmt(
@@ -247,6 +256,12 @@ feed.post("/posts", async (c) => {
       owner,
       JSON.stringify(p.mentions),
     ),
+    stmt(c, `INSERT INTO xp_award(member,kind,ref)
+      SELECT p.author,?1,CASE WHEN ?2 THEN ?3 || ':' || (
+        SELECT json_group_array(fingerprint) FROM (
+          SELECT DISTINCT coalesce(i.xp_fingerprint,'id:' || i.id) fingerprint FROM images i WHERE i.post=p.id ORDER BY 1
+        )
+      ) ELSE ?3 END FROM posts p WHERE p.operation=?4`, images.length ? "photo" : "post", +photoOnly, signature, key),
   ]);
   if (!result[0].results.length) fail(409, "Imagem indisponível");
   return c.json(result[0].results[0], 201);
@@ -318,7 +333,7 @@ feed.delete("/posts/:id/like", (c) => like(c, false));
 feed.get("/posts/:id/comments", async (c) => {
   const { results } = await stmt(
     c,
-    `SELECT c.id,c.post,c.author,c.body,c.created,c.parent,u.name authorName,m.nickname authorNickname,m.avatar authorAvatar,m.character authorCharacter,
+    `SELECT c.id,c.post,c.author,c.body,c.created,c.parent,u.name authorName,m.nickname authorNickname,m.avatar authorAvatar,
       (SELECT kind FROM comment_reactions WHERE comment=c.id AND member=?) myReaction,
       (SELECT json_group_object(kind,total) FROM (SELECT kind,count(*) total FROM comment_reactions WHERE comment=c.id GROUP BY kind)) reactionCounts,
       (SELECT json_group_array(json_object('kind',r.kind,'name',coalesce(json_extract(m.profile,'$.name'),u.name),'member',m.id)) FROM comment_reactions r JOIN members m ON m.id=r.member JOIN user u ON u.id=m.id WHERE r.comment=c.id) reactionMembers
@@ -334,15 +349,20 @@ feed.get("/posts/:id/comments", async (c) => {
   })));
 });
 feed.post("/posts/:id/comments", async (c) => {
-  const input = await body(c, z.strictObject({ body: note.min(1), parent: z.number().int().positive().nullable().optional(), mentions: z.array(z.string().max(80)).max(8).default([]) }));
-  const post = z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER).parse(c.req.param("id")), author = me(c), parent = input.parent ?? null, operation = crypto.randomUUID();
-  const [created, , totals] = await c.env.DB.batch<{ id: number; comments: number }>([
+  const input = await body(c, z.strictObject({ body: note.min(1), parent: z.number().int().positive().nullable().optional(), mentions: z.array(z.string().max(80)).max(8).default([]), requestId: z.uuid().optional() }));
+  const post = z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER).parse(c.req.param("id")), author = me(c), parent = input.parent ?? null;
+  const operation = input.requestId ? author + ":" + post + ":" + input.requestId : crypto.randomUUID();
+  const fingerprint = await digest(post + ":" + input.body.trim().toLowerCase());
+  const [, , , created, totals] = await c.env.DB.batch<{ id: number; comments: number }>([
     stmt(c, `INSERT INTO comments(post,author,body,parent,operation)
       SELECT ?,?,?,?,? WHERE ? IS NULL OR EXISTS(SELECT 1 FROM comments root WHERE root.id=? AND root.post=? AND root.parent IS NULL)
-      RETURNING id`, post, author, input.body, parent, operation, parent, parent, post),
+      ON CONFLICT DO NOTHING`, post, author, input.body, parent, operation, parent, parent, post),
     stmt(c, `INSERT INTO comment_mentions(comment,member)
       SELECT c.id,m.id FROM comments c JOIN members m ON m.status='active' AND m.id IN (SELECT value FROM json_each(?))
-      WHERE c.operation=? AND m.id<>? ON CONFLICT DO NOTHING`, JSON.stringify(input.mentions), operation, author),
+      WHERE c.operation=? AND m.id<>? AND changes()=1 ON CONFLICT DO NOTHING`, JSON.stringify(input.mentions), operation, author),
+    stmt(c, `INSERT INTO xp_award(member,kind,ref) SELECT c.author,'comment',? FROM comments c
+      JOIN posts p ON p.id=c.post AND p.author<>c.author WHERE c.operation=?`, fingerprint, operation),
+    stmt(c, "SELECT id FROM comments WHERE operation=? AND author=? AND post=?", operation, author, post),
     stmt(c, "SELECT count(*) comments FROM comments WHERE post=?", post),
   ]);
   if (!created.results.length) fail(404, "Publicação ou comentário de origem indisponível");

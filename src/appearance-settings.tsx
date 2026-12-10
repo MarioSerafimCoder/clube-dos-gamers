@@ -12,7 +12,7 @@ export default function AppearanceSettings({ appearance, update }: {
   const [draft, setDraft] = useState(appearance);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const { member } = useClub();
+  const { member, notify } = useClub();
   useEffect(() => { setDraft(appearance); }, [appearance]);
 
   async function save() {
@@ -20,13 +20,14 @@ export default function AppearanceSettings({ appearance, update }: {
     try {
       const next = await api<Appearance>("/appearance", "PUT", draft);
       update(next);
+      notify("Aparência salva");
       invalidateQueries("/appearance");
     } catch (reason) { setError((reason as Error).message); }
     finally { setBusy(false); }
   }
 
   return <section className="card">
-    <h2>Aparência e feedback</h2>
+    <h2>Aparência e acessibilidade</h2>
     <ErrorBox error={error} />
     <ThemeEntry appearance={appearance} memberId={member.id} />
     <label className="check"><input type="checkbox" checked={draft.reducedMotion}

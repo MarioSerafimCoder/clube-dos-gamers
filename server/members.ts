@@ -1,15 +1,9 @@
 import { z } from "zod";
-import { note, profile } from "../shared/contracts";
-import { characterSchema, readCharacter } from "../shared/character";
-import { normalizePack, packKinds, packUnlock } from "../shared/avatar-pack";
-import { studioUnlockLevel } from "../shared/avatar-studio";
-import { playerLevel } from "../shared/progression";
-import { playerXp } from "./progression";
+import { id, note, profile } from "../shared/contracts";
 import {
   admin,
   before,
   body,
-  digest,
   fail,
   list,
   me,
@@ -20,7 +14,7 @@ import {
 } from "./core";
 export const members = router();
 const publicFields =
-  "SELECT m.id,u.name,m.nickname,m.profile,m.avatar,m.cover,m.character FROM members m JOIN user u USING(id)";
+  "SELECT m.id,u.name,m.nickname,m.profile,m.avatar,m.cover FROM members m JOIN user u USING(id)";
 members.get("/members", (c) =>
   list(c, publicFields + " WHERE m.status='active' ORDER BY u.name"),
 );
@@ -62,34 +56,11 @@ members.put("/profile", async (c) => {
   if (!result[0].results.length) fail(409, "Imagem indisponível");
   return c.json({ id: me(c) });
 });
-members.put("/profile/character", async (c) => {
-  const { character, previous } = await body(c, z.strictObject({
-    character: characterSchema.nullable(),
-    previous: z.string().max(512).nullable(),
-  }));
-  const head = character?.head;
-  const level = head && studioUnlockLevel(head);
-  if (level && readCharacter(previous)?.head !== head && playerLevel(await playerXp(c)).level < level)
-    fail(403, "Este acessório é liberado no nível " + level);
-  if (character?.version === 3) {
-    const currentLevel = playerLevel(await playerXp(c)).level;
-    for (const kind of packKinds) {
-      const required = packUnlock(character[kind]);
-      if (required && currentLevel < required) fail(403, "Este item é liberado no nível " + required);
-    }
-  }
-  const value = character && JSON.stringify(character.version === 3 ? normalizePack(character) : character);
-  const result = await stmt(c,
-    "UPDATE members SET character=? WHERE id=? AND character IS ? RETURNING character",
-    value, me(c), previous,
-  ).first<{ character: string | null }>();
-  if (!result) fail(409, "O personagem mudou em outra aba. Atualize o perfil para continuar.");
-  return c.json(result);
-});
+members.put("/profile/character", (c) => c.json({ error: "O editor de personagens foi descontinuado" }, 410));
 members.get("/notifications", (c) =>
   list(
     c,
-    "SELECT * FROM notices WHERE member=? AND id<? ORDER BY id DESC LIMIT 30",
+    "SELECT * FROM notices WHERE member=? AND id<? AND kind NOT IN ('mission','challenge') ORDER BY id DESC LIMIT 30",
     me(c),
     before(c),
   ),
@@ -109,34 +80,19 @@ members.put("/notifications/read-all", (c) =>
     me(c),
   ),
 );
+members.put("/notifications/read-through", async (c) => {
+  const { through } = await body(c, z.strictObject({ through: id }));
+  return run(
+    c,
+    "UPDATE notices SET seen=1 WHERE member=? AND seen=0 AND id<=? AND kind NOT IN ('mission','challenge')",
+    me(c),
+    through,
+  );
+});
 members.use("/admin/*", async (c, next) => {
   admin(c);
   await next();
 });
-members.post("/admin/invites", async (c) => {
-  const { email } = await body(c, z.object({ email: z.email().toLowerCase() }));
-  const invite = crypto.randomUUID() + crypto.randomUUID();
-  await stmt(
-    c,
-    "INSERT INTO invites(email,digest,expires) VALUES(?,?,unixepoch()+604800) ON CONFLICT(email) DO UPDATE SET digest=excluded.digest,expires=excluded.expires WHERE founder=0",
-    email,
-    await digest(invite),
-  ).run();
-  return c.json({ email, invite }, 201);
-});
-members.get("/admin/invites", (c) =>
-  list(
-    c,
-    "SELECT email,expires FROM invites WHERE expires>unixepoch() ORDER BY expires",
-  ),
-);
-members.delete("/admin/invites/:email", (c) =>
-  run(
-    c,
-    "DELETE FROM invites WHERE email=? AND founder=0",
-    c.req.param("email"),
-  ),
-);
 members.get("/admin/members", (c) =>
   list(
     c,
@@ -146,13 +102,13 @@ members.get("/admin/members", (c) =>
 members.put("/admin/members/:id", async (c) => {
   const { status } = await body(
     c,
-    z.object({ status: z.enum(["active", "blocked", "pending"]) }),
+    z.object({ status: z.enum(["active", "blocked"]) }),
   );
   const target = c.req.param("id");
   const result = await c.env.DB.batch([
     stmt(
       c,
-      "UPDATE members SET status=? WHERE id=? AND role='member' RETURNING id",
+      "UPDATE members SET status=? WHERE id=? AND EXISTS(SELECT 1 FROM user WHERE user.id=members.id AND lower(user.email)<>'marioserafim.da@gmail.com') RETURNING id",
       status,
       target,
     ),

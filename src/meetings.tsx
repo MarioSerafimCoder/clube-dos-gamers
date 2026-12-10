@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { api, date, invalidateQueries, useQuery, type Meeting, type MeetingFull } from "./api";
+import { api, meetingDate, invalidateQueries, useQuery, type Meeting, type MeetingFull } from "./api";
 import { useClub } from "./context";
 import {
   ActionForm,
@@ -16,14 +16,15 @@ import { usePaged } from "./paged";
 import { Feed } from "./feed";
 export function DateBadge({ starts }: { starts: number }) {
   const d = new Date(starts * 1000);
+  const zone = "America/Fortaleza";
   return (
     <span className="date-badge">
       <small>
-        {d.toLocaleDateString("pt-BR", { month: "short" }).replace(".", "")}
+        {d.toLocaleDateString("pt-BR", { month: "short", timeZone: zone }).replace(".", "")}
       </small>
-      <strong>{d.getDate()}</strong>
+      <strong>{d.toLocaleDateString("pt-BR", { day: "numeric", timeZone: zone })}</strong>
       <small>
-        {d.toLocaleDateString("pt-BR", { weekday: "short" }).replace(".", "")}
+        {d.toLocaleDateString("pt-BR", { weekday: "short", timeZone: zone }).replace(".", "")}
       </small>
     </span>
   );
@@ -44,7 +45,7 @@ export function MeetingCard({ meeting: m }: { meeting: Meeting }) {
       <div>
         <small className="eyebrow">PRÓXIMO ENCONTRO</small>
         <h3>{m.location}</h3>
-        <p className="muted">{date(m.starts)}</p>
+        <p className="muted">{meetingDate(m.starts)}</p>
         <span className="green-text">Ver encontro →</span>
       </div>
       <img className="crt" src="/design/retro-crt.svg" alt="" />
@@ -71,7 +72,7 @@ export function MeetingPlanner({ close }: { close: () => void }) {
     setBusy(true); setError("");
     try {
       const created = await api<{ id: number }>("/meetings/planning", "POST", { title, month, slots: starts });
-      invalidateQueries("/meetings", "/club/month");
+      invalidateQueries("/meetings", "/club/month", "/calendar");
       notify("Enquete de disponibilidade aberta");
       close();
       location.hash = "#/encontro/" + created.id;
@@ -81,7 +82,7 @@ export function MeetingPlanner({ close }: { close: () => void }) {
   return <Modal title="Propor datas" close={close} className="club-dialog"><form className="meeting-planner" onSubmit={(event) => void submit(event)}>
     <label>Nome do encontro<input required maxLength={120} value={title} onChange={(event) => setTitle(event.target.value)} /></label>
     <label>Mês planejado<input type="month" required value={month} onChange={(event) => setMonth(event.target.value)} /></label>
-    <fieldset><legend>Opções no horário de Brasília</legend>
+    <fieldset><legend>Opções no horário de Fortaleza</legend>
       {slots.map((slot, index) => <div className="meeting-slot-field" key={index}>
         <label>Opção {index + 1}<input type="datetime-local" required value={slot}
           onChange={(event) => setSlots((values) => values.map((value, item) => item === index ? event.target.value : value))} /></label>
@@ -197,7 +198,7 @@ export function MeetingPage({ id, showAvailability = false }: { id: string; show
     setError("");
     try {
       await api(path, method, data);
-      invalidateQueries("/meetings/" + id, "/meetings", "/club/month");
+      invalidateQueries("/meetings/" + id, "/meetings", "/club/month", "/calendar");
       notify("Resposta atualizada");
     } catch (e) {
       setError((e as Error).message);
@@ -218,7 +219,7 @@ export function MeetingPage({ id, showAvailability = false }: { id: string; show
             <h1>{m.title}</h1>
           </div>
         </div>
-        {!planning && <p><Icon name="clock" /> {date(m.starts)}</p>}
+        {!planning && <p><Icon name="clock" /> {meetingDate(m.starts)}</p>}
         {!planning && <><h3>{m.location}</h3><p>{m.address}</p></>}
         {!planning && m.maps && (
           <a
@@ -283,6 +284,8 @@ export function MeetingPage({ id, showAvailability = false }: { id: string; show
                   )[a.status]
                 }
               </span>
+              {a.verified ? <small>Presença verificada</small> : member.role === "admin" && a.status === "yes" && m.starts <= Date.now()/1000 &&
+                <button className="text-button" type="button" disabled={busy} onClick={() => void change("/meetings/" + id + "/attended", "PUT", { member: a.member })}>Validar presença</button>}
             </div>
           ))
         ) : (
@@ -303,7 +306,7 @@ export function MeetingPage({ id, showAvailability = false }: { id: string; show
               <button className={"availability " + (chosen ? "confirmed" : "secondary")}
                 disabled={busy} aria-pressed={chosen}
                 onClick={() => change("/slots/" + s.id + "/availability", chosen ? "DELETE" : "PUT")}>
-                <span>{date(s.starts)}</span>
+                <span>{meetingDate(s.starts)}</span>
                 <span>{count} disponíveis{count > 0 && count === maxAvailability ? " · maior disponibilidade" : ""}</span>
               </button>
             </div>;
@@ -364,7 +367,7 @@ export function MeetingPage({ id, showAvailability = false }: { id: string; show
       <Feed filter={"meeting=" + id} />
       {confirmOpen && planning && member.role === "admin" && <Modal title="Confirmar encontro" close={() => setConfirmOpen(false)} className="club-dialog">
         <ActionForm label="Confirmar encontro" done={() => {
-          setConfirmOpen(false); invalidateQueries("/meetings/" + id, "/meetings", "/club/month"); notify("Encontro confirmado");
+          setConfirmOpen(false); invalidateQueries("/meetings/" + id, "/meetings", "/club/month", "/calendar"); notify("Encontro confirmado");
         }} submit={(data) => api("/meetings/" + id, "PATCH", {
           title: String(data.get("title")), starts: Number(data.get("starts")),
           location: data.get("location"), address: data.get("address"),
@@ -372,7 +375,7 @@ export function MeetingPage({ id, showAvailability = false }: { id: string; show
         })}>
           <label>Data e horário<select name="starts" required defaultValue="">
             <option value="">Escolher uma opção</option>
-            {slots.map((slot) => <option key={slot.id} value={slot.starts}>{date(slot.starts)} · {available.get(slot.id) ?? 0} disponíveis</option>)}
+            {slots.map((slot) => <option key={slot.id} value={slot.starts}>{meetingDate(slot.starts)} · {available.get(slot.id) ?? 0} disponíveis</option>)}
           </select></label>
           <Field label="Nome do encontro" name="title" defaultValue={m.title} required maxLength={120} />
           <Field label="Local" name="location" required maxLength={120} />

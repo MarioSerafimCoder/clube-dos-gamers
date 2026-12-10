@@ -179,7 +179,7 @@ export function consoleThemeTokens(theme: ConsoleTheme, mode: Exclude<Appearance
   const gameBoyLight = theme === "gameboy" && isLight;
   const background = isLight ? light : shell;
   const text = isLight ? shell : light;
-  const surface = gameBoyLight ? shell : isLight ? mix(light, midtone, 0.08) : mix(shell, midtone, 0.48);
+  const surface = gameBoyLight ? shell : isLight ? mix(light, midtone, 0.08) : theme === "gameboy" ? mix("#252729", shell, 0.4) : mix(shell, midtone, 0.48);
   const surfaceText = gameBoyLight ? light : text;
   const surfaceMuted = gameBoyLight
     ? readableText(mix(accentColor, midtone, 0.28), surface, light)

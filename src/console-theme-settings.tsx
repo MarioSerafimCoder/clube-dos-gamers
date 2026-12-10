@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { appearanceModes, consoleThemes, consoleThemeTokens, type Appearance, type AppearanceMode, type ConsoleTheme } from "../shared/appearance";
 import { api, invalidateQueries } from "./api";
 import { useClub } from "./context";
-import { applyAppearance, queueAppearance } from "./appearance-client";
+import { applyAppearance, clearQueuedAppearance, queueAppearance } from "./appearance-client";
 import { ErrorBox, Icon } from "./ui";
 
 const themeIds = Object.keys(consoleThemes) as ConsoleTheme[];
@@ -30,18 +30,26 @@ function ThemePreview({ theme, mode }: { theme: ConsoleTheme; mode: AppearanceMo
 
 export default function ConsoleThemeSettings({ appearance, update }: { appearance: Appearance; update: (next: Appearance) => void }) {
   const { member, playFeedback } = useClub();
-  const [draftTheme, setDraftTheme] = useState<ConsoleTheme>(appearance.consoleTheme ?? "gameboy");
+  const [draftTheme, setDraftTheme] = useState<ConsoleTheme | null>(appearance.consoleTheme);
   const [draftMode, setDraftMode] = useState<AppearanceMode>(appearance.mode);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
   const [confirmation, setConfirmation] = useState(false);
   const changed = appearance.consoleTheme !== draftTheme || appearance.mode !== draftMode;
-  const draft = useMemo(() => ({ ...appearance, consoleTheme: draftTheme, mode: draftMode }), [appearance, draftMode, draftTheme]);
+  const confirmed = useRef(appearance);
 
-  useEffect(() => { setDraftTheme(appearance.consoleTheme ?? "gameboy"); setDraftMode(appearance.mode); }, [appearance]);
-  useEffect(() => { applyAppearance(member.id, draft); }, [member.id, draft]);
-  useEffect(() => () => { applyAppearance(member.id, appearance); }, [member.id, appearance]);
+  useLayoutEffect(() => { confirmed.current = appearance; }, [appearance]);
+  useEffect(() => { setDraftTheme(appearance.consoleTheme); setDraftMode(appearance.mode); }, [appearance.consoleTheme, appearance.mode]);
+  useEffect(() => {
+    const draft = { ...appearance, consoleTheme: draftTheme, mode: draftMode };
+    const system = matchMedia("(prefers-color-scheme: dark)");
+    const preview = () => applyAppearance(member.id, draft);
+    preview();
+    system.addEventListener("change", preview);
+    return () => system.removeEventListener("change", preview);
+  }, [member.id, appearance, draftTheme, draftMode]);
+  useEffect(() => () => { applyAppearance(member.id, confirmed.current); }, [member.id]);
 
   function selectTheme(theme: ConsoleTheme) {
     setDraftTheme(theme);
@@ -55,7 +63,10 @@ export default function ConsoleThemeSettings({ appearance, update }: { appearanc
     try {
       let saved = next;
       if (navigator.onLine) {
-        try { saved = await api<Appearance>("/appearance", "PUT", next); }
+        try {
+          saved = await api<Appearance>("/appearance", "PUT", next);
+          clearQueuedAppearance(member.id);
+        }
         catch (reason) {
           if (!(reason instanceof TypeError)) throw reason;
           offline = true;
@@ -64,6 +75,7 @@ export default function ConsoleThemeSettings({ appearance, update }: { appearanc
       } else {
         queueAppearance(member.id, next);
       }
+      confirmed.current = saved;
       update(saved);
       invalidateQueries("/appearance");
       setStatus(offline ? "Tema salvo neste dispositivo. Será sincronizado ao reconectar." : "Tema aplicado.");
@@ -91,7 +103,7 @@ export default function ConsoleThemeSettings({ appearance, update }: { appearanc
     <div className="theme-grid" role="group" aria-label="Temas de console">
       {themeIds.map((id) => {
         const theme = consoleThemes[id];
-        return <button type="button" className="theme-choice" key={id} aria-pressed={draftTheme === id}
+        return <button type="button" className="theme-choice" key={id} disabled={busy} aria-pressed={draftTheme === id}
           aria-label={theme.name + ", " + theme.year + ", " + theme.generation} onClick={() => selectTheme(id)}>
           <span className="theme-choice-title"><span><ConsoleIcon theme={id} /> {theme.name}</span><small>{theme.year}</small></span>
           <ThemePreview theme={id} mode={draftMode} />
@@ -106,7 +118,7 @@ export default function ConsoleThemeSettings({ appearance, update }: { appearanc
       <p>Escolha como as cores do console aparecem no seu dispositivo.</p>
       <div className="theme-mode" role="group" aria-label="Modo de luminosidade">
         {(Object.entries(appearanceModes) as [AppearanceMode, string][]).map(([mode, label]) =>
-          <button className="secondary" type="button" key={mode} aria-pressed={draftMode === mode} onClick={() => setDraftMode(mode)}>{label}</button>)}
+          <button className="secondary" type="button" key={mode} disabled={busy} aria-pressed={draftMode === mode} onClick={() => setDraftMode(mode)}>{label}</button>)}
       </div>
     </section>
     <div className="theme-actions">

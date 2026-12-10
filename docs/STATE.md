@@ -1,5 +1,205 @@
 # Estado do Clube dos Gamers
 
+## Experiência V2 · 10/12/2026 · local
+
+A branch `codex/experience-v2` aplica a marca oficial, refina as telas mobile e descontinua o editor de personagens preservando registros históricos. O build local elimina o pacote de sprites e mantém os fluxos privados, os cinco temas e a progressão. A aba Votações, o perfil compacto e os filtros com rodapé fixo estão disponíveis no build local. Nenhum serviço ou recurso remoto foi criado. Medições e escopo de validação em [Experiência V2](EXPERIENCE_V2_REPORT.md).
+
+## Correção geral das mídias do catálogo · 07/12/2026 · local, pendente de publicação
+
+As causas dos jogos informados são tratadas no resolvedor comum: a busca agora usa uma plataforma de console reconhecida mesmo quando a IGDB lista PC/Linux antes (caso Golden Axe), reconhece C64 e normaliza apóstrofos (caso Flimbo’s Quest), sem exceções manuais por título. O acervo já solicita em lote os metadados IGDB de jogos sem capa; Tobal 2 (IGDB 1662) tem capa oficial `co2u6p`, e a fixture do navegador confirma a exibição dessa URL.
+
+A revisão 5 invalida metadados negativos antigos em L1/IndexedDB, L2/Cache API e L3/D1. O service worker passa de cache estático v3 para v4 e elimina bundles antigos na ativação. O IndexedDB fecha conexões em `versionchange`; uma leitura local que não responde em até dois segundos cede lugar à consulta autenticada, sem prender a ficha em “Carregando”. Nenhum serviço, dependência, banco, migration, limite, segredo ou cota foi acrescentado. A atualização revalida dados sob demanda e continua sujeita aos guards existentes de IGDB, YouTube e D1.
+
+`pnpm typecheck` aprovado; `pnpm test` passou 48/48, incluindo build. Os testes Chromium direcionados de cache, capas, vídeo e service worker passaram 28/28. Publicação e verificação real dos três jogos aguardam a checagem atual da franquia agregada e a reconexão do Wrangler. Nenhum segredo foi adicionado ao repositório.
+
+## YouTube automático · 07/12/2026 · publicado e testado com vídeos reais
+
+YouTube Data API v3 ativada pelo proprietário no projeto dedicado `clube-dos-gamers`. Chave dedicada restrita à API e armazenada como segredo do Worker. Os quatro bindings de verificação/orçamento estão configurados: até 20 buscas e 100 unidades/dia, com verificação válida até **08/12/2026, 15:29:37 (America/Sao_Paulo)**. Renovar somente após nova conferência oficial e dos painéis; nenhuma renovação automática, cobrança, upgrade ou crédito promocional usado como prova de franquia. A ficha informa quando configuração/orçamento suspende a busca.
+
+Publicado no Worker dedicado, versão `9833f1fb-443d-44b2-85c2-46c09ab18278`. Revisão 4 de IndexedDB/L2/L3 invalida fichas negativas anteriores. A busca examina 25 resultados na mesma chamada, mantém título/ano/plataforma obrigatórios e rejeita subtítulos adicionais; regressão cobre Battletoads & Double Dragon. `videos.list` reconfere o título e gameplay. Apenas PLAYING confirma reprodução; carregar iframe não cancela mais o timeout.
+
+Validação autenticada real em viewport 390×844: Battletoads Mega Drive (262942), Super Mario World (1070), Super Mario 64 (1074) e God of War/PS2 (549) carregaram banner IGDB, capa original, miniatura YouTube e reproduziram vídeo com tempo avançando, `paused=false` e `readyState=4`. Battletoads recebeu gameplay pela busca automática; os demais, pela associação IGDB validada no YouTube. IDs e tempos em CATALOG_MEDIA_AUDIT.md. Sem iframe antes do clique; player 16:9 sem overflow. Emulação não substitui aparelho físico.
+
+Typecheck, build, 48 testes e 22 cenários Chromium de vídeo/cache aprovados. Módulo publicado da ficha idêntico ao build. Home 200; três APIs privadas com 401/private/no-store sem sessão. Antes de publicar: Workers Free, 1.166/100.000 requisições e 148/200.000 eventos; D1 agregado 1,04M/5M leituras, 1,3k/100k escritas, 25,06 MB/5 GB. Google confirmou 100 buscas e 10.000 consultas/dia, inicialmente sem consumo. Após os testes, D1 registrou reservas de 4 buscas/7 unidades, incluindo duas buscas diretas de auditoria reservadas antes da rede. Nenhuma migration, dependência ou recurso novo.
+
+## Correção urgente das mídias · 07/12/2026 · publicada
+
+Corrigido `game_type.name` para `game_type.type`: o campo inexistente causava HTTP 400 na IGDB e acionava a ficha básica sem banner/vídeo. Também removida a ficha vazia fabricada quando somente dados pessoais chegavam antes dos metadados. Publicado no Worker dedicado, versão `1a128667-5e7d-44bd-a8bd-1a4a0eeb301c`. Sem migration, integração nova ou aumento de chamadas; reaproveita a consulta existente.
+
+Typecheck, build, 48 testes de projeto e três cenários Chromium direcionados passaram. Teste de regressão rejeita o campo inválido. Validação autenticada real confirmou Super Mario World com banner carregado 1280×720, capa, thumbnail e botão Gameplay; a tentativa de reprodução do iframe terminou em timeout neste ambiente, portanto reprodução efetiva não foi homologada. Battletoads Mega Drive (IGDB 262942) retornou banner oficial ar44o5 e capa, mas nenhum vídeo na IGDB. Não se inventou vídeo nem se restaurou exceção manual. Busca complementar YouTube continua pendente de ativação/chave.
+
+Painel pré-publicação confirmou Workers Free, 1.063/100.000 requisições, 142/200.000 eventos e D1 agregado com 953,32 mil/5 milhões de leituras, 1,24 mil/100 mil escritas, 25,06 MB/5 GB. Nenhum recurso ou serviço pago acrescentado. A validação anterior apenas com fixtures não detectou o campo inválido; agora há regressão e conferência com resposta real.
+
+## Publicação das fichas e mídias · 07/12/2026 · online para teste
+
+Código `a7024ae` enviado à branch `codex/aplicativo-android` do repositório oficial e publicado no Worker dedicado `clube-dos-gamers`, versão `3551e2d7-55c7-4a8b-a80a-9925354d9e89`, no domínio oficial. Migration aditiva `0036_catalog_media_cache.sql` aplicada no D1 existente; Wrangler confirmou zero pendências. Backup prévio privado em `.local/performance-backups/pre-0036-catalog-media.sql`, fora do Git. Nenhum recurso ou plano novo.
+
+Plano Workers Free confirmado no painel antes da publicação: 966/100.000 requisições e 140/200.000 eventos no dia; D1 agregado com 877,37 mil/5 milhões de linhas lidas, 1,19 mil/100 mil escritas e 25,04 MB/5 GB, com 10/10 bancos existentes. A API de assinaturas recebeu 403 por falta de billing:read, resolvido pela leitura do painel. As novas operações opcionais permanecem bloqueadas pelos guards de configuração não habilitados nesta publicação; a resolução complementar, persistência L3 e busca YouTube não foram ativadas. Os metadados e vídeos recebidos pela consulta IGDB existente, a interface e o cache local/edge estão publicados. A chave YouTube permanece ausente.
+
+Typecheck, build e 48 testes passaram nesta rodada. A home, o manifesto, o service worker e os módulos JS/CSS da ficha e catálogo responderam 200; os oito arquivos verificados coincidiram byte a byte com o build local, e a home referenciou o bundle novo. CSP confirmou youtube-nocookie.com. `/api/me`, `/api/posts` e a ficha IGDB responderam 401 com private/no-store sem sessão. As rodadas locais anteriores de navegador estão registradas abaixo; teste autenticado no celular físico aguarda o integrante. O PDF local de capturas em output/ não foi versionado.
+
+## Gameplay prioritário do YouTube · 07/12/2026 · aguardando ativação da API
+
+O resolvedor local prioriza gameplay e pesquisa no YouTube mesmo quando a IGDB fornece apenas trailer. Trailer válido permanece como alternativa. O cache público passa à revisão 3 para invalidar seleções antigas. Teste novo confirma descoberta e validação de gameplay com trailer IGDB presente. Typecheck, build, 48 testes de projeto e 17 cenários Chromium passaram. O impacto continua limitado por reservas atômicas e pelos gates da política de custo zero.
+
+O navegador autenticado confirmou o projeto Google Cloud dedicado Clube dos Gamers (`clube-dos-gamers`), com YouTube Data API v3 ainda desativada. A página exige aceite dos termos do produto; ativação e criação da chave aguardam ação do proprietário. Nenhuma mudança remota foi realizada; não há gameplay novo publicado nesta etapa. Não se usaram créditos promocionais como franquia gratuita comprovada.
+
+## Resolvedor e cache de mídia IGDB · 07/12/2026 · local
+
+Implementados resolvedor genérico de banner e vídeos, remoção de capa/blur no banner e da exceção Battletoads, miniatura YouTube, iframe após clique com alternativa validada, IndexedDB schema 2, L2 versionado e persistência pública L3 em D1 com lease, LRU e backoff. Migration aditiva 0036 validada somente em banco efêmero de teste. Nenhum deploy, alteração de segredo ou recurso remoto.
+
+Novas operações opcionais bloqueadas sem comprovação de franquias e reserva de orçamento, conforme ZERO_COST_POLICY.md. A configuração de produção foi lida apenas pelos nomes dos segredos: `YOUTUBE_API_KEY` ausente; credenciais IGDB existem em produção, mas não no ambiente local. A IGDB preexistente permanece independente do fallback YouTube. Impacto e parâmetros em docs/GAME_PROVIDERS.md.
+
+Typecheck, build local e 47 testes passaram; Chromium direcionado 31/31 e WebKit 17/17. O conjunto de 20 identidades utiliza provedores simulados, não mídia real: os testes confirmaram seleção, validação simulada, cache compartilhado e 42 pedidos externos simulados evitados em 20 releituras. Metas de autenticidade e cobertura real ainda não homologadas. Medições, método, limites e pendências em docs/CATALOG_MEDIA_AUDIT.md. Esta seção substitui, para a versão local, os fallbacks de capa/vídeo descritos nas publicações anteriores abaixo.
+
+## Recuperação de mídia da ficha · 07/12/2026 · publicada
+
+A ficha tenta arte promocional, captura e capa disponíveis, inclusive quando falha uma imagem de fundo. Se a capa falhar, usa arte do próprio jogo quando houver. As fichas antigas permitem Atualizar mídia por solicitação individual, reaproveitando o cache e o limitador existentes. A IGDB tem prioridade para vídeos. Battletoads (Mega Drive, 1993) tem um gameplay do YouTube conferido como alternativa. Outras fichas sem vídeo conferido oferecem uma busca manual. O player só abre após toque. A solução não adiciona API de busca, provisionamento ou serviço pago.
+
+Worker `clube-dos-gamers` publicado na versão `9d089f3f-ffde-48fb-a894-b62918ad4e37`. Workers Free com 463/100.000 requisições e 98/200.000 eventos no dia. D1 agregado com 533,03 mil/5 milhões de linhas lidas, 762/100 mil escritas e 25,04 MB/5 GB. Typecheck, build, 36 testes de projeto, 15 cenários Chromium e 7 WebKit passaram. O YouTube confirmou a incorporação do vídeo de Battletoads por metadados. O domínio serviu o módulo novo e manteve a ficha privada sem autenticação. Reprodução em aparelho físico pendente.
+
+## Ficha IGDB e vídeo sob demanda · 07/12/2026 · publicada
+
+A ficha IGDB usa uma arte de fundo, hierarquia compacta para capa e título, etiquetas de plataforma e gênero, ações em duas colunas e blocos separados para progresso e nota pessoal. A prévia de trailer ou gameplay ocupa toda a largura em 16:9 e usa a captura ou arte da própria ficha. O YouTube recebe o pedido do iframe somente após a interação. A seção fica ausente quando a IGDB não fornece um vídeo identificável. Sair da ficha, trocar de jogo ou perder a conexão desmonta o player.
+
+A consulta detalhada existente passou a incluir os campos de vídeo, com a mesma deduplicação, cache e reserva de franquia da IGDB. Fichas em cache recebem o campo na renovação habitual. Explorar não solicita os campos nem carrega os recursos da ficha. O vídeo é entregue pelo YouTube diretamente ao navegador, sem API faturável, chamadas adicionais ao Worker, operações extras no D1 ou recurso provisionado. Compatível com ZERO_COST_POLICY.md.
+
+Os testes locais simulam IGDB, imagens e YouTube. A matriz visual cobre 320, 390, 768 e 1440 px nos cinco temas em claro e escuro. As capturas de teste ficam em `.local/screenshots/chromium/game-detail/` e `.local/screenshots/mobile-webkit/game-detail/`. A reprodução com vídeos reais e a homologação em aparelho físico permanecem pendentes.
+
+Publicado com os cards do catálogo no Worker dedicado `clube-dos-gamers`, versão `eb8ed42b-39ca-4b4f-a3c9-a6cc80b14bae`. O painel confirmou Workers Free com 438/100.000 requisições e 96/200.000 eventos no dia. D1 agregado: 513,39 mil/5 milhões de linhas lidas, 756/100 mil escritas e 25,04 MB/5 GB. O banco atual foi reaproveitado sem migração. O domínio oficial entregou os módulos da ficha e do catálogo idênticos ao build local e a política de conteúdo já permite o iframe do YouTube em modo de privacidade aprimorada. Sessão e catálogo responderam 401 com `private, no-store` sem autenticação.
+
+## Cards do catálogo IGDB · 07/12/2026 · publicada com a ficha
+
+Explorar usa cards com capa 3:4 até as bordas, nota dos usuários da IGDB convertida para 0–10 quando fornecida, Favoritar/Salvar sobrepostos em controles de 44 px e título Inter semibold em até duas linhas. Plataforma e gênero reaproveitam os metadados recebidos. Progresso e vínculo ao clube ficam no corpo, sem disputar espaço com os controles. A indicação conserva o componente existente, com ícone e o texto “Indicar para votação”, remoção, substituição das três indicações e identificação de jogos já indicados. Skeletons seguem a geometria; o CSS fica restrito à grade e aos cards do catálogo. Ficha, similares, acervo e demais superfícies mantêm seu visual.
+
+Impacto nas franquias: nenhuma nova consulta de API, chamada individual por card, integração ou operação de D1. Capas, cache e endpoints existentes são reaproveitados. O acréscimo de recurso estático é o CSS assíncrono do catálogo, 6,23 kB (1,68 kB gzip) no build local. Não há dependência, backend, migration, recurso de infraestrutura ou serviço novo. Compatível com ZERO_COST_POLICY.md.
+
+Typecheck, build local com dry-run e os 36 testes de projeto passaram. Os 13 cenários novos e 13 regressões de cache, ficha, Clube e acervo passaram em Chromium e WebKit. Na rodada ampla do WebKit, duas verificações de favorito fora do catálogo falharam e passaram na repetição isolada dos cinco cenários de ficha/acervo, sem alterar essas telas ou seus testes. A matriz cobre 320, 375, 390, 430, 768 e 1440 px nos cinco temas em claro e escuro; contraste de título, metadados, etiquetas e indicação é de pelo menos 4,5:1. Também foram verificados erro, carregamento, capas ausentes, notas ausentes e zero, títulos longos, estados de indicação, foco, movimento reduzido, filtros, ordenação, páginas, retorno à rolagem e navegação offline. Os cards não fizeram consultas individuais de ficha. Capturas comparativas com dados simulados e capas ilustrativas em `.local/screenshots/catalog-before-*`, `catalog-after-*` e `catalog-cards-{before,after}-*.png`; WebKit em `.local/screenshots/mobile-webkit/`. Emulação não substitui teste em aparelho físico.
+
+## Capas do Clube e cards do acervo · 04/12/2026 · publicada
+
+A central Clube mostra capa, título, plataforma e ano do jogo do mês com os dados do ciclo existente. No Acervo do perfil, título e progresso ficam sobre a capa, Favoritar e Salvar ocupam controles de 44 px no canto e a nota pessoal abre um diálogo com estrelas de 44 px. O foco retorna ao botão de origem também no WebKit. Os cards não oferecem mais adicionar a lista nem compartilhar. O acesso às listas permanece no cabeçalho.
+
+Quero jogar e os demais filtros reaproveitam capas da primeira página de Todos e do cache público local quando a resposta não traz metadados. O cenário com metadados ausentes confirmou zero novas consultas ao catálogo pelo navegador. A miniatura mensal pode carregar a imagem na CDN existente, com cache e fallback autenticado já implementados. Não há novo serviço, dependência, integração, migration ou recurso, em conformidade com ZERO_COST_POLICY.md.
+
+Typecheck, build e os 36 testes de projeto passaram. Seis cenários direcionados passaram no Chromium e oito no WebKit, cobrindo 320, 390 e 1280 px, capas entre filtros, paginação, persistência, falhas de gravação, foco e a ficha existente. O contraste do rodapé foi medido em pelo menos 4,5:1 nos cinco temas em claro e escuro; a sobreposição preserva texto branco. Capturas com dados fictícios em `.local/screenshots/collection-covers-*.png` e `club-cover-*.png`. Homologação em celular físico pendente.
+
+Antes da publicação, o painel autenticado confirmou Workers Free, 1.134/100.000 requisições e 160/200.000 eventos no dia. D1 agregado: 1,1 milhão/5 milhões de linhas lidas, 1,27 mil/100 mil escritas e 25,02 MB/5 GB; 10/10 bancos existentes. Somente o Worker e o D1 dedicados atuais foram reutilizados. A consulta de assinaturas pelo conector recebeu 403 por falta de `billing:read`; o painel resolveu a verificação de plano.
+
+O código `f07f079` foi publicado no Worker `clube-dos-gamers`, versão `9e7ce593-0cf9-493c-986c-7b4385f1273d`. Home, manifesto e service worker responderam 200; JavaScript inicial, CSS e módulos de Clube, Acervo e ações dos jogos coincidiram byte a byte com o build local. As APIs de sessão, publicações, acervo e central do clube responderam 401 sem autenticação com `private, no-store`. Os três cenários de capas e cards passaram também no domínio oficial em WebKit com iPhone emulado e dados fictícios, sem gravar dados reais. Teste do integrante no celular físico pendente.
+
+## Tarefas recorrentes · 04/12/2026 · validado localmente com pendências
+
+A partir de `f356547`, a interface apresenta atualização incremental no Início, seleção direta de fotos em Criar, filtros sob demanda em Memórias e ações do mês na central Clube. Perfil e Jogos ganharam destinos com rótulos visíveis. A introdução aceita três blocos e mantém o progresso anterior. Os comportamentos e os contratos estão em `docs/UX.md` e `docs/API.md`.
+
+O contraste medido sobre o bloco renderizado ficou entre 4,87:1 e 11,53:1 nas dez combinações de tema e modo. No Game Boy claro, chegou a 9,86:1.
+
+Typecheck e 36 testes de projeto passaram. Os sete cenários direcionados passaram em Chromium e WebKit, incluindo gesto, Memórias, falha da IGDB, seletor de fotos e recuperação de Configurações. A suíte ampla passou em Chromium desktop e Android. No WebKit, a suíte ampla falhou na asserção do tema antes da sessão (esperado Game Boy, recebido vazio). Houve também timeouts em rodadas concorrentes. A publicação aguarda a conferência atual de plano e consumo agregado: a conexão Cloudflare recusou a leitura de assinaturas por falta de billing:read.
+
+Com dados fictícios, um gesto completo sem paginação adicional fez uma consulta a `/posts/updates`. Gestos cancelados fizeram zero. Abrir o filtro de Memórias pela primeira vez fez uma consulta a `/members`. Ampliar a foto e reabrir o filtro dentro da validade do cache reutilizaram o diretório. Cada página extra de revisões requer uma leitura se o servidor sinalizar `hasMore`. A projeção mensal verifica voto e disponibilidade do integrante dentro do lote D1 existente. A introdução agrupa gravações no D1 por bloco. Estas medições locais não quantificam linhas D1 nem uso agregado da conta. Não houve migração, serviço novo ou publicação. O seletor nativo e o gesto do navegador aguardam homologação física em iPhone e Android.
+
+## Grade fixa no perfil · 03/12/2026 · publicada
+
+Publicações e salvos no perfil abrem sempre na grade de três colunas. Cada item abre a publicação ao toque. A remoção do seletor é local à interface e não altera o consumo das franquias.
+
+O commit `afce2fb` está no Worker dedicado, versão `c25d9b48-8192-4319-a0e2-d7d296257b5f`. Typecheck e 36 testes passaram. O domínio oficial entregou o JavaScript idêntico ao build local.
+
+## Correções da revisão de qualidade · 03/12/2026 · local
+
+O sino usa o maior ID de notificação exibido na abertura para delimitar a leitura automática e preservar avisos recebidos depois. O seletor carrega as próximas listas pelo cursor, mantendo a seleção atual. O acervo busca os totais na primeira página de Todos e os reaproveita entre filtros e páginas. Nas recomendações, a exclusão de jogos já conhecidos é consultada somente quando a solicitação de similares retorna candidatos.
+
+A atualização automática de notificações usa uma gravação com escopo menor. Cada página extra do seletor só é lida sob demanda. Páginas e filtros do acervo sem totais e recomendações comuns poupam uma instrução D1 por consulta. A versão usa o Worker e o D1 existentes, sem migração, dependência ou serviço adicional, conforme ZERO_COST_POLICY.md.
+
+## Revisão dos fluxos de dados · 03/12/2026 · local
+
+| Fluxo revisado | Reaproveitamento e resultado |
+|---|---|
+| Introdução, perfil e recomendações | Console, gêneros, títulos preferidos, avaliações e histórico alimentam as sugestões. Editar preferências passa a atualizar as sugestões em cache. Favoritos e Quero jogar agora incluem também as preferências de jogos manuais entre os candidatos do clube. |
+| Catálogo, listas e acervo | O acervo reúne as listas próprias por identidade de jogo e usa seus títulos e capas quando faltam na ficha local. No acervo é possível adicionar um jogo a uma lista. Os filtros Favoritos e Quero jogar continuam dependendo de uma escolha explícita. Cada visitante de uma lista compartilhada vê suas próprias marcações. |
+| Home, jogos do mês, votação e jornada | Home e Clube consultam o ciclo atual. Participação e notas alimentam o histórico e a retrospectiva. A edição da participação na ficha agora também atualiza acervo e recomendações em cache. O voto mensal tem significado próprio. |
+| Feed, publicações salvas, encontros e memórias | O perfil filtra publicações por autor. Memórias e álbuns usam fotos das publicações com seus vínculos a jogos e encontros. O calendário deriva datas de encontros e votações. A confirmação do encontro atualiza seu calendário em cache. |
+| Conta, aparência, notificações e administração | Preferências visuais são vinculadas à conta, notificações ao destinatário e operações administrativas ao papel autorizado. Esses dados mantêm seus usos específicos. |
+
+A primeira página de listas próprias usa a mesma chave de cache no perfil, no seletor e na página de listas. O ganho se aplica dentro da validade do cache da sessão. As consultas do acervo passam a ler também os itens das listas do membro para montar página e totais. O detalhe de uma lista consulta as preferências do visitante no mesmo lote D1. Não há migração, gravação derivada, chamada externa ou serviço novo. O consumo de leitura depende do tamanho das listas e deve ser medido antes da publicação conforme ZERO_COST_POLICY.md.
+
+## Leitura ao abrir notificações · 03/12/2026 · local
+
+Ao carregar a página com notificações não lidas, a interface marca a leitura e atualiza o sino após confirmação. Uma falha mantém o indicador e permite marcação manual. O limite por ID aplicado à leitura automática está descrito na revisão de qualidade acima.
+
+## Cards do catálogo e acervo · 03/12/2026 · local
+
+Favoritar e Salvar ficam imediatamente abaixo das capas, em duas áreas de toque de pelo menos 44 px. Os cards têm espaçamento e borda discretos, títulos em até duas linhas e duas colunas em telas de até 600 px. Cores selecionadas e reversão após erro usam os controles existentes. A alteração não adiciona consultas, recursos ou consumo de franquias, em conformidade com ZERO_COST_POLICY.md. Typecheck, 35 testes e o cenário de navegador de persistência de favoritos e avaliações após recarga passaram.
+
+## Posição das listas no perfil · 03/12/2026 · local
+
+O acesso a Listas de jogos fica junto do título Meu acervo, dentro da aba Acervo do próprio perfil. Foi removido o atalho solto abaixo das abas e o acesso duplicado no rodapé do acervo. Usa o estilo discreto existente, sem novo destaque visual, chamadas, dependências ou impacto nas franquias. Validação: `pnpm typecheck`, `pnpm test` (35/35) e `git diff --check`.
+
+## Destaque das ações dos jogos · 03/12/2026 · publicada
+
+Salvar selecionado fica amarelo e Favoritar selecionado fica rosa, tanto nos ícones abaixo das capas quanto na ficha. As estrelas avaliadas ficam amarelas com contorno escuro. As cores independem do tema, preservando desmarcação e reversão após erro. Alteração somente na interface, sem chamadas adicionais, serviços, dependências ou aumento do consumo das franquias; compatível com ZERO_COST_POLICY.md. Validação local: `pnpm typecheck`, `pnpm test` (35/35) e cenários de navegador em 390 e 1280 px, incluindo seleção, recarga, desmarcação e falha ao salvar. O código `6efb6e9` foi enviado à branch `codex/aplicativo-android` e publicado no Worker dedicado, versão `5c8ca4ce-897a-40c9-9df3-ae926217eca3`. O domínio oficial respondeu 200 na home e no CSS, idêntico ao build local; `/api/me` e `/api/posts` responderam 401 sem sessão.
+
+## Ficha de jogo: biblioteca pessoal e contexto do Clube · 03/12/2026 · publicada
+
+A ficha tem cabeçalho compacto, ações com rótulos e estados selecionados, progresso em seletor e estrelas pessoais antes dos conteúdos secundários. O jogo do mês mostra progresso e nota separados com atalho para a participação, sem migrar ou sobrescrever dados. A consulta autenticada existente `/cycles/current` é reaproveitada pelo cache de 60 segundos: uma leitura adicional por janela de cache, sem integração, serviço, dependência ou cobrança nova. Backend e banco permanecem iguais. A lista completa de plataformas pode ser aberta pelo cabeçalho; não há datas por plataforma no contrato para determinar as originais.
+
+Notas resumidas e sinopse com prévia precedem a indicação e as resenhas. Conteúdo da IGDB é identificado como idioma original; temas conhecidos são traduzidos localmente. O aviso de ficha parcial explica quais detalhes podem faltar. Contadores têm singular e plural e o feed de resenhas tem mensagem própria. O formulário sugere a nota pessoal para uma nova resenha, preserva a nota de uma resenha editada e explica a independência entre os registros, com o mesmo controle visual de estrelas. Não usa tradução externa.
+
+Validação: `pnpm typecheck`, `pnpm test` (35/35) e dez cenários direcionados em WebKit passaram, cobrindo cache, falhas da IGDB/CDN, acesso à lista de plataformas, contexto mensal, reversão de progresso após erro e envio de nota na resenha em 390 e 1280 px. Capturas locais em `.local/game-ux-*.png`. Os seletores dos testes existentes foram atualizados. O código `87af50d` foi enviado à branch `codex/aplicativo-android` e publicado no Worker dedicado, versão `9812260f-313e-4942-8d0c-b99c5a3565f3`, mantendo recursos e plano Free já conferidos nesta sessão. JavaScript e CSS do domínio conferem byte a byte com o build local. Manifesto e service worker retornaram 200 e as APIs privadas retornaram 401 sem sessão. Os dois cenários da ficha em 390 e 1280 px passaram também no domínio oficial com API simulada, sem alterar dados reais. Validação em iPhone físico pendente.
+
+## Abertura com pixels e giro em cascata · 03/12/2026 · publicada
+
+O código `4526f83` foi enviado à branch `codex/aplicativo-android` e publicado no Worker dedicado, versão `b2e51bd7-2507-4075-84a5-8d4147ad4471`. O domínio oficial entrega JavaScript e CSS idênticos ao build local. Manifesto e service worker responderam HTTP 200; `/api/me` e `/api/posts` responderam HTTP 401 com `private, no-store`. Os três cenários de montagem, espiral após a montagem e movimento reduzido passaram também no domínio oficial em WebKit/iPhone emulado, com sessão simulada e sem alterar dados reais.
+
+Validação da publicação: TypeScript e 35 testes locais passaram. Os 12 cenários direcionados WebKit passaram, incluindo montagem antes do giro, movimento reduzido do sistema e do Clube, retomada do personagem, pulsos em toques repetidos, cores e reversão de Curtir e Salvar após recusa da API. As suítes que simulam a sessão bloqueiam o service worker para manter a interceptação. O painel confirmou Workers Free, banco dedicado existente e leituras/escritas D1 agregadas abaixo de 70% das franquias. O dry-run de produção confirmou os bindings existentes. Nenhum recurso, migration ou serviço novo acompanha a publicação.
+
+Sequência ajustada: os pixels primeiro montam o controle sem rotação. Só após a montagem, o giro abre os pixels em uma espiral circular, com atraso radial de até 260 ms, e recompõe o controle ao fim de cada volta. A prévia foi atualizada; a validação desta versão em iPhone físico continua pendente.
+
+A abertura monta o controle a partir de pixels dispersos e anima cada pixel ao redor do centro durante o giro. O texto visível de carregamento foi removido; o status permanece nomeado para leitores de tela. A resposta da sessão encerra a abertura imediatamente, sem duração mínima. Movimento reduzido do iOS ou do Clube apresenta a silhueta completa e estática. A implementação usa HTML e CSS locais, sem biblioteca, API, serviço ou consumo adicional das franquias compartilhadas. As coordenadas são geradas em CSS externo para preservar a CSP existente.
+
+Validação local: `pnpm typecheck`, `pnpm test` (35/35), gerador com `--check` e `git diff --check` passaram. Quatro cenários direcionados passaram em WebKit com iPhone emulado, medindo montagem, rotação e atraso entre colunas, movimento reduzido do sistema e do Clube e saída após sessão atrasada. Prévia em `.local/startup-preview/clube-dos-gamers-motion.webm`. Esta animação nova ainda não foi testada em iPhone físico. A confirmação anterior do proprietário no iOS 26, Safari e Tela de Início se refere à animação publicada: os três sintomas anteriores desapareceram ao desligar Reduzir Movimento do sistema.
+
+## Microinterações do feed no iPhone · 03/12/2026
+
+O código `855be47` foi publicado no Worker `576a63fe-49ca-4c42-92b5-007123c19bad`. Curtir fica rosa-escuro e Salvar fica verde quando ativos, com pulso no ícone ao tocar. O estado selecionado conserva as cores com movimento reduzido. Quatro cenários passaram no domínio oficial em WebKit com iPhone emulado e dados de teste, cobrindo a abertura, o avatar, os botões e a reversão de curtida recusada. Typecheck e 35 testes de backend passaram. A publicação não altera APIs, banco ou serviços.
+
+## Tela de abertura e personagem no celular · 03/12/2026
+
+O domínio oficial serve o código `a3860c8`, na versão do Worker `d854629c-ca61-4baf-9613-7a919d8b7b39`. O controle é desenhado no HTML e gira até a verificação de sessão. O personagem se anima no perfil e no cabeçalho após a primeira leitura do feed. As animações respeitam movimento reduzido. A publicação usa os recursos existentes e o consumo diário de Workers e D1 estava abaixo de 70%. Typecheck, 35 testes de backend e dois cenários de navegador passaram. Os dois cenários foram repetidos no domínio oficial em Pixel 7 emulado, com respostas de teste para a API.
+
+## Ícone de ajuda do XP · 03/12/2026
+
+O ícone tem uma área própria ao lado do texto de progresso, acima da barra de XP. O código `80298b4` foi publicado no Worker `e5672de1-9a89-4b92-bcef-f25aee4a125a`, com o Worker e banco dedicados existentes. Typecheck, 35 testes de backend e checagens do perfil de 320 a 1280 px passaram. O teste de posicionamento e abertura do guia passou também no domínio oficial com dados de teste.
+
+## Revisão e publicação da Evolução 10 · 03/12/2026
+
+O código `f4b4ca8` da branch `codex/aplicativo-android` foi publicado na versão do Worker `0326d70a-996d-4067-a420-4a532f13e017`. O D1 dedicado recebeu as migrations 0033 e 0034 e está sem pendências. O painel confirmou Workers Free, requisições e operações D1 abaixo de 70% das franquias, e foi registrado um ponto de recuperação antes da mudança.
+
+O feed tem prioridade sobre o jogo do mês, recupera erros de primeira leitura e o perfil próprio reaproveita dados da sessão. O cartão traz cinco abas com ícones, engrenagem no topo e animação no avatar em destaque. Os temas preservam a escolha confirmada. A paginação cancela respostas de filtros antigos. Há 100 níveis e XP por ações confirmadas, com deduplicação por bytes para novas fotos sem legenda e respeito à pausa da Jornada no D1. Detalhes no [relatório de progressão](../PROGRESSION_V3.md) e em [Performance](PERFORMANCE.md).
+
+Typecheck, build, 35 testes de backend e auditoria de dependências passaram. A suíte de navegador aprovou 16 cenários na rodada consolidada. O cenário de troca de filtro passou na repetição direcionada após corrigir um seletor ambíguo do teste. Os bundles publicados da aplicação e do cartão coincidiram com o build local. O domínio retornou HTTP 200 para o manifesto e o service worker, e HTTP 401 para as rotas privadas consultadas sem sessão. A interface publicada foi conferida em Pixel 7 emulado, com dados de teste no feed e no perfil. O teste com uma sessão real em aparelho físico permanece pendente.
+
+## Evolução 10 · 03/12/2026
+
+Evolução 10 online para homologação no domínio oficial. Código em `c77eb66` na branch `codex/aplicativo-android`. Worker dedicado na versão `09807313-f27b-496c-b1e5-4e1a17f98c09`. Migrations 0031 e 0032 aplicadas ao D1 dedicado e lista remota sem pendências. Favoritos e Quero jogar incluem jogos manuais, e a grade gera miniaturas em memória. Typecheck, build, 33 testes de backend e verificações direcionadas de navegador aprovados. O domínio entregou o JavaScript do build local e rejeitou consultas privadas sem sessão. O plano Workers Free e o consumo abaixo de 70% foram conferidos no painel antes da publicação. Detalhes no [relatório da evolução](../EVOLUCAO_10.md).
+
+## Administração do proprietário · 02/12/2026
+
+Somente uma sessão ativa com o email verificado `marioserafim.da@gmail.com` recebe acesso administrativo no servidor. A migration `0030_owner_admin.sql` ajusta os papéis persistidos e impede que o primeiro novo cadastro receba administração. O perfil do proprietário tem atalho para Administração. A lista permite remover e restaurar o acesso de outros integrantes; remover bloqueia a conta e revoga suas sessões. O convite abre o aplicativo de email do proprietário com o link oficial, sem serviço de envio adicional. O cadastro pelo Google permanece aberto. A alteração usa somente Worker e D1 existentes; não acrescenta integração, plano ou consumo faturável. Validação local: `pnpm typecheck` e `pnpm test`.
+
+Publicado no domínio oficial após aplicar a migration 0030 ao D1 dedicado. Worker versão `2967583b-e8bc-46bf-9ca5-ddc28faf074e`; Wrangler confirmou zero migrations pendentes. A home, provedores e bundle administrativo responderam HTTP 200; `/api/me` e `/api/admin/members` responderam HTTP 401 sem sessão. O registro do proprietário permanece ativo, com email verificado e papel administrativo. Não foi realizado teste com sessão autenticada no domínio.
+
+## Performance V2 · 02/12/2026
+
+Home preservada entre abas, cache por categoria e filtro, perfil secundário sob demanda, retratos estáticos e consultas D1 consolidadas. O percurso móvel simulado passou de 21 para 10 chamadas e mediana de retorno quente de 761 para 377 ms. As metas de 200 ms de navegação e 500 ms de abertura quente móvel continuam sem atingir a referência nesta amostra. Relatório completo em [AUDITORIA_PERFORMANCE_V2.md](../AUDITORIA_PERFORMANCE_V2.md). Typecheck, build, 38 testes de backend, suíte completa de 13 testes de navegador, três verificações finais de cache/navegação e WebKit móvel passaram. Plano Workers Free e franquias D1 foram conferidos no painel, sem recurso novo ou migration. Commit `3dd66af` enviado à branch `codex/aplicativo-android`; Worker publicado na versão `be7f15f7-b59d-4a5c-b2da-10fcc815d267`. Home, manifesto e service worker responderam 200, bundle comparado byte a byte com o build local, APIs privadas responderam 401 sem sessão. A homologação em aparelho físico permanece pendente.
+
+## Acesso aberto pelo Google · 02/12/2026
+
+O cadastro com Google está aberto a qualquer conta Google, sem convite ou aprovação manual. Novos integrantes são ativados no primeiro cadastro; integrantes que estavam pendentes também foram ativados. O cadastro por senha continua desabilitado em produção, e o login por senha de contas existentes permanece. A administração ainda pode bloquear contas. O callback OAuth e o vínculo a uma conta local exigem e-mail verificado pelo Google.
+
+A migration `0029_open_membership.sql` remove os gatilhos de convite, substitui o gatilho de cadastro e ativa membros pendentes. As rotas e telas de convite de acesso foram removidas; convites de desafios são independentes. A produção segue usando o Worker e D1 existentes, sem serviço, plano, dependência ou recurso pago adicional; novos integrantes compartilham as franquias existentes.
+
+`pnpm typecheck` passou e `pnpm test` passou com 38/38 testes. A migration foi aplicada ao D1 de produção e Wrangler confirmou zero migrations pendentes. O commit `92feb51` foi enviado à branch `codex/aplicativo-android`. O Worker `clube-dos-gamers` está publicado no domínio oficial na versão `818c6f7a-0f9d-4e35-87f6-4d619e740bec`. Smoke tests confirmaram Google habilitado, `emailSignup: false`, `/api/register` rejeitando cadastro por senha (404) e `/api/google` iniciando o fluxo OAuth com o callback oficial. O login com uma conta real não foi concluído neste smoke test.
+
 ## Reações em publicações · 02/12/2026
 
 Removidos das publicações o seletor, os endpoints e os campos de reações temáticas. Curtidas, comentários e reações em comentários continuam disponíveis. Nenhuma tabela, reação histórica ou migration foi removida; as leituras do feed deixaram de consultar a tabela de reações a posts. Testes de API e navegador atualizados.
@@ -335,3 +535,27 @@ O D1 manteve Chrono Trigger como ciclo ativo `2026-11`; nenhum ciclo de dezembro
 Validação: `pnpm typecheck` aprovado; `pnpm test` passou 37/37; `pnpm test:ui` passou 11/11 nos oito tamanhos de tela; Wrangler build e deploy aprovados; `git diff --check` passou. O benchmark de feed sintético e sua ressalva sobre páginas de tamanhos distintos constam em `docs/EVOLUTION08.md`.
 
 Política de custo zero verificada antes do deploy no painel da conta: Workers Free, 1.280/100.000 requisições Worker no dia; D1 agregado com 1,96M/5M linhas lidas, 4,44k/100k linhas escritas, 24,42 MB/5 GB e 10/10 bancos; conta abaixo do marco de alerta de 70%. O banco do Clube ficou em 1.282.048 bytes após a migration; nenhum D1, serviço, dependência ou plano pago foi adicionado. Detalhes funcionais e de custo em `docs/EVOLUTION08.md`.
+
+
+## Pacote Android · 02/12/2026
+
+Aplicativo Android 1.0.0 preparado com Trusted Web Activity para o domínio oficial, assinatura local e Android mínimo 6. APK em public/downloads/clube-dos-gamers.apk, associação pública em public/.well-known/assetlinks.json e botão de download no próprio perfil em navegadores Android. Chave e senha ficam em .local/android-signing, fora do Git, e precisam ser preservadas para atualizações. Build local, lint sem erros, assinatura e manifesto conferidos; typecheck e 38 testes web aprovados. Teste móvel local confirmou download e associação. Detalhes, avisos e limitações em docs/ANDROID.md. A homologação física e a associação em produção permanecem pendentes. Nenhum deploy, serviço pago, migration ou chamada de API adicional.
+
+
+## Publicação do desempenho móvel e APK · 02/12/2026
+
+Os commits `c5cc072` e `81a257c` foram publicados no Worker dedicado `clube-dos-gamers`, versão `53d9ef2d-414b-411b-b3b1-42d40dd4a4f6`, no domínio oficial. A publicação contém o retorno rápido ao feed, correções de formulários móveis, botão Android no perfil e APK assinado. Wrangler confirmou zero migrations pendentes. `pnpm typecheck` e `pnpm test` (38/38) passaram antes do deploy. O APK e `/.well-known/assetlinks.json` responderam 200 e coincidiram byte a byte com o build local; o módulo do perfil também coincidiu. `/api/me`, `/api/posts` e `/api/club/month` responderam 401 sem sessão. A home respondeu 200 com o bundle novo e um beacon injetado pela Cloudflare, por isso o HTML transferido difere dos bytes locais. Não houve teste autenticado nem homologação em aparelho físico nesta publicação.
+
+A conta foi conferida no painel antes do deploy: Workers Free com 721/100.000 requisições no dia; D1 agregado com 691,29 mil/5 milhões de linhas lidas, 888/100 mil escritas, 24,44 MB/5 GB e 10/10 bancos. Plano e quotas permaneciam abaixo de 70% nos medidores de consumo. O deploy usou apenas o Worker, D1 e Static Assets existentes. O APK está em `https://clubedosgamers.marioserafim.com.br/downloads/clube-dos-gamers.apk`.
+
+## Publicação das tarefas recorrentes · 04/12/2026
+
+Commit 56d4617 publicado no Worker clube-dos-gamers, versão 6b367817-8a9d-40b6-acd9-1c6a09a4ff72. Home, manifesto e service worker responderam 200. JavaScript e CSS coincidem com o build local. APIs de sessão e publicações responderam 401 sem autenticação com private, no-store.
+
+Conferência pelo painel autenticado resolveu a pendência de custo descrita acima. Workers Free confirmado, 475/100.000 requisições e 100/200.000 eventos no dia. D1 agregado com 559,92 mil/5 milhões de linhas lidas, 780/100 mil escritas e 25,02 MB/5 GB. Reutilizados os recursos dedicados existentes. Permanecem as pendências WebKit e de homologação física já registradas.
+
+## Capas do acervo e abertura do perfil · 04/12/2026
+
+O acervo completa título e capa ausentes dos jogos IGDB em um lote de até 24 IDs, pelo serviço e cache existentes. Uma falha preserva os registros pessoais. A consulta é opcional e respeita os limites existentes da integração. Pode acrescentar uma consulta IGDB por página sem metadados no cache, sem nova chamada Worker pelo navegador ou consulta D1. O perfil carrega a biblioteca de conquistas sob demanda para reduzir seu módulo inicial. Typecheck e os 36 testes passaram.
+
+Correção 6c0bef0 publicada no Worker dedicado, versão cd286082-33df-4eda-87f0-6a6fed88cb22. Typecheck, 36 testes e dois cenários WebKit de perfil/acervo aprovados. Home respondeu 200. A melhora percebida de tempo aguarda teste do integrante.

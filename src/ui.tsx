@@ -1,7 +1,6 @@
 import {
   useContext,
   useEffect,
-  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -10,15 +9,16 @@ import {
 import type { Person } from "./api";
 import { imageUrl } from "./api";
 import { Club } from "./context";
-import { defaultCharacter, readCharacter } from "../shared/character";
-import { PixelCharacter, type Expression } from "./character";
 export const paths = {
   edit: "M4 20h4L20 8l-4-4L4 16v4zM13 7l4 4",
+  info: "M12 11v6m0-10h.01M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0Z",
+  trophy: "M8 3h8v7a4 4 0 0 1-8 0zM8 5H4v2a4 4 0 0 0 4 4m8-6h4v2a4 4 0 0 1-4 4m-4 3v5m-4 2h8",
   palette: "M12 3a9 9 0 1 0 0 18h2a2 2 0 0 0 2-2c0-1-1-1-1-2s1-2 2-2h2a2 2 0 0 0 2-2 9 9 0 0 0-9-10zM7 12h1m1-4h1m4-1h1m2 3h1",
 
   home: "M3 10 12 3l9 7v11h-6v-7H9v7H3z",
   game: "M6 8h12l3 11h-4l-3-3h-4l-3 3H3z M6 11h5m-2.5-2.5v5M16 11h.01m2 2h.01",
   plus: "M12 4v16M4 12h16",
+  play: "m8 4 12 8-12 8z",
   calendar: "M4 6h16v15H4zM8 3v6m8-6v6M4 11h16",
   user: "M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21v-3c0-5 16-5 16 0v3",
   bell: "M5 17h14l-2-3V9a5 5 0 0 0-10 0v5zM10 21h4",
@@ -84,42 +84,20 @@ export function Icon({
     </svg>
   );
 }
-export function Avatar({
-  person,
-  size = "",
-  expression,
-  still = false,
-}: {
-  person?: Person;
-  size?: string;
-  expression?: Expression;
-  still?: boolean;
-}) {
-  const club = useContext(Club);
-  const character = useMemo(() => readCharacter(person?.character), [person?.character]);
-  return (
-    <span className={"avatar " + size}>
-      {character && !club?.member.disabled?.includes("characters") ? (
-        <PixelCharacter character={character} expression={expression} face still={still} />
-      ) : person?.avatar ? (
-        <img src={imageUrl(person.avatar)} alt="" loading="lazy" />
-      ) : (
-        (person?.name?.slice(0, 2) ?? "CG").toUpperCase()
-      )}
-    </span>
-  );
+export function Avatar({ person, size = "" }: { person?: Person; size?: string }) {
+  const [failedPhoto, setFailedPhoto] = useState<number>();
+  const initials = person?.name.trim().split(/\s+/u).slice(0, 2)
+    .map((word) => Array.from(word)[0]).join("").toLocaleUpperCase("pt-BR") || "CG";
+  return <span className={"avatar " + size}>
+    {person?.avatar && person.avatar !== failedPhoto
+      ? <img src={imageUrl(person.avatar)} alt="" loading="lazy" onError={() => setFailedPhoto(person.avatar ?? undefined)} />
+      : initials}
+  </span>;
 }
 export function Brand() {
   return (
-    <a className="brand" href="#/">
-      <span className="brand-symbol">
-        <Icon name="game" />
-      </span>
-      <span>
-        CLUBE DOS
-        <br />
-        <strong>GAMERS</strong>
-      </span>
+    <a className="brand" href="#/" aria-label="Clube dos Gamers">
+      <span className="brand-logo" aria-hidden="true" />
     </a>
   );
 }
@@ -133,7 +111,7 @@ export function Empty({
   return (
     <div className="empty">
       {icon === "game"
-        ? <span className="empty-character" aria-hidden="true"><PixelCharacter character={defaultCharacter} /></span>
+        ? <span className="empty-brand-symbol" aria-hidden="true" />
         : <Icon name={icon} />}
       <p>{children}</p>
     </div>
@@ -172,6 +150,7 @@ export function Modal({
   close,
   className,
   headerAction,
+  footer,
   swipeToClose = false,
 }: {
   title: string;
@@ -179,6 +158,7 @@ export function Modal({
   close: () => void;
   className?: string;
   headerAction?: ReactNode;
+  footer?: ReactNode;
   swipeToClose?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -189,15 +169,15 @@ export function Modal({
     dialog.showModal();
     return () => {
       dialog.close();
-      previous?.focus();
+      previous?.focus({ preventScroll: true });
     };
   }, []);
   return (
     <dialog
       ref={ref}
-      className={className}
+      className={[className, footer && "dialog-with-footer"].filter(Boolean).join(" ")}
       aria-label={title}
-      onCancel={close}
+      onCancel={event => { if (event.target === event.currentTarget) close(); }}
       onClick={(e) => {
         if (e.target === e.currentTarget) close();
       }}
@@ -226,7 +206,7 @@ export function Modal({
             <Icon name="close" />
           </button>
         </header>
-        {children}
+        {footer ? <><div className="dialog-scroll">{children}</div><footer className="dialog-footer">{footer}</footer></> : children}
       </div>
     </dialog>
   );
@@ -300,19 +280,19 @@ export function TextArea({
     </label>
   );
 }
-type GameCoverProps = { cover?: string; title: string; priority?: boolean };
+type GameCoverProps = { cover?: string; fallbackCover?: string; title: string; priority?: boolean };
 export function GameCover(props: GameCoverProps) {
-  return <div className="game-cover"><GameCoverContent key={props.cover ?? ""} {...props} /></div>;
+  return <div className="game-cover"><GameCoverContent key={props.cover ?? props.fallbackCover ?? ""} {...props} /></div>;
 }
 
-function GameCoverContent({ cover, title, priority = false }: GameCoverProps) {
+function GameCoverContent({ cover, fallbackCover, title, priority = false }: GameCoverProps) {
   const [attempt, setAttempt] = useState(0);
   const igdb = cover?.startsWith("https://images.igdb.com/") ?? false;
   // CORS enables the bounded service-worker cache, but the CDN may not
   // authorize cross-origin reads. Ordinary image display does not need CORS.
   const direct = igdb && attempt > 0;
   const larger = igdb && cover?.includes("/t_cover_small/");
-  const imageId = cover?.match(/\/([a-z0-9]+)\.jpg$/)?.[1];
+  const imageId = cover?.match(/\/t_cover_(?:small|big)\/([a-z0-9]+)\.jpg$/)?.[1];
   const source = attempt >= (larger ? 3 : 2) && igdb && imageId
     ? "/api/catalog/cover/cover_big/" + imageId
     : attempt === 2 && larger ? cover?.replace("/t_cover_small/", "/t_cover_big/") : cover;
@@ -328,6 +308,8 @@ function GameCoverContent({ cover, title, priority = false }: GameCoverProps) {
       onError={() => setAttempt((current) => current === attempt ? current + 1 : current)}
       src={source}
     />
+  ) : fallbackCover && fallbackCover !== cover ? (
+    <GameCoverContent key={fallbackCover} cover={fallbackCover} title={title} priority={priority} />
   ) : (
     <>
       <Icon name="game" width="42" height="42" />

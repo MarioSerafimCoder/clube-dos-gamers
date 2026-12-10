@@ -2,9 +2,9 @@ import { useState } from "react";
 import { useClub, type SharedGame } from "./context";
 import { ErrorBox, Icon, Modal } from "./ui";
 
-export function GameShare({ game, inCycle = false }: {
+export function GameShare({ game, inCycle = false, showLabel = false }: {
   game: SharedGame;
-  inCycle?: boolean;
+  inCycle?: boolean; showLabel?: boolean;
 }) {
   const { compose, notify } = useClub();
   const [open, setOpen] = useState(false);
@@ -29,7 +29,7 @@ export function GameShare({ game, inCycle = false }: {
 
   return <>
     <button className="icon-button secondary" type="button" aria-label="Compartilhar jogo" title="Compartilhar jogo"
-      aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}><Icon name="share" /></button>
+      aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}><Icon name="share" />{showLabel && <span>Compartilhar</span>}</button>
     {open && <Modal title="Compartilhar jogo" close={close} className="club-dialog">
       <div className="game-share-actions">
         <button className="secondary" onClick={() => { close(); compose(undefined, game); }}><Icon name="comment" /> Publicar no feed</button>

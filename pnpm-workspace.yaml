@@ -2,6 +2,8 @@ allowBuilds:
   esbuild: true
   workerd: true
   sharp: false
+overrides:
+  miniflare>ws: 8.23.0
 minimumReleaseAgeExclude:
   - '@cloudflare/workerd-darwin-64@1.20261127.1'
   - '@cloudflare/workerd-darwin-arm64@1.20261127.1'

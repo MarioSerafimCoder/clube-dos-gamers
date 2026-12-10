@@ -8,6 +8,7 @@ export type Env = {
     READ_LIMITER?: RateLimit;
     ASSETS: Fetcher;
     ORIGIN: string;
+    ALLOW_PASSWORD_SIGNUP?: string;
     BETTER_AUTH_SECRET: string;
     WEB_PUSH_PRIVATE_JWK?: string;
     GOOGLE_CLIENT_ID?: string;
@@ -15,10 +16,15 @@ export type Env = {
     IGDB_CLIENT_ID?: string;
     IGDB_CLIENT_SECRET?: string;
     IGDB_MAX_YEAR?: string;
+    YOUTUBE_API_KEY?: string;
+    YOUTUBE_FREE_VERIFIED_UNTIL?: string;
+    YOUTUBE_DAILY_BUDGET?: string;
+    YOUTUBE_DAILY_SEARCH_BUDGET?: string;
+    CATALOG_FREE_VERIFIED_UNTIL?: string;
     RESEND_API_KEY?: string;
     RECOVERY_FROM?: string;
   };
-  Variables: { member: Member };
+  Variables: { member: Member; preferences: Record<string, unknown> };
 };
 export type C = Context<Env>;
 export const router = () => new Hono<Env>();
@@ -53,10 +59,10 @@ export const body = async <T extends z.ZodType>(
     fail(415, "Envie JSON");
   return s.parse(await c.req.json().catch(() => fail(400, "JSON inválido")));
 };
-export const digest = async (value: string) =>
+export const digest = async (value: string | ArrayBuffer) =>
   Array.from(
     new Uint8Array(
-      await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)),
+      await crypto.subtle.digest("SHA-256", typeof value === "string" ? new TextEncoder().encode(value) : value),
     ),
     (n) => n.toString(16).padStart(2, "0"),
   ).join("");

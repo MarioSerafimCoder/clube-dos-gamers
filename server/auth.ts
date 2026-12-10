@@ -1,6 +1,6 @@
 import { betterAuth } from "better-auth";
 import { z } from "zod";
-import { body, digest, fail, router, stmt, type C } from "./core";
+import { body, fail, router, stmt, type C } from "./core";
 import type { Member } from "../shared/contracts";
 const google = (c: C) =>
   Boolean(c.env.GOOGLE_CLIENT_ID && c.env.GOOGLE_CLIENT_SECRET);
@@ -42,7 +42,12 @@ function auth(c: C) {
           },
         }
       : {},
-    account: { accountLinking: { enabled: false } },
+    account: {
+      accountLinking: {
+        enabled: true,
+        requireLocalEmailVerified: false,
+      },
+    },
     session: { expiresIn: 60 * 60 * 24 * 14 },
     databaseHooks: {
       user: {
@@ -59,7 +64,11 @@ function auth(c: C) {
   });
 }
 export const access = router();
-access.get("/providers", (c) => c.json({ google: google(c), recovery: recovery(c) }));
+access.get("/providers", (c) => c.json({
+  google: google(c),
+  recovery: recovery(c),
+  emailSignup: c.env.ALLOW_PASSWORD_SIGNUP === "true",
+}));
 access.post("/auth/request-password-reset", async (c) => {
   const { email } = await body(c, z.object({ email: z.email().toLowerCase() }));
   if (!recovery(c)) fail(503, "Recuperação automática indisponível");
@@ -80,24 +89,16 @@ access.post("/auth/reset-password", async (c) => {
   return auth(c).api.resetPassword({ body: input, headers: c.req.raw.headers, asResponse: true });
 });
 access.post("/register", async (c) => {
+  if (c.env.ALLOW_PASSWORD_SIGNUP !== "true")
+    fail(404, "Cadastro por senha indisponível");
   const v = await body(
     c,
     z.object({
       email: z.email().toLowerCase(),
       name: z.string().trim().min(1).max(100),
       password: z.string().min(12).max(128),
-      invite: z.string().min(16).max(150),
     }),
   );
-  if (
-    !(await stmt(
-      c,
-      "SELECT 1 FROM invites WHERE email=? AND digest=? AND expires>unixepoch()",
-      v.email,
-      await digest(v.invite),
-    ).first())
-  )
-    fail(403, "Convite inválido ou vencido");
   return auth(c).api.signUpEmail({
     body: { name: v.name, email: v.email, password: v.password },
     headers: c.req.raw.headers,
@@ -106,7 +107,7 @@ access.post("/register", async (c) => {
 });
 access.post("/google", async (c) => {
   if (!google(c)) fail(404, "Google indisponível");
-  // O banco exige convite para o e-mail verificado do provedor ao criar qualquer membro.
+  // Novas contas ficam pendentes de aprovação administrativa no banco.
   return auth(c).api.signInSocial({
     body: {
       provider: "google",
@@ -135,10 +136,24 @@ access.post("/auth/sign-out", (c) =>
 export async function identity(c: C): Promise<Member> {
   const session = await auth(c).api.getSession({ headers: c.req.raw.headers });
   if (!session) fail(401, "Entre para continuar");
+  if (c.req.path === "/api/me") {
+    const profile = await stmt(c, `SELECT m.id,CASE WHEN lower(u.email)='marioserafim.da@gmail.com' AND u.emailVerified=1 AND m.status='active' THEN 'admin' ELSE 'member' END role,m.status,u.name,m.nickname,m.profile,m.avatar,m.cover,
+      (SELECT step FROM member_onboarding WHERE member=m.id) onboardingStep,
+      (SELECT data FROM appearance_preferences WHERE member=m.id) appearance,
+      CASE WHEN m.status='active' THEN (SELECT xp FROM xp_totals WHERE member=m.id) END xp,
+      m.status='active' AND EXISTS(SELECT 1 FROM xp_events WHERE member=m.id AND kind='visit'
+        AND ref=date('now','-3 hours')) visitedToday,
+      (SELECT value FROM settings WHERE key='disabled_features') disabled
+      FROM members m JOIN user u ON u.id=m.id WHERE m.id=?`, session.user.id)
+      .first<Member & Record<string, unknown>>();
+    if (!profile) fail(403, "Integrante ausente");
+    c.set("preferences", profile);
+    return { id: profile.id, role: profile.role, status: profile.status };
+  }
   return (
     (await stmt(
       c,
-      "SELECT id,role,status FROM members WHERE id=?",
+      "SELECT m.id,CASE WHEN lower(u.email)='marioserafim.da@gmail.com' AND u.emailVerified=1 AND m.status='active' THEN 'admin' ELSE 'member' END role,m.status FROM members m JOIN user u ON u.id=m.id WHERE m.id=?",
       session.user.id,
     ).first<Member>()) ?? fail(403, "Integrante ausente")
   );

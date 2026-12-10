@@ -1,3 +1,4 @@
+import { useProgressionFeedback } from "./progression-feedback";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import type { Member } from "../shared/contracts";
@@ -9,16 +10,17 @@ import {
   relativeDate,
   useQuery,
   invalidateQueries,
+  primeSessionProfile,
+  sessionPerson,
   type Game,
   type Notice,
   type Person,
 } from "./api";
-import { Club, type SharedGame } from "./context";
+import { Club, Session, type SharedGame } from "./context";
 import { defaultAppearance, legacyDefaultAppearance, type Appearance } from "../shared/appearance";
 import { applyAppearance, broadcastAppearance, clearActiveAppearance, clearAppearanceForLogout, clearQueuedAppearance, readQueuedAppearance, saveAppearanceCache, subscribeAppearance } from "./appearance-client";
 import { pageFeature } from "../shared/features";
 import { feedback, prepareFeedback, type FeedbackCue } from "./feedback";
-import { setCharacterMotion, useCharacterMotion, type Expression } from "./character";
 import {
   ActionForm,
   Avatar,
@@ -34,8 +36,7 @@ import { Feed } from "./feed";
 import { Home } from "./home-widgets";
 import { usePaged } from "./paged";
 import { AchievementIcon } from "./achievement-icon";
-import { clearFeedCache } from "./feed-cache";
-import { requestFeedRefresh } from "./feed-events";
+import { clearFeedCache, subscribeFeedCache } from "./feed-cache";
 
 import "./style.css";
 import "./experience.css";
@@ -44,16 +45,16 @@ import "./evolution06.css";
 import "./social.css";
 import "./club.css";
 import "./console-themes.css";
+import "./evolution10.css";
+import "./experience-v2.css";
 const Admin = lazy(() => import("./admin"));
 const Onboarding = lazy(() => import("./onboarding"));
 const GameLists = lazy(() => import("./game-lists"));
-const Challenges = lazy(() => import("./challenges"));
 const PushSettings = lazy(() => import("./push-settings"));
 const Memories = lazy(() => import("./memories"));
 const Calendar = lazy(() => import("./calendar"));
 const AppearanceSettings = lazy(() => import("./appearance-settings"));
 const ConsoleThemeSettings = lazy(() => import("./console-theme-settings"));
-const AffinityPreference = lazy(() => import("./affinity").then((module) => ({ default: module.AffinityPreference })));
 const Composer = lazy(() => import("./feed-composer").then((module) => ({ default: module.Composer })));
 const GamesPage = lazy(() => import("./games").then((module) => ({ default: module.GamesPage })));
 const GamePage = lazy(() => import("./games").then((module) => ({ default: module.GamePage })));
@@ -63,26 +64,44 @@ const ProfilePage = lazy(() => import("./profile").then((module) => ({ default: 
 const ClubPage = lazy(() => import("./club").then((module) => ({ default: module.ClubPage })));
 const CelebrationCenter = lazy(() => import("./social").then((module) => ({ default: module.CelebrationCenter })));
 const SocialPrivacySettings = lazy(() => import("./social").then((module) => ({ default: module.SocialPrivacySettings })));
+function oauthErrorMessage(code: string) {
+  if (code === "access_denied") return "A entrada pelo Google foi cancelada. Você pode tentar novamente.";
+  if (code === "unable_to_create_user" || code === "signup_disabled")
+    return "Não foi possível criar sua conta agora. Tente novamente ou fale com a administração.";
+  if (code === "account_not_linked")
+    return "Use o mesmo e-mail confirmado na sua conta do Google ou tente novamente.";
+  return "Não foi possível concluir a entrada pelo Google. Tente novamente ou fale com a administração.";
+}
 function App() {
   const [member, setMember] = useState<Member | null>(null),
     [checking, setChecking] = useState(true),
     [sessionError, setSessionError] = useState(""),
+    [oauthError, setOauthError] = useState(""),
     [route, setRoute] = useState(location.hash.slice(1) || "/"),
     [quickActions, setQuickActions] = useState(false),
-    [refreshingHome, setRefreshingHome] = useState(false),
     [homeFeedReady, setHomeFeedReady] = useState(false),
+    [homeVisited, setHomeVisited] = useState(location.hash === "" || location.hash === "#/"),
     [socialReady, setSocialReady] = useState(false),
     [noticesReady, setNoticesReady] = useState(false),
     [version, setVersion] = useState(0),
     [composer, setComposer] = useState<{
       meeting?: number;
       game?: SharedGame;
+      files?: File[];
     } | null>(null),
-    [toast, setToast] = useState<{ message: string; expression?: Expression; achievement?: string } | null>(null),
+    [toast, setToast] = useState<{ message: string; achievement?: string; cue?: FeedbackCue } | null>(null),
     [loggingOut, setLoggingOut] = useState(false);
-  const activeRoute = useRef(route), homeScroll = useRef(0), touchStart = useRef<number | null>(null),
+  const activeRoute = useRef(route), homeScroll = useRef(0),
     sessionCheckRef = useRef<() => Promise<void>>(async () => {});
   const [appearanceOverride, setAppearanceOverride] = useState<{ id: string; settings: Appearance }>();
+  useEffect(() => {
+    const url = new URL(location.href), code = url.searchParams.get("error");
+    if (!code) return;
+    url.searchParams.delete("error");
+    url.searchParams.delete("error_description");
+    history.replaceState(history.state, "", url.pathname + url.search + url.hash);
+    setOauthError(oauthErrorMessage(code));
+  }, []);
   const appearance = member?.status === "active"
     ? appearanceOverride?.id === member.id ? appearanceOverride.settings : member.appearance ?? defaultAppearance
     : defaultAppearance;
@@ -121,8 +140,9 @@ function App() {
     });
   }, [member?.id, member?.status]);
   const routeSection = route.split("?")[0].split("/").filter(Boolean)[0] ?? "";
-  const loadDirectory = member?.status === "active" && (routeSection !== "" || composer !== null);
-  const loadGames = member?.status === "active" && (routeSection !== "" && routeSection !== "clube" || composer !== null);
+  const loadDirectory = member?.status === "active" && (["clube", "ciclo", "jogo", "encontro", "admin", "listas"].includes(routeSection) || composer !== null);
+  const needsGameOptions = ["admin", "listas"].includes(routeSection) || route.split("?")[0] === "/jogos/votacoes";
+  const loadGames = member?.status === "active" && (needsGameOptions || composer !== null);
   const directory = useQuery<Person[]>(
       loadDirectory ? "/members" : null,
       version,
@@ -150,7 +170,7 @@ function App() {
     if (member?.status !== "active") return;
     const recover = () => {
       void api("/progression/sync", "POST", {}).then(() =>
-        invalidateQueries("/progression", "/missions", "/notifications"), () => {});
+        invalidateQueries("/progression", "/notifications"), () => {});
     };
     window.addEventListener("online", recover);
     return () => window.removeEventListener("online", recover);
@@ -160,15 +180,20 @@ function App() {
     setSessionError("");
     try {
       const current = await api<Member>("/me");
-      if (member?.id && member.id !== current.id) await clearFeedCache(member.id);
+      if (member && (member.id !== current.id || current.status !== "active")) {
+        clearRequests();
+        await clearFeedCache(member.id);
+      }
       setAppearanceOverride(undefined);
       if (current.status === "active") {
+        primeSessionProfile(current);
         const resolved = readQueuedAppearance(current.id) ?? current.appearance ?? defaultAppearance;
         setMember({ ...current, appearance: resolved });
         saveAppearanceCache(current.id, resolved);
         applyAppearance(current.id, resolved);
       } else setMember(current);
     } catch (e) {
+      clearRequests();
       if (member?.id && e instanceof ApiError && (e.status === 401 || e.status === 403)) {
         await clearFeedCache(member.id);
         clearAppearanceForLogout(member.id);
@@ -182,6 +207,9 @@ function App() {
     }
   }
   sessionCheckRef.current = check;
+  useEffect(() => subscribeFeedCache((account, view) => {
+    if (account === member?.id && view === "__cleared__") void sessionCheckRef.current();
+  }), [member?.id]);
   useEffect(() => {
     const verify = () => { void sessionCheckRef.current(); };
     window.addEventListener("clube-auth-invalid", verify);
@@ -205,20 +233,11 @@ function App() {
     return () => window.removeEventListener("hashchange", change);
   }, []);
   useEffect(() => {
+    if (route === "/") setHomeVisited(true);
     if (route === "/" && !homeFeedReady) return;
-    let retry: number | undefined;
     const target = route === "/" ? homeScroll.current : 0;
-    const deadline = performance.now() + 1500;
-    const restore = () => {
-      window.scrollTo(0, target);
-      if (route === "/" && window.scrollY < target && performance.now() < deadline)
-        retry = window.setTimeout(restore, 32);
-    };
-    const frame = requestAnimationFrame(restore);
-    return () => {
-      cancelAnimationFrame(frame);
-      if (retry !== undefined) window.clearTimeout(retry);
-    };
+    const frame = requestAnimationFrame(() => window.scrollTo(0, target));
+    return () => cancelAnimationFrame(frame);
   }, [route, homeFeedReady]);
   useEffect(() => {
     if (!toast) return;
@@ -229,9 +248,9 @@ function App() {
     document.title = "Clube dos Gamers";
   }, [route]);
   const playFeedback = useCallback((cue: FeedbackCue) => feedback(cue, appearance), [appearance]);
-  const notify = useCallback((message: string, expression?: Expression, cue?: FeedbackCue, achievement?: string) => {
-    setToast({ message, expression, achievement });
-    playFeedback(cue ?? (expression === "celebrate" ? "celebrate" : "confirm"));
+  const notify = useCallback((message: string, cue?: FeedbackCue, achievement?: string) => {
+    setToast({ message, achievement, cue });
+    playFeedback(cue ?? "confirm");
   }, [playFeedback]);
   useEffect(() => {
     if (member?.status !== "active") return;
@@ -240,10 +259,11 @@ function App() {
       if (!queued) return;
       try {
         const saved = await api<Appearance>("/appearance", "PUT", queued);
+        if (JSON.stringify(readQueuedAppearance(member.id)) !== JSON.stringify(queued)) return;
         clearQueuedAppearance(member.id);
         updateAppearance(saved);
         invalidateQueries("/appearance");
-        notify("Tema sincronizado", undefined, "confirm");
+        notify("Tema sincronizado", "confirm");
       } catch (reason) {
         if (reason instanceof ApiError && [401, 403].includes(reason.status)) clearAppearanceForLogout(member.id);
       }
@@ -252,6 +272,16 @@ function App() {
     window.addEventListener("online", sync);
     return () => window.removeEventListener("online", sync);
   }, [member?.id, member?.status, updateAppearance, notify]);
+  useEffect(() => {
+    if (member?.status !== "active" || !routeSection && !homeFeedReady) return;
+    const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+    if (connection?.saveData || connection?.effectiveType === "2g") return;
+    const timer = window.setTimeout(() => {
+      void Promise.allSettled([import("./profile"), import("./games"), import("./club")]);
+    }, 2500);
+    return () => clearTimeout(timer);
+  }, [member?.id, member?.status, routeSection, homeFeedReady]);
+  useProgressionFeedback(member, notify);
   async function logout() {
     setLoggingOut(true);
     try {
@@ -274,7 +304,7 @@ function App() {
       setMember(null);
       setComposer(null);
       setToast(null);
-      setHomeFeedReady(false); setNoticesReady(false); setSocialReady(false);
+      setHomeFeedReady(false); setHomeVisited(false); setNoticesReady(false); setSocialReady(false);
       setAppearanceOverride(undefined);
       location.hash = "/";
       if ("serviceWorker" in navigator)
@@ -288,16 +318,11 @@ function App() {
   }
   const compose = useCallback((meeting?: number, game?: SharedGame) =>
     setComposer({ meeting, game }), []);
+  const sessionValue = useMemo(() => member ? { member, notify } : null, [member, notify]);
   const clubValue = useMemo(() => member ? ({
     member, people: directory.data ?? [], games: games.data ?? [], version, refresh, notify, playFeedback, compose, updateAppearance,
   }) : null, [member, directory.data, games.data, version, refresh, notify, playFeedback, compose, updateAppearance]);
-  if (checking)
-    return (
-      <main className="auth">
-        <Brand />
-        <Loading />
-      </main>
-    );
+  if (checking) return null;
   if (sessionError)
     return (
       <main className="auth">
@@ -306,7 +331,7 @@ function App() {
       </main>
     );
   const token = route.match(/^\/redefinir\/([A-Za-z0-9]{24})$/)?.[1];
-  if (token || !member) return <Auth onLogin={check} resetToken={token} />;
+  if (token || !member) return <Auth onLogin={check} resetToken={token} initialError={oauthError} />;
   if (member.status !== "active")
     return (
       <main className="auth">
@@ -331,8 +356,7 @@ function App() {
         </section>
       </main>
     );
-  const person: Person = { id: member.id, name: member.name ?? "Meu perfil", nickname: member.nickname ?? null,
-      profile: member.profile ?? "{}", avatar: member.avatar ?? null, cover: member.cover ?? null, character: member.character ?? null },
+  const person = sessionPerson(member),
     parts = route.split("?")[0].split("/").filter(Boolean),
     section = parts[0] ?? "",
     routeParams = new URLSearchParams(route.split("?")[1]),
@@ -340,12 +364,6 @@ function App() {
     focusComment = Number(routeParams.get("comment")) || undefined;
   const feature = pageFeature(route);
   const paused = feature && member.disabled?.includes(feature);
-  const refreshHome = () => {
-    if (refreshingHome) return;
-    setRefreshingHome(true);
-    requestFeedRefresh();
-    window.setTimeout(() => setRefreshingHome(false), 700);
-  };
   const nav = [
     ["", "Início", "home"],
     ["jogos", "Jogos", "game"],
@@ -379,7 +397,7 @@ function App() {
                 href === ""
                   ? section === ""
                   : href === "clube"
-                    ? ["clube", "encontros", "encontro", "calendario", "memorias", "desafios"].includes(section)
+                    ? ["clube", "encontros", "encontro", "calendario", "memorias"].includes(section)
                     : section === href.split("/")[0] ||
                     (section === "ciclo" && href === "jogos") ||
                     (section === "jogo" && href === "jogos") ||
@@ -397,7 +415,7 @@ function App() {
     </nav>
   );
   return (
-    <Club.Provider value={clubValue!}>
+    <Club.Provider value={clubValue!}><Session.Provider value={sessionValue}>
       {socialReady && <Suspense fallback={null}><CelebrationCenter /></Suspense>}
       <a
         className="skip-link"
@@ -464,7 +482,6 @@ function App() {
                         configuracoes: "Configurações",
                         introducao: "Primeiro acesso",
                         listas: "Listas",
-                        desafios: "Desafios",
                         memorias: "Memórias",
                         calendario: "Calendário",
                         admin: "Administração",
@@ -474,9 +491,6 @@ function App() {
               </span>
             </div>
             <div className="row">
-              {!section && <button className="icon-button" aria-label="Atualizar feed" title="Atualizar feed" disabled={refreshingHome} onClick={refreshHome}>
-                <Icon name="reload" />
-              </button>}
               <a
                 className="icon-button notification-button"
                 href="#/notificacoes"
@@ -493,24 +507,16 @@ function App() {
             </div>
           </header>
           <div className={"content-grid " + (section ? "single-page" : "home-grid")}>
-            <main id="main-content" tabIndex={-1} className="route-content" key={section}
-              onTouchStart={(event) => { touchStart.current = event.touches[0]?.clientY ?? null; }}
-              onTouchEnd={(event) => {
-                const delta = (event.changedTouches[0]?.clientY ?? 0) - (touchStart.current ?? 0);
-                touchStart.current = null;
-                if (!section && window.scrollY <= 0 && delta > 72) refreshHome();
-              }}
+            {homeVisited && <main id={section ? undefined : "main-content"} tabIndex={-1} className="route-content" hidden={!!section}>
+              <Home active={!section} focus={focus} focusComment={focusComment} onReady={() => setHomeFeedReady(true)} />
+            </main>}
+            <main id={section ? "main-content" : undefined} hidden={!section} tabIndex={-1} className="route-content" key={section}
               onClickCapture={(event) => {
                 if (event.target instanceof Element && event.target.closest(".tabs a, .tabs button")) playFeedback("select");
               }}>
               {section !== "" && <ErrorBox error={directory.error} retry={directory.retry} />}
               {section !== "" && <ErrorBox error={games.error} retry={games.retry} />}
-              {paused ? <Empty>Este recurso está pausado. <a href="#/">Voltar ao início</a></Empty> : section === "" ? (
-                <>
-                  {refreshingHome && <span className="sr-only" role="status">Atualizando o feed…</span>}
-                  <Home focus={focus} focusComment={focusComment} onReady={() => setHomeFeedReady(true)} />
-                </>
-              ) : section === "jogos" ? (
+              {paused ? <Empty>Este recurso está pausado. <a href="#/">Voltar ao início</a></Empty> : section === "jogos" ? (
                 <Suspense fallback={<Loading />}><GamesPage tab={parts[1] ?? "explorar"} /></Suspense>
               ) : section === "salvos" ? (
                 <><h1>Publicações salvas</h1><Feed filter="saved=1" focus={focus} focusComment={focusComment} /></>
@@ -531,13 +537,11 @@ function App() {
                 parts[1] === member.id ? <Suspense fallback={<Loading />}><ConsoleThemeSettings appearance={appearance} update={updateAppearance} /></Suspense>
                   : <Empty>As preferências de aparência são privadas. <a href={"#/perfil/" + member.id}>Voltar ao meu perfil</a></Empty>
               ) : section === "perfil" ? (
-                <Suspense fallback={<Loading />}><ProfilePage key={parts.slice(1).join("/")} id={parts[1] ?? member.id} journey={parts[2] === "jornada"} /></Suspense>
+                <Suspense fallback={<Loading />}><ProfilePage key={parts[1] ?? member.id} id={parts[1] ?? member.id} section={parts[2]} /></Suspense>
               ) : section === "memorias" ? (
                 <Suspense fallback={<Loading />}><Memories key={parts[1]} selected={parts[1]} /></Suspense>
               ) : section === "calendario" ? (
                 <Suspense fallback={<Loading />}><Calendar /></Suspense>
-              ) : section === "desafios" ? (
-                  <Suspense fallback={<Loading />}><Challenges key={route} selected={parts[1]} quickNew={new URLSearchParams(route.split("?")[1]).get("novo") === "1"} /></Suspense>
               ) : section === "listas" ? (
                 <Suspense fallback={<Loading />}><GameLists key={parts[1]} selected={parts[1]} /></Suspense>
               ) : section === "introducao" ? (
@@ -567,14 +571,13 @@ function App() {
         </div>
       </div>
       {navigation(true)}
-      {quickActions && <QuickActions close={() => setQuickActions(false)} compose={() => { setQuickActions(false); setComposer({}); }} />}
+      {quickActions && <QuickActions close={() => setQuickActions(false)} compose={(files) => { setQuickActions(false); setComposer({files}); }} />}
       {composer && (
-        <Suspense fallback={null}><Composer meeting={composer.meeting} game={composer.game} close={() => setComposer(null)} /></Suspense>
+        <Suspense fallback={null}><Composer meeting={composer.meeting} game={composer.game} initialFiles={composer.files} close={() => setComposer(null)} /></Suspense>
       )}
       {toast && (
-        <div className="toast" role="status">
+        <div className={toast.cue === "max-level" ? "toast max-level-toast" : "toast"} role="status">
           {toast.achievement ? <AchievementIcon code={toast.achievement} size={40} recent /> : <Icon name="check" />}
-          {toast.expression && person?.character && <Avatar person={person} expression={toast.expression} />}
           {toast.message}
           <button
             className="icon-button"
@@ -585,23 +588,24 @@ function App() {
           </button>
         </div>
       )}
-    </Club.Provider>
+    </Session.Provider></Club.Provider>
   );
 }
-function QuickActions({ close, compose }: { close: () => void; compose: () => void }) {
+function QuickActions({ close, compose }: { close: () => void; compose: (files?: File[]) => void }) {
+  const picker = useRef<HTMLInputElement>(null);
   return <Modal title="Criar no clube" close={close} className="quick-actions-dialog" swipeToClose>
     <div className="quick-actions-grid">
-      <button className="quick-action" onClick={compose}><Icon name="plus" /><span><strong>Publicar no feed</strong><small>Compartilhe uma ideia ou conquista</small></span></button>
-      <button className="quick-action" onClick={compose}><Icon name="photo" /><span><strong>Compartilhar foto</strong><small>Adicione fotos e uma legenda</small></span></button>
+      <button className="quick-action" onClick={() => compose()}><Icon name="plus" /><span><strong>Publicar no feed</strong><small>Compartilhe uma ideia ou conquista</small></span></button>
+      <button className="quick-action" onClick={() => picker.current?.click()}><Icon name="photo" /><span><strong>Compartilhar foto</strong><small>Adicione fotos e uma legenda</small></span></button>
+      <input hidden ref={picker} type="file" accept="image/*" multiple onChange={event => compose(Array.from(event.currentTarget.files ?? []))} />
       <a className="quick-action" href="#/jogos/explorar" onClick={close}><Icon name="check" /><span><strong>Avaliar jogo</strong><small>Encontre o jogo e abra sua ficha</small></span></a>
-      <a className="quick-action" href="#/desafios?novo=1" onClick={close}><Icon name="calendar" /><span><strong>Criar desafio</strong><small>Convide o clube para jogar</small></span></a>
     </div>
   </Modal>;
 }
-function Auth({ onLogin, resetToken }: { onLogin: () => Promise<void>; resetToken?: string }) {
+function Auth({ onLogin, resetToken, initialError }: { onLogin: () => Promise<void>; resetToken?: string; initialError?: string }) {
   const [mode, setMode] = useState("login"),
-    providers = useQuery<{ google: boolean; recovery?: boolean }>("/providers"),
-    [error, setError] = useState(""),
+    providers = useQuery<{ google: boolean; recovery?: boolean; emailSignup?: boolean }>("/providers"),
+    [error, setError] = useState(initialError ?? ""),
     [googleBusy, setGoogleBusy] = useState(false);
   return (
     <main className="auth-layout">
@@ -618,7 +622,7 @@ function Auth({ onLogin, resetToken }: { onLogin: () => Promise<void>; resetToke
             <br />E muitas histórias para compartilhar.
           </p>
         </div>
-        <img src="/design/retro-crt.svg" alt="" className="auth-crt" />
+        <img src="/brand/crest-color.png" alt="" width={287} height={288} className="auth-crest" />
         <small>Nosso clube de jogos retrô.</small>
       </section>
       <section className="auth-form">
@@ -635,7 +639,7 @@ function Auth({ onLogin, resetToken }: { onLogin: () => Promise<void>; resetToke
         </h1>
         <p className="muted">
           {mode === "register"
-            ? "Recebeu um convite? A jornada começa aqui."
+            ? "Crie sua conta e entre para jogar com o clube."
             : mode === "recover"
               ? "Converse com a administração para verificar seu cadastro."
               : "Entre para acompanhar as conversas do clube."}
@@ -691,21 +695,13 @@ function Auth({ onLogin, resetToken }: { onLogin: () => Promise<void>; resetToke
               }}
             >
               {mode === "register" && (
-                <>
-                  <Field
-                    label="Seu nome"
-                    name="name"
-                    required
-                    autoComplete="name"
-                    maxLength={100}
-                  />
-                  <Field
-                    label="Código do convite"
-                    name="invite"
-                    required
-                    autoComplete="off"
-                  />
-                </>
+                <Field
+                  label="Seu nome"
+                  name="name"
+                  required
+                  autoComplete="name"
+                  maxLength={100}
+                />
               )}
               <Field
                 label="E-mail"
@@ -769,19 +765,17 @@ function Auth({ onLogin, resetToken }: { onLogin: () => Promise<void>; resetToke
                 </button>
               </>
             )}
-            <p className="auth-switch">
-              {mode === "register"
-                ? "Já faz parte do clube?"
-                : "Recebeu um convite?"}{" "}
-              <button
-                className="text-button"
-                onClick={() =>
-                  setMode(mode === "register" ? "login" : "register")
-                }
-              >
-                {mode === "register" ? "Entrar" : "Criar conta"}
-              </button>
-            </p>
+            {providers.data?.emailSignup && (
+              <p className="auth-switch">
+                {mode === "register" ? "Já tem uma conta?" : "Não tem uma conta?"}{" "}
+                <button
+                  className="text-button"
+                  onClick={() => setMode(mode === "register" ? "login" : "register")}
+                >
+                  {mode === "register" ? "Entrar" : "Criar conta"}
+                </button>
+              </p>
+            )}
           </>
         )}
         <small className="muted">
@@ -798,6 +792,18 @@ function Notifications() {
     [error, setError] = useState(""),
     [filter, setFilter] = useState("all"),
     [markingAll, setMarkingAll] = useState(false);
+  const opened = useRef(false);
+  useEffect(() => {
+    if (opened.current || query.loading || query.error || !query.data.length) return;
+    opened.current = true;
+    if (!query.data.some((item) => !item.seen)) return;
+    setMarkingAll(true);
+    const through = query.data.reduce((latest, item) => Math.max(latest, item.id), 0);
+    void api("/notifications/read-through", "PUT", { through }).then(
+      () => invalidateQueries("/notifications"),
+      (reason: Error) => setError(reason.message),
+    ).finally(() => setMarkingAll(false));
+  }, [query.loading, query.error, query.data]);
   const labels: Record<string, string> = {
     like: "Sua publicação recebeu uma curtida.", comment: "Tem comentário novo na sua publicação.",
     mention: "Você foi mencionado em uma conversa.", cycles: "O jogo do mês foi escolhido.",
@@ -806,8 +812,8 @@ function Notifications() {
   const filters = [["all", "Todas"], ["interactions", "Interações"], ["achievements", "Conquistas"], ["club", "Clube"]] as const;
   const filtered = query.data.filter((item) => filter === "all" ||
     (filter === "interactions" && ["like", "comment", "mention"].includes(item.kind)) ||
-    (filter === "achievements" && ["achievement", "mission"].includes(item.kind)) ||
-    (filter === "club" && !["like", "comment", "mention", "achievement", "mission"].includes(item.kind)));
+    (filter === "achievements" && item.kind === "achievement") ||
+    (filter === "club" && !["like", "comment", "mention", "achievement"].includes(item.kind)));
   const periods = new Map<string, Notice[]>();
   const localDay = (seconds: number) => new Date(seconds * 1000).toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
   const today = localDay(Date.now() / 1000), todayMs = new Date(today + "T12:00:00-03:00").getTime();
@@ -822,8 +828,7 @@ function Notifications() {
       return /^\d+$/.test(post) ? "#/?post=" + post + (comment && /^\d+$/.test(comment) ? "&comment=" + comment : "") : "#/";
     }
     return item.kind === "cycles" ? "#/ciclo/" + item.ref : item.kind === "meetings" ? "#/encontro/" + item.ref
-      : item.kind === "polls" ? "#/jogos/votacoes" : item.kind === "challenge" ? "#/desafios/" + item.ref
-      : ["achievement", "mission"].includes(item.kind) ? "#/perfil/" + member.id + "/jornada" : "#/";
+      : item.kind === "polls" ? "#/jogos/votacoes" : item.kind === "achievement" ? "#/perfil/" + member.id + "/jornada" : "#/";
   };
   return <>
     <h1>Novidades do clube</h1>
@@ -845,7 +850,7 @@ function Notifications() {
       {periods.get(period)!.map((item) => {
         const icon: "heart" | "comment" | "people" | "game" | "check" | "calendar" | "shield" | "bell" =
           item.kind === "like" ? "heart" : item.kind === "comment" ? "comment" : item.kind === "mention" ? "people"
-          : ["cycles", "challenge"].includes(item.kind) ? "game" : item.kind === "polls" || item.kind === "mission" ? "check"
+          : item.kind === "cycles" ? "game" : item.kind === "polls" ? "check"
           : item.kind === "meetings" ? "calendar" : item.kind === "admin" ? "shield" : "bell";
         return <article className={"notice-row " + (!item.seen ? "unread" : "")} key={item.id}>
           <a className="notice-target" href={destination(item)} aria-label={(item.message || labels[item.kind] || "Novidade no clube") + ", " + date(item.created)} onClick={() => {
@@ -879,18 +884,17 @@ function Settings({
   updateAppearance: (value: Appearance) => void;
 }) {
   const { member } = useContextClub();
-  const characterMotion = useCharacterMotion();
   return (
-    <>
-      <h1>Seu espaço, suas escolhas</h1>
+    <div className="settings-list">
+      <h1>Configurações</h1>
       <section className="card">
-        <h2>Conta e privacidade</h2>
+        <h2>Conta</h2>
         <p>
           As publicações e os dados dos encontros são acessíveis aos integrantes
           aprovados do clube.
         </p>
         <a className="button secondary" href={"#/perfil/" + member.id}>
-          Editar meu perfil
+          Meu perfil
         </a>
         <a className="button secondary" href="#/introducao">Introdução ao clube</a>
         <button
@@ -901,16 +905,10 @@ function Settings({
           Encerrar sessão neste dispositivo
         </button>
       </section>
-      <Suspense fallback={<Loading />}><AppearanceSettings appearance={appearance} update={updateAppearance} />{!member.disabled?.includes("social") && <><SocialPrivacySettings /><AffinityPreference /></>}{!member.disabled?.includes("webPush") && <PushSettings />}</Suspense>
+      <Suspense fallback={<Loading />}><AppearanceSettings appearance={appearance} update={updateAppearance} /></Suspense>
+      <Suspense fallback={<Loading />}> {!member.disabled?.includes("social") && <><SocialPrivacySettings /></>}{!member.disabled?.includes("webPush") && <PushSettings />} </Suspense>
       <section className="card">
-        <h2>Acessibilidade</h2>
-        <label className="check">
-          <input type="checkbox" checked={characterMotion} onChange={(event) => setCharacterMotion(event.currentTarget.checked)} />
-          Animar personagens neste dispositivo
-        </label>
-      </section>
-      <section className="card">
-        <h2>Leve o clube com você</h2>
+        <h2>Sobre o Clube dos Gamers</h2>
         <p>
           No menu do navegador, escolha “Adicionar à tela de início” ou
           “Instalar aplicativo”, quando disponível.
@@ -924,7 +922,7 @@ function Settings({
           Administração do clube
         </a>
       )}
-    </>
+    </div>
   );
 }
 createRoot(document.getElementById("root")!).render(<App />);

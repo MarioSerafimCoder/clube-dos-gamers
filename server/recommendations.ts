@@ -14,7 +14,7 @@ const matches = (label: string, values: readonly string[]) => {
 };
 type Candidate = {
   id: number; externalId: number | null; title: string; platform: string; genre: string; cover: string | null;
-  status: string | null; liked: number; played: number; clubVotes: number; reviews: number; choice: string | null;
+  status: string | null; wishlist: number; chosen: number; liked: number; played: number; clubVotes: number; reviews: number; choice: string | null;
 };
 type ProfilePrefs = { favoriteConsole?: string; favoriteGame?: string; genres?: string[]; games?: string[] };
 type Seed = { externalId: number; title: string | null };
@@ -25,11 +25,12 @@ const card = (row: Candidate, reason: string): Recommendation => ({
 
 recommendations.get("/recommendations", async (c) => {
   const owner = me(c);
-  const [profile, collection, signals, seeds, seenRows] = await c.env.DB.batch([
+  const [profile, collection, signals, seeds] = await c.env.DB.batch([
     stmt(c, "SELECT profile FROM members WHERE id=?", owner),
     stmt(c, `SELECT g.id,g.title,g.platform,g.genre,s.external_id externalId,json_extract(g.details,'$.cover') cover,
       coalesce(p.status,(SELECT CASE WHEN cp.status='playing' THEN 'playing' END FROM progress cp JOIN cycles ON cycles.id=cp.cycle
         WHERE cycles.game=g.id AND cp.member=?1 ORDER BY cp.cycle DESC LIMIT 1)) status,
+      coalesce(p.wishlist=1 OR p.status='want',0) wishlist, EXISTS(SELECT 1 FROM cycles c WHERE c.game=g.id) chosen,
       max(coalesce(p.favorite,0),coalesce(r.score>=4,0)) liked,
       (coalesce(p.status IN ('played','finished','abandoned'),0)
         OR EXISTS(SELECT 1 FROM game_experiences e WHERE e.member=?1 AND e.provider='igdb' AND e.external_id=s.external_id)
@@ -44,7 +45,8 @@ recommendations.get("/recommendations", async (c) => {
       coalesce((SELECT choice FROM recommendation_feedback WHERE member=?1 AND provider='igdb' AND game=s.external_id),
         (SELECT choice FROM recommendation_feedback WHERE member=?1 AND provider='club' AND game=g.id)) choice
       FROM games g LEFT JOIN game_sources s ON s.game=g.id AND s.provider='igdb'
-      LEFT JOIN personal_games p ON p.member=?1 AND p.provider='igdb' AND p.external_id=s.external_id
+      LEFT JOIN personal_games p ON p.member=?1 AND p.provider=CASE WHEN s.external_id IS NULL THEN 'club' ELSE 'igdb' END
+        AND p.external_id=coalesce(s.external_id,g.id)
       LEFT JOIN game_ratings r ON r.member=?1 AND r.provider='igdb' AND r.external_id=s.external_id
       ORDER BY liked DESC,g.id DESC LIMIT 120`, owner),
     stmt(c, `SELECT platform,genre FROM journal_sessions WHERE owner=? AND duration IS NOT NULL
@@ -54,9 +56,6 @@ recommendations.get("/recommendations", async (c) => {
       LEFT JOIN game_ratings r ON r.member=p.member AND r.provider=p.provider AND r.external_id=p.external_id
       WHERE p.member=? AND p.provider='igdb' AND (p.favorite=1 OR r.score>=4)
       ORDER BY p.favorite DESC,p.updated DESC LIMIT 1`, owner),
-    stmt(c, `SELECT external_id id,'seen' choice FROM game_experiences WHERE member=?1 AND provider='igdb'
-      UNION SELECT external_id,'seen' FROM personal_games WHERE member=?1 AND provider='igdb' AND status IN ('finished','played','abandoned')
-      UNION SELECT game,choice FROM recommendation_feedback WHERE member=?1 AND provider='igdb'`, owner),
   ]);
   let prefs: ProfilePrefs = {};
   try { prefs = JSON.parse(String((profile.results[0] as { profile?: string } | undefined)?.profile ?? "{}")); } catch {}
@@ -84,13 +83,21 @@ recommendations.get("/recommendations", async (c) => {
     }
     if (items.length) groups.push({ title, items });
   };
+  add("Salvos para indicar", rows.filter((row) => row.wishlist && !row.chosen && row.choice !== "hide" && !row.played)
+    .map((row) => card(row, "Está no seu Quero jogar e ainda não foi escolhido pelo clube.")));
+  add("Candidatos para o próximo mês", rows.filter((row) => !row.chosen && row.choice !== "hide" && !row.played && row.reviews > 0)
+    .sort((a, b) => b.reviews - a.reviews || b.clubVotes - a.clubVotes)
+    .map((row) => card(row, "Ainda não foi escolhido e recebeu avaliações positivas compartilhadas no clube.")));
   add("Continue de onde parou", rows.filter((row) => row.choice !== "hide" && (row.status === "playing" || row.status === "paused"))
     .map((row) => card(row, row.status === "paused" ? "Você pausou este jogo." : "Você marcou este jogo como em andamento.")));
   const seed = seeds.results[0] as Seed | undefined;
   if (seed && c.req.query("related") === "1") {
     const details = await relatedCatalogGames(c, seed.externalId).catch(() => null);
-    if (details) {
-      const excluded = new Set((seenRows.results as { id: number; choice: string }[]).filter((row) => row.choice !== "like").map((row) => row.id));
+    if (details?.similar.length) {
+      const { results } = await stmt(c, `SELECT external_id id FROM game_experiences WHERE member=?1 AND provider='igdb'
+        UNION SELECT external_id FROM personal_games WHERE member=?1 AND provider='igdb' AND status IN ('finished','played','abandoned')
+        UNION SELECT game FROM recommendation_feedback WHERE member=?1 AND provider='igdb' AND choice<>'like'`, owner).all<{ id: number }>();
+      const excluded = new Set(results.map((row) => row.id));
       add("Porque você gostou de " + details.title, details.similar.filter((game) => !excluded.has(game.id))
         .map((game) => ({ provider: "igdb", game: game.id, title: game.title, platform: game.platforms[0] ?? "", cover: game.cover, reason: "Jogo semelhante segundo a IGDB." })));
     }

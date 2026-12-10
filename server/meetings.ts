@@ -21,7 +21,8 @@ meetings.get("/meetings/:id", async (c) => {
       "SELECT s.id,s.starts,a.member FROM slots s LEFT JOIN availability a ON a.slot=s.id WHERE s.meeting=? ORDER BY starts",
       key,
     ),
-    stmt(c, "SELECT member,status FROM attendance WHERE meeting=?", key),
+    stmt(c, `SELECT a.member,a.status,EXISTS(SELECT 1 FROM verified_attendance v WHERE v.meeting=a.meeting AND v.member=a.member) verified
+      FROM attendance a WHERE a.meeting=?`, key),
     stmt(
       c,
       "SELECT id,member,item FROM contributions WHERE meeting=? ORDER BY id",
@@ -85,6 +86,20 @@ meetings.put("/meetings/:id/attendance", async (c) =>
       ON CONFLICT(meeting,member) DO UPDATE SET status=excluded.status RETURNING status`,
     me(c), (await body(c, z.object({ status: attendanceStatus }))).status, c.req.param("id")),
 );
+meetings.put("/meetings/:id/attended", async (c) => {
+  admin(c);
+  const meetingId = id.parse(Number(c.req.param("id")));
+  const { member } = await body(c, z.strictObject({ member: z.string().min(1).max(80) }));
+  const [, verified] = await c.env.DB.batch([
+    stmt(c, `INSERT INTO verified_attendance(meeting,member)
+      SELECT m.id,a.member FROM meetings m JOIN attendance a ON a.meeting=m.id JOIN members p ON p.id=a.member
+      WHERE m.id=?1 AND a.member=?2 AND a.status='yes' AND m.planning=0 AND m.starts<=unixepoch() AND p.status='active'
+      ON CONFLICT(meeting,member) DO NOTHING`, meetingId, member),
+    stmt(c, "SELECT 1 AS verified FROM verified_attendance WHERE meeting=? AND member=?", meetingId, member),
+  ]);
+  if (!verified.results.length) fail(409, "O encontro precisa ter começado e a presença precisa estar confirmada");
+  return c.json({ verified: true });
+});
 meetings.put("/slots/:id/availability", (c) =>
   run(
     c,

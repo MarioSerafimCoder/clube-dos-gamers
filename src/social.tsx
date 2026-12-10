@@ -7,12 +7,12 @@ import { Avatar, ErrorBox, GameCover, Icon, Loading } from "./ui";
 import type { FeedbackCue } from "./feedback";
 
 type Celebration = {
-  id: number; kind: "achievement" | "mission" | "challenge" | "level" | "cosmetic";
+  id: number; kind: "achievement" | "level" | "cosmetic";
   ref: string; title: string; details: string; description: string; xp: number;
   created: number; rarity: Rarity | null; destination: string;
 };
 const celebrationCue = (event: Celebration): FeedbackCue => event.kind === "achievement" ? "achievement"
-  : event.kind === "mission" ? "mission" : event.kind === "cosmetic" ? "item"
+  : event.kind === "cosmetic" ? "item"
   : event.kind === "level" ? "level" : "celebrate";
 
 export function CelebrationCenter() {
@@ -36,7 +36,7 @@ export function CelebrationCenter() {
   }, [query.data]);
   useEffect(() => {
     if (member.status !== "active") return;
-    const poll = () => { if (document.visibilityState === "visible") invalidateQueries("/celebrations"); };
+    const poll = () => { if (navigator.onLine && document.visibilityState === "visible") invalidateQueries("/celebrations"); };
     const timer = window.setInterval(poll, 30000);
     document.addEventListener("visibilitychange", poll);
     return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", poll); };
@@ -75,7 +75,7 @@ export function CelebrationCenter() {
     });
   }
   return <aside className={"celebration-toast celebration-rarity-" + (active.rarity ?? "common")} role="status" aria-live="polite" onClick={() => { location.hash = active.destination; finish(active); }}>
-    <div className="celebration-art" aria-hidden="true">{badge ? <AchievementSprite code={active.ref} size={64} recent /> : <Avatar person={people.find((person) => person.id === member.id)} size="large" expression="celebrate" />}</div>
+    <div className="celebration-art" aria-hidden="true">{badge ? <AchievementSprite code={active.ref} size={64} recent /> : <Avatar person={people.find((person) => person.id === member.id)} size="large" />}</div>
     <div className="celebration-copy">
       <small>{badge ? rarityNames[active.rarity ?? "common"] : active.kind === "level" ? "SUBIU DE NÍVEL" : active.kind === "cosmetic" ? "NOVO VISUAL" : "CONQUISTA DO CLUBE"}</small>
       <strong>{active.title}</strong>
@@ -87,33 +87,12 @@ export function CelebrationCenter() {
   </aside>;
 }
 
-type PlayingEntry = Person & { game: number; externalId: number; gameTitle: string; platform: string; year: number; cover?: string | null; updated: number };
-export function PlayingNow({ showEmpty = false }: { showEmpty?: boolean }) {
-  const { version } = useClub(), query = useQuery<PlayingEntry[]>("/playing-now", version);
-  if (query.loading && !query.data) return <section className="card playing-now"><Loading label="Carregando quem está jogando" /></section>;
-  if (query.error || !query.data?.length)
-    return showEmpty ? <p className="muted">{query.error ?? "Nenhum integrante compartilhou o que está jogando agora."}</p> : null;
-  return <section className="card playing-now" aria-label="Jogando agora">
-    <div className="row between"><h2>Jogando agora</h2><small className="muted">status declarado</small></div>
-    <div className="playing-now-list">{query.data.map((person) => <article className="playing-now-person" key={person.id}>
-      <Avatar person={person} />
-      <span className="playing-now-copy"><a className="playing-now-member" href={"#/perfil/" + person.id}>{person.name}</a>
-        <a className="playing-now-game" href={"#/jogo/igdb-" + person.externalId} title={person.gameTitle + " · " + person.platform}>
-          <span className="playing-now-cover">{person.cover ? <GameCover title={person.gameTitle} cover={person.cover} /> : <Icon name="game" />}</span><span>{person.gameTitle}</span>
-        </a>
-      </span>
-    </article>)}</div>
-  </section>;
-}
-
 const preferenceLabels: Record<string, { title: string; detail: string }> = {
-  "catalog.playing": { title: "Status Jogando", detail: "Compartilha no feed ao iniciar e mostra seu jogo atual em Jogando agora." },
+  "catalog.playing": { title: "Status Jogando", detail: "Compartilha no feed ao iniciar um jogo." },
   "catalog.finished": { title: "Zerar um jogo", detail: "Ao registrar que terminou um jogo da IGDB." },
   "cycle.played": { title: "Começar o jogo do mês", detail: "Ao atualizar sua participação no jogo do mês." },
   "cycle.finished": { title: "Zerar o jogo do mês", detail: "Ao concluir o jogo do mês." },
   achievement: { title: "Desbloquear conquista", detail: "Conquistas liberadas pela sua progressão." },
-  mission: { title: "Concluir missão", detail: "Missões individuais ou do clube." },
-  challenge: { title: "Criar ou concluir desafio", detail: "Atividades de desafios que você participa." },
   level: { title: "Subir de nível", detail: "Mudanças de nível e marcos cosméticos." },
   list: { title: "Compartilhar uma lista", detail: "Quando uma lista sua se torna visível ao clube." },
   meeting: { title: "Confirmar presença", detail: "Compartilha seu RSVP em um encontro." },
@@ -123,7 +102,7 @@ export function SocialPrivacySettings() {
   const { version } = useClub(), query = useQuery<Preference[]>("/activity/preferences", version);
   const [busy, setBusy] = useState<string | null>(null), [error, setError] = useState("");
   return <section className="card social-preferences">
-    <h2>Compartilhamento automático</h2>
+    <h2>Privacidade</h2><h3>Compartilhamento automático</h3>
     <p className="muted">Tudo começa desativado. Escolha quais marcos podem aparecer no feed privado do clube.</p>
     {query.loading && !query.data && <Loading />}
     <ErrorBox error={query.error ?? error} retry={query.retry} />

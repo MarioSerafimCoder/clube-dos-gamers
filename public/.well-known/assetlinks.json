@@ -1,0 +1,14 @@
+[
+  {
+    "target": {
+      "sha256_cert_fingerprints": [
+        "D1:7B:7D:A6:36:B2:25:20:50:1C:8A:09:3A:57:56:D6:B3:49:F1:2B:17:D9:8D:EB:B9:DF:15:E9:24:C3:49:7C"
+      ],
+      "package_name": "br.com.marioserafim.clubedosgamers",
+      "namespace": "android_app"
+    },
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ]
+  }
+]

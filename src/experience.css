@@ -104,7 +104,6 @@ progress::-webkit-progress-value { transition: width var(--motion-reward) var(--
   :root { --motion-quick: 0ms; --motion-normal: 0ms; --motion-reward: 0ms; --motion-distance: 0px; }
 }
 
-.empty-character { width: 48px; height: 48px; display: inline-block; vertical-align: middle; margin-right: .45rem; }
 .profile-shortcuts, .home-journey-links { display: flex; flex-wrap: wrap; gap: .45rem .8rem; margin: .5rem 0; }
 .home-journey summary { min-height: 44px; display: list-item; line-height: 44px; cursor: pointer; }
 @media (max-width: 420px) {

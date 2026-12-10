@@ -1,8 +1,14 @@
 # Design system do Clube dos Gamers
 
-Na interface social, Pixelify Sans compõe títulos e Inter compõe texto e controles. O cabeçalho mede 56 px no celular e 62 px no desktop. A Home usa uma coluna para jogo do mês e publicações. A central usa cards com ações próximas ao status. Indicação e criação usam o estilo primário, ícones de ação usam o secundário, e links auxiliares usam o estilo discreto. Diálogos de atividades tornam-se folhas inferiores até 767 px e respeitam as áreas seguras. Os cinco temas usam os mesmos componentes e estados de foco, com animações vinculadas à preferência de movimento reduzido.
+Na interface social, Pixelify Sans compõe títulos e Inter compõe texto e controles. O cabeçalho mede 56 px no celular e 62 px no desktop. A Home usa uma coluna para jogo do mês e publicações. A central usa cards com ações próximas ao status. Indicação e criação usam o estilo primário, ícones de ação usam o secundário, e links auxiliares usam o estilo discreto. Diálogos de atividades tornam-se folhas inferiores até 767 px e respeitam as áreas seguras. Na grade compacta do perfil, o texto da miniatura usa `--color-surface-text` sobre `--color-surface`. As duas cores mudam juntas ao trocar o tema. Os cinco temas usam os mesmos componentes e estados de foco, com animações vinculadas à preferência de movimento reduzido.
 
 Os ícones pixelados e o monitor CRT vieram do kit de design fornecido pelo clube e estão em `public/design/`. A referência mobile de 390 × 844 orienta a identidade e as cinco ações na navegação inferior. Dados e imagens ilustrativos da referência são exclusivos dos testes.
+
+## Marca oficial
+
+O cabeçalho e as telas de acesso usam o logotipo horizontal do PDF vetorial oficial. Uma máscara SVG aplica a cor de texto da superfície, com contraste nos modos claro e escuro. O brasão colorido aparece na apresentação de acesso em telas largas. A prévia social usa a versão horizontal colorida sobre fundo claro.
+
+O símbolo oficial do PDF aparece nos estados vazios genéricos e compõe os ícones do navegador, da PWA, da página offline e do projeto Android. Os arquivos web ficam em `public/brand/` e `public/icon*`. O cache estático v5 substitui a versão anterior e armazena apenas recursos públicos nessas rotas. São arquivos locais, sem chamadas adicionais de API, operações D1, dependências ou serviços.
 
 ## Tokens
 
@@ -11,6 +17,8 @@ As onze cores do briefing são variáveis em :root de src/style.css. Fundo #1715
 Fontsource fornece Inter Variable e Pixelify Sans Variable sob SIL Open Font License. Os dois arquivos latinos WOFF2 são auto-hospedados. As licenças acompanham os pacotes instalados.
 
 ## Componentes
+
+Nas fichas e nos controles dos jogos, Salvar selecionado tem fundo amarelo e Favoritar selecionado tem fundo rosa. No acervo do perfil, os dois controles ficam sobre a capa, em círculos de 44 px com fundo escuro; título e progresso usam texto branco sobre degradê escuro. A nota fica na faixa inferior e abre o seletor de estrelas em diálogo. No catálogo, as ações continuam abaixo da capa. Estrelas avaliadas ficam amarelas com contorno escuro para leitura nos temas claros. Esses estados persistem independentemente do tema e de movimento reduzido; desmarcar ou uma falha na gravação restaura o estado correspondente.
 
 src/ui.tsx fornece ícones, avatar, campos, formulário com feedback, modal nativo, estados vazio/erro/carregando, capa e controles de conquistas. As telas usam cards, seletores nativos, progress, details e dialog. O modal mantém o foco e retorna ao controle de origem. No mobile, ele ocupa a base da tela.
 

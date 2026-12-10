@@ -1,4 +1,5 @@
 import { useEffect, useState, useRef } from "react";
+import type { Member } from "../shared/contracts";
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -10,6 +11,25 @@ export class ApiError extends Error {
 const pending = new Map<string, { value: Promise<unknown>; controller: AbortController }>();
 const cached = new Map<string, { data: unknown; expires: number }>();
 const listeners = new Map<string, Set<() => void>>();
+// Memory belongs to the current authenticated session and is cleared on logout.
+function freshness(path: string) {
+  if (/^\/(members|games)(\/|$)/.test(path)) return 120000;
+  if (/^\/(settings|providers|appearance)$/.test(path)) return 300000;
+  if (path === "/notifications") return 20000;
+  if (path === "/cycles/current" || path === "/club/month") return 60000;
+  return 30000;
+}
+function rememberQuery(path: string, data: unknown) {
+  if (!cached.has(path) && cached.size >= 100) cached.delete(cached.keys().next().value!);
+  cached.set(path, { data, expires: Date.now() + freshness(path) });
+}
+export function sessionPerson(member: Member): Person {
+  return { id: member.id, name: member.name ?? "Meu perfil", nickname: member.nickname ?? null,
+    profile: member.profile ?? "{}", avatar: member.avatar ?? null, cover: member.cover ?? null };
+}
+export function primeSessionProfile(member: Member) {
+  if (member.name !== undefined) rememberQuery("/members/" + member.id, sessionPerson(member));
+}
 function forget(path: string) {
   pending.get(path)?.controller.abort();
   pending.delete(path);
@@ -22,7 +42,7 @@ export function clearRequests() {
 export function invalidateQueries(...prefixes: string[]) {
   for (const path of new Set([...pending.keys(), ...cached.keys(), ...listeners.keys()])) {
     const route = path.split("?")[0];
-    if (!prefixes.some((prefix) => route === prefix)) continue;
+    if (!prefixes.some((prefix) => route === prefix || (prefix.endsWith("/") && route.startsWith(prefix)))) continue;
     forget(path);
     listeners.get(path)?.forEach((listener) => listener());
   }
@@ -43,7 +63,13 @@ export async function api<T = unknown>(
       : undefined,
     body: binary ? data : data === undefined ? undefined : JSON.stringify(data),
   });
-  const result = (await response.json()) as {
+  const result = (await response.json().catch((error: unknown) => {
+    if (signal?.aborted) throw error;
+    if (response.status === 429) throw new ApiError(429, "Muitas requisições. Aguarde um momento e tente novamente.");
+    throw new ApiError(response.status, response.ok
+      ? "O servidor enviou uma resposta inesperada."
+      : "O servidor está temporariamente indisponível.");
+  })) as {
     error?: string;
     message?: string;
     fields?: string[];
@@ -51,9 +77,13 @@ export async function api<T = unknown>(
   if (!response.ok)
     throw new ApiError(
       response.status,
-      (result.error ?? result.message ?? "Não foi possível concluir") +
-        (result.fields?.length ? " · " + result.fields.join(", ") : ""),
+      (result?.error ?? result?.message ?? "Não foi possível concluir") +
+        (Array.isArray(result?.fields) && result.fields.length ? " · " + result.fields.join(", ") : ""),
     );
+  if ((method === "POST" || method === "PUT" || method === "PATCH") &&
+    /^\/(posts(?:$|\/\d+\/(?:like|comments)$)|games\/\d+\/preferences$|catalog\/games\/\d+\/(?:state|rating|reviews)$|cycles\/\d+\/(?:progress|rating)$|polls\/\d+\/(?:vote|nominations)(?:\/\d+)?$|meetings\/\d+\/contributions$|progression\/active$)/.test(path)) {
+    window.dispatchEvent(new Event("clube-xp-action"));
+  }
   return result as T;
 }
 export function useQuery<T>(
@@ -61,14 +91,16 @@ export function useQuery<T>(
   version = 0,
   optional = false,
 ) {
-  const [state, set] = useState<{ data?: T; error?: string; loading: boolean }>(
-    { loading: true },
-  );
+  const initialState = () => {
+    const hit = path ? cached.get(path) : undefined;
+    return { path, data: hit?.data as T | undefined, loading: Boolean(path && !hit) };
+  };
+  const [state, set] = useState<{ path: string | null; data?: T; error?: string; loading: boolean }>(initialState);
   const [retry, setRetry] = useState(0);
-  const previousPath = useRef(path);
+  const previousVersion = useRef(version);
   useEffect(() => {
     if (!path) {
-      set({ loading: false });
+      set({ path, loading: false });
       return;
     }
     let current = true;
@@ -76,33 +108,40 @@ export function useQuery<T>(
     const subscribers = listeners.get(path) ?? new Set();
     listeners.set(path, subscribers);
     subscribers.add(reload);
-    set((old) => ({
-      data: previousPath.current === path ? old.data : undefined,
-      loading: true,
-    }));
-    previousPath.current = path;
+    const changedVersion = previousVersion.current !== version;
+    previousVersion.current = version;
     const hit = cached.get(path);
     let request = pending.get(path);
-    if (!request && (!hit || hit.expires < Date.now())) {
+    if (!request && (changedVersion || !hit || hit.expires < Date.now())) {
       const controller = new AbortController();
       const value = api<T>(path, "GET", undefined, controller.signal);
       request = { controller, value };
       pending.set(path, request);
       value.then((data) => {
         if (pending.get(path)?.value !== value) return;
-        if (cached.size >= 100) cached.delete(cached.keys().next().value!);
-        cached.set(path, { data, expires: Date.now() + 15000 });
+        rememberQuery(path, data);
       }).finally(() => {
         if (pending.get(path)?.value === value) pending.delete(path);
       }).catch(() => {});
     }
+    if (request) set((old) => {
+      const data = (hit?.data ?? (old.path === path ? old.data : undefined)) as T | undefined;
+      return { path, data, loading: data === undefined };
+    });
     (request?.value ?? Promise.resolve(hit?.data))
       .then((data) => {
-        if (current) set({ loading: false, data: data as T });
+        if (current) set({ path, loading: false, data: data as T });
       })
       .catch((e) => {
+        if (e instanceof ApiError && [401, 403].includes(e.status)) cached.delete(path);
+        if (e instanceof ApiError && e.status === 401) {
+          clearRequests();
+          window.dispatchEvent(new Event("clube-auth-invalid"));
+        }
         if (current && e.name !== "AbortError")
           set({
+            path,
+            data: e instanceof ApiError && [401, 403, 404].includes(e.status) ? undefined : hit?.data as T | undefined,
             loading: false,
             error:
               optional && e instanceof ApiError && e.status === 404
@@ -116,12 +155,16 @@ export function useQuery<T>(
       queueMicrotask(() => {
         if (!subscribers.size && listeners.get(path) === subscribers) {
           listeners.delete(path);
-          if (pending.has(path)) forget(path);
+          if (pending.has(path)) {
+            pending.get(path)?.controller.abort();
+            pending.delete(path);
+          }
         }
       });
     };
   }, [path, version, retry, optional]);
-  return { ...state, retry: () => path && invalidateQueries(path.split("?")[0]) };
+  const { data, loading, error } = state.path === path ? state : { ...initialState(), error: undefined };
+  return { data, loading, error, retry: () => path && invalidateQueries(path.split("?")[0]) };
 }
 export const json = <T>(text: string, fallback: T): T => {
   try {
@@ -130,11 +173,15 @@ export const json = <T>(text: string, fallback: T): T => {
     return fallback;
   }
 };
+export const meetingDate = (seconds: number) => new Intl.DateTimeFormat("pt-BR", {
+  dateStyle: "short", timeStyle: "short", timeZone: "America/Fortaleza",
+}).format(seconds * 1000);
 export const date = (seconds: number) =>
   new Date(seconds * 1000).toLocaleString("pt-BR", {
     dateStyle: "medium",
     timeStyle: "short",
   });
+const relativeFormatter = new Intl.RelativeTimeFormat("pt-BR", { numeric: "auto" });
 export const relativeDate = (seconds: number) => {
   const delta = seconds - Date.now() / 1000, magnitude = Math.abs(delta);
   if (magnitude < 45) return "agora";
@@ -144,7 +191,7 @@ export const relativeDate = (seconds: number) => {
   let [factor, unit] = units[0];
   for (const current of units) { if (magnitude >= current[0]) [factor, unit] = current; }
   const value = delta / factor;
-  return new Intl.RelativeTimeFormat("pt-BR", { numeric: "auto" }).format(Math.round(value), unit);
+  return relativeFormatter.format(Math.round(value), unit);
 };
 export const imageUrl = (id: number) => "/api/images/" + id;
 export const progressNames = {
@@ -161,7 +208,6 @@ export interface Person {
   profile: string;
   avatar: number | null;
   cover: number | null;
-  character?: string | null;
 }
 export interface Game {
   id: number;
@@ -210,6 +256,13 @@ export interface GameDetails {
   combinedRatingCount?: number;
 }
 export interface CatalogGame {
+  coverOriginal?: string;
+  coverImageId?: string;
+  videos?: import("../shared/catalog-cache").CatalogVideo[];
+  banner?: string;
+  images?: import("../shared/catalog-cache").CatalogImage[];
+  media?: import("../shared/catalog-cache").CatalogMedia;
+  video?: import("../shared/catalog-cache").CatalogVideo | null;
   limited?: boolean;
   id: number;
   title: string;
@@ -248,6 +301,7 @@ export interface CatalogGame {
   ratingAverage?: number | null;
   ratingCount?: number;
   reviewCount?: number;
+  clubCycles?: { id: number; month: string; played: number; finished: number }[];
   experiences?: { id: number; status: "played" | "finished"; occurred: number }[];
   myReview?: { id: number; post: number; score: number | null; created: number; updated: number; body: string; spoiler: number } | null;
 }
@@ -269,11 +323,12 @@ export interface Meeting {
   planning_month?: string | null;
   slotCount?: number;
   availabilityCount?: number;
+  myAvailability?: number;
   myAttendance?: "yes" | "maybe" | "no" | null;
 }
 export interface MeetingFull extends Meeting {
   slots: { id: number; starts: number; member: string | null }[];
-  attendance: { member: string; status: string }[];
+  attendance: { member: string; status: string; verified?: number }[];
   contributions: { id: number; member: string; item: string }[];
 }
 export interface Poll {
@@ -288,6 +343,7 @@ export interface Poll {
   drawn_at?: number | null;
   draw_state?: "complete" | "needs_admin" | "preserved" | null;
   nominations?: number;
+  hasVoted?: number;
   myNominations?: number;
   votes?: number;
 }

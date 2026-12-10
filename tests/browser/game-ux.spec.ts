@@ -1,0 +1,68 @@
+import { test, expect } from '@playwright/test';
+test.use({ serviceWorkers: 'block' });
+for (const width of [390, 1280]) test(`ficha pessoal, contexto do mês e resenha em ${width}px`, async ({page}) => {
+ await page.setViewportSize({width,height:844});
+ let reviewScore: number | null = null, reject = false;
+ const game={id:732,title:'Grand Theft Auto: San Andreas',year:2004,platforms:['Xbox','PlayStation 3','PC','PlayStation 2'],genres:['Aventura'],themes:['Action'],developers:[],publishers:[],franchises:[],modes:[],alternatives:[],artworks:[],screenshots:[],similar:[],synopsis:'Original synopsis. '.repeat(25),storyline:'Original story.',externalRating:90,externalRatingCount:10,criticRatingCount:0,limited:true,personal:{status:null,wishlist:false,favorite:false,rating:3},ratingAverage:3,ratingCount:1,reviewCount:0,experiences:[],clubCycles:[]};
+ await page.route('**/api/**',async route=>{
+  const path=new URL(route.request().url()).pathname;
+  if(path==='/api/me')return route.fulfill({json:{id:'ux-game',name:'Teste',status:'active',role:'member'}});
+  if(path==='/api/catalog/games/732')return route.fulfill({json:game});
+  if(path==='/api/cycles/current')return route.fulfill({json:{id:1,externalId:732,title:game.title,year:2004,myProgress:'playing',myRating:5,participation:'{}'}});
+  if(path==='/api/catalog/games/732/state') {
+   if(reject)return route.fulfill({status:503,json:{error:'Não foi possível salvar'}});
+   Object.assign(game.personal,route.request().postDataJSON());
+   return route.fulfill({json:{}});
+  }
+  if(path==='/api/catalog/games/732/reviews'){reviewScore=route.request().postDataJSON().score;return route.fulfill({json:{id:1,post:1}});}
+  if(path==='/api/posts')return route.fulfill({json:{items:[],next:null,revision:0}});
+  return route.fulfill({status:404,json:{error:'Indisponível no teste'}});
+ });
+ await page.goto('/#/jogo/igdb-732');
+ await expect(page.getByRole('heading',{name:game.title,exact:true})).toBeVisible();
+ await expect(page.getByText('Seu progresso no Clube: Jogando · Nota 5/5')).toBeVisible();
+ const progress=page.getByRole('combobox',{name:'Seu progresso pessoal'});
+ await expect(progress).toHaveValue('');
+ const save=page.getByRole('button',{name:'Salvar em Quero jogar',exact:true});
+ await save.click();
+ await expect(save).toBeEnabled();
+ await expect(save).toHaveAttribute('aria-pressed','true');
+ await expect(save).toHaveCSS('background-color','rgb(250, 204, 21)');
+ await page.reload();
+ await expect(save).toHaveAttribute('aria-pressed','true');
+ await expect(save).toHaveCSS('background-color','rgb(250, 204, 21)');
+ reject=true; await save.click();
+ await expect(page.getByRole('alert').filter({hasText:'Não foi possível salvar'})).toBeVisible();
+ await expect(save).toHaveAttribute('aria-pressed','true');
+ reject=false; await save.click();
+ await expect(save).toBeEnabled();
+ await expect(save).toHaveAttribute('aria-pressed','false');
+ await expect(save).not.toHaveCSS('background-color','rgb(250, 204, 21)');
+ await expect(page.getByRole('button',{name:'Avaliar com 3 estrelas',exact:true})).toHaveCSS('color','rgb(250, 204, 21)');
+ const favorite=page.getByRole('button',{name:'Favoritar jogo',exact:true});
+ await favorite.click();
+ await expect(favorite).toBeEnabled();
+ await expect(favorite).toHaveCSS('background-color','rgb(159, 33, 68)');
+ await favorite.click();
+ await expect(favorite).toBeEnabled();
+ reject=true; await progress.selectOption('finished');
+ await expect(page.getByRole('alert').filter({hasText:'Não foi possível salvar'})).toBeVisible();
+ await expect(progress).toHaveValue(''); reject=false;
+ await expect(page.getByRole('button',{name:'Favoritar jogo',exact:true})).toContainText('Favoritar');
+ await page.getByRole('button',{name:'Ver todas (4)'}).click();
+ await expect(page.locator('#game-technical')).toHaveAttribute('open','');
+ await expect(page.locator('#game-technical')).toContainText('PC · PlayStation 2');
+ await expect(page.locator('#game-technical')).toContainText('Ação');
+ await expect(page.getByText('1 avaliação',{exact:true})).toBeVisible();
+ await expect(page.getByText('Ainda não há resenhas deste jogo. Conte como foi sua experiência.')).toBeVisible();
+ await page.getByRole('button',{name:'Escrever resenha',exact:true}).click();
+ const modal=page.getByRole('dialog');
+ await expect(modal.getByRole('button',{name:'3 de 5 na resenha',exact:true})).toHaveAttribute('aria-pressed','true');
+ await modal.getByLabel('Sua resenha').fill('Uma ótima experiência.');
+ await modal.getByRole('button',{name:'5 de 5 na resenha',exact:true}).click();
+ await modal.getByRole('button',{name:'Publicar resenha',exact:true}).click();
+ await expect(modal).toBeHidden(); expect(reviewScore).toBe(5);
+ await page.getByRole('heading',{name:game.title,exact:true}).scrollIntoViewIfNeeded();
+ await page.screenshot({path:`.local/game-ux-${width}.png`,fullPage:true});
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
+});
