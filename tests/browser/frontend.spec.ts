@@ -627,13 +627,11 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
   await page.reload();
   await expect(page.locator(".credential-avatar .avatar")).toBeVisible();
   await expect(page.locator(".credential-avatar canvas")).toHaveCount(0);
-  const settingsButton = page.getByRole("button", { name: "Configurações do perfil" });
-  const gear = await settingsButton.boundingBox(),
-    editButton = await page.getByRole("button", { name: "Editar perfil", exact: true }).boundingBox();
-  expect(gear).not.toBeNull();
-  expect(editButton).not.toBeNull();
-  expect(Math.abs(gear!.y - editButton!.y)).toBeLessThan(2);
-  expect(gear!.x).toBeGreaterThan(editButton!.x + editButton!.width);
+  await expect(page.getByRole("progressbar", { name: "Experiência neste nível" })).toBeVisible();
+  const [editButton, gear] = await page.locator(".credential-actions button").evaluateAll((buttons) =>
+    buttons.map((button) => button.getBoundingClientRect().toJSON()));
+  expect(Math.abs(gear.y - editButton.y)).toBeLessThan(2);
+  expect(gear.x).toBeGreaterThan(editButton.right);
   const sections = page.getByRole("navigation", { name: "Seções do perfil" });
   await expect(sections.locator(".profile-tabs a")).toHaveText(["Publicações", "Acervo", "Conquistas"]);
   await page.getByRole("button", { name: "Como ganhar XP?" }).click();
