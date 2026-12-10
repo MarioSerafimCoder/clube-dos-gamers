@@ -1,8 +1,10 @@
 # Estado do Clube dos Gamers
 
-## Experiência V2 · 10/12/2026 · local
+## Experiência V2 · 10/12/2026 · publicada
 
-A branch `codex/experience-v2` aplica a marca oficial, refina as telas mobile e descontinua o editor de personagens preservando registros históricos. O build local elimina o pacote de sprites e mantém os fluxos privados, os cinco temas e a progressão. A aba Votações, o perfil compacto e os filtros com rodapé fixo estão disponíveis no build local. Nenhum serviço ou recurso remoto foi criado. Medições e escopo de validação em [Experiência V2](EXPERIENCE_V2_REPORT.md).
+A Experiência V2 do Clube dos Gamers foi integrada pelo PR #2. O commit `2f95f29552a35642b7b0d28085ddee070f2fb7c8` foi publicado no Worker dedicado, versão `f1f1c18f-0c67-40db-87ab-17ee3e064190` com 100% do tráfego do domínio oficial. A publicação traz a marca oficial, navegação e telas refinadas para celular, perfil compacto e retirada do editor de personagens com preservação dos registros históricos.
+
+Passaram typecheck, 48 testes de projeto e 75 cenários Chromium. As baterias móveis foram completadas com repetições direcionadas. Produção confirmou os assets novos, quatro APIs privadas com 401 e `private, no-store`, os fluxos autenticados de navegação e a reprodução real de Super Mario World, Super Mario 64 e God of War. O plano Workers Free e as franquias agregadas foram conferidos antes do deploy. Foram reutilizados Worker, D1 e Static Assets existentes. Zero migrations pendentes e nenhum serviço pago novo. A versão anterior para rollback é `9833f1fb-443d-44b2-85c2-46c09ab18278`. Detalhes, medição e pendências físicas no [relatório da Experiência V2](EXPERIENCE_V2_REPORT.md).
 
 ## Correção geral das mídias do catálogo · 07/12/2026 · local, pendente de publicação
 
