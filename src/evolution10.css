@@ -110,16 +110,12 @@ dialog[open], .comments { animation: panel-enter 180ms ease-out; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
 :root[data-reduced-motion="true"] *, :root[data-reduced-motion="true"] *::before, :root[data-reduced-motion="true"] *::after { animation: none !important; transition: none !important; }
 
-.profile-identity-own { grid-template-columns: 64px minmax(0, 1fr) 44px; }
-.profile-identity-own.profile-identity-with-cover { grid-template-columns: 64px minmax(0, 1fr) 40px 44px; column-gap: var(--space-2); }
-.profile-identity .profile-settings-button { align-self: start; color: var(--color-surface-text, var(--text)); }
 .tabs.profile-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
 .tabs.profile-tabs button { min-width: 0; padding-inline: 0; justify-content: center; }
 
 .xp-guide-button svg { width: 16px; height: 16px; }
 @media (max-width: 600px) { dialog.xp-guide { bottom: 0; margin: auto 0 0; width: 100%; max-width: none; border-radius: 16px 16px 0 0; } }
 
-.profile-rank-frame { border-style: solid; border-width: 2px; }
 .xp-frame-preview { display: inline-block; width: 26px; height: 26px; border: 2px solid; border-radius: 6px; }
 .toast.max-level-toast { outline: 2px solid #d9a946; animation: max-level-celebration 550ms ease-out; }
 @keyframes max-level-celebration {

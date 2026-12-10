@@ -933,7 +933,9 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     assert.ok(progress.xp > 0);
     await call("/members/" + memberId + "/progress-summary", "GET", undefined, "", 401);
     const profileProgress = (await call("/members/" + memberId + "/progress-summary", "GET", undefined, admin)).data;
-    assert.deepEqual(Object.keys(profileProgress).sort(), ["level", "played", "title", "xp"]);
+    assert.deepEqual(Object.keys(profileProgress).sort(), ["badgeCodes", "badgeCount", "credential", "level", "played", "title", "xp"]);
+    assert.ok(Number.isInteger(profileProgress.credential.number) && profileProgress.credential.number > 0);
+    assert.ok(profileProgress.credential.joined > 0);
     assert.equal(profileProgress.level, progress.level.level);
     assert.equal(profileProgress.title, progress.level.title);
     assert.equal(profileProgress.xp, progress.xp);
@@ -949,6 +951,9 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     assert.ok(featured.every((entry) => !("xp" in entry)));
     await call("/members/" + memberId + "/achievements", "GET", undefined, "", 401);
     const collection = (await call("/members/" + memberId + "/achievements", "GET", undefined, admin)).data;
+    const updatedSummary = (await call("/members/" + memberId + "/progress-summary", "GET", undefined, admin)).data;
+    assert.deepEqual(updatedSummary.badgeCodes, collection.slice(0, 5).map(({ code }) => code));
+    assert.equal(updatedSummary.badgeCount, collection.length);
     assert.ok(collection.some((entry) => entry.code === "registered-1" && entry.xp === 25));
     assert.ok(collection.some((entry) => entry.code === "character-1" && entry.pinned));
     assert.ok(collection.every((entry) => typeof entry.earned === "number" && typeof entry.pinned === "boolean"));

@@ -93,8 +93,8 @@ test("receita legada usa iniciais no perfil e cabeçalho", async ({ page }) => {
   const header = page.getByRole("link", { name: "Meu perfil" });
   await expect(header.locator(".avatar")).toHaveText("PD");
   await header.click();
-  await expect(page.locator(".profile-avatar-frame .avatar")).toHaveText("PD");
-  await expect(page.locator(".profile-avatar-frame canvas")).toHaveCount(0);
+  await expect(page.locator(".credential-avatar .avatar")).toHaveText("PD");
+  await expect(page.locator(".credential-avatar canvas")).toHaveCount(0);
 });
 
 test("curtir e salvar destacam o estado no celular mesmo com movimento reduzido", async ({ page }, testInfo) => {
@@ -223,6 +223,9 @@ test("grade preserva spoilers, abre uma publicação e reverte curtida recusada"
     }
   }
   const xpGuide = page.getByRole("button", { name: "Como ganhar XP?" });
+  const meter = page.getByRole("progressbar", { name: "Experiência neste nível" });
+  await expect(meter).toHaveAttribute("aria-valuenow", "25");
+  await expect(meter).toHaveAttribute("aria-valuemax", "30");
   for (const width of [320, 390, 430, 768, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     const columns = await page.locator(".profile-post-grid").evaluate((node) => getComputedStyle(node).gridTemplateColumns.split(" ").length);
@@ -230,9 +233,10 @@ test("grade preserva spoilers, abre uma publicação e reverte curtida recusada"
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     const button = await xpGuide.boundingBox();
     const edit = await page.getByRole("button", { name: "Editar perfil" }).boundingBox();
-    const xpTotal = await page.getByRole("group", { name: "XP total: 25" }).boundingBox();
-    expect(button!.x).toBeGreaterThanOrEqual(edit!.x + edit!.width);
-    expect(button!.y).toBeGreaterThanOrEqual(xpTotal!.y + xpTotal!.height);
+    const xpBar = await meter.boundingBox();
+    expect(button!.x).toBeLessThanOrEqual(xpBar!.x + 3);
+    expect(button!.y).toBeLessThan(xpBar!.y);
+    expect(edit!.y).toBeGreaterThan(button!.y + button!.height);
   }
   await xpGuide.click();
   const xpDialog = page.getByRole("dialog", { name: "Como ganhar XP?" });

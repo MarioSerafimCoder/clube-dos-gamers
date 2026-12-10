@@ -3,11 +3,11 @@ import {
   profile as profileSchema,
   type ProfileInput,
 } from "../shared/contracts";
-import { profileFrameMilestones, type EarnedBadge } from "../shared/progression";
+import { playerLevel, type EarnedBadge, type ProfileProgress } from "../shared/progression";
+import { ProfileCredential } from "./profile-credential";
 import {
   api,
   meetingDate,
-  imageUrl,
   json,
   progressNames,
   useQuery,
@@ -17,7 +17,6 @@ import {
 import { useClub } from "./context";
 import {
   ActionForm,
-  Avatar,
   Empty,
   ErrorBox,
   Field,
@@ -34,31 +33,6 @@ const RetrospectiveSummary = lazy(() => import("./retrospective"));
 const Collection = lazy(() => import("./collection"));
 const XpGuide = lazy(() => import("./xp-guide"));
 const Journey = lazy(() => import("./journey"));
-
-type ProfileProgress = { level: number; title: string; xp: number; played: number };
-
-const statPixels = {
-  level: "M7 1h2v3h2v2h3v2h-2v2h-1v2h1v2h-3v-1H7v1H4v-2h1v-2H4V8H2V6h4V4h1z",
-  xp: "M9 1h3v4h3v2h-2v2h-1v2h-2v3H7v-4H4V8h2V6h1V4h2z",
-  games: "M4 4h8v2h2v2h2v5h-2v2h-2v-2H9v-1H7v1H6v2H4v-2H2V8h2zM6 7v2h2V7zm5 0h2v2h-2z",
-} as const;
-
-function ProfileProgressStats({ data, loading }: { data?: ProfileProgress; loading: boolean }) {
-  if (!data && !loading) return null;
-  const items = data ? [
-    { kind: "level" as const, label: "Nível", value: String(data.level) },
-    { kind: "xp" as const, label: "XP", value: new Intl.NumberFormat("pt-BR").format(data.xp) },
-    { kind: "games" as const, label: "Jogos", value: new Intl.NumberFormat("pt-BR").format(data.played) },
-  ] : [];
-  return <div className="profile-stats" role={data ? "group" : "status"} aria-label={data ? "Progresso no clube" : "Carregando progresso"}>
-    {data ? items.map((item) => <div className="profile-stat" role="group" key={item.kind}
-      aria-label={item.kind === "games" ? "Jogos registrados como jogados: " + item.value : item.kind === "xp" ? "XP total: " + item.value : "Nível atual: " + item.value}
-      title={item.kind === "games" ? "Jogos registrados como jogados" : item.kind === "xp" ? "XP total" : data.title}>
-      <span className="profile-stat-label"><svg className="profile-stat-icon" viewBox="0 0 16 16" shapeRendering="crispEdges" aria-hidden="true"><path d={statPixels[item.kind]} /></svg>{item.label}</span>
-      <strong>{item.value}</strong>
-    </div>) : [0, 1, 2].map((item) => <span className="profile-stat-placeholder" key={item} />)}
-  </div>;
-}
 
 const profileSections = { posts: "", history: "historico", saved: "salvos", collection: "acervo", journey: "jornada", achievements: "conquistas" };
 
@@ -89,80 +63,62 @@ export function ProfilePage({ id, section = "" }: { id: string; section?: string
   const person = query.data!,
     ownProfile = id === member.id,
     p = json<Partial<ProfileInput>>(person.profile, {});
-  const frame = profileFrameMilestones.filter((item) => item.level <= (progress.data?.level ?? 0)).at(-1);
   return (
     <>
-      <section className={"card profile-card" + (frame ? " profile-rank-frame" : "")} style={frame ? { borderColor: frame.color } : undefined} aria-label={"Perfil de " + person.name}>
-        <div className="profile-body">
-          <div className={"profile-identity" + (person.cover ? " profile-identity-with-cover" : "") + (ownProfile ? " profile-identity-own" : "")}>
-            <div className="profile-avatar-frame"><Avatar person={person} size="large" /></div>
-            <div className="profile-identity-copy">
-              {person.nickname && <p className="profile-nickname">@{person.nickname}</p>}
-              <h1>{person.name}</h1>
-              {p.bio && <p className="prose profile-bio">{p.bio}</p>}
-            </div>
-            {person.cover && <img className="profile-cover-thumb" src={imageUrl(person.cover)} alt="Foto de capa" />}
-            {ownProfile && <button type="button" className="icon-button profile-settings-button" aria-label="Configurações do perfil"
-              title="Configurações do perfil" onClick={() => setSettingsOpen(true)}><Icon name="gear" /></button>}
-          </div>
-          {tab !== "journey" && <ProfileProgressStats data={progress.data} loading={progress.loading} />}
-          {progress.error && <small className="muted" role="status">Indicadores indisponíveis.</small>}
-          {(p.favoriteGame || p.favoriteConsole || p.firstConsole || p.birthday || p.genres?.length || p.games?.length) ? <details><summary>Preferências e detalhes</summary><div className="profile-facts">
-            {p.favoriteGame && (
-              <span>
-                Jogo favorito <strong>{p.favoriteGame}</strong>
-              </span>
-            )}
-            {p.favoriteConsole && (
-              <span>
-                Console favorito <strong>{p.favoriteConsole}</strong>
-              </span>
-            )}
-            {p.firstConsole && (
-              <span>
-                Primeiro videogame <strong>{p.firstConsole}</strong>
-              </span>
-            )}
-            {p.birthday && (
-              <span>
-                Aniversário{" "}
-                <strong>
-                  {p.birthday.slice(8, 10)}/{p.birthday.slice(5, 7)}
-                </strong>
-              </span>
-            )}
-          </div>
-          {!!p.genres?.length && (
-            <p className="muted">Gêneros · {p.genres.join(", ")}</p>
-          )}
-          {!!p.games?.length && (
-            <p className="muted">Jogos favoritos · {p.games.join(", ")}</p>
-          )}
-          </details> : null}
-          {ownProfile && <div className="profile-actions">
-            <button className="secondary" onClick={() => setEdit(true)}><Icon name="edit" />Editar perfil</button>
-            {progress.data && <button className="text-button" onClick={() => setGuideOpen(true)}>Como ganhar XP?</button>}
-          </div>}
-          {guideOpen && ownProfile && progress.data && <Suspense fallback={<Loading />}>
-            <XpGuide level={progress.data.level} close={() => setGuideOpen(false)} />
-          </Suspense>}
-          {settingsOpen && ownProfile && <Modal title="Configurações do perfil" close={() => setSettingsOpen(false)}>
-            <a className="secondary" href="#/configuracoes">Configurações da conta</a>
-            <ThemeEntry appearance={member.appearance ?? {
-              theme: "retro", consoleTheme: null, mode: "dark", reducedMotion: false, sound: false, volume: 30, haptic: false,
-            }} memberId={member.id} />
-            <div className="profile-actions">
-              {member.role === "admin" && <a className="secondary" href="#/admin"><Icon name="shield" />Administração</a>}
-              {android && !standalone && <a className="secondary profile-install" href="/downloads/clube-dos-gamers.apk" download="clube-dos-gamers.apk">
-                <Icon name="plus" />Baixar app Android
-              </a>}
-              {ios && !standalone && <button type="button" className="secondary profile-install" onClick={() => { setSettingsOpen(false); setInstall(true); }}>
-                <Icon name="plus" />Salvar app
-              </button>}
-            </div>
-          </Modal>}
+      <ProfileCredential key={id} person={person} bio={p.bio} progress={progress.data}
+        loading={progress.loading} showProgress={tab !== "journey"}
+        onXpGuide={() => setGuideOpen(true)} onEdit={ownProfile ? () => setEdit(true) : undefined}
+        onSettings={ownProfile ? () => setSettingsOpen(true) : undefined} />
+      {(p.favoriteGame || p.favoriteConsole || p.firstConsole || p.birthday || p.genres?.length || p.games?.length) ? <details><summary>Preferências e detalhes</summary><div className="profile-facts">
+        {p.favoriteGame && (
+          <span>
+            Jogo favorito <strong>{p.favoriteGame}</strong>
+          </span>
+        )}
+        {p.favoriteConsole && (
+          <span>
+            Console favorito <strong>{p.favoriteConsole}</strong>
+          </span>
+        )}
+        {p.firstConsole && (
+          <span>
+            Primeiro videogame <strong>{p.firstConsole}</strong>
+          </span>
+        )}
+        {p.birthday && (
+          <span>
+            Aniversário{" "}
+            <strong>
+              {p.birthday.slice(8, 10)}/{p.birthday.slice(5, 7)}
+            </strong>
+          </span>
+        )}
+      </div>
+      {!!p.genres?.length && (
+        <p className="muted">Gêneros · {p.genres.join(", ")}</p>
+      )}
+      {!!p.games?.length && (
+        <p className="muted">Jogos favoritos · {p.games.join(", ")}</p>
+      )}
+      </details> : null}
+      {guideOpen && <Suspense fallback={<Loading />}>
+        <XpGuide level={ownProfile && progress.data ? progress.data.level : playerLevel(member.xp ?? 0).level} close={() => setGuideOpen(false)} />
+      </Suspense>}
+      {settingsOpen && ownProfile && <Modal title="Configurações do perfil" close={() => setSettingsOpen(false)}>
+        <a className="secondary" href="#/configuracoes">Configurações da conta</a>
+        <ThemeEntry appearance={member.appearance ?? {
+          theme: "retro", consoleTheme: null, mode: "dark", reducedMotion: false, sound: false, volume: 30, haptic: false,
+        }} memberId={member.id} />
+        <div className="profile-actions">
+          {member.role === "admin" && <a className="secondary" href="#/admin"><Icon name="shield" />Administração</a>}
+          {android && !standalone && <a className="secondary profile-install" href="/downloads/clube-dos-gamers.apk" download="clube-dos-gamers.apk">
+            <Icon name="plus" />Baixar app Android
+          </a>}
+          {ios && !standalone && <button type="button" className="secondary profile-install" onClick={() => { setSettingsOpen(false); setInstall(true); }}>
+            <Icon name="plus" />Salvar app
+          </button>}
         </div>
-      </section>
+      </Modal>}
       <nav className="profile-navigation" aria-label="Seções do perfil">
         <div className="tabs profile-tabs">
           {([["posts", "Publicações", "photo"], ["collection", "Acervo", "game"], ["achievements", "Conquistas", "trophy"]] as const)

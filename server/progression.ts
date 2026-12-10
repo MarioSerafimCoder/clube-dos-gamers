@@ -1,7 +1,8 @@
 import { z } from "zod";
-import { badgeCatalog, playerLevel, playerLevels, type BadgeProgress, type Metric, type PlayerProgress } from "../shared/progression";
+import { badgeCatalog, playerLevel, playerLevels, type BadgeProgress, type Metric, type PlayerProgress, type ProfileProgress } from "../shared/progression";
 import { type C, admin, body, fail, me, router, stmt } from "./core";
 import { legacyChallengeXp } from "../shared/progression";
+import { earnedBadges, earnedBadgeQuery, type EarnedBadgeRow } from "./achievements";
 
 export const progression = router();
 progression.get("/admin/progression-queue", async (c) => {
@@ -139,16 +140,28 @@ progression.get("/progression/summary", async (c) => {
 
 progression.get("/members/:id/progress-summary", async (c) => {
   const memberId = c.req.param("id");
-  const [active, xp, facts] = await c.env.DB.batch([
-    stmt(c, "SELECT id FROM members WHERE id=? AND status='active'", memberId),
-    stmt(c, "SELECT xp FROM xp_totals WHERE member=?", memberId),
+  const [identity, facts, unlocked] = await c.env.DB.batch([
+    stmt(c, `SELECT mc.number,mc.joined,coalesce(x.xp,0) xp FROM members m
+      LEFT JOIN member_credentials mc ON mc.member=m.id LEFT JOIN xp_totals x ON x.member=m.id
+      WHERE m.id=? AND m.status='active'`, memberId),
     stmt(c, factsSql, memberId),
+    earnedBadgeQuery(c, memberId),
   ]);
-  if (!active.results.length) fail(404, "Integrante ausente");
-  const xpTotal = Number((xp.results[0] as { xp: number | null } | undefined)?.xp ?? 0);
-  const metrics = facts.results[0] as { played?: number } | undefined;
+  const member = identity.results[0] as { number: number | null; joined: number | null; xp: number } | undefined;
+  if (!member) fail(404, "Integrante ausente");
+  const xpTotal = member.xp;
   const level = playerLevel(xpTotal);
-  return c.json({ level: level.level, title: level.title, xp: xpTotal, played: Number(metrics?.played ?? 0) });
+  const badges = earnedBadges(unlocked.results as EarnedBadgeRow[]);
+  const summary: ProfileProgress = {
+    level: level.level,
+    title: level.title,
+    xp: xpTotal,
+    played: Number((facts.results[0] as { played?: number } | undefined)?.played ?? 0),
+    credential: member.number !== null && member.joined !== null ? { number: member.number, joined: member.joined } : null,
+    badgeCodes: badges.slice(0, 5).map(({ code }) => code),
+    badgeCount: badges.length,
+  };
+  return c.json(summary);
 });
 
 progression.get("/progression", async (c) => {

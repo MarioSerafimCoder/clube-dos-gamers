@@ -1,5 +1,9 @@
 # Estado do Clube dos Gamers
 
+## Credencial de perfil · 10/12/2026
+
+O perfil exibe número permanente, mês/ano de ingresso, progresso de XP dentro do nível e até cinco conquistas desbloqueadas. O resumo autenticado existente carrega a credencial e as conquistas no mesmo lote D1, priorizando destaques e depois os desbloqueios recentes. A migração tem uma atribuição por integrante ativo e uma única escrita extra na primeira aprovação. A atualização pontual de três fotos usa os registros privados de mídia do D1 dedicado. Nenhum novo recurso Cloudflare, serviço pago ou API externa foi introduzido. O cartão mantém as preferências de movimento, o editor de perfil e as seções existentes.
+
 ## Experiência V2 · 10/12/2026 · local
 
 A branch `codex/experience-v2` aplica a marca oficial, refina as telas mobile e descontinua o editor de personagens preservando registros históricos. O build local elimina o pacote de sprites e mantém os fluxos privados, os cinco temas e a progressão. A aba Votações, o perfil compacto e os filtros com rodapé fixo estão disponíveis no build local. Nenhum serviço ou recurso remoto foi criado. Medições e escopo de validação em [Experiência V2](EXPERIENCE_V2_REPORT.md).

@@ -112,7 +112,6 @@
 :root[data-console-theme] .meeting-card .muted,
 :root[data-console-theme] .empty .muted { color: var(--color-surface-muted); }
 :root[data-console-theme] .empty svg,
-:root[data-console-theme] .profile-stat-icon { color: var(--color-icon); }
 :root[data-console-theme] progress::-webkit-progress-bar { background: var(--color-input); }
 :root[data-console-theme] progress::-webkit-progress-value,
 :root[data-console-theme] progress::-moz-progress-bar { background: var(--color-accent); }
@@ -130,7 +129,6 @@
 :root[data-console-theme] .achievement-rarity-legendary { color: var(--color-surface-text); }
 :root[data-console-theme] .skeleton,
 :root[data-console-theme] .placeholder,
-:root[data-console-theme] .profile-stat-placeholder { background-color: var(--color-surface-elevated); border-color: var(--color-border); }
 :root[data-console-theme] dialog::backdrop { background: color-mix(in srgb, var(--color-shadow) 76%, transparent); }
 
 .theme-entry {

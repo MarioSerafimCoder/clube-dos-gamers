@@ -1,5 +1,7 @@
 # Banco do Clube dos Gamers
 
+A migration `0037` cria `member_credentials`. O servidor atribui um número permanente na primeira ativação, e reativações preservam o número e a data. Números atribuídos nunca são reutilizados. Para contas já ativas antes da migration, a data usa o cadastro original, pois a aprovação histórica não tem carimbo de tempo.
+
 As migrations em migrations/ são a definição executável. A primeira cria o domínio e os gatilhos. A segunda adiciona a chave de operação de publicação e os vínculos privados de avatar e capa.
 
 - **Acesso** — user, session, account e verification seguem Better Auth. members separa papel e estado da conta. limits armazena contadores por janela de minuto e origem pseudonimizada. A tabela antiga `invites` é mantida como legado, sem participar de cadastros ou permissões.

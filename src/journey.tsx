@@ -25,14 +25,14 @@ export default function Journey() {
     api<{ unlocked: string[] }>("/progression/sync", "POST", {}, controller.signal)
       .then(({ unlocked }) => {
         if (unlocked.length) {
-          invalidateQueries("/progression", "/progression/cosmetics");
+          invalidateQueries("/progression", `/members/${member.id}/progress-summary`, `/members/${member.id}/achievements`);
         }
       })
       .catch((failure) => {
         if (failure.name !== "AbortError") setError(failure.message);
       });
     return () => controller.abort();
-  }, []);
+  }, [member.id]);
 
   async function toggle(code: string) {
     if (!progress.data || busy) return;
@@ -42,7 +42,7 @@ export default function Journey() {
     setError("");
     try {
       await api("/progression/featured", "PUT", { codes });
-      invalidateQueries("/progression", "/members/" + member.id + "/featured", "/members/" + member.id + "/achievements");
+      invalidateQueries("/progression", `/members/${member.id}/featured`, `/members/${member.id}/achievements`, `/members/${member.id}/progress-summary`);
     } catch (failure) {
       setError((failure as Error).message);
     } finally {

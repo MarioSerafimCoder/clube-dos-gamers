@@ -566,12 +566,13 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
   );
   await page.goto("/#/perfil/" + me.id);
   await expect(page.getByRole("heading", { name: "Alex do Clube" })).toBeVisible();
-  await expect(page.locator(".profile-card .profile-stat")).toHaveCount(3);
-  await expect(page.locator(".profile-card .profile-cover")).toHaveCount(0);
-  await expect(page.locator(".profile-avatar-frame .avatar")).toBeVisible();
+  await expect(page.getByRole("progressbar", { name: "Experiência neste nível" })).toBeVisible();
+  await expect(page.locator(".credential-cover")).toHaveCount(0);
+  await expect(page.locator(".credential-member")).toContainText(/ID #\d+Desde \p{L}{3,4}\/\d{4}/u);
+  await expect(page.locator(".credential-avatar .avatar")).toBeVisible();
   for (const width of [320, 360, 375, 390, 430, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: width >= 768 ? 960 : 844 });
-    await expect(page.locator(".profile-card .profile-stat")).toHaveCount(3);
+    await expect(page.getByRole("progressbar", { name: "Experiência neste nível" })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
     await page.locator(".profile-card").screenshot({ path: screenshots + "/profile-card-" + width + ".png", animations: "disabled" });
     if (width === 390) {
@@ -580,10 +581,10 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
     }
   }
   const originalProfileCopy = await page.evaluate(() => {
-    const title = document.querySelector(".profile-identity-copy h1")!;
-    const bio = document.querySelector(".profile-bio") ?? document.createElement("p");
+    const title = document.querySelector(".credential-info h1")!;
+    const bio = document.querySelector(".credential-bio") ?? document.createElement("p");
     const inserted = !bio.isConnected;
-    if (inserted) { bio.className = "profile-bio"; title.after(bio); }
+    if (inserted) { bio.className = "credential-bio"; title.after(bio); }
     const copy = { title: title.textContent ?? "", bio: bio.textContent ?? "", inserted };
     title.textContent = "Um nome de jogador comprido que precisa quebrar em várias linhas";
     bio.textContent = "Uma biografia mais longa continua legível, ocupa o espaço necessário e não deve empurrar os botões para fora do card em telas estreitas.";
@@ -591,12 +592,12 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
   });
   await page.setViewportSize({ width: 320, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
-  const longTitleBox = await page.locator(".profile-identity-copy h1").boundingBox(),
-    longBioBox = await page.locator(".profile-bio").boundingBox();
+  const longTitleBox = await page.locator(".credential-info h1").boundingBox(),
+    longBioBox = await page.locator(".credential-bio").boundingBox();
   expect(longTitleBox && longBioBox && longBioBox.y >= longTitleBox.y + longTitleBox.height - 1).toBeTruthy();
   await page.evaluate((copy) => {
-    document.querySelector(".profile-identity-copy h1")!.textContent = copy.title;
-    const bio = document.querySelector(".profile-bio")!;
+    document.querySelector(".credential-info h1")!.textContent = copy.title;
+    const bio = document.querySelector(".credential-bio")!;
     if (copy.inserted) bio.remove();
     else bio.textContent = copy.bio;
   }, originalProfileCopy);
@@ -624,15 +625,15 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
   ).toBeVisible();
   await page.setViewportSize({ width: 320, height: 844 });
   await page.reload();
-  await expect(page.locator(".profile-avatar-frame .avatar")).toBeVisible();
-  await expect(page.locator(".profile-avatar-frame canvas")).toHaveCount(0);
+  await expect(page.locator(".credential-avatar .avatar")).toBeVisible();
+  await expect(page.locator(".credential-avatar canvas")).toHaveCount(0);
   const settingsButton = page.getByRole("button", { name: "Configurações do perfil" });
-  const identity = page.locator(".profile-identity");
-  const gear = await settingsButton.boundingBox(), identityBox = await identity.boundingBox();
+  const gear = await settingsButton.boundingBox(),
+    editButton = await page.getByRole("button", { name: "Editar perfil", exact: true }).boundingBox();
   expect(gear).not.toBeNull();
-  expect(identityBox).not.toBeNull();
-  expect(Math.abs(gear!.y - identityBox!.y)).toBeLessThan(5);
-  expect(Math.abs(gear!.x + gear!.width - identityBox!.x - identityBox!.width)).toBeLessThan(5);
+  expect(editButton).not.toBeNull();
+  expect(Math.abs(gear!.y - editButton!.y)).toBeLessThan(2);
+  expect(gear!.x).toBeGreaterThan(editButton!.x + editButton!.width);
   const sections = page.getByRole("navigation", { name: "Seções do perfil" });
   await expect(sections.locator(".profile-tabs a")).toHaveText(["Publicações", "Acervo", "Conquistas"]);
   await page.getByRole("button", { name: "Como ganhar XP?" }).click();
@@ -642,7 +643,7 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
   await page.setViewportSize({ width: 390, height: 844 });
   const toastClose = page.getByRole("button", { name: "Fechar mensagem", exact: true });
   if (await toastClose.isVisible()) await toastClose.click();
-  await page.getByRole("link", { name: "Conquistas", exact: true }).click();
+  await page.getByRole("link", { name: "Ver todas as conquistas", exact: true }).click();
   const profileAchievements = page.getByRole("region", { name: "Conquistas" });
   await expect(profileAchievements).toBeVisible();
   await expect(profileAchievements.locator(".achievement-icon img").first()).toBeVisible();

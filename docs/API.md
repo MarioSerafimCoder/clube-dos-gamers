@@ -151,7 +151,7 @@ A leitura de perfis e do feed expõe fotos de perfil somente a integrantes ativo
 
 `GET /api/members/:id/achievements` retorna as conquistas realmente desbloqueadas de um integrante ativo, incluindo descrição, raridade, XP, data de obtenção e indicação de destaque. A rota exige sessão de integrante ativo, faz uma consulta em lote e não revela conquistas secretas ainda não obtidas.
 
-`GET /api/members/:id/progress-summary` retorna somente os indicadores públicos do cartão do perfil (`level`, `title`, `xp` e `played`) calculados dos registros persistidos de progressão do integrante ativo. A resposta não inclui histórico de atividade nem dados de jogos individuais.
+`GET /api/members/:id/progress-summary` exige integrante ativo e retorna `level`, `title`, `xp`, `played` e `credential` (`number` e `joined` em segundos Unix). `badgeCodes` contém até cinco conquistas desbloqueadas, ordenadas por destaque e data, e `badgeCount` informa o total desbloqueado. A rota retorna 404 para perfil indisponível e não expõe histórico de atividade ou jogos individuais.
 
 `GET /api/progression/xp` retorna regras, recompensas efetivas, contadores diários e histórico recente da própria conta. `GET /api/me` registra o primeiro acesso elegível de cada dia. `POST /api/progression/active` registra o uso ativo elegível depois de dois minutos do primeiro acesso, no máximo uma vez por dia. O servidor calcula todos os valores. O dia usa o fuso de Fortaleza.
 

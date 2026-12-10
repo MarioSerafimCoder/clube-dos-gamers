@@ -112,6 +112,15 @@ export type EarnedBadge = Omit<Badge, "metric" | "secret"> & {
   earned: number;
   pinned: boolean;
 };
+export type ProfileProgress = {
+  level: number;
+  title: string;
+  xp: number;
+  played: number;
+  credential: { number: number; joined: number } | null;
+  badgeCodes: string[];
+  badgeCount: number;
+};
 export type PlayerProgress = {
   xp: number;
   level: (typeof playerLevels)[number];

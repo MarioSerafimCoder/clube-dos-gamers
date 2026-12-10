@@ -919,119 +919,6 @@ progress::-moz-progress-bar {
 .choices button {
   flex: 1;
 }
-.profile-card { padding: 0; }
-.profile-body {
-  display: grid;
-  gap: var(--space-1);
-  min-width: 0;
-  padding: var(--space-2) var(--space-3);
-}
-.profile-identity {
-  display: grid;
-  grid-template-columns: 64px minmax(0, 1fr);
-  align-items: center;
-  gap: var(--space-3);
-  min-width: 0;
-}
-.profile-avatar-frame {
-  display: grid;
-  place-items: center;
-  width: 64px;
-  height: 64px;
-  min-height: 0;
-  padding: var(--space-1);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--deep-green);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-surface-text, #fff) 3%, transparent);
-}
-.profile-avatar-frame > .avatar.large {
-  width: 56px;
-  height: 56px;
-  margin: 0;
-  border: 0;
-}
-.profile-identity-with-cover { grid-template-columns: 64px minmax(0, 1fr) 40px; }
-.profile-cover-thumb { width: 40px; height: 40px; border-radius: 8px; object-fit: cover; }
-.profile-identity-copy { min-width: 0; }
-.profile-identity-copy h1 {
-  position: relative;
-  z-index: 1;
-  margin: 0 0 4px;
-  font-size: clamp(19px, 3vw, 24px);
-  line-height: 1.08;
-  overflow-wrap: anywhere;
-}
-.profile-nickname {
-  margin: 0 0 2px;
-  color: var(--muted);
-  font-size: 11px;
-}
-.profile-bio {
-  position: relative;
-  z-index: 1;
-  margin: 0;
-  color: var(--text);
-  font: 12px/1.38 var(--font);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.profile-stats {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-2);
-}
-.profile-stat {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--space-1);
-  min-width: 0;
-  min-height: 32px;
-  padding: 4px 8px;
-  border: 1px solid var(--border);
-  border-radius: 7px;
-  background: color-mix(in srgb, var(--text) 6%, var(--surface));
-}
-.profile-stat-label {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  min-width: 0;
-  color: var(--muted);
-  overflow: hidden;
-  font-size: 10px;
-  line-height: 1.2;
-  letter-spacing: 0;
-  text-transform: uppercase;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.profile-stat-icon {
-  width: 12px;
-  height: 12px;
-  flex: 0 0 12px;
-  fill: var(--light-green);
-}
-.profile-stat strong {
-  display: block;
-  min-width: 0;
-  color: var(--text);
-  font-size: 13px;
-  line-height: 1.2;
-  font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
-}
-.profile-stat-detail { display: none; }
-.profile-stat-placeholder {
-  height: 32px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--deep-green);
-  opacity: .42;
-  animation: profile-stat-pulse 1.4s ease-in-out infinite alternate;
-}
-@keyframes profile-stat-pulse { to { opacity: .72; } }
 .profile-facts {
   display: flex;
   flex-wrap: wrap;
@@ -1052,10 +939,6 @@ progress::-moz-progress-bar {
   color: var(--text);
   font-size: 10px;
   overflow-wrap: anywhere;
-}
-.profile-body > p.muted {
-  margin: 0;
-  font-size: 11px;
 }
 .profile-actions {
   display: flex;
@@ -1755,9 +1638,6 @@ dialog::backdrop {
   .modal-inner h2 {
     font-size: 23px;
   }
-  .profile-card {
-    padding: 0;
-  }
   .lightbox img {
     max-height: 60dvh;
   }
@@ -2144,12 +2024,8 @@ dialog::backdrop {
   .profile-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .profile-actions .profile-install, .profile-actions button:only-child { grid-column: 1 / -1; }
 }
-@media (max-width: 359px) {
-  .profile-stat { grid-template-columns: 1fr; justify-items: center; }
-}
 @media (prefers-reduced-motion: reduce) {
   .profile-actions button, .profile-achievement-button { transition: none; }
-  .profile-stat-placeholder { animation: none; }
 }
 .calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .2rem; text-align: center; margin-block: .8rem; }
 .calendar-day { display: grid; min-height: 44px; align-content: center; width: 100%; min-width: 0; padding: 0; color: var(--text); background: var(--surface); }
