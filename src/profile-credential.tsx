@@ -2,6 +2,7 @@ import { useEffect, useRef, type CSSProperties } from "react";
 import { playerLevels, profileFrameMilestones, type ProfileProgress } from "../shared/progression";
 import { AchievementSprite } from "./achievement-icon";
 import { imageUrl, type Person } from "./api";
+import levelShieldArt from "./assets/level-shield.webp";
 import { Avatar, Icon } from "./ui";
 import "./profile-credential.css";
 
@@ -27,17 +28,10 @@ function LevelShield({ level, title }: { level: number; title: string }) {
   }, [level]);
 
   return <div className="credential-level" ref={shield} title={title}>
-    <svg viewBox="0 0 72 48" shapeRendering="crispEdges" aria-hidden="true">
-      <g fill="#ecb32c" stroke="#211913" strokeWidth="1.5" strokeLinejoin="bevel">
-        <path d="M18 43h-6v-2H8v-3H5v-5H2v-6h4v2h3v-3H5v-5H4v-5h4v3h3v-6h4v2h2v9h-3v5h-3v3h4v3h4z" />
-        <path d="M18 43h-6v-2H8v-3H5v-5H2v-6h4v2h3v-3H5v-5H4v-5h4v3h3v-6h4v2h2v9h-3v5h-3v3h4v3h4z" transform="translate(72) scale(-1 1)" />
-      </g>
-      <path fill="#211913" d="M18 1h36v3h5v4h3v25h-3v4h-5v3h-6v3h-6v3H30v-3h-6v-3h-6v-3h-5v-4h-3V8h3V4h5z" />
-      <path fill="#efb72b" d="M19 4h34v3h4v4h3v21h-4v4h-5v3h-6v3h-6v2h-6v-2h-6v-3h-6v-3h-5v-4h-4V11h3V7h4z" />
-      <path fill="#a72f16" d="M21 7h30v3h4v20h-4v4h-5v3h-6v3h-8v-3h-6v-3h-5v-4h-4V10h4z" />
-      <path fill="#ffe18a" d="M20 8h32v2H20zm-4 4h2v17h-2z" />
-    </svg>
-    <span>Nível</span><strong>{String(level).padStart(2, "0")}</strong>
+    <img src={levelShieldArt} width={288} height={189} alt="" />
+    <div className="credential-level-value">
+      <span>Nível</span><strong>{String(level).padStart(2, "0")}</strong>
+    </div>
   </div>;
 }
 

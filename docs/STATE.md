@@ -4,7 +4,7 @@
 
 O perfil exibe número permanente, mês/ano de ingresso, progresso de XP dentro do nível e até cinco conquistas desbloqueadas. O resumo autenticado existente carrega a credencial e as conquistas no mesmo lote D1, priorizando destaques e depois os desbloqueios recentes. A migração tem uma atribuição por integrante ativo e uma única escrita extra na primeira aprovação. A atualização pontual de três fotos usa os registros privados de mídia do D1 dedicado. Nenhum novo recurso Cloudflare, serviço pago ou API externa foi introduzido. O cartão mantém as preferências de movimento, o editor de perfil e as seções existentes.
 
-A credencial estreou no Worker `f5a5b1e9-4a81-4533-8c91-c0d8dbf20d1c`. As miniaturas de conquistas usam fundo transparente. O lote de fotos confirmou três vínculos privados conferidos por propriedade e conteúdo. As migrations `0037` e `0038` atribuem números e normalizam datas ISO de cadastros históricos. O painel confirmou Workers Free e consumo abaixo de 70% nos medidores de requisições, leituras, escritas e armazenamento do D1 antes da publicação.
+A credencial estreou no Worker `f5a5b1e9-4a81-4533-8c91-c0d8dbf20d1c`. As miniaturas de conquistas usam fundo transparente. O brasão fornecido pelo proprietário é um WebP transparente servido pelos Static Assets existentes, com o nível renderizado por cima a partir da progressão. O lote de fotos confirmou três vínculos privados conferidos por propriedade e conteúdo. As migrations `0037` e `0038` atribuem números e normalizam datas ISO de cadastros históricos. O painel confirmou Workers Free e consumo abaixo de 70% nos medidores de requisições, leituras, escritas e armazenamento do D1 antes da publicação.
 
 ## Experiência V2 · 10/12/2026 · local
 
