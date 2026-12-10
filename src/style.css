@@ -430,7 +430,7 @@ button:active,
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center 12%;
+  object-position: center top;
 }
 .avatar.large {
   width: 76px;
