@@ -195,7 +195,9 @@ test("grade preserva spoilers, abre uma publicação e reverte curtida recusada"
     const url = new URL(route.request().url()), path = url.pathname;
     if (path === "/api/me") return route.fulfill({ json: { ...author, role: "member", status: "active" } });
     if (path === "/api/members/" + author.id) return route.fulfill({ json: author });
-    if (path.endsWith("/progress-summary")) return route.fulfill({ json: { xp: 25, level: 1, title: "Novato", played: 1 } });
+    if (path.endsWith("/progress-summary")) return route.fulfill({ json: {
+      xp: 25, level: 1, title: "Novato", played: 1, credential: null, badgeCodes: ["registered-1"], badgeCount: 1,
+    } });
     if (path === "/api/progression/xp") return route.fulfill({ json: { rules: [], today: [], history: [] } });
     if (path === "/api/posts") return route.fulfill({ json: { items: posts, next: null, revision: 1 } });
     if (path.endsWith("/comments")) { commentsReads++; return route.fulfill({ json: [] }); }
@@ -226,6 +228,7 @@ test("grade preserva spoilers, abre uma publicação e reverte curtida recusada"
   const meter = page.getByRole("progressbar", { name: "Experiência neste nível" });
   await expect(meter).toHaveAttribute("aria-valuenow", "25");
   await expect(meter).toHaveAttribute("aria-valuemax", "30");
+  await expect(page.locator(".credential-badge")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   for (const width of [320, 390, 430, 768, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     const columns = await page.locator(".profile-post-grid").evaluate((node) => getComputedStyle(node).gridTemplateColumns.split(" ").length);
