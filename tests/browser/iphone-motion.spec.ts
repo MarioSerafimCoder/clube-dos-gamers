@@ -70,19 +70,21 @@ for (const preference of ["normal", "ios", "club"] as const) {
       const button = post.locator(selector);
       const touch = () => testInfo.project.use.hasTouch ? button.tap() : button.click();
       for (const active of [true, false, true]) {
-        // Start sampling before touch: a short animation may already have ended
-        // by the time an assertion following an API response runs.
+        // Start sampling at the click so Playwright's actionability wait
+        // does not use up the sampling window before the pulse begins.
         await button.scrollIntoViewIfNeeded();
         await button.evaluate(element => {
           const samples: number[] = [];
           (window as any).__motionScales = samples;
-          const start = performance.now();
-          const sample = () => {
-            const icon = element.querySelector(".post-action-icon")!;
-            samples.push(new DOMMatrix(getComputedStyle(icon).transform).a);
-            if (performance.now() - start < 1000) requestAnimationFrame(sample);
-          };
-          sample();
+          element.addEventListener("click", () => {
+            const start = performance.now();
+            const sample = () => {
+              const icon = element.querySelector(".post-action-icon")!;
+              samples.push(new DOMMatrix(getComputedStyle(icon).transform).a);
+              if (performance.now() - start < 1000) requestAnimationFrame(sample);
+            };
+            requestAnimationFrame(sample);
+          }, { capture: true, once: true });
         });
         await touch();
         await expect(button).toHaveAttribute("aria-pressed", String(active));

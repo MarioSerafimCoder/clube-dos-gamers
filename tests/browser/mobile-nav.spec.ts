@@ -72,8 +72,11 @@ test("a navegação inferior continua tocável depois de rolar a home no navegad
   await expect(page.getByRole("link", { name: /Criar desafio/ })).toHaveCount(0);
   await page.getByRole("dialog").getByRole("button", { name: "Fechar", exact: true }).click();
   await navigation.getByRole("link", { name: "Perfil", exact: true }).click();
+  await page.getByRole("button", { name: "Configurações do perfil" }).click();
+  const profileSettings = page.getByRole("dialog", { name: "Configurações do perfil" });
+  await expect(profileSettings).toBeVisible();
   const isAndroid = await page.evaluate(() => /Android/i.test(navigator.userAgent));
-  await expect(page.getByRole("link", { name: "Baixar app Android" })).toHaveCount(isAndroid ? 1 : 0);
+  await expect(profileSettings.getByRole("link", { name: "Baixar app Android" })).toHaveCount(isAndroid ? 1 : 0);
   if (isAndroid) {
     const download = await page.request.get("/downloads/clube-dos-gamers.apk");
     expect(download.ok()).toBe(true);

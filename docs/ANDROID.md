@@ -12,6 +12,8 @@ Execute `pwsh -File scripts/build-android.ps1` na raiz. O script gera o APK de r
 
 O build não publica o site, o APK ou os arquivos de associação. A distribuição estática usa `public/downloads/clube-dos-gamers.apk`. Ao atualizar, copie o APK e o assetlinks.json gerados para os caminhos públicos correspondentes e incremente versionCode e versionName em android/app/build.gradle.
 
+Na Experiência V2, o link **Baixar app Android** fica no diálogo **Configurações do perfil**, acessível pelo ícone de engrenagem. O link aparece em navegadores Android fora do modo instalado.
+
 ## Custo e recursos
 
 Compilação e assinatura locais, sem conta de loja, serviço novo ou dependência faturável. O APK abre a aplicação existente e reutiliza suas rotas, autorização e limites. Não adiciona consultas, sincronização, métricas ou serviço de push próprio. O download usa os Static Assets existentes e transfere o tamanho do pacote uma vez por download. O uso do site continua consumindo as franquias compartilhadas já definidas em ZERO_COST_POLICY.md. Publicação e verificação das franquias de produção pertencem à etapa de deploy.

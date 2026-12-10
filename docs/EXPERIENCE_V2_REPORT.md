@@ -30,3 +30,13 @@ A medição do perfil foi feita em Chromium na mesma viewport e com as mesmas re
 Reprodução com provedores reais no ambiente publicado, teclado virtual nativo, leitor de tela e homologação em aparelhos físicos continuam pendentes. O catálogo conserva o contrato existente de capas. A ficha pode usar arte do próprio jogo quando a capa falha. O catálogo de exploração usa o placeholder quando a resposta não fornece uma capa utilizável.
 
 A V2 foi preparada na branch `codex/experience-v2`. A publicação requer validação de custo e revisão técnica e visual. A reversão depende de um checkpoint coerente de cliente, Worker e arquivos estáticos. Esta etapa não tem migrações de banco.
+
+## Revisão para integração · 10/12/2026
+
+O briefing original e o dossiê orientaram a revisão. Foram corrigidos dois testes de navegador. O teste de instalação passou a abrir Configurações do perfil para verificar o APK e a associação Android. O teste de movimento passou a amostrar o ícone a partir do clique, evitando que a espera de interação do navegador consumisse a janela de amostragem. O dossiê local continua com 78 páginas e cobre a mesma interface.
+
+Uma nova compilação do baseline e da V2 com a mesma instalação do Vite reproduziu os tamanhos sem compressão registrados acima. Com gzip do Node no nível 9 aplicado aos dois builds, o JavaScript inicial passou de 131.059 para 122.708 bytes (−6,4%), e o CSS passou de 23.368 para 23.858 bytes (+2,1%). A amostra de feed com D1 em memória usou 100 e 1.000 posts e cinco leituras por variante. As variantes retornam páginas de 20 e 10 itens, respectivamente. O comparativo de latência e de linhas lidas fica limitado por essa diferença.
+
+O pacote do editor ficou ausente dos 117 ativos inspecionados no dry-run de produção. Os testes de contrato verificaram a resposta legada HTTP 410 após autorização e a preservação de perfis, receitas e conquistas. A grade Explorar manteve a capa recebida e o placeholder quando necessário. A ficha usa arte do mesmo jogo já disponível no contrato. O catálogo evita obter fichas completas por cartão.
+
+O PR inclui a sincronização dos 43 commits da linha Android que antecedem os dois commits da V2. O Wrangler confirmou zero migrations pendentes no banco dedicado. A revisão do painel confirmou Workers Free, consumo compartilhado abaixo do limiar de alerta e os bindings de produção `DB`, `ASSETS` e `READ_LIMITER`. A validação reutiliza as franquias e integrações existentes, com as operações opcionais sujeitas à janela de verificação vigente. A V2 acrescenta zero chamadas externas, serviços ou recursos aos fluxos existentes da linha Android.
