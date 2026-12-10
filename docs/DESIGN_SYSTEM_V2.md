@@ -14,3 +14,5 @@ A marca horizontal usa a matriz vetorial fornecida pelo Clube dos Gamers. Sua co
 | Diálogo | O `Modal` nativo controla foco, tecla Escape e retorno ao botão de origem. O slot de rodapé mantém a ação acessível enquanto o corpo rola. |
 
 `src/ui.tsx` concentra avatar, marca, controles de formulário, feedback, capas, estados vazios, skeleton e diálogos. Feed e catálogo reaproveitam seus componentes de domínio. A camada `experience-v2.css` usa os tokens existentes para ajustar hierarquia sem duplicar as paletas.
+
+Avatares circulares enquadram fotos verticais pela parte superior para destacar o rosto. A credencial define seu próprio recorte para a moldura pixelada.
