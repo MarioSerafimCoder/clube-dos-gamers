@@ -29,3 +29,26 @@ test("a credencial retroativa é estável e novas contas recebem número na apro
   assert.equal(lookup.get("pending"), undefined);
   assert.equal(lookup.get("future").number, 4);
 });
+
+test("a correção do ingresso converte datas ISO e preserva aprovações", async (t) => {
+  const db = new DatabaseSync(":memory:");
+  t.after(() => db.close());
+  db.exec(`
+    CREATE TABLE user(id TEXT PRIMARY KEY, createdAt INTEGER NOT NULL);
+    CREATE TABLE members(id TEXT PRIMARY KEY REFERENCES user ON DELETE CASCADE, status TEXT NOT NULL);
+    INSERT INTO user VALUES ('numeric',1700000000000),('iso','2026-11-27T17:18:00.012Z'),('pending','2026-12-08T11:02:00.000Z');
+    INSERT INTO members VALUES ('numeric','active'),('iso','active'),('pending','pending');
+  `);
+  db.exec(await readFile("migrations/0037_member_credentials.sql", "utf8"));
+  db.exec("UPDATE members SET status='active' WHERE id='pending'");
+  const lookup = db.prepare("SELECT number,joined FROM member_credentials WHERE member=?");
+  const approved = lookup.get("pending");
+  const iso = lookup.get("iso");
+  const fix = await readFile("migrations/0038_credential_join_date.sql", "utf8");
+  db.exec(fix);
+  db.exec(fix);
+  const expectedJoin = Math.floor(Date.parse("2026-11-27T17:18:00.012Z") / 1000);
+  assert.deepEqual({ ...lookup.get("iso") }, { number: iso.number, joined: expectedJoin });
+  assert.deepEqual({ ...lookup.get("numeric") }, { number: 1, joined: 1700000000 });
+  assert.deepEqual(lookup.get("pending"), approved);
+});
