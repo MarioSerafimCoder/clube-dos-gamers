@@ -16,7 +16,7 @@ export default function XpGuide({ level, close }: { level: number; close: () => 
     {query.data && <>
       <h3>Recompensas no seu nível</h3>
       {query.data.rules.map((rule) => <div className="list-row" key={rule.kind}>
-        <span>{rule.title}</span><span>{rule.effective} XP ({rule.base} base) · {rule.scope === "daily" ? `${query.data!.today.find((entry) => entry.quota === rule.quota)?.count ?? 0}/${rule.cap} hoje` : rule.scope === "cycle" ? "até 3 por ciclo" : "uma vez por registro"}</span>
+        <span>{rule.title}</span><span>{rule.effective} XP ({rule.base} base) · {rule.scope === "daily" ? `${query.data!.today.find((entry) => entry.quota === rule.quota)?.count ?? 0}/${rule.cap} hoje` : rule.scope === "cycle" ? `até ${rule.cap} por ciclo` : "uma vez por registro"}</span>
       </div>)}
       <div className="list-row"><span>Desbloquear conquista</span><span>25–350 XP · uma vez por conquista</span></div>
       <p>Texto e foto usam a mesma cota. Votações sobre decisões do clube rendem XP. Jogadores e ouvintes recebem XP pela presença. A administração valida as contribuições. O Final Score rende XP na publicação, com as cinco notas concluídas. Quando o progresso já rendeu XP pessoal, o ciclo concede apenas a diferença.</p>

@@ -14,6 +14,7 @@ import {
 } from "./ui";
 import { usePaged } from "./paged";
 import { Lobby } from "./lobby";
+import { refreshMeeting, useMeetingSync } from "./meeting-sync";
 import { Scan } from "./credential-qr";
 import { Feed } from "./feed";
 
@@ -33,7 +34,8 @@ function MeetingAdministration({ meeting }: { meeting: MeetingFull }) {
   const [correction, setCorrection] = useState<Absence | null>(null);
   const [transition, setTransition] = useState<string | null>(null);
   const done = () => {
-    invalidateQueries(key, key + "/lobby", "/meetings", "/club/month", "/cycles", "/admin/absences", path + "/absences");
+    refreshMeeting(meeting);
+    invalidateQueries("/admin/absences", path + "/absences");
     setTransition(null);
     setCorrection(null);
     notify("Encontro atualizado");
@@ -41,8 +43,7 @@ function MeetingAdministration({ meeting }: { meeting: MeetingFull }) {
   const started = meeting.starts <= Date.now() / 1000;
   const scheduled = meeting.phase === "scheduled";
   const live = meeting.phase === "in_progress";
-  const checking = live && !meeting.scorePublished;
-  const canCancel = scheduled || checking || meeting.phase === "planning" || meeting.phase === "postponed";
+  const canCancel = scheduled || (live && !meeting.scorePublished) || meeting.phase === "planning" || meeting.phase === "postponed";
 
   return <section className="card">
     <h2>Administração do encontro</h2>
@@ -53,8 +54,8 @@ function MeetingAdministration({ meeting }: { meeting: MeetingFull }) {
       {canCancel && <button className="secondary" onClick={() => setTransition("cancelled")}>Cancelar encontro</button>}
       {meeting.phase === "postponed" && <a href="#/admin">Reagendar na administração</a>}
     </div>
-    {checking && <Scan meeting={meeting.id} done={done}/>}
-    {checking && <ActionForm label="Validar presença" done={done}
+    {live && <Scan meeting={meeting.id} done={done}/>}
+    {live && <ActionForm label="Validar presença" done={done}
       submit={data => api(key + "/attended", "PUT", { member: data.get("member") })}>
       <label>Integrante presente<select name="member" required>
         <option value="">Selecionar integrante</option>
@@ -63,7 +64,7 @@ function MeetingAdministration({ meeting }: { meeting: MeetingFull }) {
       </select></label>
       <small>O progresso registrado no ciclo define quem é jogador.</small>
     </ActionForm>}
-    {checking && meeting.attendance.filter(a=>a.verified).map(a=><button className="text-button" key={a.member} onClick={async()=>{
+    {live && meeting.attendance.filter(a=>a.verified).map(a=><button className="text-button" key={a.member} onClick={async()=>{
       const reason=prompt("Motivo da correção de presença");
       if(!reason?.trim()) return;
       try { await api(path+"/revoke","PUT",{member:a.member,reason}); done(); }
@@ -282,6 +283,7 @@ export function MeetingPage({ id, showAvailability = false }: { id: string; show
     [availabilityOpen, setAvailabilityOpen] = useState(showAvailability),
     [confirmOpen, setConfirmOpen] = useState(false),
     [contribute, setContribute] = useState(false);
+  useMeetingSync(query.data);
   if (query.loading && !query.data) return <Loading />;
   if (query.error) return <ErrorBox error={query.error} retry={query.retry} />;
   const m = query.data!,

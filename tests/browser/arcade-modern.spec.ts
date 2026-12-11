@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { test, expect } from "@playwright/test";
 
-test("Início V4 segue o modo do dispositivo e mantém apenas o jogo e o feed", async ({ page }) => {
+test("Início V4 segue o modo do dispositivo e mantém apenas o jogo e o feed", async ({ page }, testInfo) => {
   await page.setViewportSize({width:390,height:844});
   await page.emulateMedia({colorScheme:"light",reducedMotion:"reduce"});
   const headers = {Origin:`http://127.0.0.1:${process.env.CLUB_TEST_PORT ?? "8788"}`};
@@ -16,6 +16,7 @@ test("Início V4 segue o modo do dispositivo e mantém apenas o jogo e o feed", 
   expect(game.ok()).toBeTruthy();
   const cycle = await page.request.post("/api/cycles",{headers,data:{game:(await game.json()).id,month:"2018-04"}});
   expect(cycle.ok()).toBeTruthy();
+  const cycleId = (await cycle.json()).id;
   const photo = await page.request.post("/api/images",{
     headers:{...headers,"Content-Type":"image/jpeg"},data:await readFile("tests/fixtures/photo.jpg"),
   });
@@ -55,7 +56,7 @@ test("Início V4 segue o modo do dispositivo e mantém apenas o jogo e o feed", 
     await expect(page.locator(".topbar")).toHaveCSS("background-color",bg);
     await expect(page.locator(".mobile-brand .brand-logo")).toHaveCSS("background-image",new RegExp("arcade-"+mode));
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    await page.screenshot({path:".local/screenshots/v4-home-"+mode+".png"});
+    await page.screenshot({path:testInfo.outputPath(mode === "light" ? "01-inicio-claro.png" : "02-inicio-escuro.png")});
   }
   const like = home.locator("article.post").first().getByRole("button", {name: /Curtidas/});
   await like.evaluate(button => {
@@ -76,4 +77,24 @@ test("Início V4 segue o modo do dispositivo e mantém apenas o jogo e o feed", 
   const cls = await page.evaluate(() => (window as Window & {__v4Paint?:{cls:number}}).__v4Paint?.cls);
   console.log("PERF_V4",JSON.stringify({visibleMs,feedbackMs,cls,width:390,network:"local, sem limitação"}));
   if (cls !== undefined) expect(cls).toBeLessThanOrEqual(0.1);
+
+  await page.emulateMedia({colorScheme:"light",reducedMotion:"reduce"});
+  const member = await (await page.request.get("/api/me")).json();
+  const pages = [
+    ["/jogos/acervo", "Jogos", "03-biblioteca"],
+    ["/ciclo/" + cycleId, "Aventura V4", "04-detalhe"],
+    ["/clube", "Clube", "05-central"],
+    ["/perfil/" + member.id, "Integrante V4", "17-perfil"],
+    ["/perfil/" + member.id + "/temas", "Escolha seu tema", "25-aparencia"],
+  ];
+  for (const [route, heading, file] of pages) {
+    await page.goto("/#" + route);
+    await expect(page.getByRole("heading", {name:heading, exact:true}).first()).toBeVisible();
+    await page.screenshot({path:testInfo.outputPath(file + ".png")});
+  }
+  const mobile = page.getByRole("navigation", {name:"Navegação principal móvel"});
+  await mobile.getByRole("button", {name:"Criar",exact:true}).click();
+  await page.getByRole("button", {name:/Publicar no feed/}).click();
+  await expect(page.getByRole("dialog", {name:"Nova publicação"})).toBeVisible();
+  await page.screenshot({path:testInfo.outputPath("21-publicacao.png")});
 });

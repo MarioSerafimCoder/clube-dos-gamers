@@ -1,7 +1,28 @@
 import { z } from "zod";
 import { meeting, attendanceStatus, short, id } from "../shared/contracts";
-import { admin, before, body, fail, list, me, one, router, run, stmt } from "./core";
+import type { MeetingSync } from "../shared/meeting-sync";
+import { admin, before, body, fail, list, lobbySyncVerified, me, one, router, run, stmt } from "./core";
 export const meetings = router();
+const syncColumns = `m.phase,m.attendance_revision attendance,c.phase cyclePhase,
+  s.revision scoreRevision,s.published scorePublished,
+  CASE
+    WHEN m.phase='in_progress' AND s.meeting IS NOT NULL AND s.published IS NULL THEN 'live'
+    WHEN m.phase='completed' AND
+      (c.phase='awaiting_close' OR (s.meeting IS NOT NULL AND s.published IS NULL
+        AND m.closed_at>unixepoch()-86400-1800)) THEN 'closed-in-person'
+    WHEN m.phase='in_progress' OR (m.phase='scheduled' AND
+      unixepoch() BETWEEN m.starts-1800 AND m.starts+14400) THEN 'waiting'
+  END poll,
+  CASE WHEN m.phase='scheduled' AND m.starts>unixepoch()+1800 THEN m.starts-1800-unixepoch() END startIn`;
+const syncTables = `FROM meetings m LEFT JOIN cycles c ON c.id=m.cycle
+  LEFT JOIN score_sessions s ON s.meeting=m.id WHERE m.id=?`;
+
+meetings.get("/meetings/:id/sync", async (c) => {
+  const key = id.parse(Number(c.req.param("id")));
+  const row = await stmt(c, "SELECT " + syncColumns + " " + syncTables, key).first<MeetingSync>();
+  if (!row) fail(404, "Encontro ausente.");
+  return c.json(row);
+});
 meetings.get("/meetings", (c) =>
   list(
     c,
@@ -15,7 +36,7 @@ meetings.get("/meetings", (c) =>
 meetings.get("/meetings/:id", async (c) => {
   const key = c.req.param("id");
   const results = await c.env.DB.batch<Record<string, unknown>>([
-    stmt(c, "SELECT m.*,s.published scorePublished,s.revision scoreRevision FROM meetings m LEFT JOIN score_sessions s ON s.meeting=m.id WHERE m.id=?", key),
+    stmt(c, "SELECT m.*," + syncColumns.replace("m.phase,", "") + " " + syncTables, key),
     stmt(
       c,
       "SELECT s.id,s.starts,a.member FROM slots s LEFT JOIN availability a ON a.slot=s.id WHERE s.meeting=? ORDER BY starts",
@@ -33,8 +54,12 @@ meetings.get("/meetings/:id", async (c) => {
   ]);
   if (!results[0].results.length)
     return c.json({ error: "Encontro ausente" }, 404);
+  const { attendance, cyclePhase, poll, startIn, attendance_revision: _revision, ...meeting } = results[0].results[0];
+  const enabled = lobbySyncVerified(c.env);
   return c.json({
-    ...results[0].results[0],
+    ...meeting,
+    sync: { phase: meeting.phase, attendance, cyclePhase, scoreRevision: meeting.scoreRevision,
+      scorePublished: meeting.scorePublished, poll: enabled ? poll : null, startIn: enabled ? startIn : null },
     slots: results[1].results,
     attendance: results[2].results,
     contributions: results[3].results,
@@ -113,8 +138,7 @@ meetings.put("/meetings/:id/attended", async (c) => {
       JOIN members p ON p.id=r.member AND p.status='active'
       JOIN member_credentials mc ON mc.member=p.id AND mc.joined<=m.starts
       WHERE m.id=?1 AND m.phase='in_progress' AND ${scan ? "mc.qr" : "p.id"}=?2
-      AND NOT EXISTS(SELECT 1 FROM score_sessions WHERE meeting=m.id AND published IS NOT NULL)
-      ON CONFLICT(meeting,member) DO UPDATE SET mode=excluded.mode RETURNING member,mode`,
+      ON CONFLICT(meeting,member) DO UPDATE SET mode=verified_attendance.mode RETURNING member,mode`,
       meetingId, scan ? input.qr : input.member),
   ]);
   if (!verified.results.length) fail(409, "Credencial inválida ou encontro indisponível.");

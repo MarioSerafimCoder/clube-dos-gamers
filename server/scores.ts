@@ -71,24 +71,20 @@ scores.put("/admin/meetings/:id/revoke", async (c) => {
   admin(c);
   const input = await body(c, z.strictObject({ member, reason: note.trim().min(1) }));
   const key = id.parse(Number(c.req.param("id")));
-  const [removed] = await c.env.DB.batch([
-    stmt(
-      c,
-      `DELETE FROM verified_attendance WHERE meeting=?1 AND member=?2
-      AND EXISTS(SELECT 1 FROM meetings WHERE id=?1 AND phase='in_progress')
-      AND NOT EXISTS(SELECT 1 FROM score_sessions WHERE meeting=?1 AND published IS NOT NULL)
-      RETURNING member`,
-      key,
-      input.member,
-    ),
+  const [, removed] = await c.env.DB.batch([
     stmt(
       c,
       `INSERT INTO club_admin_audit(actor,action,subject,detail)
-      SELECT ?,'meeting.revoke',?,? WHERE changes()=1`,
-      me(c),
-      String(key),
-      JSON.stringify(input),
+      SELECT ?3,'meeting.revoke',CAST(m.id AS TEXT),json_object(
+        'member',?2,'reason',?4,'publishedBallot',EXISTS(
+          SELECT 1 FROM score_sessions s,json_each(s.ballots) b
+          WHERE s.meeting=?1 AND json_extract(b.value,'$.member')=?2))
+      FROM verified_attendance v JOIN meetings m ON m.id=v.meeting
+      WHERE v.meeting=?1 AND v.member=?2 AND m.phase='in_progress' RETURNING id`,
+      key, input.member, me(c), input.reason,
     ),
+    stmt(c, `DELETE FROM verified_attendance WHERE meeting=?1 AND member=?2 AND changes()=1
+      RETURNING member`, key, input.member),
   ]);
   if (!removed.results.length) fail(409, "Presença indisponível.");
   return c.json({ removed: true });
@@ -152,17 +148,6 @@ scores.get("/verdicts/:id", async (c) => {
 
 scores.get("/meetings/:id/lobby", async (c) => {
   const key = id.parse(Number(c.req.param("id")));
-  const access = await stmt(
-    c,
-    `SELECT s.meeting IS NOT NULL AND ${expired} AND s.published IS NULL overdue FROM meetings m
-    LEFT JOIN score_sessions s ON s.meeting=m.id WHERE m.id=?1 AND m.phase IN ('in_progress','completed')
-    AND (?2='admin' OR EXISTS(SELECT 1 FROM verified_attendance WHERE meeting=?1 AND member=?3))`,
-    key,
-    c.get("member").role,
-    me(c),
-  ).first();
-  if (!access) fail(403, "Aguarde a validação da presença.");
-  if (access.overdue) await stmt(c, due + " AND s.meeting=?", key).run();
   const [header, people] = await c.env.DB.batch<Record<string, unknown>>([
     stmt(
       c,
@@ -177,13 +162,20 @@ scores.get("/meetings/:id/lobby", async (c) => {
     ),
     stmt(
       c,
-      `SELECT v.member,u.name,p.member IS NOT NULL player,p.state,
+      `SELECT v.member,u.name,
+      CASE WHEN s.published IS NOT NULL THEN v.mode='player' ELSE p.member IS NOT NULL END player,
+      CASE WHEN s.published IS NOT NULL THEN e.state ELSE p.state END state,
       CASE WHEN v.member=?2 THEN p.marks END marks
-      FROM verified_attendance v JOIN user u ON u.id=v.member LEFT JOIN score_players p USING(meeting,member)
+      FROM verified_attendance v JOIN user u ON u.id=v.member JOIN members a ON a.id=v.member
+      LEFT JOIN score_players p ON p.meeting=v.meeting AND p.member=v.member
+      LEFT JOIN score_entries e ON e.meeting=v.meeting AND e.member=v.member
       LEFT JOIN score_sessions s ON s.meeting=v.meeting LEFT JOIN json_each(s.lineup) j ON j.value=v.member
-      WHERE v.meeting=?1 ORDER BY j.key IS NULL,j.key,v.verified_at,v.member`,
+      WHERE v.meeting=?1 AND (s.published IS NOT NULL OR a.status='active')
+      AND (?3='admin' OR EXISTS(SELECT 1 FROM verified_attendance WHERE meeting=?1 AND member=?2))
+      ORDER BY j.key IS NULL,j.key,v.verified_at,v.member`,
       key,
       me(c),
+      c.get("member").role,
     ),
   ]);
   if (!header.results.length) fail(403, "Sala indisponível.");

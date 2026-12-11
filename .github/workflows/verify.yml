@@ -1,0 +1,58 @@
+name: Verificar Clube dos Gamers
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      browser_suite:
+        description: Executar a suíte completa em Chromium e WebKit
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    if: github.event.repository.visibility == 'public'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CI: 'true'
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.25.0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - name: Tokens dos temas, build local e testes
+        run: pnpm test
+      - run: node scripts/simulate-progression.mjs
+      - name: Instalar Chromium
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Início, navegação móvel e abertura
+        run: pnpm exec playwright test arcade-modern.spec.ts mobile-nav.spec.ts startup-motion.spec.ts
+      - name: Player Lobby em hostname de teste
+        run: |
+          echo '127.0.0.1 clube.test' | sudo tee -a /etc/hosts
+          CLUB_TEST_HOST=clube.test CLUB_TEST_HTTPS=1 pnpm exec playwright test monthly-experience.spec.ts -g 'QR, Player Lobby'
+      - name: Suíte completa de navegador
+        if: github.event_name == 'workflow_dispatch' && inputs.browser_suite
+        run: |
+          pnpm exec playwright test
+          pnpm exec playwright install --with-deps webkit
+          CLUB_MOBILE=webkit pnpm exec playwright test

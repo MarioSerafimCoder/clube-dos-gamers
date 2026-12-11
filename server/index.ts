@@ -2,7 +2,7 @@ import { HTTPException } from "hono/http-exception";
 import { bodyLimit } from "hono/body-limit";
 import { ZodError } from "zod";
 import { access, identity } from "./auth";
-import { digest, fail, router, stmt } from "./core";
+import { digest, fail, isMeetingSync, lobbySyncVerified, router, stmt } from "./core";
 import { feed } from "./feed";
 import { games } from "./games";
 import { collection } from "./collection";
@@ -33,6 +33,9 @@ app.use("*", async (c, next) => {
   c.header("Cache-Control", "private, no-store");
   c.header("X-Content-Type-Options", "nosniff");
   c.header("X-Robots-Tag", "noindex, nofollow, noarchive");
+  const sync = c.req.method === "GET" && isMeetingSync(c.req.path);
+  if (sync && !lobbySyncVerified(c.env))
+    return c.json({ error: "Sincronização automática indisponível.", code: "lobby_sync_unverified" }, 503);
   const write = !["GET", "HEAD"].includes(c.req.method);
   if (write && c.req.header("Origin") !== c.env.ORIGIN)
     fail(403, "Origem inválida");
@@ -45,7 +48,7 @@ app.use("*", async (c, next) => {
       ":" +
       (c.req.header("CF-Connecting-IP") ?? "local") +
       ":" +
-      (recoveryRequest ? "recovery" : authPath ? "auth" : write ? "write" : "read"),
+      (recoveryRequest ? "recovery" : authPath ? "auth" : write ? "write" : sync ? "meeting-sync" : "read"),
   );
   if (!authPath && !write && c.env.READ_LIMITER) {
     const { success } = await c.env.READ_LIMITER.limit({ key });

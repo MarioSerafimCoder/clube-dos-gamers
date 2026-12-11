@@ -74,14 +74,18 @@ lifecycle.put("/admin/meetings/:id/absences/:member", async (c) => {
   const [logged, updated] = await c.env.DB.batch([
     stmt(c, `INSERT INTO club_admin_audit(actor,action,subject,detail)
       SELECT ?3,'meeting.attendance_correction',CAST(m.id AS TEXT),
-        json_object('member',?2,'from',r.result,'to',?4,'reason',?5)
+        json_object('member',?2,'from',r.result,'to',?4,'reason',?5,'publishedBallot',EXISTS(
+          SELECT 1 FROM score_sessions s,json_each(s.ballots) b
+          WHERE s.meeting=m.id AND json_extract(b.value,'$.member')=?2))
       FROM meeting_roster r JOIN meetings m ON m.id=r.meeting
       WHERE r.meeting=?1 AND r.member=?2 AND m.phase='completed' AND r.result<>?4
         AND ((r.result<>'present' AND ?4<>'present') OR NOT EXISTS(SELECT 1 FROM score_sessions WHERE meeting=m.id AND published IS NULL)) RETURNING id`,
     meeting, member, me(c), result, detail),
     stmt(c, `UPDATE meeting_roster SET result=?3 WHERE meeting=?1 AND member=?2 AND changes()=1 RETURNING result`, meeting, member, result),
     stmt(c, `INSERT INTO verified_attendance(meeting,member,mode)
-      SELECT ?1,?2,'listener' WHERE changes()=1 AND ?3='present'
+      SELECT ?1,?2,CASE WHEN EXISTS(SELECT 1 FROM score_sessions s,json_each(s.ballots) b
+        WHERE s.meeting=?1 AND json_extract(b.value,'$.member')=?2) THEN 'player' ELSE 'listener' END
+      WHERE changes()=1 AND ?3='present'
       ON CONFLICT(meeting,member) DO NOTHING`, meeting, member, result),
     stmt(c, `DELETE FROM verified_attendance WHERE meeting=?1 AND member=?2 AND ?3<>'present'
       AND EXISTS(SELECT 1 FROM meeting_roster r JOIN meetings m ON m.id=r.meeting

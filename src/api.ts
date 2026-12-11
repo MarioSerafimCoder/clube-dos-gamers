@@ -1,9 +1,12 @@
 import { useEffect, useState, useRef } from "react";
 import type { Member } from "../shared/contracts";
+import type { CyclePhase, MeetingPhase, MeetingSync } from "../shared/meeting-sync";
+export type { CyclePhase, MeetingPhase } from "../shared/meeting-sync";
 export class ApiError extends Error {
   constructor(
     public status: number,
     message: string,
+    public code?: string,
   ) {
     super(message);
   }
@@ -74,12 +77,14 @@ export async function api<T = unknown>(
     error?: string;
     message?: string;
     fields?: string[];
+    code?: string;
   };
   if (!response.ok)
     throw new ApiError(
       response.status,
       (result?.error ?? result?.message ?? "Não foi possível concluir") +
         (Array.isArray(result?.fields) && result.fields.length ? " · " + result.fields.join(", ") : ""),
+      result?.code,
     );
   if ((method === "POST" || method === "PUT" || method === "PATCH") &&
     /^\/(posts(?:$|\/\d+\/(?:like|comments)$)|games\/\d+\/preferences$|catalog\/games\/\d+\/(?:state|rating|reviews)$|cycles\/\d+\/(?:progress|rating)$|polls\/\d+\/(?:vote|nominations)(?:\/\d+)?$|meetings\/\d+\/attended$|admin\/contributions\/\d+\/validate$|progression\/active$)/.test(path)) {
@@ -216,12 +221,10 @@ export interface NominationStatus {
   reason: string | null;
   entry: { id: number; game: number; member: string } | null;
 }
-export type CyclePhase = "playing" | "awaiting_meeting" | "meeting" | "verdict" | "awaiting_close" | "closed";
 export const cyclePhaseLabels: Record<CyclePhase, string> = {
   playing: "Em andamento", awaiting_meeting: "Aguardando encontro", meeting: "Encontro em andamento",
   verdict: "Veredito em andamento", awaiting_close: "Aguardando encerramento", closed: "Encerrado",
 };
-export type MeetingPhase = "historical" | "planning" | "scheduled" | "in_progress" | "completed" | "postponed" | "cancelled";
 export interface OpenCycle { id: number; month: string; phase: CyclePhase; title: string; meeting: number | null }
 export interface Game {
   nomination?: NominationStatus;
@@ -347,6 +350,7 @@ export interface Meeting {
   myAttendance?: "yes" | "maybe" | "no" | null;
 }
 export interface MeetingFull extends Meeting {
+  sync?: MeetingSync;
   scorePublished?:number|null;
   scoreRevision?:number|null;
   slots: { id: number; starts: number; member: string | null }[];

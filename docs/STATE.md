@@ -1,5 +1,9 @@
 # Estado do Clube dos Gamers
 
+## Estabilização V4 · 11/12/2026 · candidata local
+
+Sincronização privada por revisão, presença validável até o encerramento presencial, correções auditadas e simulador alimentado pelas regras do D1. A migration 0042 é incremental. O Worker publicado ainda corresponde ao build auditado, com as migrations 0039 a 0041 aplicadas. A sincronização requer nova conferência da franquia agregada antes da ativação. [Auditoria e evidências](AUDITORIA-ESTABILIZACAO-V4.md) · [Publicação](CHECKLIST-DEPLOY-V4.md)
+
 ## Manual do Jogador V4 · Fase 03 · 11/12/2026 · local
 
 Arcade Moderno, Minha trajetória e rebalanceamento incremental de XP pela migration 0041. [Relatório](RELATORIO-FASE03.md) · [Relatório final](RELATORIO-FINAL-V4.md) · [Publicação](CHECKLIST-DEPLOY-V4.md)

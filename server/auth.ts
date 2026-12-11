@@ -1,11 +1,11 @@
 import { betterAuth } from "better-auth";
 import { z } from "zod";
-import { body, fail, router, stmt, type C } from "./core";
+import { body, fail, isMeetingSync, router, stmt, type C } from "./core";
 import type { Member } from "../shared/contracts";
 const google = (c: C) =>
   Boolean(c.env.GOOGLE_CLIENT_ID && c.env.GOOGLE_CLIENT_SECRET);
 const recovery = (c: C) => Boolean(c.env.RESEND_API_KEY && c.env.RECOVERY_FROM);
-function auth(c: C) {
+function auth(c: C, readOnly = false) {
   return betterAuth({
     database: c.env.DB,
     baseURL: c.env.ORIGIN,
@@ -48,7 +48,7 @@ function auth(c: C) {
         requireLocalEmailVerified: false,
       },
     },
-    session: { expiresIn: 60 * 60 * 24 * 14 },
+    session: { expiresIn: 60 * 60 * 24 * 14, deferSessionRefresh: readOnly },
     databaseHooks: {
       user: {
         create: {
@@ -134,7 +134,10 @@ access.post("/auth/sign-out", (c) =>
   auth(c).api.signOut({ headers: c.req.raw.headers, asResponse: true }),
 );
 export async function identity(c: C): Promise<Member> {
-  const session = await auth(c).api.getSession({ headers: c.req.raw.headers });
+  const readOnly = isMeetingSync(c.req.path);
+  const session = await auth(c, readOnly).api.getSession({
+    headers: c.req.raw.headers, query: readOnly ? { disableRefresh: true } : undefined,
+  });
   if (!session) fail(401, "Entre para continuar");
   if (c.req.path === "/api/me") {
     const profile = await stmt(c, `SELECT m.id,CASE WHEN lower(u.email)='marioserafim.da@gmail.com' AND u.emailVerified=1 AND m.status='active' THEN 'admin' ELSE 'member' END role,m.status,u.name,m.nickname,m.profile,m.avatar,m.cover,

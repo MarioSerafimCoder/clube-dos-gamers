@@ -9,7 +9,7 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-test("a abertura mantém o controle girando até a sessão responder", async ({ page }) => {
+test("a abertura mantém a revelação da marca até a sessão responder", async ({ page }) => {
   let releaseScript!: () => void;
   let releaseSession!: () => void;
   const scriptReady = new Promise<void>((resolve) => { releaseScript = resolve; });
@@ -27,18 +27,15 @@ test("a abertura mantém o controle girando até a sessão responder", async ({ 
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await page.goto("/", { waitUntil: "commit" });
     const splash = page.getByRole("status", { name: "Carregando o Clube dos Gamers" });
-    const controller = splash.locator(".startup-orbit i").first();
+    const reveal = splash.locator(".app-startup-reveal");
     await expect(splash).toBeVisible();
-    await expect(controller.locator("b")).toBeVisible();
-    await expect(controller).toHaveCSS("animation-name", "app-startup-rotate");
+    await expect(reveal).toHaveCSS("background-image", /clube-dos-gamers-reveal\.svg/);
     const sessionRequest = page.waitForRequest((request) => new URL(request.url()).pathname === "/api/me");
     releaseScript();
     await sessionRequest;
-    const initialRotation = await controller.evaluate(node => getComputedStyle(node).transform);
-    await expect.poll(() => controller.evaluate(node => getComputedStyle(node).transform)).not.toBe(initialRotation);
     await expect(splash).toBeVisible();
     await page.evaluate(() => { document.documentElement.dataset.reducedMotion = "true"; });
-    await expect(controller).toHaveCSS("animation-name", "none");
+    await expect(reveal).toHaveCSS("background-image", /clube-dos-gamers-reveal-static\.svg/);
     releaseSession();
     await expect(page.getByRole("button", { name: "Entrar no clube", exact: true })).toBeVisible();
     await expect(splash).toBeHidden();

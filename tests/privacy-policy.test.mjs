@@ -18,6 +18,10 @@ test("Política privada bloqueia sitemaps e acesso por origem alternativa", asyn
     const alternate = await mf.dispatchFetch("http://alternate.test/api/me");
     assert.equal(alternate.status, 404);
     assert.equal(alternate.headers.get("x-robots-tag"), "noindex, nofollow, noarchive");
+    const sync = await mf.dispatchFetch("http://club.test/api/meetings/1/sync");
+    assert.equal(sync.status, 503);
+    assert.equal(sync.headers.get("cache-control"), "private, no-store");
+    assert.equal((await sync.json()).code, "lobby_sync_unverified");
     for (const file of ["index.html", "public/offline.html"]) {
       assert.match(await readFile(file, "utf8"), /name="robots" content="noindex, nofollow, noarchive"/);
     }

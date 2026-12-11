@@ -4,9 +4,17 @@
 
 Painel autenticado confirmou Workers Free e um cron `*/15 * * * *` no Worker `clube-dos-gamers`. A conta registrava 1.318/100.000 requisições e 112/200.000 eventos de observabilidade. O D1 agregado estava em 700,94 mil/5 milhões de leituras, 1,92 mil/100 mil escritas, 27,82 MB/5 GB e 10/10 bancos. O banco dedicado tinha 2.560.000 bytes no inventário Wrangler. O reset dos medidores diários é em UTC. [Workers](https://developers.cloudflare.com/workers/platform/pricing/) · [D1](https://developers.cloudflare.com/d1/platform/pricing/)
 
-Wrangler listou 0039, 0040 e 0041 como pendentes. O domínio oficial e o D1 dedicado constam da configuração local de produção. Confira novamente o plano, uso agregado, binding, domínio, versão ativa e a lista das migrations na janela autorizada. Use os limiares de 70%, 85% e 95% da política do repositório. A publicação reutiliza o cron existente para sorteio e expiração de vereditos. A sala já tem atualização por botão, ação e retorno à tela. A consulta periódica permanece restrita a localhost, pois o instantâneo do painel não estabelece um orçamento permanente para polling em produção.
+Uma checagem posterior confirmou as 41 migrations aplicadas e a versão ativa `1f6d7c66-e97b-43e3-8369-b0aaa76b9013`. A 0042 é a migration da estabilização local. Confira novamente o plano, uso agregado, binding, domínio, horário do cron, versão ativa e lista de migrations na janela autorizada. Use os limiares de 70%, 85% e 95% da política do repositório. O cron atual atende sorteio e expiração. [Auditoria da estabilização](AUDITORIA-ESTABILIZACAO-V4.md)
 
-## Janela de publicação autorizada
+## Publicação da estabilização
+
+1. Registre o commit candidato e a versão atualmente ativa. Confirme que a lista de migrations contém somente a 0042 e escolha uma janela sem Final Score aberto.
+2. Registre um bookmark e exporte o D1 dedicado para uma pasta privada ignorada. Confira `PRAGMA quick_check`, chaves estrangeiras e totais históricos em ambiente isolado antes de publicar.
+3. Com autorização de publicação, aplique a 0042 e publique o Worker e os assets do mesmo commit. Confirme a versão ativa, a lista vazia, as rotas privadas com `private, no-store` e o cron já configurado.
+4. Para ativar a sincronização, confirme Workers Free e a margem de conta projetada para o evento, incluindo os demais projetos. Configure `LOBBY_SYNC_VERIFIED_UNTIL` com uma data ISO UTC que expire em até 24 horas e dentro da janela verificada. Comece com dois clientes em ambiente isolado. Acompanhe métricas agregadas durante a janela e deixe a permissão expirar.
+5. Caso precise suspender a consulta, retire a variável em uma versão do Worker ou deixe expirar. Para reverter o código, use a versão V4 anterior com a 0042 presente. Se houver correção de dados, reconcilie as novas escritas antes de considerar a restauração integral do banco.
+
+## Procedimento original para ambientes anteriores à 0039
 
 1. Escolha uma janela sem encontro, votação mensal em transição ou sessão de veredito aberta. Registre o commit, a versão ativa do Worker, o horário UTC e um bookmark do D1 Time Travel. Suspenda escritas e o processamento agendado do Worker alvo durante a transição, preservando os demais projetos. A migration 0039 muda o contrato de votações mensais, portanto o Worker anterior deve deixar de escrever antes da aplicação.
 2. Exporte o banco dedicado para uma pasta local privada e ignorada, com `pnpm exec wrangler d1 export DB --config wrangler.production.json --remote --output .local/clube-pre-v4.sql`. Confira tamanho e hash. Ensaie a restauração num D1 local isolado com `wrangler d1 execute DB --local --persist-to <diretório-local> --file <export>`. Verifique chaves estrangeiras, membros, credenciais, jogos, ciclo Chrono Trigger, publicações, votos, XP e conquistas. Restrinja acesso ao export.

@@ -16,6 +16,7 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
   const mf = new Miniflare(
     convertV4MiniflareOptions({
       modules: true,
+      unsafeTriggerHandlers: true,
       scriptPath: "dist-worker/index.js",
       compatibilityDate: "2026-11-01",
       compatibilityFlags: ["nodejs_compat"],
@@ -90,6 +91,7 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
         GOOGLE_CLIENT_ID: "local-test-client",
         GOOGLE_CLIENT_SECRET: randomBytes(32).toString("hex"),
         BETTER_AUTH_SECRET: randomBytes(48).toString("hex"),
+        LOBBY_SYNC_VERIFIED_UNTIL: new Date(Date.now() + 3600_000).toISOString(),
       },
     }),
   );
@@ -1466,21 +1468,37 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     assert.notEqual(card.qr,old.qr);
     assert.deepEqual((await call(qrPath,"GET",undefined,member)).data,card);
     assert.deepEqual(Object.keys(card),["qr"]);
-    for (const scenario of ["live","timeout","waive","zero","cancel"]) await t.test(scenario,async()=>{
+    const lateCookie = (await call("/register", "POST", { email:"late-score@example.test",name:"Pessoa atrasada",password })).cookie;
+    const lateId = (await call("/me","GET",undefined,lateCookie)).data.id;
+    await call("/admin/members/"+lateId,"PUT",{status:"active"},admin);
+    for (const scenario of ["live","timeout","waive","zero","cancel","blocked"]) await t.test(scenario,async()=>{
       const game = await db.prepare("INSERT INTO games(title,platform,genre,year,details) VALUES(?,'SNES','RPG',1995,'{}') RETURNING id").bind(scenario).first("id");
-      const cycle = await db.prepare("INSERT INTO cycles(game,month) VALUES(?,?) RETURNING id").bind(game, "2040-0"+({live:1,timeout:2,waive:3,zero:4,cancel:5})[scenario]).first("id");
+      const cycle = await db.prepare("INSERT INTO cycles(game,month) VALUES(?,?) RETURNING id").bind(game, "2040-0"+({live:1,timeout:2,waive:3,zero:4,cancel:5,blocked:6})[scenario]).first("id");
       const key = await db.prepare("INSERT INTO meetings(title,cycle,starts,location,address,description,phase) VALUES('Final',?,unixepoch(),'Sede','','','scheduled') RETURNING id").bind(cycle).first("id");
       const path="/meetings/"+key, lobby=path+"/lobby";
+      const sync = async (who=member, status=200) => call(path+"/sync","GET",undefined,who,status);
       const phase=phase=>call("/admin"+path+"/phase","PUT",{phase,reason:"Teste local"},admin);
       const get=async(who=admin)=>(await call(lobby,"GET",undefined,who)).data;
       const put=(data,who=admin,status=200)=>call(lobby,"PUT",data,who,status);
       const progress=who=>call("/cycles/"+cycle+"/progress","PUT",{status:"tried"},who);
       const xp=async kind=>db.prepare("SELECT count(*) n FROM xp_events WHERE kind=? AND ref=?").bind(kind,String(key)).first("n");
+      if (scenario==="live") {
+        await sync("",401);
+        assert.equal((await sync()).data.phase,"scheduled");
+        assert.equal((await sync()).headers.cacheControl,"private, no-store");
+      }
       await phase("in_progress");
+      const beforeArrival = scenario==="live" ? (await sync()).data : null;
       await call(path+"/attended","PUT",old,admin,409);
       await call(path+"/attended","PUT",{qr:"invalid"},admin,400);
       await call(path+"/attended","PUT",card,admin);
+      const afterArrival = scenario==="live" ? (await sync()).data : null;
       await call(path+"/attended","PUT",{member:memberId},admin);
+      if (scenario==="live") {
+        assert.equal(beforeArrival.phase,"in_progress");
+        assert.notEqual(beforeArrival.attendance,afterArrival.attendance);
+        assert.deepEqual((await sync()).data,afterArrival);
+      }
       assert.equal(await xp("attend"),1);
       assert.equal((await get(member)).people[0].player,0);
       const total=()=>db.prepare("SELECT xp FROM xp_totals WHERE member=?").bind(memberId).first("xp");
@@ -1510,6 +1528,27 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
       for(const n of [-1,11,1.5,null]) await put({action:"done",marks:[0,1,2,3,n],revision},member,400);
       const draft=[0,10,null,null,null];
       await put({action:"draft",marks:draft,revision},member);
+      if (scenario==="blocked") {
+        await call("/admin/members/"+memberId,"PUT",{status:"blocked"},admin);
+        try {
+          await sync(member,401);
+          const afterBlock = await get();
+          assert.ok(afterBlock.revision > revision);
+          assert.ok(!afterBlock.people.some(person=>person.member===memberId));
+          await put({action:"next",member:adminId,revision:afterBlock.revision});
+          await put({action:"waive",revision:afterBlock.revision+1,confirmed:true});
+          await put({action:"reveal",revision:afterBlock.revision+2});
+          const {result} = await get();
+          assert.equal(result.score,null);
+          assert.equal(result.count,0);
+          assert.equal(await xp("final_score"),0);
+          await phase("completed");
+        } finally {
+          await call("/admin/members/"+memberId,"PUT",{status:"active"},admin);
+          member = (await call("/auth/sign-in/email","POST",{email:"membro@example.test",password})).cookie;
+        }
+        return;
+      }
       await put({action:"draft",marks:draft,revision},member,409);
       assert.deepEqual(JSON.parse((await get(member)).people[0].marks),draft);
       assert.equal((await get()).people[0].marks,null);
@@ -1537,6 +1576,9 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
         await phase("completed");
         await db.prepare("UPDATE meetings SET closed_at=unixepoch()-86400 WHERE id=?").bind(key).run();
         await put({action:"done",marks,revision:revision+2},admin,409);
+        assert.equal((await get()).result,null);
+        const scheduled = await mf.dispatchFetch(origin + "/cdn-cgi/local/scheduled?cron=*/15+*+*+*+*");
+        assert.equal(scheduled.status, 200, await scheduled.text());
       } else {
         if(scenario==="waive"){
           await put({action:"waive",revision},admin,400);
@@ -1551,7 +1593,29 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
           await db.prepare("DROP TRIGGER fixture_score_failure").run();
         }
         await Promise.all([put(reveal),put(reveal)]);
+        if (scenario==="live") {
+          const published = (await get(member)).result;
+          await call("/admin"+path+"/revoke","PUT",{member:memberId,reason:"Correção após publicação"},admin);
+          assert.equal(await db.prepare("SELECT json_extract(detail,'$.publishedBallot') conflict FROM club_admin_audit WHERE action='meeting.revoke' AND subject=? ORDER BY id DESC LIMIT 1").bind(String(key)).first("conflict"),1);
+          await call(path+"/attended","PUT",card,admin);
+          const late = (await call(path+"/attended","PUT",{member:lateId},admin)).data;
+          assert.equal(late.mode,"listener");
+          assert.equal((await get(lateCookie)).people.find(row=>row.member===lateId).player,0);
+          assert.deepEqual((await get(member)).result,published);
+          assert.equal(await xp("attend"),3);
+          await put({action:"done",marks,revision:(await get()).revision},member,409);
+        }
         await phase("completed");
+        if (scenario==="live") {
+          assert.equal(await db.prepare("SELECT result FROM meeting_roster WHERE meeting=? AND member=?").bind(key,lateId).first("result"),"present");
+          assert.equal((await sync()).data.poll,"closed-in-person");
+          await call(path+"/attended","PUT",{member:lateId},admin,409);
+          await call("/admin"+path+"/absences/"+memberId,"PUT",{result:"excused",reason:"Correção de teste"},admin);
+          assert.equal((await call("/verdicts/"+key,"GET",undefined,lateCookie)).data.count,2);
+          await call("/admin"+path+"/absences/"+memberId,"PUT",{result:"present",reason:"Presença confirmada"},admin);
+          await call("/admin/cycles/"+cycle+"/phase","PUT",{phase:"closed",reason:"Ciclo concluído"},admin);
+          assert.equal((await sync()).data.poll,null);
+        }
       }
       const {result}=await get(member);
       assert.equal(result.score,scenario==="zero"?0:5);

@@ -1,4 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
+const https = process.env.CLUB_TEST_HTTPS === "1";
+const baseURL = `${https ? "https" : "http"}://${process.env.CLUB_TEST_HOST ?? "127.0.0.1"}:${process.env.CLUB_TEST_PORT ?? "8788"}`;
 export default defineConfig({
   testDir: "./tests/browser",
   fullyParallel: false,
@@ -11,7 +13,8 @@ export default defineConfig({
   timeout: 60000,
   retries: 0,
   use: {
-    baseURL: `http://127.0.0.1:${process.env.CLUB_TEST_PORT ?? "8788"}`,
+    baseURL,
+    ignoreHTTPSErrors: https,
     browserName: "chromium",
     trace: "retain-on-failure",
   },
@@ -19,7 +22,8 @@ export default defineConfig({
   reporter: [["list"]],
   webServer: {
     command: "node scripts/e2e-server.mjs",
-    url: `http://127.0.0.1:${process.env.CLUB_TEST_PORT ?? "8788"}`,
+    url: baseURL,
+    ignoreHTTPSErrors: https,
     reuseExistingServer: false,
     timeout: 120000,
   },

@@ -190,6 +190,7 @@ test("nota IGDB, metadados ausentes, fallback e progresso preservam seus signifi
   await expect(cards.nth(3).locator(".catalog-rating")).toHaveCount(0);
   await expect(cards.nth(3).locator(".catalog-tags")).toHaveCount(0);
   await expect(cards.nth(3)).toContainText("Ano indisponível");
+  await cards.nth(4).scrollIntoViewIfNeeded();
   await expect(cards.nth(4).locator(".game-cover img")).toHaveCount(0);
   await expect(cards.nth(4).getByRole("link", { name: "Capa indisponível", exact: true })).toBeVisible();
   await expect(cards.nth(0).locator(".catalog-progress")).toContainText("Jogando");

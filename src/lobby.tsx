@@ -1,8 +1,9 @@
 import { useEffect, useId, useState } from "react";
-import { api, invalidateQueries, useQuery, type MeetingFull } from "./api";
+import { ApiError, api, invalidateQueries, useQuery, type MeetingFull } from "./api";
 import { useClub } from "./context";
 import { ErrorBox, Loading } from "./ui";
 import { categories, RecordView, Verdict, type Result } from "./verdict";
+import { refreshMeeting } from "./meeting-sync";
 
 type Person = {
   member: string;
@@ -49,53 +50,20 @@ export function Lobby({ meeting: m }: { meeting: MeetingFull }) {
     }
   }, [present, published, member.id]);
   function refresh() {
-    invalidateQueries(
-      key,
-      path,
-      "/verdicts/" + m.id,
-      "/cycles/" + m.cycle,
-      "/club/month",
-      "/cycles/open",
-      "/hall",
-      "/official/",
-    );
+    refreshMeeting(m);
   }
-  useEffect(() => {
-    if (m.phase === "completed" && (room?.result || !m.scoreRevision || (!present && !admin))) return;
-    const sync = () => {
-      if (!document.hidden && navigator.onLine) invalidateQueries(key, path);
-    };
-    // Shared quotas have not been verified for remote environments.
-    const local = ["127.0.0.1", "localhost", "[::1]"].includes(location.hostname);
-    const timer =
-      local && !m.scorePublished && !room?.result && !q.error && !busy
-        ? window.setInterval(() => {
-            if (!document.hidden && navigator.onLine) invalidateQueries(present || admin ? path : key);
-          }, 12000)
-        : undefined;
-    document.addEventListener("visibilitychange", sync);
-    window.addEventListener("online", sync);
-    return () => {
-      window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", sync);
-      window.removeEventListener("online", sync);
-    };
-  }, [key, path, room?.result, m.phase, m.scorePublished, m.scoreRevision, present, admin, q.error, busy]);
-  useEffect(() => {
-    if (room && (room.phase !== m.phase || Boolean(room.result) !== Boolean(m.scorePublished)))
-      invalidateQueries(key);
-  }, [room?.phase, room?.result?.score, m.phase, m.scorePublished, key]);
   if (!admin && !present)
-    return m.phase === "completed" || m.scorePublished ? (
+    return m.phase === "completed" ? (
       <RecordView meeting={m.id} />
     ) : (
-      <section className="card">
-        <h2>Player Lobby</h2>
-        <p>Apresente sua carteirinha à administração.</p>
-        <button className="secondary" onClick={refresh}>
-          Consultar check-in
-        </button>
-      </section>
+      <>
+        <section className="card">
+          <h2>Player Lobby</h2>
+          <p>Apresente sua carteirinha à administração.</p>
+          <button className="secondary" onClick={refresh}>Consultar check-in</button>
+        </section>
+        {!!m.scorePublished && <RecordView meeting={m.id} />}
+      </>
     );
   if (!room) return q.error ? <ErrorBox error={q.error} retry={refresh} /> : <Loading />;
   const me = room.people.find((p) => p.member === member.id);
@@ -107,6 +75,7 @@ export function Lobby({ meeting: m }: { meeting: MeetingFull }) {
   const waiting = players.filter(pending);
   const current = waiting.find((p) => p.member === room.turn);
   const grace = !!room.closed_at;
+  const expired = grace && room.closed_at! + 86_400 <= Date.now() / 1000;
   async function act(input: Record<string, unknown>, target = path) {
     if (busy) return;
     setBusy(true);
@@ -117,6 +86,7 @@ export function Lobby({ meeting: m }: { meeting: MeetingFull }) {
       refresh();
     } catch (e) {
       setError((e as Error).message);
+      if (e instanceof ApiError && e.status === 409) refresh();
     } finally {
       setBusy(false);
     }
@@ -128,9 +98,10 @@ export function Lobby({ meeting: m }: { meeting: MeetingFull }) {
         {m.title} · {room.month}
       </small>
       <h2>Player Lobby</h2>
-      <p>
-        {room.title} · {present ? "Presença validada" : "Administração"}
-      </p>
+      <p>{room.title}{admin && !present ? " · Administração" : ""}</p>
+      {present && <p className="score-status">
+        Presença validada{me ? me.player ? " · Jogador" : " · Ouvinte" : ""}
+      </p>}
       <h3 aria-live="polite">
         {grace && room.result
           ? "Encontro encerrado"
@@ -145,7 +116,7 @@ export function Lobby({ meeting: m }: { meeting: MeetingFull }) {
       </button>
       <ErrorBox error={error || q.error} retry={refresh} />
       {grace && !!room.revision && !room.result && (
-        <p>
+        expired ? <p>Prazo encerrado. Aguardando a publicação do resultado.</p> : <p>
           Etapa presencial encerrada. Conclua até{" "}
           {new Date((room.closed_at! + 86400) * 1000).toLocaleString("pt-BR")}. Avaliações incompletas ficarão de
           fora.
@@ -201,12 +172,13 @@ export function Lobby({ meeting: m }: { meeting: MeetingFull }) {
       )}
       {!!room.revision &&
         !room.result &&
+        !expired &&
         !!me?.player &&
         me.state !== "waived" &&
         (me === current || grace || me.state === "done") && (
-          <Ballot key={me.member + me.marks + me.state} person={me} busy={busy} send={send} />
+          <Ballot key={me.member} person={me} busy={busy} send={send} />
         )}
-      {admin && !!room.revision && !room.result && !waiting.length && (
+      {admin && !!room.revision && !room.result && (!waiting.length || expired) && (
         <button className="primary" disabled={busy} onClick={() => send("reveal")}>
           Revelar resultado
         </button>
@@ -240,12 +212,24 @@ function Ballot({
   busy: boolean;
   send: (action: string, extra: object) => void;
 }) {
-  const [marks, setMarks] = useState<(number | null)[]>(() =>
-    person.marks ? JSON.parse(person.marks) : Array(5).fill(null),
-  );
+  const saved = person.marks ?? "[null,null,null,null,null]";
+  const [savedRevision, setSavedRevision] = useState(saved);
+  const [edits, setEdits] = useState<(number | null)[]>();
+  const remoteMarks: (number | null)[] = JSON.parse(saved);
+  const marks = edits ?? remoteMarks;
+  const conflict = edits && saved !== savedRevision && JSON.stringify(edits) !== saved;
+  useEffect(() => {
+    if (edits && JSON.stringify(edits) === saved) {
+      setEdits(undefined);
+      setSavedRevision(saved);
+    }
+  }, [edits, saved]);
   const done = person.state === "done";
   const scaleId = useId();
-  const setMark = (index: number, value: number) => setMarks(previous => previous.map((mark, key) => key === index ? value : mark));
+  const setMark = (index: number, value: number) => {
+    if (!edits) setSavedRevision(saved);
+    setEdits(marks.map((mark, key) => key === index ? value : mark));
+  };
   return (
     <fieldset disabled={busy}>
       <legend>Final Score · suas notas</legend>
@@ -271,13 +255,18 @@ function Ballot({
       })}
       {person.state === "draft" && <p className="score-status" role="status">Rascunho salvo</p>}
       {done && <p className="score-status" role="status">Cinco notas confirmadas</p>}
+      {conflict && <div className="club-activity-actions">
+        <p role="alert">As notas foram alteradas em outro dispositivo.</p>
+        <button className="secondary" onClick={() => setEdits(undefined)}>Usar notas salvas</button>
+        <button className="secondary" onClick={() => setSavedRevision(saved)}>Manter edição deste dispositivo</button>
+      </div>}
       <div className="club-activity-actions">
         {!done && (
-          <button className="secondary" onClick={() => send("draft", { marks })}>
+          <button className="secondary" disabled={Boolean(conflict)} onClick={() => send("draft", { marks })}>
             Salvar rascunho
           </button>
         )}
-        <button className="primary" disabled={marks.includes(null)} onClick={() => send("done", { marks })}>
+        <button className="primary" disabled={Boolean(conflict) || marks.includes(null)} onClick={() => send("done", { marks })}>
           {done ? "Atualizar notas" : "Concluir avaliação"}
         </button>
         {!done && (

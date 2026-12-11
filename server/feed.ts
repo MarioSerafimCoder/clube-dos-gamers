@@ -13,17 +13,10 @@ import {
   stmt,
 } from "./core";
 export const feed = router();
-type SharedFeedPage = { items: Record<string, unknown>[]; next: string | null; revision: number };
-const feedInflight = new Map<string, Promise<SharedFeedPage>>();
-const feedCacheSeconds = 30;
-function feedCacheKey(c: Parameters<typeof me>[0], params: URLSearchParams, revision: number) {
-  const sorted = [...params.entries()].sort(([ak, av], [bk, bv]) => ak.localeCompare(bk) || av.localeCompare(bv));
-  const url = new URL("/__internal/feed/v1/" + revision, c.env.ORIGIN);
-  for (const [key, value] of sorted) url.searchParams.append(key, value);
-  return new Request(url, { method: "GET" });
-}
+type FeedPage = { items: Record<string, unknown>[]; next: string | null; revision: number };
+const feedInflight = new Map<string, Promise<FeedPage>>();
 async function sharedPage(c: Parameters<typeof me>[0], ids: number[], next: string | null, revision: number, viewer?: string) {
-  if (!ids.length) return { items: [], next: null, revision } satisfies SharedFeedPage;
+  if (!ids.length) return { items: [], next: null, revision } satisfies FeedPage;
   const result = await stmt(c, `WITH requested(id) AS (
       SELECT CAST(value AS INTEGER) FROM json_each(?)
     ),
@@ -67,7 +60,7 @@ async function sharedPage(c: Parameters<typeof me>[0], ids: number[], next: stri
     })),
     next,
     revision,
-  } satisfies SharedFeedPage;
+  } satisfies FeedPage;
 }
 async function personalize(c: Parameters<typeof me>[0], items: Record<string, unknown>[]) {
   if (!items.length) return items;
@@ -103,61 +96,32 @@ feed.get("/posts", async (c) => {
     filters.push("EXISTS(SELECT 1 FROM saved_posts sp WHERE sp.post=p.id AND sp.member=?)");
     args.push(me(c));
   }
-  const state = await stmt(c, "SELECT revision,cleaned_at FROM feed_state WHERE id=1")
-    .first<{ revision: number; cleaned_at: number }>();
-  const revision = state?.revision ?? 0;
-  if (state && state.cleaned_at < Date.now() / 1000 - 86400) {
-    c.executionCtx.waitUntil(maintainFeed(c).catch(() => {}));
-  }
   const start = performance.now();
-  const cacheable = !cursor && !q.saved && !q.author && !q.game && !q.meeting && !q.externalGame && q.reviewsOnly !== "1"
-    && (q.limit === undefined || q.limit === "10");
-  const key = cacheable ? feedCacheKey(c, new URLSearchParams("limit=10"), revision) : null;
-  const cache = key ? (globalThis.caches as CacheStorage & { default?: Cache }).default : undefined;
-  if (key && cache) {
-    try {
-      const hit = await cache.match(key);
-      if (hit) {
-        const page = await hit.json() as SharedFeedPage;
-        const items = await personalize(c, page.items);
-        c.header("Server-Timing", "feed;dur=" + (performance.now() - start).toFixed(1) + ";desc=hit");
-        c.header("X-Feed-Cache", "HIT");
-        return c.json({ ...page, items });
-      }
-    } catch { /* Cache failure falls back to D1. */ }
-  }
-  const load = async (): Promise<SharedFeedPage> => {
-    const args = [...(cursor ? [Number(cursor[1]), Number(cursor[2])] : []), ...buildFilterArgs()];
-    const selected = await stmt(c, `SELECT p.id,p.created FROM posts p WHERE ${filters.join(" AND ")}
-      ORDER BY p.created DESC,p.id DESC LIMIT ?`, ...args, requestedLimit + 1).all<{ id: number; created: number }>();
+  const load = async (): Promise<FeedPage> => {
+    const [stateResult, selected] = await c.env.DB.batch<{ id: number; created: number; revision: number; cleaned_at: number }>([
+      stmt(c, "SELECT revision,cleaned_at FROM feed_state WHERE id=1"),
+      stmt(c, `SELECT p.id,p.created FROM posts p WHERE ${filters.join(" AND ")}
+        ORDER BY p.created DESC,p.id DESC LIMIT ?`, ...args, requestedLimit + 1),
+    ]);
+    const state = stateResult.results[0];
+    if (state && state.cleaned_at < Date.now() / 1000 - 86400)
+      c.executionCtx.waitUntil(maintainFeed(c).catch(() => {}));
     const page = selected.results.slice(0, requestedLimit);
     const last = page.at(-1);
     const next = selected.results.length > requestedLimit && last ? last.created + "." + last.id : null;
-    return sharedPage(c, page.map((post) => post.id), next, revision, key ? undefined : me(c));
+    return sharedPage(c, page.map((post) => post.id), next, state?.revision ?? 0, me(c));
   };
-  function buildFilterArgs() {
-    const offset = cursor ? 2 : 0;
-    return args.slice(offset);
-  }
-  const queryKey = key?.url ?? "private:" + me(c) + ":" + new URL(c.req.url).pathname + new URL(c.req.url).search;
+  const queryKey = JSON.stringify([me(c), c.req.url]);
   let pending = feedInflight.get(queryKey);
   if (!pending) {
     pending = load();
     feedInflight.set(queryKey, pending);
   }
-  let page: SharedFeedPage;
+  let page: FeedPage;
   try { page = await pending; }
   finally { if (feedInflight.get(queryKey) === pending) feedInflight.delete(queryKey); }
-  if (key && cache) {
-    try {
-      const cached = new Response(JSON.stringify(page), { headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=" + feedCacheSeconds } });
-      c.executionCtx.waitUntil(cache.put(key, cached).catch(() => {}));
-    } catch { /* Cache is an optional optimization. */ }
-  }
-  const items = key ? await personalize(c, page.items) : page.items;
-  c.header("Server-Timing", "feed;dur=" + (performance.now() - start).toFixed(1) + ";desc=" + (key ? "miss" : "bypass"));
-  c.header("X-Feed-Cache", key ? "MISS" : "BYPASS");
-  return c.json({ ...page, items });
+  c.header("Server-Timing", "feed;dur=" + (performance.now() - start).toFixed(1));
+  return c.json(page);
 });
 
 async function maintainFeed(c: Parameters<typeof me>[0]) {

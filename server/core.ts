@@ -21,12 +21,18 @@ export type Env = {
     YOUTUBE_DAILY_BUDGET?: string;
     YOUTUBE_DAILY_SEARCH_BUDGET?: string;
     CATALOG_FREE_VERIFIED_UNTIL?: string;
+    LOBBY_SYNC_VERIFIED_UNTIL?: string;
     RESEND_API_KEY?: string;
     RECOVERY_FROM?: string;
   };
   Variables: { member: Member; preferences: Record<string, unknown> };
 };
 export type C = Context<Env>;
+export const isMeetingSync = (path: string) => /^\/api\/meetings\/\d+\/sync$/.test(path);
+export function lobbySyncVerified(env: Env["Bindings"]) {
+  const remaining = Date.parse(env.LOBBY_SYNC_VERIFIED_UNTIL ?? "") - Date.now();
+  return Boolean(env.READ_LIMITER && remaining > 0 && remaining <= 86_400_000);
+}
 export const router = () => new Hono<Env>();
 export function fail(
   status: 400 | 401 | 403 | 404 | 409 | 413 | 415 | 429 | 503,
