@@ -1,5 +1,3 @@
-@import "./startup-pixels.css";
-
 .app-startup {
   position: fixed;
   inset: 0;
@@ -22,57 +20,19 @@
   text-align: center;
 }
 
-.app-startup-controller {
-  position: relative;
+.app-startup-reveal {
   display: block;
-  width: 112px;
-  height: 112px;
-  color: var(--light-green, #93b779);
-  contain: layout style;
-}
-
-.startup-orbit {
-  position: absolute;
-  inset: 0;
-}
-
-.startup-orbit i {
-  --arrival: calc(var(--x) * 4ms + var(--y) * 5ms);
-  position: absolute;
-  /* The original 22 × 15 silhouette, centered in a square rotation stage. */
-  left: calc(12px + var(--x) * 4px);
-  top: calc(26px + var(--y) * 4px);
-  width: 4px;
-  height: 4px;
-  transform-origin: calc(44px - var(--x) * 4px) calc(30px - var(--y) * 4px);
-  animation: app-startup-rotate 2.8s cubic-bezier(.45, 0, .25, 1) calc(1250ms + var(--trail)) infinite both;
-}
-
-.startup-orbit b {
-  display: block;
-  width: 100%;
-  height: 100%;
-  background: currentColor;
-  animation: app-startup-assemble 900ms cubic-bezier(.16, 1, .3, 1) var(--arrival) both;
-}
-
-@keyframes app-startup-rotate {
-  0%, 10% { transform: rotate(0turn) translate(0, 0); }
-  46% { transform: rotate(.5turn) translate(var(--dx), var(--dy)); }
-  84%, 100% { transform: rotate(1turn) translate(0, 0); }
-}
-
-@keyframes app-startup-assemble {
-  from { opacity: 0; transform: translate(calc((var(--x) - 10.5) * 5px), calc((var(--y) - 7) * 6px)) scale(.35); }
-  65% { opacity: 1; }
-  to { opacity: 1; transform: translate(0, 0) scale(1); }
+  width: clamp(128px, 48vw, 224px);
+  aspect-ratio: 1;
+  background: center / contain no-repeat url("/brand/clube-dos-gamers-reveal.svg");
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .startup-orbit i, .startup-orbit b { animation: none; }
+  .app-startup-reveal {
+    background-image: url("/brand/clube-dos-gamers-reveal-static.svg");
+  }
 }
 
-:root[data-reduced-motion="true"] .startup-orbit i,
-:root[data-reduced-motion="true"] .startup-orbit b {
-  animation: none;
+:root[data-reduced-motion="true"] .app-startup-reveal {
+  background-image: url("/brand/clube-dos-gamers-reveal-static.svg");
 }

@@ -8,19 +8,23 @@ Voltar ao perfil também restaura a última escolha confirmada. A prévia em mod
 
 | ID | Console | Paleta principal |
 |---|---|---|
-| `snes` | Super Nintendo | `#292735`, `#454152`, `#8875B5`, `#E2DDE8` |
+| `snes` | Super Nintendo | `#201A34`, `#35294D`, `#643CB0`, `#DEDBE6` |
 | `playstation` | PlayStation | `#23262D`, `#414650`, `#7296BA`, `#D5D4CF` |
 | `gameboy` | Game Boy | `#303832`, `#879B69`, `#B6C28B`, `#F1E8CA` |
 | `gameboy-color` | Game Boy Color | `#29243D`, `#77649E`, `#BED68A`, `#F0EDE4` |
-| `megadrive` | Mega Drive | `#191C23`, `#303B4C`, `#BC4C45`, `#E4E0D8` |
+| `megadrive` | Mega Drive | `#080C19`, `#1B3265`, `#568BFF`, `#FFDB63` |
 
 `shared/appearance.ts` é a fonte de nomes, metadados, paletas, validação e tokens. `scripts/generate-console-themes.mjs` gera os tokens claros e escuros em `src/console-theme-tokens.css`; `pnpm themes:check` impede que o bundle publique tokens fora de sincronia.
 
 ## Tokens semânticos
 
-As duas variações de cada identidade derivam tonalidades acessíveis das quatro cores principais. Os componentes usam tokens para fundo, superfície, superfície elevada, borda, texto, texto secundário, texto sobre cartão, primária, contraste primário, secundária, destaque e texto do destaque, ícones, navegação, campos, botões, foco, sombra e estados de erro, sucesso e alerta. Cor de texto, texto secundário, destaque textual, texto em cartões, texto de botões e texto da navegação selecionada são calculados para contraste WCAG AA (4,5:1).
+As duas variações de cada identidade usam tonalidades acessíveis inspiradas na paleta principal. Os componentes usam tokens para fundo, superfície, superfície elevada, borda, texto, texto secundário, texto sobre cartão, primária, contraste primário, secundária, destaque e texto do destaque, ícones, navegação, campos, botões, foco, sombra e estados de erro, sucesso e alerta. Cor de texto, texto secundário, destaque textual, texto em cartões, texto de botões e texto da navegação selecionada são verificados para contraste WCAG AA (4,5:1).
 
 O fundo claro do Game Boy é creme, e os cartões de conteúdo usam grafite esverdeado com texto creme; a navegação e seleção usam a escala oliva/sálvia. A versão escura usa fundo grafite e superfícies elevadas derivadas da paleta. Fotografias, capas, avatares, sprites e ilustrações de conquistas não recebem filtros.
+
+O Super Nintendo usa as referências dos cinco frames de Início, Jogos, Criar, Clube e Perfil. A paleta cinza-lilás com violeta, as molduras de cartucho e os detalhes do controle são aplicados aos componentes dinâmicos. A navegação móvel usa ícones cinza-violeta nos itens inativos e violeta sobre lavanda no item selecionado. O tema reaproveita fontes, ícones e fluxos existentes e adiciona somente um SVG decorativo estático. A mudança não requer integrações, chamadas ao Worker ou operações no D1 adicionais.
+
+O Mega Drive usa a grade de perspectiva da prévia do Início, superfícies grafite e molduras azuis. No modo escuro, a navegação usa ícones claros e seleciona em amarelo. O modo claro conserva a geometria e usa texto escuro para contraste. A ilustração é estática e decorativa. O jogo do mês, o feed e as demais áreas exibem os dados do clube pelas rotas existentes.
 
 ## Persistência e compatibilidade
 
@@ -30,4 +34,4 @@ A migration `0041_arcade_moderno.sql` torna Arcade Moderno automático para nova
 
 ## Validação
 
-`tests/appearance.test.mjs` checa as cinco paletas, o padrão de novos integrantes, a compatibilidade de entradas legadas, os dez conjuntos de tokens e contraste mínimo WCAG AA. `tests/browser/frontend.spec.ts` cobre prévia sem chamada de feed, aplicação, modo automático, troca entre abas, recarregamento e capturas do feed, perfil, jogos, Avatar Studio, conquistas e seletor para cada console.
+`tests/appearance.test.mjs` checa as cinco paletas, o padrão de novos integrantes, a compatibilidade de entradas legadas, os dez conjuntos de tokens e contraste mínimo WCAG AA. `tests/browser/frontend.spec.ts` cobre prévia sem chamada de feed, aplicação, modo automático, troca entre abas, recarregamento e capturas do feed, perfil, jogos, Avatar Studio, conquistas e seletor para cada console. `tests/browser/super-nintendo.spec.ts` verifica as cinco áreas principais do tema e o contraste visual da navegação nos dois modos. `tests/browser/mega-drive.spec.ts` percorre as mesmas áreas, verifica o visual do jogo do mês e testa os controles de publicação a 320 px.

@@ -2,16 +2,18 @@ import { useState } from "react";
 import { CurrentGame } from "./current-game";
 import { Feed } from "./feed";
 
-export function Home({ active, focus, focusComment, onReady }: {
+export function Home({ active, focus, focusComment, onReady, visibleHeadings = false }: {
   active: boolean;
   focus?: number;
   focusComment?: number;
   onReady: () => void;
+  visibleHeadings?: boolean;
 }) {
   const [feedSettled, setFeedSettled] = useState(false);
   return <>
-    <h1 className="sr-only">Início do Clube dos Gamers</h1>
+    <h1 className={visibleHeadings ? "home-title" : "sr-only"}>{visibleHeadings ? "Início" : "Início do Clube dos Gamers"}</h1>
     {feedSettled ? <CurrentGame compact active={active} /> : <div className="card month-loading" aria-hidden="true" />}
+    {visibleHeadings && <h2 className="home-feed-title">Feed do clube</h2>}
     <Feed active={active} focus={focus} focusComment={focusComment} onReady={() => { setFeedSettled(true); onReady(); }} />
   </>;
 }

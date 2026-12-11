@@ -1,0 +1,215 @@
+:root[data-console-theme="snes"] {
+  --font: "Space Grotesk", system-ui, sans-serif;
+  --technical: "IBM Plex Mono", monospace;
+  --radius: 5px;
+  --snes-panel: #35294d;
+  --snes-stage: #201a34;
+  --snes-highlight: #a978ef;
+  --snes-light: #f8f6fa;
+  --snes-rail: #c8c0d6;
+  --snes-yellow: #f4d163;
+  --snes-pink: #f3add9;
+  --snes-cut: 8px;
+  --snes-chamfer: polygon(
+    0 var(--snes-cut), var(--snes-cut) 0, calc(100% - var(--snes-cut)) 0, 100% var(--snes-cut),
+    100% calc(100% - var(--snes-cut)), calc(100% - var(--snes-cut)) 100%,
+    var(--snes-cut) 100%, 0 calc(100% - var(--snes-cut))
+  );
+}
+
+:root[data-console-theme="snes"] .brand-logo {
+  width: 116px;
+  height: 38px;
+  mask: none;
+  background: url("/brand/arcade-light.svg") center / contain no-repeat;
+}
+:root[data-console-theme="snes"][data-appearance-mode="dark"] .brand-logo {
+  background-image: url("/brand/arcade-dark.svg");
+}
+:root[data-console-theme="snes"] .topbar {
+  background: var(--color-navigation);
+  box-shadow: inset 0 -2px var(--color-surface-elevated);
+}
+:root[data-console-theme="snes"] .topbar::before {
+  content: "";
+  order: 1;
+  width: 42px;
+  height: 24px;
+  margin-inline-start: auto;
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  background: var(--bg) url("/design/snes-vent.svg") center no-repeat;
+  background-size: 22px 10px;
+}
+:root[data-console-theme="snes"] .topbar > .row { order: 2; }
+
+:root[data-console-theme="snes"] :is(time, .eyebrow, .catalog-card-body small, .club-page-heading .muted, .credential-member, .credential-xp-count, .composer-hint) {
+  font-family: var(--technical);
+  font-variant-numeric: tabular-nums;
+}
+
+:root[data-console-theme="snes"] :is(.post, .catalog-game, .game-tile, .club-activity, .club-link, .quick-action) {
+  border-color: var(--color-border);
+  border-radius: var(--radius);
+  box-shadow: 0 2px var(--color-border);
+}
+
+:root[data-console-theme="snes"] :is(.month-card, .club-activity[aria-labelledby="club-meeting"], .credential-paper) {
+  --surface: var(--snes-panel);
+  --text: var(--snes-light);
+  --muted: var(--snes-rail);
+  --light-green: var(--snes-pink);
+  --red: var(--snes-pink);
+  color: var(--text);
+  background: linear-gradient(var(--snes-highlight), var(--snes-highlight)) center top / 100% 3px no-repeat, var(--snes-panel);
+  border-color: var(--snes-stage);
+}
+:root[data-console-theme="snes"] :is(.month-card, .club-activity[aria-labelledby="club-meeting"]) {
+  clip-path: var(--snes-chamfer);
+}
+:root[data-console-theme="snes"] :is(.month-card, .club-activity[aria-labelledby="club-meeting"]) .muted { color: var(--muted); }
+:root[data-console-theme="snes"] :is(.month-card .eyebrow, .club-activity[aria-labelledby="club-meeting"] .club-hub-icon) { color: var(--snes-yellow); }
+:root[data-console-theme="snes"] :is(.month-card, .club-activity[aria-labelledby="club-meeting"], .credential-paper) :focus-visible {
+  outline-color: var(--snes-yellow);
+}
+:root[data-console-theme="snes"] .club-activity[aria-labelledby="club-meeting"] .text-button { color: var(--snes-pink); }
+
+:root[data-console-theme="snes"] .month-card.compact {
+  grid-template-columns: minmax(0, 1fr) clamp(84px, 28vw, 116px);
+  gap: 12px;
+  padding: 12px;
+  min-height: 146px;
+}
+:root[data-console-theme="snes"] .month-card.compact .month-content { padding: 0; }
+:root[data-console-theme="snes"] .month-card.compact .button {
+  margin-top: 6px;
+  min-height: 44px;
+}
+:root[data-console-theme="snes"] :is(.month-card.compact > .game-cover, .club-current-game .game-cover, .catalog-artwork .game-cover, .game-tile .game-cover) {
+  border: 3px solid var(--color-border);
+  border-radius: 4px;
+}
+:root[data-console-theme="snes"] .month-card.compact > .game-cover {
+  height: 118px;
+  align-self: center;
+  clip-path: var(--snes-chamfer);
+}
+
+:root[data-console-theme="snes"] :is(.primary, .cream) {
+  border-radius: var(--radius);
+  box-shadow: inset 0 2px var(--snes-highlight), inset 0 -3px var(--snes-stage);
+}
+:root[data-console-theme="snes"] :is(.month-content .cream, .composer-publish)::before {
+  content: "A" / "";
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 19px;
+  width: 19px;
+  height: 19px;
+  margin-inline-end: 5px;
+  border: 1px solid var(--snes-stage);
+  border-radius: 50%;
+  background: var(--snes-yellow);
+  color: var(--snes-stage);
+  font: 700 12px/1 var(--display);
+}
+
+:root[data-console-theme="snes"] .tabs :is(a, button) { border-radius: var(--radius) var(--radius) 0 0; }
+:root[data-console-theme="snes"] .tabs [aria-current="page"] { box-shadow: inset 0 3px var(--color-accent); }
+:root[data-console-theme="snes"] .catalog-game { background: var(--surface); }
+:root[data-console-theme="snes"] .catalog-tags > span { color: var(--text); }
+
+:root[data-console-theme="snes"] :is(.composer-dialog, .quick-actions-dialog) .modal-inner {
+  box-shadow: inset 0 3px var(--color-accent);
+}
+:root[data-console-theme="snes"] :is(.composer-modal-heading, .quick-actions-dialog .modal-swipe-header) h2 {
+  font-family: var(--display);
+  white-space: normal;
+}
+:root[data-console-theme="snes"] .composer-publish { flex-shrink: 0; }
+:root[data-console-theme="snes"] .composer-form textarea {
+  padding: 12px;
+  border-color: var(--color-border);
+}
+:root[data-console-theme="snes"] .composer-tool {
+  color: var(--color-icon);
+  background: var(--color-surface-elevated);
+  border-color: var(--color-border);
+  border-radius: var(--radius);
+}
+:root[data-console-theme="snes"] .composer-tool:is(:hover, [aria-pressed="true"]) {
+  background: var(--color-navigation-active);
+  color: var(--color-navigation-active-text);
+}
+
+:root[data-console-theme="snes"] .profile-credential {
+  --credential-ink: var(--snes-light);
+  --credential-muted: var(--snes-rail);
+}
+:root[data-console-theme="snes"] .credential-border { background: var(--color-border); }
+:root[data-console-theme="snes"] .credential-outline { background: var(--snes-stage); }
+:root[data-console-theme="snes"] .credential-paper { color-scheme: dark; }
+:root[data-console-theme="snes"] .credential-paper::before,
+:root[data-console-theme="snes"] .credential-paper::after { display: none; }
+:root[data-console-theme="snes"] .credential-stripes {
+  background: url("/design/snes-vent.svg") right center / 22px 10px no-repeat;
+}
+:root[data-console-theme="snes"] .credential-avatar { background: var(--credential-avatar-border, var(--snes-rail)); }
+:root[data-console-theme="snes"] .credential-avatar > .avatar.large {
+  border-color: var(--snes-highlight);
+  background: var(--snes-stage);
+  color: var(--snes-light);
+}
+:root[data-console-theme="snes"] :is(.credential-progress, .credential-achievements),
+:root[data-console-theme="snes"] .credential-help::before { border-color: var(--color-border); }
+:root[data-console-theme="snes"] :is(.credential-help, .credential-achievements):hover {
+  background: var(--snes-stage);
+  color: var(--snes-light);
+}
+:root[data-console-theme="snes"] .credential-meter { background: var(--snes-rail); box-shadow: none; }
+:root[data-console-theme="snes"] .credential-meter > span {
+  background: repeating-linear-gradient(90deg, var(--snes-yellow) 0 7px, var(--snes-stage) 7px 9px);
+}
+
+:root[data-console-theme="snes"] :is(.side-nav, .bottom-nav) .nav-publish,
+:root[data-console-theme="snes"] :is(.side-nav, .bottom-nav) .nav-publish svg {
+  background: transparent;
+  border-color: transparent;
+  color: inherit;
+}
+:root[data-console-theme="snes"] .side-nav .nav-publish { color: var(--color-text); }
+:root[data-console-theme="snes"] .side-nav .nav-publish[aria-expanded="true"] {
+  background: var(--color-navigation-active);
+  color: var(--color-navigation-active-text);
+}
+
+@media (max-width: 767px) {
+  :root[data-console-theme="snes"] .bottom-nav {
+    gap: 3px;
+    padding-inline: 8px;
+  }
+  :root[data-console-theme="snes"] .bottom-nav :is(a, button) {
+    position: relative;
+    z-index: 0;
+    min-height: 52px;
+    border-radius: 0;
+    background: transparent;
+    color: var(--color-navigation-text);
+    font: 600 10px var(--font);
+    text-transform: none;
+  }
+  :root[data-console-theme="snes"] .bottom-nav :is([aria-current="page"], [aria-expanded="true"]) {
+    background: transparent;
+    color: var(--color-navigation-active-text);
+  }
+  :root[data-console-theme="snes"] .bottom-nav :is([aria-current="page"], [aria-expanded="true"])::before {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    content: "";
+    background: linear-gradient(currentColor, currentColor) center top / 22px 3px no-repeat, var(--color-navigation-active);
+    border: 1px solid var(--color-border);
+    clip-path: var(--snes-chamfer);
+  }
+  :root[data-console-theme="snes"] .bottom-nav .nav-publish svg { width: 22px; height: 22px; padding: 0; }
+}

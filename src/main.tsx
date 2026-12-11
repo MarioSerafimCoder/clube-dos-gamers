@@ -46,6 +46,8 @@ import "./social.css";
 import "./club.css";
 import "./console-themes.css";
 import "./arcade-modern.css";
+import "./super-nintendo.css";
+import "./mega-drive.css";
 import "./evolution10.css";
 import "./experience-v2.css";
 const Admin = lazy(() => import("./admin"));
@@ -509,7 +511,7 @@ function App() {
           </header>
           <div className={"content-grid " + (section ? "single-page" : "home-grid")}>
             {homeVisited && <main id={section ? undefined : "main-content"} tabIndex={-1} className="route-content home-route" hidden={!!section}>
-              <Home active={!section} focus={focus} focusComment={focusComment} onReady={() => setHomeFeedReady(true)} />
+              <Home active={!section} visibleHeadings={appearance.consoleTheme === "megadrive"} focus={focus} focusComment={focusComment} onReady={() => setHomeFeedReady(true)} />
             </main>}
             <main id={section ? "main-content" : undefined} hidden={!section} tabIndex={-1} className="route-content" key={section}
               onClickCapture={(event) => {

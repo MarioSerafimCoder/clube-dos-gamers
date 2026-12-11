@@ -16,8 +16,8 @@ export const consoleThemes = {
     name: "Super Nintendo",
     year: 1990,
     generation: "16 bits",
-    description: "Uma paleta equilibrada, inspirada no acabamento cinza e violeta do console.",
-    palette: ["#292735", "#454152", "#8875B5", "#E2DDE8"],
+    description: "Cinza-lilás e violeta, com molduras de cartucho e detalhes do controle de 16 bits.",
+    palette: ["#201A34", "#35294D", "#643CB0", "#DEDBE6"],
     icon: "snes",
   },
   playstation: {
@@ -48,8 +48,8 @@ export const consoleThemes = {
     name: "Mega Drive",
     year: 1988,
     generation: "16 bits",
-    description: "Grafite azulado e vermelho queimado com presença arcade adulta.",
-    palette: ["#191C23", "#303B4C", "#BC4C45", "#E4E0D8"],
+    description: "Grafite azulado, molduras em azul elétrico e seleção amarela inspirada nas interfaces de 16 bits.",
+    palette: ["#080C19", "#1B3265", "#568BFF", "#FFDB63"],
     icon: "megadrive",
   },
 } as const;
@@ -175,7 +175,99 @@ function readableText(candidate: string, background: string, toward: string) {
   return toward;
 }
 
+function superNintendoTokens(mode: "light" | "dark"): ConsoleThemeTokens {
+  const [shell, panel, violet, shellLight] = consoleThemes.snes.palette;
+  const dark = mode === "dark";
+  const surface = dark ? "#2C2540" : "#F8F6FA";
+  const text = dark ? "#F8F6FA" : "#292438";
+  const muted = dark ? "#C8C0D6" : "#5E556C";
+  const secondary = dark ? "#493763" : "#E9DDF8";
+  const accentText = dark ? "#D3B8FF" : violet;
+  const warningText = dark ? "#F4D163" : "#624800";
+  return {
+    "--color-background": dark ? shell : shellLight,
+    "--color-surface": surface,
+    "--color-surface-elevated": dark ? panel : "#EFEAF6",
+    "--color-border": dark ? "#82729F" : "#A99DBB",
+    "--color-text": text,
+    "--color-text-muted": muted,
+    "--color-surface-text": text,
+    "--color-surface-muted": muted,
+    "--color-primary": violet,
+    "--color-primary-contrast": "#FFFFFF",
+    "--color-secondary": secondary,
+    "--color-accent": "#8B5BD6",
+    "--color-accent-text": accentText,
+    "--color-surface-accent-text": accentText,
+    "--color-warning-text": warningText,
+    "--color-surface-warning-text": warningText,
+    "--color-icon": muted,
+    "--color-icon-active": accentText,
+    "--color-navigation": surface,
+    "--color-navigation-text": muted,
+    "--color-navigation-active": "#E9DDF8",
+    "--color-navigation-active-text": violet,
+    "--color-input": dark ? shell : surface,
+    "--color-button": violet,
+    "--color-button-secondary": secondary,
+    "--color-button-secondary-text": text,
+    "--color-focus": accentText,
+    "--color-shadow": shell,
+    "--color-danger": dark ? "#9D3154" : "#A32B53",
+    "--color-success": dark ? "#B8E0A1" : "#315A36",
+    "--color-warning": "#F4D163",
+  };
+}
+
+function megaDriveTokens(mode: "light" | "dark"): ConsoleThemeTokens {
+  const [grafite, azul, destaque, amarelo] = consoleThemes.megadrive.palette;
+  const dark = mode === "dark";
+  const text = dark ? "#EDF4FF" : "#172748";
+  const muted = dark ? "#BAC9E6" : "#485C81";
+  const surface = dark ? "#121D36" : "#F6F8FF";
+  const active = dark ? "#172E62" : "#FCECB5";
+  const accentText = dark ? "#A8C5FF" : "#224EA7";
+  const warningText = dark ? amarelo : "#674707";
+  const primary = "#2454BA";
+  const secondary = dark ? azul : "#DBE7FF";
+  return {
+    "--color-background": dark ? grafite : "#E7EDF9",
+    "--color-surface": surface,
+    "--color-surface-elevated": dark ? "#182744" : "#EDF2FF",
+    "--color-border": dark ? "#3C62AA" : "#7E99CD",
+    "--color-text": text,
+    "--color-text-muted": muted,
+    "--color-surface-text": text,
+    "--color-surface-muted": muted,
+    "--color-primary": primary,
+    "--color-primary-contrast": "#FFFFFF",
+    "--color-secondary": secondary,
+    "--color-accent": destaque,
+    "--color-accent-text": accentText,
+    "--color-surface-accent-text": accentText,
+    "--color-warning-text": warningText,
+    "--color-surface-warning-text": warningText,
+    "--color-icon": muted,
+    "--color-icon-active": dark ? amarelo : "#674707",
+    "--color-navigation": dark ? "#0E172B" : "#F6F8FF",
+    "--color-navigation-text": dark ? "#CBD9F4" : "#385079",
+    "--color-navigation-active": active,
+    "--color-navigation-active-text": dark ? amarelo : "#674707",
+    "--color-input": dark ? "#0A1328" : "#FFFFFF",
+    "--color-button": primary,
+    "--color-button-secondary": secondary,
+    "--color-button-secondary-text": text,
+    "--color-focus": dark ? amarelo : "#224EA7",
+    "--color-shadow": grafite,
+    "--color-danger": "#A92D4C",
+    "--color-success": dark ? "#86E6AE" : "#22573F",
+    "--color-warning": amarelo,
+  };
+}
+
 export function consoleThemeTokens(theme: ConsoleTheme, mode: Exclude<AppearanceMode, "system">): ConsoleThemeTokens {
+  if (theme === "snes") return superNintendoTokens(mode);
+  if (theme === "megadrive") return megaDriveTokens(mode);
   const [shell, midtone, accentColor, light] = consoleThemes[theme].palette;
   const isLight = mode === "light";
   const gameBoyLight = theme === "gameboy" && isLight;

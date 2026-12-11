@@ -48,11 +48,27 @@ test("Cinco identidades e dois modos mantêm contraste WCAG AA", async () => {
         assert.ok(contrastRatio(tokens[ink], tokens[background]) >= 4.5, `${id}/${mode}: ${ink} on ${background}`);
     }
   }
-  assert.deepEqual(consoleThemes.snes.palette, ["#292735", "#454152", "#8875B5", "#E2DDE8"]);
+  assert.deepEqual(consoleThemes.snes.palette, ["#201A34", "#35294D", "#643CB0", "#DEDBE6"]);
   assert.deepEqual(consoleThemes.playstation.palette, ["#23262D", "#414650", "#7296BA", "#D5D4CF"]);
   assert.deepEqual(consoleThemes.gameboy.palette, ["#303832", "#879B69", "#B6C28B", "#F1E8CA"]);
   assert.deepEqual(consoleThemes["gameboy-color"].palette, ["#29243D", "#77649E", "#BED68A", "#F0EDE4"]);
-  assert.deepEqual(consoleThemes.megadrive.palette, ["#191C23", "#303B4C", "#BC4C45", "#E4E0D8"]);
+  assert.deepEqual(consoleThemes.megadrive.palette, ["#080C19", "#1B3265", "#568BFF", "#FFDB63"]);
+});
+
+test("Super Nintendo usa violeta e cinza-lilás nos ícones da navegação", () => {
+  const light = consoleThemeTokens("snes", "light");
+  assert.equal(light["--color-navigation-text"], "#5E556C");
+  assert.equal(light["--color-navigation-active-text"], "#643CB0");
+  for (const mode of ["light", "dark"]) {
+    const tokens = consoleThemeTokens("snes", mode);
+    assert.ok(contrastRatio(tokens["--color-icon"], tokens["--color-navigation"]) >= 4.5);
+  }
+});
+
+test("Mega Drive usa realce amarelo e ícones claros na navegação escura", () => {
+  const tokens = consoleThemeTokens("megadrive", "dark");
+  assert.equal(tokens["--color-navigation-active-text"], "#FFDB63");
+  assert.equal(tokens["--color-navigation-text"], "#CBD9F4");
 });
 
 test("Arcade Moderno preserva a paleta oficial e contraste do texto", () => {

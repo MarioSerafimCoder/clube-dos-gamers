@@ -1,44 +1,8 @@
-import { test, expect, type Locator } from "@playwright/test";
+import { test, expect } from "@playwright/test";
 
 test.use({ serviceWorkers: "block" });
 
-// Sample the rendered transform, not merely the declared animation name.
-async function frames(node: Locator, duration = 700) {
-  return node.evaluate(async (element, duration) => {
-    const values: string[] = [], pixels: string[] = [];
-    const start = performance.now();
-    while (performance.now() - start < duration) {
-      values.push(getComputedStyle(element).transform);
-      if (element instanceof HTMLCanvasElement) pixels.push(element.toDataURL());
-      await new Promise(resolve => setTimeout(resolve, 35));
-    }
-    return { transforms: new Set(values).size, poses: new Set(pixels).size };
-  }, duration);
-}
-
 for (const preference of ["normal", "ios", "club"] as const) {
-  test(`iPhone: rotação durante sessão atrasada — ${preference}`, async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: preference === "ios" ? "reduce" : "no-preference" });
-    if (preference === "club") await page.addInitScript(() => localStorage.setItem("clube-appearance-last",
-      JSON.stringify({ appearance: { reducedMotion: true } })));
-    let release!: () => void;
-    const pending = new Promise<void>(resolve => { release = resolve; });
-    await page.route("**/api/me", async route => {
-      await pending;
-      await route.fulfill({ status: 401, json: { error: "Entre para continuar" } });
-    });
-    try {
-      await page.goto("/");
-      const controller = page.locator(".startup-orbit i").first();
-      await expect(controller).toBeVisible();
-      const sample = await frames(controller, 2200);
-      expect(sample.transforms > 1).toBe(preference === "normal");
-      release();
-      await expect(page.getByRole("button", { name: "Entrar no clube", exact: true })).toBeVisible();
-      await expect(controller).toBeHidden();
-    } finally { release(); }
-  });
-
   test(`iPhone: pulsos repetidos com preferência de movimento — ${preference}`, async ({ page }, testInfo) => {
     await page.emulateMedia({ reducedMotion: preference === "ios" ? "reduce" : "no-preference" });
     const member = { id: "motion-test", name: "Teste de movimento", role: "member", status: "active", profile: "{}",
