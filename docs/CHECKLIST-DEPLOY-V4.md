@@ -43,3 +43,9 @@ Para ativar, confirme o painel e os agregados, configure o segredo e aguarde o c
 - [Workers Free](https://developers.cloudflare.com/workers/platform/pricing/)
 - [D1](https://developers.cloudflare.com/d1/platform/pricing/)
 - [Permissões de token](https://developers.cloudflare.com/fundamentals/api/reference/permissions/)
+
+## Acompanhamento da publicação · 11/12/2026
+
+O commit `27db890` está na `main`; o Worker foi publicado na versão `ad6cbd54-f8fd-4977-8782-608026f92e0d` às 19:43 UTC. A migration 0042 está aplicada e não há migrations pendentes. O domínio respondeu 200, `/api/me` sem sessão respondeu 401 `private, no-store`, e o cron `*/15 * * * *` permaneceu inalterado. Typecheck, build, 63 testes e a execução GitHub Actions do push passaram.
+
+A execução do cron às 19:45 UTC registrou `subscriptions_request_failed` e invalidou a prova de franquia. A sincronização automática está fechada com segurança enquanto não houver confirmação atual de plano gratuito e margem de uso. O cron existente tentará novamente; não é necessário inserir token manualmente a cada dia. Causa da falha de rede ainda não identificada. Não houve alteração de custo, recurso ou plano.

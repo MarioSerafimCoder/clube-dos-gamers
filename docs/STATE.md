@@ -1,12 +1,10 @@
 # Estado do Clube dos Gamers
 
-## Estabilização V4 · 11/12/2026 · publicada
+## Estabilização V4 · 11/12/2026 · publicada; prova de franquia aguardando nova tentativa
 
-Sincronização privada por revisão, presença validável até o encerramento presencial, correções auditadas e simulador alimentado pelas regras do D1. A `main` recebeu o commit de código `e647dd8`; a migration 0042 está aplicada. A janela manual original foi substituída pelo verificador do cron existente quando `LOBBY_QUOTA_API_TOKEN` foi configurado. Após corrigir a identificação da assinatura Workers Free e declarar `LOBBY_QUOTA_ACCOUNT_ID` na configuração de produção, o Worker está na versão `ce20bbed-ae97-4e4e-94e3-c9b220b4f53c`. A nova execução do cron ainda precisa confirmar a franquia antes de reabrir a sincronização. [Auditoria e evidências](AUDITORIA-ESTABILIZACAO-V4.md) · [Publicação](CHECKLIST-DEPLOY-V4.md)
+A sincronização privada por revisão, check-in até o encerramento presencial, correções auditadas e simulador baseado nas regras do D1 estão publicados. A migration 0042 está aplicada; a listagem remota confirmou zero migrations pendentes. O HEAD da `main` é `27db890` e o Worker está na versão `ad6cbd54-f8fd-4977-8782-608026f92e0d` (19:43 UTC), com o cron existente `*/15 * * * *`. A página inicial respondeu 200 e `/api/me`, sem sessão, respondeu 401 com `private, no-store`. Os três integrantes fundadores aparecem ativos no painel administrativo. [Auditoria e evidências](AUDITORIA-ESTABILIZACAO-V4.md) · [Publicação](CHECKLIST-DEPLOY-V4.md)
 
-## Verificação automática do Lobby · 11/12/2026 · aguardando confirmação do cron
-
-O código `5e21e02` está em `main` e publicado. `LOBBY_QUOTA_API_TOKEN` e `LOBBY_QUOTA_ACCOUNT_ID` estão configurados sem versionar o token; a autorização da API e a resposta do plano/métricas ainda aguardam conferência. O cron atual permanece `*/15 * * * *`; a prova anterior expirou ou ficou inválida e a sincronização falha fechada até uma execução obter plano gratuito de Workers e margens agregadas suficientes. Typecheck e 63 testes passaram. Próxima conferência prevista para 16:15 (Brasília). Não houve criação de cron, banco, serviço ou plano adicional.
+`pnpm typecheck` passou; `pnpm test` passou 63/63 incluindo build e dry-run. A execução GitHub Actions da `main` para `27db890` também concluiu com sucesso. O verificador da cota está instalado no cron e o segredo é mantido somente no Worker. A última verificação observada (19:45 UTC) registrou `subscriptions_request_failed` e `until=0`; sem prova fresca, a rota autenticada de sincronização permanece fechada (503) até uma execução do cron confirmar Workers Free e margem agregada suficiente. O cron tentará novamente sem renovação manual. Não foi adicionado cron, banco, serviço pago ou recurso novo. A entrega dos arquivos QR foi deixada para quando o proprietário voltar a solicitá-la.
 
 ## Manual do Jogador V4 · Fase 03 · 11/12/2026 · local
 
