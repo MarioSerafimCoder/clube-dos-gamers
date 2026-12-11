@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { game, id, note, short, progressStatus } from "../shared/contracts";
 import { admin, before, body, fail, list, me, one, router, run, stmt } from "./core";
+import { nominationStatus, openMonthlyPoll, previouslyChosen, removeMonthlyEntry, saveMonthlyEntry } from "./nominations";
 export const games = router();
 games.get("/games", (c) =>
   list(
@@ -9,11 +10,14 @@ games.get("/games", (c) =>
     before(c),
   ),
 );
-games.get("/games/:id", (c) =>
-  one(c, `SELECT g.*,s.external_id externalId,coalesce(p.favorite,0) favorite,coalesce(p.wishlist,0) wishlist FROM games g
+games.get("/games/:id", async (c) => {
+  const gameId = id.parse(Number(c.req.param("id")));
+  const [row, nomination] = await Promise.all([stmt(c, `SELECT g.*,s.external_id externalId,coalesce(p.favorite,0) favorite,coalesce(p.wishlist,0) wishlist FROM games g
     LEFT JOIN personal_games p ON p.provider='club' AND p.external_id=g.id AND p.member=?
-    LEFT JOIN game_sources s ON s.game=g.id WHERE g.id=?`, me(c), c.req.param("id")),
-);
+    LEFT JOIN game_sources s ON s.game=g.id WHERE g.id=?`, me(c), gameId).first(), nominationStatus(c, { local: gameId })]);
+  if (!row) fail(404, "Jogo ausente");
+  return c.json({ ...row, nomination });
+});
 games.patch("/games/:id/preferences", async (c) => {
   const gameId = id.parse(Number(c.req.param("id")));
   const patch = await body(c, z.strictObject({ favorite: z.boolean().optional(), wishlist: z.boolean().optional() })
@@ -55,19 +59,20 @@ games.put("/games/:id", async (c) => {
     c.req.param("id"),
   );
 });
-const archive = `SELECT c.id,c.month,g.id game,g.title,g.platform,g.year,g.genre,g.details,
+const archive = `SELECT c.id,c.month,c.phase,c.closed_at,(SELECT id FROM meetings WHERE cycle=c.id AND phase<>'cancelled') meeting,g.id game,g.title,g.platform,g.year,g.genre,g.details,
  (SELECT avg(score) FROM ratings WHERE cycle=c.id) rating,
- (SELECT count(*) FROM cycle_participation WHERE cycle=c.id AND status IN ('playing','tried','finished')) participants,
+ (SELECT count(*) FROM official_cycle_participation WHERE cycle=c.id AND status IN ('playing','tried','finished')) participants,
  (SELECT count(*) FROM members WHERE status='active') activeMembers,
  (SELECT json_group_object(status,total) FROM (
-   SELECT status,count(*) total FROM cycle_participation WHERE cycle=c.id GROUP BY status
+   SELECT status,count(*) total FROM official_cycle_participation WHERE cycle=c.id GROUP BY status
  )) participation FROM cycles c JOIN games g ON g.id=c.game`;
-const currentCycle = archive.replace("FROM cycles c", `,
+const viewerCycle = archive.replace("FROM cycles c", `,
   (SELECT status FROM progress WHERE cycle=c.id AND member=?) myProgress,
-  (SELECT score FROM ratings WHERE cycle=c.id AND member=?) myRating FROM cycles c`)
-  + " WHERE c.month<=strftime('%Y-%m','now','-3 hours') ORDER BY c.month DESC LIMIT 1";
-const openMonthlyPoll = `SELECT id FROM polls WHERE month IS NOT NULL AND opens<=unixepoch() AND closes>unixepoch()
-  ORDER BY month LIMIT 1`;
+  (SELECT score FROM ratings WHERE cycle=c.id AND member=?) myRating FROM cycles c`);
+const latestCycle = "SELECT id FROM cycles WHERE month<=strftime('%Y-%m','now','-3 hours') ORDER BY month DESC LIMIT 1";
+const currentCycle = viewerCycle + ` WHERE c.id=(${latestCycle})`;
+const openCyclesSql = `SELECT c.id,c.month,c.phase,g.title,(SELECT id FROM meetings WHERE cycle=c.id AND phase<>'cancelled') meeting
+  FROM cycles c JOIN games g ON g.id=c.game WHERE c.closed_at IS NULL ORDER BY c.month DESC`;
 games.get("/archive", (c) => {
   const filters = ["c.id<?"];
   const args: unknown[] = [before(c)];
@@ -90,8 +95,9 @@ games.get("/archive", (c) => {
 games.get("/cycles/current", (c) =>
   one(c, currentCycle, me(c), me(c)),
 );
+games.get("/cycles/open", (c) => list(c, openCyclesSql));
 games.get("/cycles/:id", (c) =>
-  one(c, archive + " WHERE c.id=?", c.req.param("id")),
+  one(c, viewerCycle + " WHERE c.id=?", me(c), me(c), c.req.param("id")),
 );
 games.post("/cycles", async (c) => {
   admin(c);
@@ -99,53 +105,61 @@ games.post("/cycles", async (c) => {
     c,
     z.object({ game: id, month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/) }),
   );
-  return run(c, "INSERT INTO cycles(game,month) VALUES(?,?)", p.game, p.month);
+  const row = await stmt(c, `INSERT INTO cycles(game,month)
+    SELECT g.id,?2 FROM draw_games g WHERE g.id=?1 AND g.eligible=1 AND NOT ${previouslyChosen("g")}
+    AND (EXISTS(SELECT 1 FROM polls WHERE month=?2 AND draw_state='needs_admin')
+      OR (?2<strftime('%Y-%m','now','-3 hours') AND NOT EXISTS(SELECT 1 FROM polls WHERE month=?2)))
+    ON CONFLICT(month) DO NOTHING RETURNING id`, p.game, p.month).first();
+  if (!row) fail(409, "Jogo inelegível ou mês com ciclo/sorteio registrado.");
+  return c.json(row);
 });
 games.get("/cycles/:id/participants", (c) =>
   list(
     c,
-    "SELECT member,status,score FROM cycle_participation WHERE cycle=? ORDER BY member",
+    "SELECT member,status,score FROM official_cycle_participation WHERE cycle=? ORDER BY member",
     c.req.param("id"),
   ),
 );
 games.get("/club/month", async (c) => {
-  const [cycle, poll, meeting, draw] = await c.env.DB.batch<Record<string, unknown>>([
+  const [cycle, poll, meeting, draw, openCycles] = await c.env.DB.batch<Record<string, unknown>>([
     stmt(c, currentCycle, me(c), me(c)),
     stmt(c, `SELECT p.*,
-      (SELECT count(*) FROM nominations n WHERE n.poll=p.id) nominations,
-      (SELECT count(*) FROM nominations n WHERE n.poll=p.id AND n.member=?) myNominations,
-      EXISTS(SELECT 1 FROM votes WHERE poll=p.id AND member=?) hasVoted,
-      (SELECT count(*) FROM nominations n JOIN votes v ON v.poll=n.poll AND v.nomination=n.id WHERE n.poll=p.id) votes
-      FROM polls p WHERE p.id=(${openMonthlyPoll})`, me(c), me(c)),
+      (SELECT count(*) FROM monthly_entries n WHERE n.poll=p.id) nominations,
+      (SELECT count(*) FROM monthly_entries n WHERE n.poll=p.id AND n.member=?) myNominations
+      FROM polls p WHERE p.id=(${openMonthlyPoll})`, me(c)),
     stmt(c, `SELECT m.*,
       (SELECT count(*) FROM slots s WHERE s.meeting=m.id) slotCount,
       (SELECT count(*) FROM availability a JOIN slots s ON s.id=a.slot WHERE s.meeting=m.id) availabilityCount,
       EXISTS(SELECT 1 FROM slots s JOIN availability a ON a.slot=s.id WHERE s.meeting=m.id AND a.member=?) myAvailability,
       (SELECT status FROM attendance WHERE meeting=m.id AND member=?) myAttendance
-      FROM meetings m WHERE (m.planning=1 AND m.planning_month=strftime('%Y-%m','now','-3 hours'))
+      FROM meetings m WHERE m.phase NOT IN ('cancelled','postponed') AND ((m.cycle=(${latestCycle})) OR (m.cycle IS NULL AND ((m.planning=1 AND m.planning_month=strftime('%Y-%m','now','-3 hours'))
         OR (m.planning=0 AND m.starts>=unixepoch('now','-3 hours','start of month','+3 hours')
-          AND m.starts<unixepoch('now','-3 hours','start of month','+1 month','+3 hours'))
-      ORDER BY CASE WHEN m.planning=0 AND m.starts>=unixepoch() THEN 0 WHEN m.planning=1 THEN 1 ELSE 2 END,
+          AND m.starts<unixepoch('now','-3 hours','start of month','+1 month','+3 hours')))))
+      ORDER BY m.cycle IS NULL, CASE WHEN m.planning=0 AND m.starts>=unixepoch() THEN 0 WHEN m.planning=1 THEN 1 ELSE 2 END,
         CASE WHEN m.starts<unixepoch() THEN -m.starts ELSE m.starts END,m.id LIMIT 1`, me(c), me(c)),
-    stmt(c, `SELECT p.*,g.title winnerTitle FROM polls p LEFT JOIN games g ON g.id=p.winner
+    stmt(c, `SELECT p.*,g.title winnerTitle, contingency.title contingencyTitle
+      FROM polls p LEFT JOIN games g ON g.id=p.winner
+      LEFT JOIN cycles c ON c.month=p.month AND p.draw_state='needs_admin'
+      LEFT JOIN games contingency ON contingency.id=c.game
       WHERE p.month IS NOT NULL AND p.closes<=unixepoch() ORDER BY p.month DESC LIMIT 1`),
+    stmt(c, openCyclesSql),
   ]);
   return c.json({ cycle: cycle.results[0] ?? null, poll: poll.results[0] ?? null,
-    meeting: meeting.results[0] ?? null, draw: draw.results[0] ?? null });
+    meeting: meeting.results[0] ?? null, draw: draw.results[0] ?? null, openCycles: openCycles.results });
 });
 games.put("/cycles/:id/progress", async (c) =>
-  run(
+  one(
     c,
-    "INSERT INTO progress VALUES(?,?,?) ON CONFLICT(cycle,member) DO UPDATE SET status=excluded.status",
+    "INSERT INTO progress SELECT id,?2,?3 FROM cycles WHERE id=?1 AND closed_at IS NULL ON CONFLICT(cycle,member) DO UPDATE SET status=excluded.status RETURNING status",
     c.req.param("id"),
     me(c),
     (await body(c, z.object({ status: progressStatus }))).status,
   ),
 );
 games.put("/cycles/:id/rating", async (c) =>
-  run(
+  one(
     c,
-    "INSERT INTO ratings VALUES(?,?,?) ON CONFLICT(cycle,member) DO UPDATE SET score=excluded.score",
+    "INSERT INTO ratings SELECT id,?2,?3 FROM cycles WHERE id=?1 AND closed_at IS NULL ON CONFLICT(cycle,member) DO UPDATE SET score=excluded.score RETURNING score",
     c.req.param("id"),
     me(c),
     (await body(c, z.object({ score: z.number().int().min(1).max(5) }))).score,
@@ -181,9 +195,13 @@ games.get("/nominations", (c) =>
     before(c),
   ),
 );
+async function isMonthly(c: Parameters<typeof me>[0], poll: string) {
+  return Boolean(await stmt(c, "SELECT 1 FROM polls WHERE id=? AND month IS NOT NULL", poll).first());
+}
 games.post("/polls/:id/nominations", async (c) => {
   const p = await body(c, z.object({ game: id, reason: note.optional().default("") }));
   const poll = c.req.param("id"), member = me(c);
+  if (await isMonthly(c, poll)) return saveMonthlyEntry(c, poll, p.game, p.reason);
   const available = await stmt(c, `SELECT p.opens<=unixepoch() AND p.closes>unixepoch() open,
       (SELECT count(*) FROM nominations WHERE poll=p.id AND member=?) mine,
       EXISTS(SELECT 1 FROM nominations WHERE poll=p.id AND game=?) sameGame,
@@ -212,6 +230,7 @@ games.post("/polls/:id/nominations", async (c) => {
   return c.json(result);
 });
 games.delete("/polls/:id/nominations/:nomination", async (c) => {
+  if (await isMonthly(c, c.req.param("id"))) return removeMonthlyEntry(c, c.req.param("id"), c.req.param("nomination"));
   const result = await stmt(c, `DELETE FROM nominations WHERE id=? AND poll=? AND member=?
     AND EXISTS(SELECT 1 FROM polls WHERE id=? AND closes>unixepoch()) RETURNING id`,
     c.req.param("nomination"), c.req.param("id"), me(c), c.req.param("id")).first();
@@ -221,6 +240,7 @@ games.delete("/polls/:id/nominations/:nomination", async (c) => {
 games.put("/polls/:id/nominations/:nomination", async (c) => {
   const p = await body(c, z.object({ game: id }));
   const poll = c.req.param("id"), nomination = c.req.param("nomination"), member = me(c);
+  if (await isMonthly(c, poll)) return saveMonthlyEntry(c, poll, p.game, "", id.parse(Number(nomination)));
   const existing = await stmt(c, "SELECT id FROM nominations WHERE id=? AND poll=? AND member=?", nomination, poll, member).first();
   if (!existing) fail(404, "Indicação ausente");
   const result = await stmt(c, `UPDATE nominations SET game=?,reason=''
@@ -236,10 +256,11 @@ games.put("/polls/:id/nominations/:nomination", async (c) => {
   return c.json(result);
 });
 games.put("/polls/:id/vote", async (c) => {
+  if (await isMonthly(c, c.req.param("id"))) fail(409, "O jogo do mês é definido por sorteio.");
   const p = await body(c, z.object({ nomination: id }));
   return one(
     c,
-    "INSERT INTO votes SELECT p.id,?,n.id FROM polls p JOIN nominations n ON n.poll=p.id AND n.id=? WHERE p.id=? AND unixepoch()>=p.opens AND unixepoch()<p.closes ON CONFLICT(poll,member) DO UPDATE SET nomination=excluded.nomination RETURNING nomination",
+    "INSERT INTO votes SELECT p.id,?,n.id FROM polls p JOIN nominations n ON n.poll=p.id AND n.id=? WHERE p.id=? AND p.month IS NULL AND unixepoch()>=p.opens AND unixepoch()<p.closes ON CONFLICT(poll,member) DO UPDATE SET nomination=excluded.nomination RETURNING nomination",
     me(c),
     p.nomination,
     c.req.param("id"),
@@ -253,19 +274,27 @@ const pollScores = (selector: string) =>
     LEFT JOIN game_sources s ON s.game=g.id AND s.provider='igdb'
     LEFT JOIN votes v ON v.poll=n.poll AND v.nomination=n.id WHERE n.poll=${selector} GROUP BY n.id`;
 const scores = pollScores("?");
-games.get("/polls/:id/results", (c) =>
-  list(c, scores + " ORDER BY total DESC,n.id", c.req.param("id")),
-);
+games.get("/polls/:id/results", async (c) => {
+  const poll = c.req.param("id");
+  if (await isMonthly(c, poll)) return list(c, monthlyOptions("?") + " ORDER BY n.id", poll);
+  return list(c, scores + " ORDER BY total DESC,n.id", poll);
+});
+const monthlyOptions = (selector: string) => `SELECT n.*,g.title,g.platform,g.year,g.details,
+  s.external_id externalId,m.nickname memberNickname,u.name memberName
+  FROM monthly_entries n JOIN games g ON g.id=n.game JOIN members m ON m.id=n.member
+  JOIN user u ON u.id=n.member LEFT JOIN game_sources s ON s.game=g.id AND s.provider='igdb'
+  WHERE n.poll=${selector}`;
 async function pollDetails(c: Parameters<typeof me>[0], id: string | null) {
   const selector = id === null ? `(${openMonthlyPoll})` : "?";
   const args = id === null ? [] : [id];
+  const monthly = id === null || await isMonthly(c, id);
   const [polls, nominations] = await c.env.DB.batch<Record<string, unknown>>([
-    stmt(c, `SELECT p.*, v.nomination myVote, CASE
+    stmt(c, `SELECT p.*, ${monthly ? "NULL" : "v.nomination"} myVote, CASE
       WHEN unixepoch()<p.opens THEN 'upcoming'
       WHEN unixepoch()<p.closes THEN 'open'
-      ELSE 'closed' END status
-      FROM polls p LEFT JOIN votes v ON v.poll=p.id AND v.member=? WHERE p.id=${selector}`, me(c), ...args),
-    stmt(c, pollScores(selector) + " ORDER BY total DESC,n.id", ...args),
+      ELSE 'closed' END status,${monthly ? `(SELECT game FROM cycles WHERE month=p.month AND p.draw_state='needs_admin')` : "NULL"} contingencyGame
+      FROM polls p ${monthly ? "" : "LEFT JOIN votes v ON v.poll=p.id AND v.member=?"} WHERE p.id=${selector}`, ...(monthly ? [] : [me(c)]), ...args),
+    stmt(c, monthly ? monthlyOptions(selector) + " ORDER BY n.id" : pollScores(selector) + " ORDER BY total DESC,n.id", ...args),
   ]);
   const poll = polls.results[0];
   if (!poll) {
@@ -273,6 +302,7 @@ async function pollDetails(c: Parameters<typeof me>[0], id: string | null) {
     fail(404, "Votação ausente");
   }
   const options = nominations.results;
+  if (monthly) return c.json({ ...poll, options });
   const leaders = options.filter((n) => Number(n.total) > 0 && n.total === options[0]?.total);
   return c.json({
     ...poll,
@@ -291,33 +321,11 @@ games.put("/polls/:id/winner", async (c) => {
     .first<{ month: string | null; draw_state: string | null; drawn_at: number | null; closes: number }>();
   if (!election) fail(404, "Votação ausente");
   if (election.closes > Date.now() / 1000) fail(409, "A votação ainda está aberta.");
-  if (!election.month) return one(
+  if (election.month) fail(409, "O resultado mensal é registrado pelo sorteio.");
+  return one(
     c,
     `WITH totals AS (${scores}) UPDATE polls SET winner=? WHERE id=? AND (winner IS NULL OR winner=?)
       AND EXISTS(SELECT 1 FROM totals WHERE game=? AND total>0 AND total=(SELECT max(total) FROM totals)) RETURNING winner`,
     poll, p.game, poll, p.game, p.game,
   );
-  if (election.drawn_at !== null) fail(409, "O resultado deste ciclo já foi registrado.");
-  const existingCycle = await stmt(c, "SELECT id FROM cycles WHERE month=?", election.month).first();
-  if (existingCycle) fail(409, "Este ciclo já possui jogo oficial e não será substituído.");
-  if (election.draw_state !== "needs_admin") {
-    const leader = await stmt(c, `WITH totals AS (${scores}) SELECT 1 FROM totals
-      WHERE game=? AND total>0 AND total=(SELECT max(total) FROM totals)`, poll, p.game).first();
-    if (!leader) fail(409, "Escolha um dos jogos mais votados.");
-  }
-  const finalists = await stmt(c, `SELECT n.game FROM nominations n LEFT JOIN votes v
-    ON v.poll=n.poll AND v.nomination=n.id WHERE n.poll=? GROUP BY n.id
-    ORDER BY count(v.member) DESC,n.id LIMIT 3`, poll).all<{ game: number }>();
-  const [updated] = await c.env.DB.batch([
-    stmt(c, `UPDATE polls SET winner=?,finalists=?,drawn_at=unixepoch(),draw_state='complete'
-      WHERE id=? AND month=? AND closes<=unixepoch() AND drawn_at IS NULL AND winner IS NULL
-      AND NOT EXISTS(SELECT 1 FROM cycles WHERE month=?) RETURNING id,winner,month`,
-      p.game, JSON.stringify(finalists.results.map((item) => item.game)), poll, election.month, election.month),
-    stmt(c, `INSERT INTO cycles(game,month)
-      SELECT winner,month FROM polls WHERE id=? AND winner=? AND drawn_at IS NOT NULL
-        AND NOT EXISTS(SELECT 1 FROM cycles WHERE month=polls.month)
-      ON CONFLICT(month) DO NOTHING`, poll, p.game),
-  ]);
-  if (!updated.results.length) fail(409, "O resultado mudou simultaneamente. Atualize a votação.");
-  return c.json(updated.results[0]);
 });

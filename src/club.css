@@ -113,3 +113,13 @@
   }
   .club-dialog :is(input, select, textarea) { font-size: 16px; }
 }
+
+/* Club actions and cycle links must fit in narrow cards and touch layouts. */
+.club-activity-actions > :is(button, a), .club-dialog .nominate-action button {
+  min-width: 0;
+  min-height: 44px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.club-activity-actions > a { display: inline-flex; align-items: center; }
+.club-dialog .nomination-status { overflow-wrap: anywhere; }

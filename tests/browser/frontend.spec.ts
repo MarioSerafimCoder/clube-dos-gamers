@@ -192,7 +192,7 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
   }
   const game = await api("/games", {
     title: "Aventura da Ilha",
-    platform: "16 bits",
+    platform: "SNES",
     genre: "Aventura",
     year: 1994,
     details: {
@@ -206,7 +206,7 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
   const currentMonth = Object.fromEntries(new Intl.DateTimeFormat("en-CA", {
     timeZone: "America/Fortaleza", year: "numeric", month: "2-digit",
   }).formatToParts(new Date()).map(({ type, value }) => [type, value]));
-  const month = `${currentMonth.year}-${currentMonth.month}`;
+  const month = new Date(Date.UTC(Number(currentMonth.year), Number(currentMonth.month) - 2, 1)).toISOString().slice(0, 7);
   await api("/cycles", { game: game.id, month });
   const meeting = await api("/meetings", {
     title: "Uma noite de jogos",

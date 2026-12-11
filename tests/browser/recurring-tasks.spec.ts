@@ -211,7 +211,7 @@ test("Configurações preserva escolha ao falhar e confirma movimento reduzido",
 
 test("Clube prioriza decisões abertas e mantém respostas acessíveis", async ({ page }) => {
   const now = Math.floor(Date.now() / 1000);
-  const poll = {id: 2, title: "Escolha mensal", closes: now + 7200, myNominations: 0, hasVoted: 0};
+  const poll = {id: 2, title: "Escolha mensal", closes: now + 7200, myNominations: 0};
   const meeting = {id: 5, title: "Encontro local", starts: now + 3600, planning: 0, myAttendance: null as string | null};
   let finished = false;
   await page.route("**/api/**", async route => {
@@ -230,14 +230,12 @@ test("Clube prioriza decisões abertas e mantém respostas acessíveis", async (
   await expect(page.getByRole("link", {name: "Ver minha resposta"})).toHaveClass(/secondary/);
   poll.myNominations = 3;
   await page.reload();
-  await expect(voting.getByRole("link", {name: "Votar"})).toHaveClass(/primary/);
+  await expect(voting.getByRole("link", {name: "Ver indicações e resultados"})).toBeVisible();
+  await expect(voting.getByRole("link", {name: "Votar", exact: true})).toHaveCount(0);
   await expect(voting.getByRole("button", {name: "Gerenciar minhas 3 indicações"})).toHaveClass(/secondary/);
-  poll.hasVoted = 1;
-  await page.reload();
-  await expect(voting.getByRole("link", {name: "Revisar meu voto"})).toHaveClass(/secondary/);
   finished = true;
   await page.reload();
-  await expect(page.getByText(/Empates na posição de corte/)).toBeVisible();
+  await expect(voting.getByText("Jogo A", {exact: true})).toBeVisible();
   await expect(page.getByRole("button", {name: "Indicar um jogo"})).toHaveCount(0);
   await expect(page.getByRole("button", {name: "Propor datas"})).toHaveCount(0);
 });

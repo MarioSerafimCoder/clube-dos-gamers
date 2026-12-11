@@ -1,5 +1,5 @@
 import { createContext, useEffect, lazy, Suspense, useContext, useRef, useState, type ReactNode } from "react";
-import { api, invalidateQueries, useQuery, type Game, type PollDetails } from "./api";
+import { api, invalidateQueries, useQuery, type Game, type NominationStatus, type PollDetails } from "./api";
 import { useClub } from "./context";
 import { ErrorBox, Icon, Loading, Modal } from "./ui";
 
@@ -17,21 +17,34 @@ export function useMonthlyNominations() {
   return useContext(NominationContext);
 }
 
-type GameReference = { provider: "club" | "igdb"; id: number; title?: string; year?: number; platform?: string };
+type GameReference = { provider: "club" | "igdb"; id: number; title?: string; year?: number; platform?: string;
+  platformIds?: number[]; drawParent?: number };
+function previewPath(game: GameReference) {
+  const params = new URLSearchParams();
+  if (game.title) params.set("title", game.title.slice(0, 250));
+  if (game.year) params.set("year", String(game.year));
+  if (game.platformIds?.length) params.set("platforms", game.platformIds.slice(0, 80).join(","));
+  if (game.drawParent) params.set("parent", String(game.drawParent));
+  return "/catalog/games/" + game.id + "/nomination?" + params;
+}
 
-export function NominateGame({ game, compact = false, catalogCard = false, details, onSaved }: {
+export function NominateGame({ game, compact = false, catalogCard = false, details, status, inspect = false, onSaved }: {
   game: GameReference;
   compact?: boolean;
   catalogCard?: boolean;
   details?: PollDetails;
+  status?: NominationStatus;
+  inspect?: boolean;
   onSaved?: () => void;
 }) {
-  const { member, notify } = useClub();
+  const { member, notify, version } = useClub();
   const query = useMonthlyNominations();
   const poll = details ?? query?.data;
   const options = poll?.options ?? [];
+  const preview = useQuery<NominationStatus>(inspect && game.provider === "igdb" && game.platformIds ? previewPath(game) : null, version);
+  const eligibility = preview.data ?? status;
   const normalize = (value?: string) => value?.trim().toLowerCase();
-  const match = options.find((item) => game.provider === "club" ? item.game === game.id :
+  const match = eligibility?.entry ? options.find(item => item.id === eligibility.entry?.id) : options.find((item) => game.provider === "club" ? item.game === game.id :
     item.externalId === game.id || (item.externalId === null && item.year === game.year &&
       normalize(item.title) === normalize(game.title) && normalize(item.platform) === normalize(game.platform)));
   const mine = options.filter((item) => item.member === member.id);
@@ -66,24 +79,29 @@ export function NominateGame({ game, compact = false, catalogCard = false, detai
     } catch (cause) {
       setOptimisticSelected(null); setError((cause as Error).message);
     } finally {
-      invalidateQueries("/polls/" + poll.id, "/nominations", ...(poll.month ? [monthlyPath, "/club/month"] : []));
+      invalidateQueries("/polls/" + poll.id, "/nominations", "/games/" + game.id, "/catalog/games/" + game.id + "/nomination", ...(poll.month ? [monthlyPath, "/club/month"] : []));
       submitting.current = false;
       setBusy(false);
     }
   }
 
   if (!details && query?.error) return compact ? null : <ErrorBox error={query.error} retry={query.retry} />;
+  if ((inspect || status) && preview.error) return <ErrorBox error={preview.error} retry={preview.retry} />;
+  if (!isMine && eligibility?.reason && eligibility.reason !== "As indicações estão encerradas.")
+    return <div className="nominate-action"><p className="nomination-status">{eligibility.reason}</p>
+      {poll && !compact && <small className="muted">{mine.length}/3 indicações utilizadas</small>}
+    </div>;
   if (!poll || poll.status !== "open" || poll.closes <= Date.now() / 1000) {
     if (compact || details || query?.loading) return null;
     return <a className="text-button" href="#/clube">Acompanhar indicações na central do clube</a>;
   }
   const label = isMine ? "Remover minha indicação" : maxed ? "Substituir uma indicação" :
-    compact ? catalogCard ? "Indicar para votação" : "Indicar" : poll.month ? "Indicar para o próximo mês" : "Indicar nesta votação";
+    compact ? catalogCard ? "Indicar para sorteio" : "Indicar" : poll.month ? "Indicar para o próximo mês" : "Indicar nesta votação";
   return <div className={"nominate-action" + (compact ? " compact" : "")}>
-    {match && !isMine ? <small className="nomination-status">Já indicado por {match.memberNickname ? "@" + match.memberNickname : match.memberName}</small> :
+    {match && !isMine ? <small className="nomination-status">{poll.month ? "Este jogo já foi indicado por outro membro e está participando do próximo sorteio." : "Já indicado por " + (match.memberNickname ? "@" + match.memberNickname : match.memberName)}</small> :
       <button type="button" aria-pressed={optimisticSelected ?? isMine} className={(optimisticSelected ?? isMine) ? "text-button selected" : compact ? "secondary" : "primary"}
         aria-haspopup={maxed && !isMine ? "dialog" : undefined}
-        disabled={busy || (!details && query?.loading)}
+        disabled={busy || preview.loading || (!details && query?.loading)}
         onClick={() => maxed && !isMine ? setReplace(true) : void submit()}>
         {catalogCard ? <><Icon name={(optimisticSelected ?? isMine) ? "check" : maxed ? "reload" : "plus"} width="16" height="16" /><span>{busy ? optimisticSelected ? "Indicado · salvando…" : "Removendo…" : label}</span></> : busy ? optimisticSelected ? "✓ Indicado · salvando…" : "Removendo…" : label}
       </button>}
@@ -115,7 +133,7 @@ export function NominationPicker({ details, close }: { details?: PollDetails; cl
     <ErrorBox error={query?.error} retry={query?.retry} />
     <ErrorBox error={games.error} retry={games.retry} />
     {!poll && query?.loading ? <Loading /> : !poll ? <p>As indicações estão encerradas.</p> : <>
-      {mine.length > 0 && <><h3>Minhas indicações</h3><ul>{mine.map(option => <li key={option.id}>{option.title}</li>)}</ul>
+      {mine.length > 0 && <><h3>Minhas indicações</h3><ul>{mine.map(option => <li key={option.id} className="list-row"><span>{option.title}</span><NominateGame game={{ provider: "club", id: option.game }} details={poll} compact /></li>)}</ul>
         {mine.length >= 3 && <p>Escolha um novo jogo para substituir uma indicação.</p>}</>}
       {!!saved.data?.items.length && <details><summary>Indicar do meu Quero jogar</summary>{saved.data.items.map((game) => <div className="list-row" key={game.id}><span>{game.title}</span><NominateGame game={{ provider: game.provider, id: game.id, title: game.title }} details={details} compact onSaved={close} /></div>)}</details>}
       <label>Jogo do catálogo

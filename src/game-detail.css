@@ -126,8 +126,8 @@
 .game-detail-layout .game-nomination h2 { display: flex; align-items: center; gap: 8px; }
 .game-detail-layout .game-nomination h2 svg { color: var(--detail-accent); }
 .game-detail-layout .game-nomination .nominate-action { grid-template-columns: minmax(0, 1fr) minmax(0, 90px); align-items: center; gap: 8px; }
-.game-detail-layout .game-nomination .nominate-action > button { justify-self: stretch; min-height: 44px; line-height: 1.35; }
-.game-detail-layout .game-nomination .nominate-action > .error { grid-column: 1 / -1; }
+.game-detail-layout .game-nomination .nominate-action > button { justify-self: stretch; min-height: 44px; min-width: 0; line-height: 1.35; white-space: normal; overflow-wrap: anywhere; }
+.game-detail-layout .game-nomination .nominate-action > :is(.error, .nomination-status) { grid-column: 1 / -1; overflow-wrap: anywhere; }
 .game-detail-layout .club-rating-summary { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; font-size: 12px; }
 .game-detail-layout .club-rating-summary > div { align-content: start; overflow-wrap: anywhere; }
 .game-detail-layout .club-rating-summary span { font-size: 16px; }

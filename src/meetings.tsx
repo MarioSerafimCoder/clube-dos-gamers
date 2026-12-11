@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { api, meetingDate, invalidateQueries, useQuery, type Meeting, type MeetingFull } from "./api";
+import { api, meetingDate, invalidateQueries, useQuery, type Meeting, type MeetingFull, type OpenCycle } from "./api";
 import { useClub } from "./context";
 import {
   ActionForm,
@@ -14,6 +14,79 @@ import {
 } from "./ui";
 import { usePaged } from "./paged";
 import { Feed } from "./feed";
+
+const meetingLabels: Record<NonNullable<Meeting["phase"]>, string> = {
+  historical: "Encontro histórico", planning: "Em planejamento", scheduled: "Confirmado",
+  in_progress: "Em andamento", completed: "Encerrado", postponed: "Adiado", cancelled: "Cancelado",
+};
+const absenceLabels = { present: "Presença validada", absent: "Ausência", excused: "Ausência justificada", excluded: "Dispensado da contagem" };
+type Absence = { member: string; name: string; result: keyof typeof absenceLabels; total: number };
+
+function MeetingAdministration({ meeting }: { meeting: MeetingFull }) {
+  const { people, notify } = useClub();
+  const key = "/meetings/" + meeting.id;
+  const path = "/admin" + key;
+  const completed = meeting.phase === "completed";
+  const absences = useQuery<Absence[]>(completed ? path + "/absences" : null);
+  const [correction, setCorrection] = useState<Absence | null>(null);
+  const [transition, setTransition] = useState<string | null>(null);
+  const done = () => {
+    invalidateQueries(key, "/meetings", "/club/month", "/cycles", "/admin/absences", path + "/absences");
+    setTransition(null);
+    setCorrection(null);
+    notify("Encontro atualizado");
+  };
+  const started = meeting.starts <= Date.now() / 1000;
+  const scheduled = meeting.phase === "scheduled";
+  const live = meeting.phase === "in_progress";
+  const canCancel = scheduled || live || meeting.phase === "planning" || meeting.phase === "postponed";
+
+  return <section className="card">
+    <h2>Administração do encontro</h2>
+    <div className="club-activity-actions">
+      {scheduled && started && <button className="primary" onClick={() => setTransition("in_progress")}>Iniciar encontro</button>}
+      {scheduled && !meeting.attendance.some(a => a.verified) && <button className="secondary" onClick={() => setTransition("postponed")}>Adiar encontro</button>}
+      {live && <button className="primary" onClick={() => setTransition("completed")}>Encerrar encontro</button>}
+      {canCancel && <button className="secondary" onClick={() => setTransition("cancelled")}>Cancelar encontro</button>}
+      {meeting.phase === "postponed" && <a href="#/admin">Reagendar na administração</a>}
+    </div>
+    {live && <ActionForm label="Validar presença" done={done}
+      submit={data => api(key + "/attended", "PUT", { member: data.get("member"), mode: data.get("mode") })}>
+      <label>Integrante presente<select name="member" required>
+        <option value="">Selecionar integrante</option>
+        {people.filter(p => !meeting.attendance.some(a => a.member === p.id && a.verified)).map(p =>
+          <option key={p.id} value={p.id}>{p.name}</option>)}
+      </select></label>
+      <label>Participação<select name="mode"><option value="listener">Ouvinte</option><option value="player">Jogador</option></select></label>
+    </ActionForm>}
+    {completed && <>
+      <h3>Presenças e ausências</h3>
+      <ErrorBox error={absences.error} retry={absences.retry} />
+      {absences.loading && <Loading />}
+      {absences.data?.map(row => <div key={row.member} className="list-row">
+        <span><strong>{row.name}</strong><small>{absenceLabels[row.result]} · {row.total} ausências acumuladas
+          {row.total >= 3 && " · Revisar desligamento"}</small></span>
+        <button className="secondary" onClick={() => setCorrection(row)}>Corrigir</button>
+      </div>)}
+    </>}
+    {transition && <Modal title={meetingLabels[transition as NonNullable<Meeting["phase"]>]} close={() => setTransition(null)}>
+      <ActionForm label="Confirmar" done={done}
+        submit={data => api(path + "/phase", "PUT", { phase: transition, reason: data.get("reason") })}>
+        {transition === "completed" && <p>O encerramento registra as ausências dos integrantes elegíveis sem presença validada.</p>}
+        <TextArea label="Motivo" name="reason" required />
+      </ActionForm>
+    </Modal>}
+    {correction && <Modal title={"Corrigir presença de " + correction.name} close={() => setCorrection(null)}>
+      <ActionForm label="Salvar correção" done={done}
+        submit={data => api(path + "/absences/" + correction.member, "PUT", { result: data.get("result"), reason: data.get("reason") })}>
+        <label>Registro<select name="result" defaultValue={correction.result}>
+          {Object.entries(absenceLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </select></label>
+        <TextArea label="Motivo" name="reason" required />
+      </ActionForm>
+    </Modal>}
+  </section>;
+}
 export function DateBadge({ starts }: { starts: number }) {
   const d = new Date(starts * 1000);
   const zone = "America/Fortaleza";
@@ -30,7 +103,7 @@ export function DateBadge({ starts }: { starts: number }) {
   );
 }
 export function MeetingCard({ meeting: m }: { meeting: Meeting }) {
-  if (m.planning) return (
+  if (m.planning && m.phase !== "cancelled") return (
     <a href={"#/encontro/" + m.id} className="meeting-card meeting-planning-card">
       <span className="date-badge"><small>ENQUETE</small><strong>●</strong><small>{m.planning_month}</small></span>
       <div><small className="eyebrow">DISPONIBILIDADE ABERTA</small><h3>{m.title}</h3>
@@ -43,14 +116,22 @@ export function MeetingCard({ meeting: m }: { meeting: Meeting }) {
     <a href={"#/encontro/" + m.id} className="meeting-card">
       <DateBadge starts={m.starts} />
       <div>
-        <small className="eyebrow">PRÓXIMO ENCONTRO</small>
-        <h3>{m.location}</h3>
+        <small className="eyebrow">{m.phase ? meetingLabels[m.phase] : "Encontro"}</small>
+        <h3>{m.location || m.title}</h3>
         <p className="muted">{meetingDate(m.starts)}</p>
         <span className="green-text">Ver encontro →</span>
       </div>
       <img className="crt" src="/design/retro-crt.svg" alt="" />
     </a>
   );
+}
+export function CyclePicker({ selected }: { selected?: number | null }) {
+  const cycles = useQuery<OpenCycle[]>("/cycles/open");
+  return <label>Ciclo do encontro<select name="cycle" defaultValue={selected ?? ""} disabled={!!selected}>
+    <option value="">Encontro sem ciclo</option>
+    {cycles.data?.filter(c => !c.meeting || c.id === selected).map(c =>
+      <option key={c.id} value={c.id}>{c.title} · {c.month}</option>)}
+  </select><ErrorBox error={cycles.error} retry={cycles.retry} /></label>;
 }
 export function MeetingPlanner({ close }: { close: () => void }) {
   const { member, notify } = useClub();
@@ -64,6 +145,7 @@ export function MeetingPlanner({ close }: { close: () => void }) {
   if (member.role !== "admin") return null;
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const cycle = Number(new FormData(event.currentTarget).get("cycle")) || undefined;
     const starts = slots.map((value) => Date.parse(value + "-03:00") / 1000);
     if (starts.some((value) => !Number.isFinite(value))) {
       setError("Preencha uma data e um horário válidos em cada opção.");
@@ -71,8 +153,8 @@ export function MeetingPlanner({ close }: { close: () => void }) {
     }
     setBusy(true); setError("");
     try {
-      const created = await api<{ id: number }>("/meetings/planning", "POST", { title, month, slots: starts });
-      invalidateQueries("/meetings", "/club/month", "/calendar");
+      const created = await api<{ id: number }>("/meetings/planning", "POST", { title, month, cycle, slots: starts });
+      invalidateQueries("/meetings", "/club/month", "/calendar", "/cycles/open");
       notify("Enquete de disponibilidade aberta");
       close();
       location.hash = "#/encontro/" + created.id;
@@ -82,6 +164,7 @@ export function MeetingPlanner({ close }: { close: () => void }) {
   return <Modal title="Propor datas" close={close} className="club-dialog"><form className="meeting-planner" onSubmit={(event) => void submit(event)}>
     <label>Nome do encontro<input required maxLength={120} value={title} onChange={(event) => setTitle(event.target.value)} /></label>
     <label>Mês planejado<input type="month" required value={month} onChange={(event) => setMonth(event.target.value)} /></label>
+    <CyclePicker />
     <fieldset><legend>Opções no horário de Fortaleza</legend>
       {slots.map((slot, index) => <div className="meeting-slot-field" key={index}>
         <label>Opção {index + 1}<input type="datetime-local" required value={slot}
@@ -101,7 +184,11 @@ export function MeetingsPage() {
   const [past, setPast] = useState(false);
   const [planner, setPlanner] = useState(false);
   const items = query.data
-    .filter((m) => m.planning ? !past : past ? m.starts < Date.now() / 1000 : m.starts >= Date.now() / 1000)
+    .filter((m) => {
+      if (m.phase === "completed" || m.phase === "historical" || m.phase === "cancelled") return past;
+      if (m.phase === "postponed" || m.phase === "in_progress") return !past;
+      return m.planning ? !past : past ? m.starts < Date.now() / 1000 : m.starts >= Date.now() / 1000;
+    })
     .sort((a, b) => (past ? b.starts - a.starts : a.starts - b.starts));
   return (
     <>
@@ -198,7 +285,7 @@ export function MeetingPage({ id, showAvailability = false }: { id: string; show
     setError("");
     try {
       await api(path, method, data);
-      invalidateQueries("/meetings/" + id, "/meetings", "/club/month", "/calendar");
+      invalidateQueries("/meetings/" + id, "/meetings", "/club/month", "/calendar", "/cycles/open");
       notify("Resposta atualizada");
     } catch (e) {
       setError((e as Error).message);
@@ -219,6 +306,8 @@ export function MeetingPage({ id, showAvailability = false }: { id: string; show
             <h1>{m.title}</h1>
           </div>
         </div>
+        {m.cycle && <a href={"#/ciclo/" + m.cycle}>Ver ciclo do encontro</a>}
+        {m.phase && <p className="muted">{meetingLabels[m.phase]}</p>}
         {!planning && <p><Icon name="clock" /> {meetingDate(m.starts)}</p>}
         {!planning && <><h3>{m.location}</h3><p>{m.address}</p></>}
         {!planning && m.maps && (
@@ -235,13 +324,13 @@ export function MeetingPage({ id, showAvailability = false }: { id: string; show
         {!planning && <button className="text-button" onClick={() => calendar(m)}>
           <Icon name="calendar" /> Adicionar ao calendário
         </button>}
-        {slots.length > 0 && <div className="club-activity-actions">
+        {slots.length > 0 && m.phase !== "cancelled" && m.phase !== "postponed" && <div className="club-activity-actions">
           <button className={planning ? "primary" : "secondary"} onClick={() => { setError(""); setAvailabilityOpen(true); }}>
             {planning ? "Registrar disponibilidade" : "Ver opções de horário"}
           </button>
           {planning && member.role === "admin" && <button className="secondary" onClick={() => setConfirmOpen(true)}>Confirmar encontro</button>}
         </div>}
-        {!planning && <><hr />
+        {!planning && (m.phase === "scheduled" || m.phase === "in_progress") && <><hr />
         <h2>Podemos contar com você?</h2>
         <div className="choices">
           {[
@@ -281,17 +370,17 @@ export function MeetingPage({ id, showAvailability = false }: { id: string; show
                       maybe: "Talvez",
                       no: "Não vai",
                     } as Record<string, string>
-                  )[a.status]
+                  )[a.status ?? ""]
                 }
               </span>
-              {a.verified ? <small>Presença verificada</small> : member.role === "admin" && a.status === "yes" && m.starts <= Date.now()/1000 &&
-                <button className="text-button" type="button" disabled={busy} onClick={() => void change("/meetings/" + id + "/attended", "PUT", { member: a.member })}>Validar presença</button>}
+              {!!a.verified && <small>Presença validada{a.mode && (a.mode === "player" ? " · Jogador" : " · Ouvinte")}</small>}
             </div>
           ))
         ) : (
           <p className="muted">Seja a primeira pessoa a confirmar.</p>
         )}
       </section>}
+      {member.role === "admin" && <MeetingAdministration meeting={m} />}
       {availabilityOpen && slots.length > 0 && (
         <Modal title="Sua disponibilidade" close={() => { setAvailabilityOpen(false); setError(""); }} className="club-dialog">
           <p className="muted">
@@ -367,12 +456,14 @@ export function MeetingPage({ id, showAvailability = false }: { id: string; show
       <Feed filter={"meeting=" + id} />
       {confirmOpen && planning && member.role === "admin" && <Modal title="Confirmar encontro" close={() => setConfirmOpen(false)} className="club-dialog">
         <ActionForm label="Confirmar encontro" done={() => {
-          setConfirmOpen(false); invalidateQueries("/meetings/" + id, "/meetings", "/club/month", "/calendar"); notify("Encontro confirmado");
+          setConfirmOpen(false); invalidateQueries("/meetings/" + id, "/meetings", "/club/month", "/calendar", "/cycles/open"); notify("Encontro confirmado");
         }} submit={(data) => api("/meetings/" + id, "PATCH", {
           title: String(data.get("title")), starts: Number(data.get("starts")),
           location: data.get("location"), address: data.get("address"),
           maps: String(data.get("maps") ?? "") || null, description: data.get("description"),
+          cycle: Number(data.get("cycle")) || undefined,
         })}>
+          <CyclePicker selected={m.cycle} />
           <label>Data e horário<select name="starts" required defaultValue="">
             <option value="">Escolher uma opção</option>
             {slots.map((slot) => <option key={slot.id} value={slot.starts}>{meetingDate(slot.starts)} · {available.get(slot.id) ?? 0} disponíveis</option>)}

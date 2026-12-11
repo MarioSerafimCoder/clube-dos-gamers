@@ -32,3 +32,12 @@ A migration 0027 adiciona às votações o mês do ciclo, finalistas persistidos
 A migration 0024 adiciona o índice cronológico `posts(created DESC,id DESC)` e remove o índice não utilizado `feed_order`. `images.cache_token` fornece versão para ETag sem alterar bytes existentes. `feed_state` e `feed_changes` guardam a revisão e um histórico limitado para sincronização incremental; gatilhos registram criação, edição, exclusão e mudanças públicas de contagens/autor dentro da mesma transação. A limpeza conserva no máximo 5.000 eventos recentes e elimina eventos com mais de 30 dias. Os posts, imagens e interações existentes são preservados.
 
 A migration 0029 remove o bloqueio de cadastro por convite e ativa integrantes novos e anteriormente pendentes. Se o banco ainda não tiver administrador, a primeira conta criada recebe esse papel.
+
+
+## Fase 01 do Manual do Jogador V4
+
+A migration `0039_player_manual_v4.sql` preserva `nominations` e `votes` das rodadas anteriores. As rodadas oficiais usam `monthly_entries` e `polls.draw_entries`. Entradas de rodadas ainda sem resultado são copiadas para o formato novo. O sorteio revalida a lista antes de gravar o resultado, com unicidade por mês e gravação atômica do ciclo.
+
+`draw_platforms` reúne IDs verificados, `draw_platform_aliases` guarda nomes equivalentes do catálogo manual e `draw_game_reviews` guarda exceções verificadas. `draw_games` resolve a elegibilidade e a identidade reaproveitada na validação. As fichas públicas de catálogo e os registros pessoais conservam seus identificadores.
+
+`meetings.cycle` liga encontro e ciclo por chave estrangeira. A lista em `meeting_roster` é formada na abertura de um encontro administrado e consolida presença/ausência no encerramento. `club_admin_audit` guarda ator, ação, referência, motivo e transições. `verified_attendance.mode` guarda o papel quando conhecido. `official_cycle_participation` exige progresso e `official_verdict_eligibility` cruza esse progresso com a presença validada de jogador no encontro vinculado. As tabelas de intenção e avaliações individuais permanecem disponíveis.

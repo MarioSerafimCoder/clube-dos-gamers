@@ -339,12 +339,12 @@ function App() {
         <section className="card">
           <h1>
             {member.status === "pending"
-              ? "Você está quase em casa."
+              ? "Solicitação enviada"
               : "Acesso indisponível"}
           </h1>
           <p>
             {member.status === "pending"
-              ? "Seu cadastro foi recebido. A administração vai aprovar sua entrada no clube."
+              ? "Seu cadastro foi recebido. Aguarde a aprovação da administração para acessar o Clube dos Gamers."
               : "Converse com a administração do clube para verificar seu acesso."}
           </p>
           <button className="primary" onClick={check}>

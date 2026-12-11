@@ -8,6 +8,8 @@ import { games } from "./games";
 import { collection } from "./collection";
 import { catalog } from "./catalog";
 import { meetings } from "./meetings";
+import { nominations } from "./nominations";
+import { lifecycle } from "./lifecycle";
 import { members } from "./members";
 import { progression } from "./progression";
 import { achievements } from "./achievements";
@@ -116,7 +118,7 @@ app.use("*", async (c, next) => {
     if (maySendPush && !flags.includes("webPush")) await deliverPush(c);
   })().catch((error) => console.error("Falha em atualização do clube", error.name)));
 });
-for (const module of [feed, games, catalog, collection, meetings, members, media, progression, achievements, onboarding, gameLists, recommendations, push, retrospective, memories, calendar, appearance, governance, social])
+for (const module of [feed, games, catalog, collection, meetings, members, nominations, lifecycle, media, progression, achievements, onboarding, gameLists, recommendations, push, retrospective, memories, calendar, appearance, governance, social])
   app.route("/", module);
 app.notFound((c) => c.json({ error: "Rota ausente" }, 404));
 app.onError((err, c) => {

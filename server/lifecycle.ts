@@ -1,0 +1,94 @@
+import { z } from "zod";
+import { id, note } from "../shared/contracts";
+import { admin, body, fail, me, router, stmt } from "./core";
+
+export const lifecycle = router();
+const audit = `INSERT INTO club_admin_audit(actor,action,subject,detail)
+  SELECT ?,?,?,? WHERE changes()=1`;
+const reason = note.trim().min(1);
+
+lifecycle.put("/admin/meetings/:id/phase", async (c) => {
+  admin(c);
+  const meeting = id.parse(Number(c.req.param("id")));
+  const { phase, reason: detail } = await body(c, z.strictObject({
+    phase: z.enum(["in_progress","completed","postponed","cancelled"]), reason,
+  }));
+  const [updated] = await c.env.DB.batch([
+    stmt(c, `UPDATE meetings SET phase=?2,closed_at=CASE WHEN ?2='completed' THEN unixepoch() END
+      WHERE id=?1 AND CASE ?2
+        WHEN 'in_progress' THEN phase='scheduled' AND starts<=unixepoch()
+          AND (cycle IS NULL OR EXISTS(SELECT 1 FROM cycles WHERE id=meetings.cycle AND phase IN ('playing','awaiting_meeting')))
+        WHEN 'completed' THEN phase='in_progress'
+        WHEN 'postponed' THEN phase='scheduled' AND NOT EXISTS(SELECT 1 FROM verified_attendance WHERE meeting=?1)
+        WHEN 'cancelled' THEN phase IN ('scheduled','in_progress','postponed','planning')
+      END RETURNING id,phase,closed_at`, meeting, phase),
+    stmt(c, audit, me(c), "meeting.phase", String(meeting), JSON.stringify({ phase, reason: detail })),
+  ]);
+  if (!updated.results.length) fail(409, "Transição indisponível para este encontro.");
+  return c.json(updated.results[0]);
+});
+
+lifecycle.put("/admin/cycles/:id/phase", async (c) => {
+  admin(c);
+  const cycle = id.parse(Number(c.req.param("id")));
+  const { phase, reason: detail } = await body(c, z.strictObject({
+    phase: z.enum(["awaiting_meeting","awaiting_close","closed"]), reason,
+  }));
+  const previous = { awaiting_meeting: "playing", awaiting_close: "verdict", closed: "awaiting_close" }[phase];
+  const [updated] = await c.env.DB.batch([
+    stmt(c, `UPDATE cycles SET phase=?2,closed_at=CASE WHEN ?2='closed' THEN unixepoch() END
+      WHERE id=?1 AND phase=?3 RETURNING id,phase,closed_at`, cycle, phase, previous),
+    stmt(c, audit, me(c), "cycle.phase", String(cycle), JSON.stringify({ phase, reason: detail })),
+  ]);
+  if (!updated.results.length) fail(409, "Conclua a etapa anterior do ciclo.");
+  return c.json(updated.results[0]);
+});
+
+lifecycle.get("/admin/meetings/:id/absences", async (c) => {
+  admin(c);
+  const meeting = id.parse(Number(c.req.param("id")));
+  const result = await stmt(c, `SELECT r.member,u.name,r.result,
+      (SELECT count(*) FROM meeting_roster h JOIN meetings m ON m.id=h.meeting
+        WHERE h.member=r.member AND h.result IN ('absent','excused') AND m.phase='completed') total
+    FROM meeting_roster r JOIN meetings m ON m.id=r.meeting JOIN user u ON u.id=r.member
+    WHERE r.meeting=? AND m.phase='completed' ORDER BY u.name`, meeting).all();
+  return c.json(result.results);
+});
+
+lifecycle.get("/admin/absences", async (c) => {
+  admin(c);
+  const result = await stmt(c, `SELECT r.member, count(*) total, count(*)>=3 review FROM meeting_roster r
+    JOIN meetings m ON m.id=r.meeting AND m.phase='completed'
+    WHERE r.result IN ('absent','excused') GROUP BY r.member`).all();
+  return c.json(result.results);
+});
+
+lifecycle.put("/admin/meetings/:id/absences/:member", async (c) => {
+  admin(c);
+  const meeting = id.parse(Number(c.req.param("id")));
+  const member = c.req.param("member");
+  const { result, reason: detail } = await body(c, z.strictObject({
+    result: z.enum(["present","absent","excused","excluded"]), reason,
+  }));
+  const [logged, updated] = await c.env.DB.batch([
+    stmt(c, `INSERT INTO club_admin_audit(actor,action,subject,detail)
+      SELECT ?3,'meeting.attendance_correction',CAST(m.id AS TEXT),
+        json_object('member',?2,'from',r.result,'to',?4,'reason',?5)
+      FROM meeting_roster r JOIN meetings m ON m.id=r.meeting
+      WHERE r.meeting=?1 AND r.member=?2 AND m.phase='completed' AND r.result<>?4 RETURNING id`,
+    meeting, member, me(c), result, detail),
+    stmt(c, `UPDATE meeting_roster SET result=?3 WHERE meeting=?1 AND member=?2 AND changes()=1 RETURNING result`, meeting, member, result),
+    stmt(c, `INSERT INTO verified_attendance(meeting,member,mode)
+      SELECT ?1,?2,'listener' WHERE changes()=1 AND ?3='present'
+      ON CONFLICT(meeting,member) DO NOTHING`, meeting, member, result),
+    stmt(c, `DELETE FROM verified_attendance WHERE meeting=?1 AND member=?2 AND ?3<>'present'
+      AND EXISTS(SELECT 1 FROM meeting_roster r JOIN meetings m ON m.id=r.meeting
+        WHERE r.meeting=?1 AND r.member=?2 AND r.result=?3 AND m.phase='completed')`, meeting, member, result),
+  ]);
+  if (!logged.results.length) {
+    const same = await stmt(c, `SELECT 1 FROM meeting_roster r JOIN meetings m ON m.id=r.meeting
+      WHERE r.meeting=? AND r.member=? AND r.result=? AND m.phase='completed'`, meeting, member, result).first();
+    if (!same) fail(409, "Integrante indisponível para correção neste encontro.");
+  }
+  return c.json(updated.results[0] ?? { result });
+});

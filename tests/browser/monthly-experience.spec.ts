@@ -43,7 +43,7 @@ test("central mensal mantém indicações, disponibilidade e administração em 
       if (request.method() === "GET" && path.startsWith("/api/polls")) requests.push(path);
     });
     await page.goto("/#/jogo/" + games[0].id);
-    await expect(page.getByText("Já indicado por Integrante Mensal")).toBeVisible();
+    await expect(page.getByText("Este jogo já foi indicado por outro membro e está participando do próximo sorteio.")).toBeVisible();
     expect(requests).toEqual(["/api/polls/monthly"]);
     await expect(page.getByText("0/3 indicações utilizadas")).toBeVisible();
     await page.goto("/#/clube");
@@ -119,6 +119,46 @@ test("central mensal mantém indicações, disponibilidade e administração em 
     await confirm.getByRole("button", { name: "Confirmar encontro", exact: true }).click();
     await expect(page.getByText("Sede dos testes", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Vou", exact: true })).toBeVisible();
+
+    const upcoming = await call(page.request, "/meetings", "POST", {
+      title: "Presença e ausências", starts: Math.floor(Date.now() / 1000),
+      location: "Sede", address: "Rua de teste", description: "",
+    });
+    await page.goto("/#/encontro/" + upcoming.id);
+    await page.getByRole("button", { name: "Iniciar encontro" }).click();
+    let dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Motivo").fill("Encontro iniciado");
+    await dialog.getByRole("button", { name: "Confirmar", exact: true }).click();
+    await page.getByLabel("Integrante presente").selectOption(member.id);
+    await page.getByRole("button", { name: "Validar presença" }).click();
+    await expect(page.getByText("Presença validada · Ouvinte")).toBeVisible();
+    await page.getByRole("button", { name: "Encerrar encontro" }).click();
+    dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Motivo").fill("Encontro encerrado");
+    await dialog.getByRole("button", { name: "Confirmar", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Presenças e ausências" })).toBeVisible();
+    await expect(page.getByText(/Presença validada · 0 ausências acumuladas/)).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+
+    await memberPage.goto("/#/encontro/" + upcoming.id);
+    await expect(memberPage.getByRole("heading", { name: "Presença e ausências" })).toBeVisible();
+    await expect(memberPage.getByRole("heading", { name: "Presenças e ausências" })).toHaveCount(0);
+
+    const pending = await browser.newPage({ baseURL: origin, viewport: { width: 320, height: 844 } });
+    try {
+      const registration = await call(pending.request, "/register", "POST", {
+        email: "convidado-v4@example.invalid", name: "Convidado V4", password,
+      });
+      await pending.goto("/#/clube");
+      await expect(pending.getByRole("heading", { name: "Solicitação enviada" })).toBeVisible();
+      await expect(pending.getByRole("button", { name: "Sair", exact: true })).toBeVisible();
+      expect(await pending.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+      await call(page.request, "/admin/members/" + registration.user.id, "PUT", { status: "active" });
+      await pending.getByRole("button", { name: "Verificar acesso" }).click();
+      await expect(pending.getByRole("heading", { name: "Solicitação enviada" })).toHaveCount(0);
+    } finally {
+      await pending.close();
+    }
   } finally {
     await memberContext.close();
   }

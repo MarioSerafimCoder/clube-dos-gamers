@@ -28,7 +28,7 @@ members.get("/members/:id", (c) =>
 members.get("/members/:id/history", (c) =>
   list(
     c,
-    "SELECT cycle,status FROM cycle_participation WHERE member=? ORDER BY cycle DESC LIMIT 50",
+    "SELECT cycle,status FROM official_cycle_participation WHERE member=? ORDER BY cycle DESC LIMIT 50",
     c.req.param("id"),
   ),
 );
@@ -106,12 +106,11 @@ members.put("/admin/members/:id", async (c) => {
   );
   const target = c.req.param("id");
   const result = await c.env.DB.batch([
-    stmt(
-      c,
-      "UPDATE members SET status=? WHERE id=? AND EXISTS(SELECT 1 FROM user WHERE user.id=members.id AND lower(user.email)<>'marioserafim.da@gmail.com') RETURNING id",
-      status,
-      target,
-    ),
+    stmt(c, `INSERT INTO club_admin_audit(actor,action,subject,detail)
+      SELECT ?1,'member.status',m.id,json_object('from',m.status,'to',?2)
+      FROM members m JOIN user u ON u.id=m.id
+      WHERE m.id=?3 AND m.status<>?2 AND lower(u.email)<>'marioserafim.da@gmail.com'`, me(c), status, target),
+    stmt(c, "UPDATE members SET status=? WHERE id=? AND changes()=1 RETURNING id", status, target),
     stmt(
       c,
       "DELETE FROM session WHERE userId=? AND EXISTS(SELECT 1 FROM members WHERE id=? AND status<>'active')",
@@ -119,7 +118,9 @@ members.put("/admin/members/:id", async (c) => {
       target,
     ),
   ]);
-  if (!result[0].results.length) fail(404, "Integrante indisponível");
+  if (!result[1].results.length && !await stmt(c, `SELECT 1 FROM members m JOIN user u ON u.id=m.id
+    WHERE m.id=? AND m.status=? AND lower(u.email)<>'marioserafim.da@gmail.com'`, target, status).first())
+    fail(404, "Integrante indisponível");
   return c.json({ id: target, status });
 });
 members.post("/admin/notices", async (c) =>

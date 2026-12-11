@@ -12,6 +12,6 @@ O editor, Canvas, compositor, estilos e catálogo de peças saíram do build. A 
 
 ## Dados e reversão
 
-A coluna `members.character`, o registro `avatar.created`, as fotos, o XP e o histórico de conquistas foram preservados. Quem já desbloqueou Identidade desbloqueada mantém a conquista. A conquista legada fica fora dos objetivos indisponíveis para integrantes que ainda não a possuem.
+A coluna `members.character`, o registro `avatar.created`, as fotos, o XP e o histórico de conquistas foram preservados. Quem já desbloqueou Identidade desbloqueada mantém a conquista. Desde a [Fase 01 do Manual V4](DIRETRIZES-V4.md), novos integrantes veem a conquista e podem desbloqueá-la ao adicionar uma foto de perfil e uma biografia.
 
 A reversão em Git deve incluir cliente, Worker e arquivos estáticos do mesmo checkpoint. Como esta etapa é compatível com o esquema anterior, a reversão do código dispensa rollback de banco. O procedimento depende da validação de custo e dos recursos dedicados antes de uma eventual publicação.

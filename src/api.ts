@@ -209,7 +209,21 @@ export interface Person {
   avatar: number | null;
   cover: number | null;
 }
+export interface NominationStatus {
+  eligible: boolean;
+  available: boolean;
+  reason: string | null;
+  entry: { id: number; game: number; member: string } | null;
+}
+export type CyclePhase = "playing" | "awaiting_meeting" | "meeting" | "verdict" | "awaiting_close" | "closed";
+export const cyclePhaseLabels: Record<CyclePhase, string> = {
+  playing: "Em andamento", awaiting_meeting: "Aguardando encontro", meeting: "Encontro em andamento",
+  verdict: "Veredito em andamento", awaiting_close: "Aguardando encerramento", closed: "Encerrado",
+};
+export type MeetingPhase = "historical" | "planning" | "scheduled" | "in_progress" | "completed" | "postponed" | "cancelled";
+export interface OpenCycle { id: number; month: string; phase: CyclePhase; title: string; meeting: number | null }
 export interface Game {
+  nomination?: NominationStatus;
   id: number;
   externalId?: number | null;
   title: string;
@@ -219,6 +233,8 @@ export interface Game {
   details: string;
 }
 export interface Cycle extends Game {
+  phase?: CyclePhase;
+  meeting?: number | null;
   game: number;
   month: string;
   rating: number | null;
@@ -272,6 +288,7 @@ export interface CatalogGame {
   platforms: string[];
   platformOptions: { id: number; name: string }[];
   platformIds: number[];
+  drawParent?: number;
   genres: string[];
   genreOptions: { id: number; name: string }[];
   genreIds: number[];
@@ -312,6 +329,8 @@ export interface CatalogFilters {
   themes: { id: number; name: string }[];
 }
 export interface Meeting {
+  cycle?: number | null;
+  phase?: MeetingPhase;
   id: number;
   title: string;
   starts: number;
@@ -328,7 +347,7 @@ export interface Meeting {
 }
 export interface MeetingFull extends Meeting {
   slots: { id: number; starts: number; member: string | null }[];
-  attendance: { member: string; status: string; verified?: number }[];
+  attendance: { member: string; status: string | null; verified?: number; mode?: "player" | "listener" }[];
   contributions: { id: number; member: string; item: string }[];
 }
 export interface Poll {
@@ -342,10 +361,9 @@ export interface Poll {
   drawnAt?: number | null;
   drawn_at?: number | null;
   draw_state?: "complete" | "needs_admin" | "preserved" | null;
+  contingencyGame?: number | null;
   nominations?: number;
-  hasVoted?: number;
   myNominations?: number;
-  votes?: number;
 }
 export interface Nomination {
   id: number;
@@ -370,10 +388,11 @@ export interface PollDetails extends Poll {
   tied: boolean;
 }
 export interface ClubMonth {
+  openCycles?: OpenCycle[];
   cycle: Cycle | null;
   poll: Poll | null;
   meeting: Meeting | null;
-  draw: (Poll & { winnerTitle: string | null }) | null;
+  draw: (Poll & { winnerTitle: string | null; contingencyTitle?: string | null }) | null;
 }
 export interface Notice {
   id: number;

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { date, meetingDate, json, useQuery, type ClubMonth, type GameDetails, type Meeting } from "./api";
+import { cyclePhaseLabels, date, meetingDate, json, useQuery, type ClubMonth, type GameDetails, type Meeting } from "./api";
 import { useClub } from "./context";
 import { Avatar, Empty, ErrorBox, GameCover, Icon, Loading } from "./ui";
 import { MeetingPlanner } from "./meetings";
@@ -24,7 +24,7 @@ export function ClubPage() {
   const answered = meeting?.planning ? !!meeting.myAvailability : !!meeting?.myAttendance;
   const pendingMeeting = meeting && !answered && (meeting.planning || meeting.starts > Date.now() / 1000);
   const canNominate = (poll?.myNominations ?? 0) < 3;
-  const pendingPoll = poll && poll.closes > Date.now() / 1000 && (canNominate || !poll.hasVoted);
+  const pendingPoll = poll && poll.closes > Date.now() / 1000 && canNominate;
   const meetingFirst = !!pendingMeeting && (!pendingPoll || (!meeting.planning && meeting.starts <= poll.closes));
   const draw = month.data?.draw;
   const monthLabel = new Intl.DateTimeFormat("pt-BR", {
@@ -55,19 +55,18 @@ export function ClubPage() {
         <div className="club-activity-heading"><span className="club-hub-icon"><Icon name="game" /></span><h2 id="club-next-game">Próximo jogo</h2></div>
         {poll ? <>
           <p><strong>{poll.title}</strong></p>
-          <p className="muted">Indicações e votos até {date(poll.closes)}. Sorteio após o encerramento.</p>
-          <p className="muted">{poll.myNominations ?? 0}/3 indicações utilizadas · {poll.nominations ?? 0} candidaturas · {poll.votes ?? 0} votos</p>
+          <p className="muted">Próximo sorteio em {date(poll.closes)}. Indicações abertas até esse horário.</p>
+          <p className="muted">{poll.myNominations ?? 0}/3 indicações utilizadas · {poll.nominations ?? 0} candidaturas</p>
         </> : <p className="muted">As indicações estão encerradas.</p>}
         <div className="club-activity-actions">
           {poll && <button className={!meetingFirst && canNominate ? "primary" : "secondary"} onClick={() => setNominate(true)}>{canNominate ? "Indicar um jogo" : "Gerenciar minhas 3 indicações"}</button>}
-          <a className={"button " + (!meetingFirst && pendingPoll && !canNominate && !poll.hasVoted ? "primary" : "secondary")} href="#/jogos/votacoes">{poll ? poll.hasVoted ? "Revisar meu voto" : "Votar" : "Ver votações"}</a>
+          <a className="text-button" href="#/jogos/votacoes">Ver indicações e resultados</a>
         </div>
         {draw && <div className="club-draw-status">
           <strong>{draw.winnerTitle ? "Último resultado" : "Último sorteio"}</strong>
           <p className="muted">{draw.winnerTitle ?? (draw.draw_state === "needs_admin"
-            ? "Sem candidaturas. Aguardando escolha da administração."
+            ? draw.contingencyTitle ? "Ciclo de contingência: " + draw.contingencyTitle : "Sem candidaturas elegíveis. Aguardando a administração."
             : "Resultado pendente.")}</p>
-          <p>Empates na posição de corte podem levar mais de três jogos ao sorteio.</p>
         </div>}
       </section>;
 
@@ -86,6 +85,13 @@ export function ClubPage() {
         </a>
       </section>}
 
+      {!!month.data.openCycles?.length && <section className="card">
+        <h2>Ciclos abertos</h2>
+        {month.data.openCycles.map((cycle) => <div className="list-row" key={cycle.id}>
+          <a href={"#/ciclo/" + cycle.id}><strong>{cycle.title}</strong><small>{cycle.month} · {cyclePhaseLabels[cycle.phase]}</small></a>
+          {cycle.meeting && <a className="text-button" href={"#/encontro/" + cycle.meeting}>Ver encontro</a>}
+        </div>)}
+      </section>}
     </>}
     <section className="card club-members-section" aria-labelledby="club-members">
       <div className="row between"><h2 id="club-members">Integrantes</h2><span className="muted">{people.length}</span></div>
@@ -111,7 +117,7 @@ function MeetingStatus({ meeting }: { meeting: Meeting }) {
       {meeting.myAvailability ? "Disponibilidade registrada" : "Disponibilidade aberta"} · {meeting.slotCount ?? 0} opções de data
     </p> : <>
       <p className="muted">{meetingDate(meeting.starts)} · {meeting.location}</p>
-      <p className="muted">{past ? "Realizado" : "Confirmado"}{meeting.myAttendance ? " · Sua resposta: " + attendanceLabels[meeting.myAttendance] : ""}</p>
+      <p className="muted">{meeting.phase === "completed" ? "Realizado" : meeting.phase === "in_progress" ? "Em andamento" : past ? "Horário previsto passou" : "Confirmado"}{meeting.myAttendance ? " · Sua resposta: " + attendanceLabels[meeting.myAttendance] : ""}</p>
     </>}
   </>;
 }

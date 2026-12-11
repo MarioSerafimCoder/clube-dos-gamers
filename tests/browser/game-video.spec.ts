@@ -8,6 +8,7 @@ const game = {
   title: "Aventura do Clube",
   year: 1991,
   platforms: ["Mega Drive", "Master System"],
+  platformIds: [29, 64],
   genres: ["Plataforma"],
   cover: "/fixtures/video-cover.svg",
   artworks: ["/fixtures/video-art.svg"],
@@ -36,6 +37,7 @@ async function fixture(page: Page, { error, playing = true, brokenPoster = false
     if (pathname === "/api/catalog/filters") return route.fulfill({ json: { platforms: [], genres: [], themes: [] } });
     if (pathname === "/api/catalog/explore") return route.fulfill({ json: { items: [{ ...game, video: undefined, platformIds: [] }], next: null } });
     if (pathname === "/api/catalog/personal") return route.fulfill({ json: {} });
+    if (pathname === "/api/catalog/games/123/nomination") return route.fulfill({ json: { eligible: true, available: true, reason: null, entry: null } });
     if (pathname === "/api/polls/monthly") return route.fulfill({ json: { id: 1, status: "open", month: "2099-01", closes: 4102444800, options: [] } });
     if (pathname === "/api/catalog/games/123" || pathname === "/api/catalog/games/124") {
       return route.fulfill({ json: searchParams.has("personal")

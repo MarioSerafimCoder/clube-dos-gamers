@@ -1,3 +1,4 @@
+import { nominationStatus } from "./nominations";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 import { id, note, personalGameStatus, short } from "../shared/contracts";
@@ -222,6 +223,7 @@ function item(row: z.infer<typeof record>) {
     modes: row.game_modes?.map((n) => n.name) ?? [],
     category: row.game_type?.type,
     parent: row.parent_game ?? row.version_parent,
+    drawParent: row.version_parent?.id ?? (row.game_type?.type.toLowerCase() === "port" ? row.parent_game?.id : undefined),
     synopsis: row.summary,
     storyline: row.storyline,
     source: row.url,
@@ -335,11 +337,11 @@ async function detail(c: C, game: number, fresh = false): Promise<PublicDetail> 
           }
         }
       } catch { /* Migration absent: preserve core IGDB. */ }
-      if (previous && (previous.id !== game || previous.media?.schema !== catalogSchema || !previous.year || previous.year > yearLimit(c))) previous = undefined;
+      if (previous && (previous.id !== game || previous.media?.schema !== catalogSchema || !previous.year)) previous = undefined;
       if (previous && previous.media.expires > Date.now()) return previous;
     }
     const load = async () => {
-      const [providerRow] = await query(c, "games", `fields ${detailFields}${detailVideoFields}; where id = ${game} & ${retro(c)}; limit 1;`, z.array(record), fresh);
+      const [providerRow] = await query(c, "games", `fields ${detailFields}${detailVideoFields}; where id = ${game}; limit 1;`, z.array(record), fresh);
       if (!providerRow || providerRow.id !== game) fail(404, "Jogo fora do recorte ou indisponível");
       const row = structuredClone(providerRow);
       if (!previous) c.header("X-Catalog-Cache", "miss");
@@ -372,7 +374,7 @@ async function displayDetail(c: C, game: number) {
     return await detail(c, game);
   } catch (error) {
     if (!(error instanceof FailedIgdbQuery)) throw error;
-    const [row] = await query(c, "games", `fields ${gameFields},summary,storyline,url; where id = ${game} & ${retro(c)}; limit 1;`, z.array(record));
+    const [row] = await query(c, "games", `fields ${gameFields},summary,storyline,url; where id = ${game}; limit 1;`, z.array(record));
     if (!row) fail(404, "Jogo fora do recorte ou indisponível");
     return { ...item(row), limited: true };
   }
@@ -528,12 +530,24 @@ catalog.get("/catalog/search", async (c) => {
   const filter = z.coerce.number().int().positive().max(100000).optional().parse(c.req.query("platform"));
   const platform = filter ? " & platforms = (" + filter + ")" : "";
   const fields = c.req.query("metadata") === "1" ? gameFields : detailFields;
-  const rows = await query(c, "games", `search "${term}"; fields ${fields}; where ${retro(c)}${platform}; limit 12;`, z.array(record));
+  const rows = await query(c, "games", `search "${term}"; fields ${fields}; where first_release_date != null${platform}; limit 12;`, z.array(record));
   return c.json(rows.map(item));
 });
 catalog.get("/catalog/personal", async (c) => {
   const ids = z.array(id).max(192).parse((c.req.query("ids") ?? "").split(",").filter(Boolean).map(Number));
   return c.json(await personalStates(c, [...new Set(ids)]));
+});
+catalog.get("/catalog/games/:id/nomination", async (c) => {
+  const external = id.parse(Number(c.req.param("id")));
+  // The browser supplies its cached display metadata for a read-only preview.
+  // Imports and nomination writes use trusted provider metadata or administrative evidence.
+  const data = z.object({
+    parent: z.coerce.number().int().positive().optional(),
+    title: z.string().max(250).optional(),
+    year: z.coerce.number().int().optional(),
+  }).parse(c.req.query());
+  const platformIds = z.array(id).max(80).parse((c.req.query("platforms") ?? "").split(",").filter(Boolean).map(Number));
+  return c.json(await nominationStatus(c, { external, ...data, platformIds }));
 });
 catalog.get("/catalog/games/:id", async (c) => {
   const idValue = id.parse(Number(c.req.param("id")));
@@ -549,9 +563,9 @@ catalog.get("/catalog/games/:id", async (c) => {
       WHERE gr.member=? AND gr.provider='igdb' AND gr.external_id=?`, me(c), idValue),
     stmt(c, "SELECT id,status,occurred FROM game_experiences WHERE member=? AND provider='igdb' AND external_id=? ORDER BY occurred DESC,id DESC LIMIT 20", me(c), idValue),
     stmt(c, `SELECT c.id,c.month,
-      (SELECT count(*) FROM cycle_participation p JOIN members m ON m.id=p.member AND m.status='active'
-        WHERE p.cycle=c.id AND p.status IN ('tried','finished')) played,
-      (SELECT count(*) FROM cycle_participation p JOIN members m ON m.id=p.member AND m.status='active'
+      (SELECT count(*) FROM official_cycle_participation p JOIN members m ON m.id=p.member AND m.status='active'
+        WHERE p.cycle=c.id AND p.status IN ('playing','tried','finished')) played,
+      (SELECT count(*) FROM official_cycle_participation p JOIN members m ON m.id=p.member AND m.status='active'
         WHERE p.cycle=c.id AND p.status='finished') finished
       FROM game_sources s JOIN cycles c ON c.game=s.game WHERE s.provider='igdb' AND s.external_id=?
       AND c.month<=strftime('%Y-%m','now','-3 hours') ORDER BY c.month DESC LIMIT 12`, idValue),
@@ -659,8 +673,14 @@ catalog.post("/catalog/import", async (c) => {
       AND NOT EXISTS(SELECT 1 FROM game_sources s WHERE s.game=g.id) LIMIT 1`,
       entry.title.slice(0, 120), entry.year, platform).first<{ id: number }>();
     if (equivalent) {
-      await stmt(c, `INSERT INTO game_sources(provider,external_id,game)
-        VALUES('igdb',?,?) ON CONFLICT DO NOTHING`, externalId, equivalent.id).run();
+      await c.env.DB.batch([
+        stmt(c, `INSERT INTO game_sources(provider,external_id,game)
+          VALUES('igdb',?,?) ON CONFLICT DO NOTHING`, externalId, equivalent.id),
+        stmt(c, `UPDATE games SET details=json_patch(details,?)
+          WHERE id=? AND changes()=1`, JSON.stringify({
+          platformIds: entry.platformIds, drawParent: entry.drawParent, alternatives: entry.alternatives,
+        }), equivalent.id),
+      ]);
       const linked = await stmt(c, lookup, externalId).first();
       if (linked) return c.json(linked);
     }
@@ -678,6 +698,6 @@ catalog.post("/catalog/import", async (c) => {
 
 export async function collectionMetadata(c: C, ids: number[]) {
   if (!ids.length || !enabled(c)) return [];
-  const rows = await query(c, "games", `fields ${gameFields}; where id = (${ids.join(",")}) & ${retro(c)}; limit 24;`, z.array(record));
+  const rows = await query(c, "games", `fields ${gameFields}; where id = (${ids.join(",")}) & first_release_date != null; limit 24;`, z.array(record));
   return rows.map(item);
 }

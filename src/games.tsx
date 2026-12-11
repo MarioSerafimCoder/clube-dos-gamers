@@ -4,6 +4,7 @@ import { PollCard } from "./poll-card";
 import { CurrentGame } from "./current-game";
 import {
   api,
+  cyclePhaseLabels,
   date,
   json,
   progressNames,
@@ -211,7 +212,7 @@ function LocalGamePage({
         </div>
       </section>
       <div className="game-action-toolbar">
-        <NominateGame game={{ provider: "club", id: localId }} />
+        {cycle ? <p className="muted">Este jogo já fez parte de um ciclo do Clube dos Gamers.</p> : <NominateGame game={{ provider: "club", id: localId }} status={g.nomination} />}
         <div className="game-icon-actions">
           {!cycle && <GameQuickActions id={localId} provider="club" personal={{ status: null, rating: null, favorite: !!g.favorite, wishlist: !!g.wishlist }} />}
           <Suspense fallback={null}>
@@ -220,6 +221,13 @@ function LocalGamePage({
           <GameShare inCycle={cycle} game={{ provider: "club", id: localId, title: g.title }} />
         </div>
       </div>
+      {cycle && <>
+        {g.phase && <section className="card">
+          <h2>Estado do ciclo</h2><p>{cyclePhaseLabels[g.phase]}</p>
+          {g.meeting && <a href={"#/encontro/" + g.meeting}>Ver encontro deste ciclo</a>}
+          {member.role === "admin" && <CycleAdministration id={id} phase={g.phase} />}
+        </section>}
+      </>}
       {cycle && (
         <section className="card">
           <h2>Sua participação</h2>
@@ -228,16 +236,16 @@ function LocalGamePage({
           <div className="game-progress-options" role="group" aria-label="Seu progresso">
             <strong>Seu progresso</strong>
             {(Object.entries(progressNames) as [keyof typeof progressNames,string][]).map(([status, label]) => (
-              <button key={status} type="button" disabled={saving || participants.loading}
-                aria-pressed={(pending.status ?? my?.status ?? "new") === status}
+              <button key={status} type="button" disabled={saving || participants.loading || g.phase === "closed"}
+                aria-pressed={(pending.status ?? g.myProgress ?? my?.status ?? "new") === status}
                 onClick={() => void register({ status })}>{label}</button>
             ))}
           </div>
           <div className="star-picker" role="group" aria-label="Sua avaliação no ciclo">
-            {[1,2,3,4,5].map((score) => <button key={score} type="button" disabled={saving || participants.loading}
+            {[1,2,3,4,5].map((score) => <button key={score} type="button" disabled={saving || participants.loading || g.phase === "closed"}
               aria-label={"Avaliar ciclo com " + score + (score === 1 ? " estrela" : " estrelas")}
               aria-pressed={(pending.score ?? my?.score) === score}
-              className={score <= (pending.score ?? my?.score ?? 0) ? "star active" : "star"}
+              className={score <= (pending.score ?? g.myRating ?? my?.score ?? 0) ? "star active" : "star"}
               onClick={() => void register({ score })}>★</button>)}
           </div>
         </section>
@@ -281,8 +289,7 @@ export function Polls() {
   return (
     <>
       <p className="muted">
-        O próximo jogo é uma escolha de todos. Seu voto pode mudar até o
-        encerramento.
+        Acompanhe as indicações e os resultados do sorteio mensal e vote nas decisões do clube.
       </p>
       <ErrorBox error={polls.error} retry={polls.retry} />
       {polls.loading && !polls.data.length ? (
@@ -304,4 +311,23 @@ export function Polls() {
       )}
     </>
   );
+}
+
+
+function CycleAdministration({ id, phase }: { id: string; phase: keyof typeof cyclePhaseLabels }) {
+  const { notify } = useClub();
+  const next = phase === "playing" ? ["awaiting_meeting", "Marcar como aguardando encontro"] :
+    phase === "verdict" ? ["awaiting_close", "Confirmar conclusão do veredito presencial"] :
+    phase === "awaiting_close" ? ["closed", "Encerrar ciclo"] : null;
+  if (!next) return null;
+  return <details><summary>{next[1]}</summary>
+    <ActionForm label="Confirmar" submit={data => api("/admin/cycles/" + id + "/phase", "PUT", {
+      phase: next[0], reason: data.get("reason"),
+    })} done={() => {
+      invalidateQueries("/cycles", "/archive", "/club/month");
+      notify("Ciclo atualizado");
+    }}>
+      <Field name="reason" label="Motivo" required />
+    </ActionForm>
+  </details>;
 }

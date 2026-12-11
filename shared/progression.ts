@@ -38,7 +38,7 @@ function milestones(
 
 export const badgeCatalog: Badge[] = [
   ...milestones("registered", "Comunidade", "user", "Conclua o cadastro", [[1, "Player One"]]),
-  ...milestones("character", "Comunidade", "user", "Conquista legada do antigo editor de personagens", [[1, "Identidade desbloqueada"]]),
+  ...milestones("character", "Comunidade", "user", "Adicione uma foto de perfil e uma biografia", [[1, "Identidade desbloqueada"]]),
   ...milestones("played", "Exploração", "game", "Experimente {n} jogo(s) reconhecido(s) pelo clube", [
     [1, "Primeiro contato", "tried"], [3, "Mapa aberto"], [5, "Fora da rota"], [10, "Explorador retrô"],
     [25, "Desbravador"], [50, "Guia de cartuchos"], [100, "Arquivo vivo"],
@@ -47,7 +47,7 @@ export const badgeCatalog: Badge[] = [
     [1, "Missão cumprida", "finished"], [3, "Rumo aos créditos"], [5, "Chefes superados"], [10, "Final alternativo"],
     [25, "Maratona retrô"], [50, "Mestre dos créditos"], [100, "Lenda retrô"],
   ]),
-  ...milestones("votes", "Participação", "check", "Vote em {n} votação(ões) do clube", [
+  ...milestones("votes", "Participação", "check", "Vote em {n} votação(ões) de decisões do clube", [
     [1, "Escolha feita"], [3, "Minha vez"], [5, "Voto de confiança"], [10, "Voz da comunidade"],
     [15, "Decisões em grupo"], [25, "Conselho do clube"], [50, "Memória das urnas"],
   ]),

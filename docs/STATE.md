@@ -1,5 +1,9 @@
 # Estado do Clube dos Gamers
 
+## Manual do Jogador V4 · Fase 01 · 11/12/2026 · local
+
+Sorteio igualitário, indicações elegíveis, ciclos independentes, admissão auditada, ausências administrativas e atualização de Identidade desbloqueada. A migration 0039 preserva os dados históricos e foi validada localmente. A implementação usa os recursos existentes e aguarda validação de franquia e implantação futura. [Diretrizes](DIRETRIZES-V4.md) · [Relatório](RELATORIO-FASE01.md) · [Handoff](HANDOFF-FASE02.md)
+
 ## Credencial de perfil · 10/12/2026 · publicada
 
 O perfil exibe número permanente, mês/ano de ingresso, progresso de XP dentro do nível e até cinco conquistas desbloqueadas. O resumo autenticado existente carrega a credencial e as conquistas no mesmo lote D1, priorizando destaques e depois os desbloqueios recentes. A migração tem uma atribuição por integrante ativo e uma única escrita extra na primeira aprovação. A atualização pontual de três fotos usa os registros privados de mídia do D1 dedicado. Nenhum novo recurso Cloudflare, serviço pago ou API externa foi introduzido. O cartão mantém as preferências de movimento, o editor de perfil e as seções existentes.

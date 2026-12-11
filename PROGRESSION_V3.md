@@ -13,14 +13,16 @@ A curva usa a fórmula proposta com `k = nível − 1` e `round(30k + 2,5k(k−1
 | Comentário e curtida | 3 e 1 | Cinco e dez por dia, respectivamente |
 | Salvar e favoritar jogo | 2 cada | Cinco por dia para cada ação, sem repetir pelo mesmo título |
 | Experimentar, zerar, avaliar, resenhar | 10, 25, 5, 15 | Uma vez por ação e jogo reconhecido |
-| Indicar e votar | 10 e 15 | Três indicações por ciclo, um voto premiado por votação |
+| Indicar e votar em decisões do clube | 10 e 15 | Até três indicações premiadas por rodada e um voto premiado por decisão |
 | Experimentar e zerar jogo do mês | 30 e 50 | Uma vez por ação e ciclo. Credita apenas a diferença se a ação pessoal já foi premiada |
 | Presença verificada e contribuição | 50 e 20 | Uma vez por ação e encontro |
 | Conquista | 25–150 | Uma vez por conquista |
 
-O multiplicador usa `1 − redução × (nível − 1) / 99`, com redução de 50% para ações recorrentes e de 25% para ações relevantes. O resultado é arredondado e a recompensa elegível tem mínimo de 1 XP. O valor e o multiplicador da concessão ficam registrados. Ações em jogos de catálogo que o servidor ainda não reconhece não geram XP. O próprio autor não recebe XP por curtir ou comentar sua publicação. A administração verifica presença depois de o encontro ter começado. Alterar o voto, refazer a mesma ação ou abrir o aplicativo novamente no mesmo dia não gera novo XP elegível.
+O multiplicador usa `1 − redução × (nível − 1) / 99`, com redução de 50% para ações recorrentes e de 25% para ações relevantes. O resultado é arredondado e a recompensa elegível tem mínimo de 1 XP. O valor e o multiplicador da concessão ficam registrados. Ações em jogos de catálogo que o servidor ainda não reconhece não geram XP. O próprio autor não recebe XP por curtir ou comentar sua publicação. A administração verifica a presença de jogadores e ouvintes depois de o encontro ter começado. A intenção de comparecimento fica separada. Alterar o voto, refazer a mesma ação ou abrir o aplicativo novamente no mesmo dia não gera novo XP elegível.
 
 O temporizador de atividade acumula intervalos entre interações reais em primeiro plano, sem polling. A API exige que tenham passado ao menos dois minutos desde o acesso registrado no mesmo dia. Um navegador modificado ainda pode imitar o pedido depois desse prazo, com a concessão limitada a uma por integrante e dia. Fotos sem texto e sem link distinguem os arquivos pelo SHA-256 dos bytes recebido no envio. A cota compartilhada também se aplica a imagens com bytes diferentes. Fotos enviadas antes da migration 0034 usam o ID da mídia como referência.
+
+Na Fase 01 do Manual do Jogador V4, o jogo do mês é definido pelo sorteio. A substituição de uma entrada mantém a cota de XP já utilizada. “Identidade desbloqueada” (código `character-1`) fica disponível por foto e biografia, vale 25 XP e preserva todos os desbloqueios existentes. As notas pessoais continuam rendendo XP pela avaliação elegível, enquanto a participação oficial exige progresso registrado no ciclo.
 
 ## Simulação
 

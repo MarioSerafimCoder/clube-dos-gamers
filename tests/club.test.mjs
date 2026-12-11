@@ -34,7 +34,7 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
           const query = await request.text();
           igdbRequests.push({ path: url.pathname, query });
           if (query.includes("game_type.name")) return Response.json([{ cause: "Invalid field", status: 400, message: "Invalid field name: game_type.name" }], { status: 400 });
-          if (url.pathname.endsWith("/games")) assert.match(query, /first_release_date < 1167609600/);
+          if (url.pathname.endsWith("/games") && query.includes("offset ")) assert.match(query, /first_release_date < 1167609600/);
           if (url.pathname.endsWith("/multiquery")) return Response.json([
             { name: "platforms", result: [{ id: 19, name: "Super Nintendo Entertainment System" }] },
             { name: "genres", result: [{ id: 12, name: "Role-playing (RPG)" }] },
@@ -44,7 +44,7 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
             { id: 501, game_id: 1970, value: 0.92 },
             { id: 502, game_id: 1971, value: 0.81 },
           ]);
-          if (query.includes("where id = 1980 &")) {
+          if (query.includes("where id = 1980;")) {
             if (query.includes("similar_games")) return Response.json({ error: "Consulta detalhada rejeitada" }, { status: 400 });
             return Response.json([{ id: 1980, name: "Ficha básica", first_release_date: 789000000 }]);
           }
@@ -333,7 +333,7 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
         "POST",
         {
           title: "Ilha",
-          platform: "Console",
+          platform: "Super Nintendo",
           genre: "Aventura",
           year: 1995,
           details: {
@@ -386,7 +386,7 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
           "POST",
           {
             title: "Mar",
-            platform: "Console",
+            platform: "Super Nintendo",
             genre: "Aventura",
             year: 1996,
             details: {
@@ -435,14 +435,15 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
       assert.equal(tie.tied, true);
       assert.equal(tie.totalVotes, 2);
       await call("/cycles/1/rating", "PUT", { score: 5 }, admin);
+      assert.equal((await call("/cycles/1/participants", "GET", undefined, admin)).data.length, 1);
       for (const status of ["new", "playing", "tried", "finished", "skip"]) {
         await call("/cycles/1/progress", "PUT", { status }, member);
         const cycle = (await call("/cycles/1", "GET", undefined, member)).data;
-        assert.equal(cycle.participants, ["new", "skip"].includes(status) ? 1 : 2);
+        assert.equal(cycle.participants, ["new", "skip"].includes(status) ? 0 : 1);
         assert.equal(cycle.activeMembers, 2);
-        assert.ok(JSON.parse(cycle.participation)[status] >= 1);
+        assert.equal(JSON.parse(cycle.participation)[status] ?? 0, cycle.participants);
       }
-      assert.equal((await call("/cycles/1/participants", "GET", undefined, member)).data.length, 2);
+      assert.equal((await call("/cycles/1/participants", "GET", undefined, member)).data.length, 0);
       const { results: events } = await db.prepare(
         "SELECT kind,subject FROM member_activity WHERE member=? ORDER BY kind,subject",
       ).bind(memberId).all();
@@ -452,8 +453,9 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
         { kind: "poll.voted", subject: 1 },
         { kind: "poll.voted", subject: 2 },
       ]);
-      await call("/cycles", "POST", { game: other, month: currentMonth }, admin);
-      await call("/cycles", "POST", { game: gid, month: futureMonth }, admin);
+      await call("/cycles", "POST", { game: other, month: currentMonth }, admin, 409);
+      await db.prepare("INSERT INTO cycles(game,month) VALUES(?,?)").bind(other, currentMonth).run();
+      await call("/cycles", "POST", { game: gid, month: futureMonth }, admin, 409);
       const activeAfterAdminChoice = (await call("/cycles/current", "GET", undefined, member)).data;
       assert.equal(activeAfterAdminChoice.month, currentMonth);
       assert.equal(activeAfterAdminChoice.game, other);
@@ -461,7 +463,7 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
       const preservedCycle = (await call("/cycles/1", "GET", undefined, member)).data;
       assert.equal(preservedCycle.month, previousMonth);
       assert.equal(preservedCycle.rating, 4.5);
-      assert.equal((await call("/cycles/1/participants", "GET", undefined, member)).data.length, 2);
+      assert.equal((await call("/cycles/1/participants", "GET", undefined, member)).data.length, 0);
     },
   );
   await t.test("IGDB autenticada, deduplicação e importação idempotente", async () => {
@@ -553,7 +555,7 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     assert.ok(igdbRequests.some(({ query }) => query.includes("game_type.type")));
     assert.equal(publicDetail.video.validated, false);
     assert.ok(igdbRequests.length <= detailRequestsBefore + 1);
-    assert.ok(igdbRequests.some(({ query }) => /videos\.name,videos\.video_id; where id = 1970 &/.test(query)));
+    assert.ok(igdbRequests.some(({ query }) => /videos\.name,videos\.video_id; where id = 1970;/.test(query)));
     for (const field of ["personal", "myReview", "experiences", "reviewCount", "ratingAverage"])
       assert.equal(Object.hasOwn(publicDetail, field), false);
     assert.equal((await db.prepare("SELECT count(*) total FROM games").first()).total, before.total);
@@ -711,8 +713,8 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     assert.equal(guide.today.find((row) => row.quota === "publication").count, 3);
     assert.ok(guide.rules.find((rule) => rule.kind === "finish").effective <= 25);
     await call("/meetings/1/attended", "PUT", { member: memberId }, member, 403);
-    const meeting = await db.prepare(`INSERT INTO meetings(title,starts,location,address,description)
-      VALUES('Confirmação sem XP',unixepoch()-3600,'Clube','','') RETURNING id`).first("id");
+    const meeting = await db.prepare(`INSERT INTO meetings(title,starts,location,address,description,phase)
+      VALUES('Confirmação sem XP',unixepoch(),'Clube','','','scheduled') RETURNING id`).first("id");
     const meetingPath = "/meetings/" + meeting;
     await call(meetingPath + "/attendance", "PUT", { status: "yes" }, member);
     await call("/admin/feature-flags", "PUT", { disabled: ["journey"] }, admin);
@@ -920,6 +922,10 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
       status: "finished", wishlist: false, favorite: false, experience: "finished",
     }, member);
     await db.prepare("INSERT INTO votes(poll,member,nomination) VALUES(1,?,1)").bind((await call("/me", "GET", undefined, admin)).data.id).run();
+    await db.batch([
+      db.prepare("INSERT OR IGNORE INTO achievements VALUES('character-1','Identidade desbloqueada')"),
+      db.prepare("INSERT OR IGNORE INTO badges(member,code,xp) VALUES(?,'character-1',25)").bind(memberId),
+    ]);
     const [first, second] = await Promise.all([
       call("/progression/sync", "POST", {}, member),
       call("/progression/sync", "POST", {}, member),
@@ -1147,7 +1153,7 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     "encontros, perfil, revogação e exclusão em cascata",
     async () => {
       const starts = Math.floor(Date.now() / 1000) + 3600;
-      await call(
+      const createdMeeting = await call(
         "/meetings",
         "POST",
         {
@@ -1161,10 +1167,12 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
         admin,
         201,
       );
-      await call("/meetings/1/attendance", "PUT", { status: "maybe" }, member);
-      await call("/slots/1/availability", "PUT", undefined, member);
-      await call("/meetings/1/contributions", "POST", { item: "Suco" }, member);
-      const event = (await call("/meetings/1", "GET", undefined, admin)).data;
+      const meetingPath = "/meetings/" + createdMeeting.data.id;
+      await call(meetingPath + "/attendance", "PUT", { status: "maybe" }, member);
+      const firstSlot = (await call(meetingPath, "GET", undefined, admin)).data.slots[0];
+      await call("/slots/" + firstSlot.id + "/availability", "PUT", undefined, member);
+      await call(meetingPath + "/contributions", "POST", { item: "Suco" }, member);
+      const event = (await call(meetingPath, "GET", undefined, admin)).data;
       assert.equal(event.attendance[0].status, "maybe");
       assert.equal(event.contributions[0].item, "Suco");
       await call(
@@ -1227,115 +1235,211 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     },
   );
 
-  await t.test("ciclo mensal agendado, indicações e sorteio idempotente", async () => {
-    await db.prepare("UPDATE members SET status='active' WHERE id=?").bind(memberId).run();
-    admin = (await call("/auth/sign-in/email", "POST", { email, password })).cookie;
-    member = (await call("/auth/sign-in/email", "POST", { email: "membro@example.test", password })).cookie;
-    const decemberCycle = await db.prepare("SELECT game FROM cycles WHERE month='2026-12'").first("game");
+  admin = (await call("/auth/sign-in/email", "POST", {email: "marioserafim.da@gmail.com", password})).cookie;
+  await call("/admin/members/" + memberId, "PUT", {status:"active"}, admin);
+  member = (await call("/auth/sign-in/email", "POST", {email: "membro@example.test", password})).cookie;
+
+  await t.test("V4: indicação com identidade canônica, sorteio igualitário e recuperação", async () => {
+    const now = Math.floor(Date.now() / 1000);
     const worker = await mf.getWorker();
-    const scheduled = (month, day = 2) => worker.scheduled({
+    const schedule = (month, day = 2) => worker.scheduled({
       cron: "*/15 * * * *",
       scheduledTime: new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)) - 1, day, 3)),
     });
+    const create = (title, platform = "SNES", year = 1995) => db.prepare(`INSERT INTO games(title,platform,genre,year,details)
+      VALUES(?,?,'RPG',?,'{}') RETURNING id`).bind(title, platform, year).first("id");
+    const chrono = await create("Chrono Trigger", "Super Nintendo");
+    await db.prepare("INSERT INTO cycles(game,month) VALUES(?,'2025-11') ON CONFLICT DO NOTHING").bind(chrono).run();
+    const chronoCycle = await db.prepare("SELECT id,game FROM cycles WHERE month='2025-11'").first();
+    const chronoAlias = await create("Chrono–Trigger!", "Nintendo DS");
+    const one = await create("Aventura V4: Um");
+    const alias = await create("Aventura V4 - Um", "Super Famicom");
+    const two = await create("Aventura V4: Dois", "PSX");
+    const three = await create("Aventura V4: Três", "Sega Genesis");
+    const four = await create("Quarto jogo", "WonderSwan");
+    const fifth = await create("Quinto jogo", "PC");
+    const arcade = await create("Clássico de arcade", "Arcade");
+    const modern = await create("Fora da lista", "PlayStation 2");
 
-    await scheduled("2026-12");
-    assert.equal(await db.prepare("SELECT game FROM cycles WHERE month='2026-12'").first("game"), decemberCycle);
-    const january = await db.prepare("SELECT id FROM polls WHERE month='2027-01'").first("id");
-    assert.ok(january, "December's scheduled run opens January nominations");
-    const now = Math.floor(Date.now() / 1000);
-    await db.prepare("UPDATE polls SET opens=?,closes=? WHERE id=?")
-      .bind(now - 60, Date.UTC(2027, 0, 2, 3) / 1000, january).run();
-
-    const makeGame = async (title) => (await call("/games", "POST", {
-      title, platform: "SNES", genre: "Aventura", year: 1995,
-      details: { developer: "Clube", synopsis: title, legal: "Manual", trivia: "" },
-    }, admin)).data.id;
-    const games = await Promise.all(["Evo08 A", "Evo08 B", "Evo08 C", "Evo08 D"].map(makeGame));
-    let januaryCycleBefore = await db.prepare("SELECT game FROM cycles WHERE month='2027-01'").first("game");
-    if (!januaryCycleBefore) {
-      await db.prepare("INSERT INTO cycles(game,month) VALUES(?,'2027-01')").bind(games[3]).run();
-      januaryCycleBefore = games[3];
-    }
-    const nominationIds = [];
-    for (const game of games.slice(0, 3))
-      nominationIds.push((await call(`/polls/${january}/nominations`, "POST", { game }, member)).data.id);
-    await call(`/polls/${january}/nominations`, "POST", { game: games[3] }, member, 409);
-    await call(`/polls/${january}/nominations/${nominationIds[2]}`, "PUT", { game: games[3] }, member);
-    await call(`/polls/${january}/nominations/${nominationIds[0]}`, "DELETE", undefined, member);
-    const restored = (await call(`/polls/${january}/nominations`, "POST", { game: games[0] }, member)).data.id;
-    await call(`/polls/${january}/nominations`, "POST", { game: games[2] }, admin);
-    await call(`/polls/${january}/nominations`, "POST", { game: games[0] }, admin, 409);
-    await call(`/polls/${january}/vote`, "PUT", { nomination: restored }, member);
+    // One due window is seeded before invoking the scheduled handler.
+    const month = new Date(Date.UTC(new Date().getUTCFullYear() + 1, 0, 1)).toISOString().slice(0, 7);
+    const followup = month.slice(0, 4) + "-02";
+    const until = Math.floor(Date.parse(month + "-02T03:00:00Z") / 1000);
+    const january = await db.prepare(`INSERT INTO polls(title,opens,closes,month)
+      VALUES('Sorteio V4',?,?,?) RETURNING id`).bind(now-60,until,month).first("id");
+    await db.prepare("UPDATE polls SET closes=opens+1 WHERE month IS NOT NULL AND month<? AND closes>unixepoch()").bind(month).run();
+    let pending = await db.prepare("SELECT count(*) n FROM polls WHERE month<? AND drawn_at IS NULL AND draw_state IS NULL").bind(month).first("n");
+    while (pending-- > 0) await schedule(month, 1);
+    const path = "/polls/" + january;
+    const nominate = (game, cookie = member, status = 200) => call(path + "/nominations", "POST", {game}, cookie, status);
+    assert.match((await nominate(chronoAlias, member, 409)).data.error, /já fez parte/);
+    assert.match((await nominate(modern, member, 409)).data.error, /plataformas autorizadas/);
+    assert.match((await nominate(arcade, member, 409)).data.error, /administração/);
+    await call("/admin/games/" + arcade + "/draw-review", "PUT", { compatibility: "mame", evidence: "Fixture local verificada" }, member, 403);
+    await call("/admin/games/" + arcade + "/draw-review", "PUT", { compatibility: "mame", evidence: "Fixture local verificada" }, admin);
+    await nominate(arcade, admin);
+    await call("/admin/games/" + fifth + "/draw-review", "PUT", { compatibility: "portmaster", equivalent: one, evidence: "Porte equivalente em fixture" }, admin);
+    const race = await Promise.all([nominate(one, member, [200,409]), nominate(alias, admin, [200,409])]);
+    assert.deepEqual(race.map(result => result.status).sort(), [200,409]);
+    const winningEntry = race[0].status === 200 ? race[0] : race[1];
+    const owner = race[0].status === 200 ? member : admin;
+    const other = owner === admin ? member : admin;
+    assert.match((await nominate(fifth, other, 409)).data.error, /já foi indicado por outro membro/);
+    const positions = await Promise.all([two, three, four].map(game => nominate(game, member, [200,409])));
+    assert.equal(positions.filter(result => result.status === 200).length, owner === member ? 2 : 3);
+    await call(path + "/nominations/" + winningEntry.data.id, "DELETE", undefined, other, 409);
+    await call(path + "/nominations/" + winningEntry.data.id, "PUT", { game: fifth }, owner);
+    await call(path + "/nominations/" + winningEntry.data.id, "DELETE", undefined, owner);
+    const entry = await nominate(one, owner);
+    await call(path + "/vote", "PUT", { nomination: entry.data.id }, member, 409);
     await call("/polls/monthly", "GET", undefined, "", 401);
-    const monthly = (await call("/polls/monthly", "GET", undefined, member)).data;
-    assert.equal(monthly.id, january);
-    assert.equal(monthly.myVote, restored);
-    assert.equal(monthly.options.filter((option) => option.member === memberId).length, 3);
+    const monthly = (await call(path, "GET", undefined, member)).data;
+    assert.equal(monthly.myVote, null);
+    assert.ok(monthly.options.every(option => !("total" in option)));
 
-    await scheduled("2027-01");
-    const drawn = await db.prepare("SELECT winner,finalists,drawn_at,draw_state FROM polls WHERE id=?").bind(january).first();
-    assert.equal(drawn.draw_state, "preserved");
-    assert.ok(drawn.drawn_at);
-    assert.deepEqual(JSON.parse(drawn.finalists), []);
-    assert.equal(drawn.winner, januaryCycleBefore);
-    const januaryCycle = await db.prepare("SELECT game FROM cycles WHERE month='2027-01'").first("game");
-    assert.equal(januaryCycle, januaryCycleBefore);
-    await scheduled("2027-01");
-    assert.equal(await db.prepare("SELECT game FROM cycles WHERE month='2027-01'").first("game"), januaryCycle);
-    assert.equal(await db.prepare("SELECT count(*) count FROM cycles WHERE month='2027-01'").first("count"), 1);
-
-    const february = await db.prepare("SELECT id FROM polls WHERE month='2027-02'").first("id");
-    assert.ok(february, "January's run opens February nominations");
-    await db.prepare("UPDATE polls SET opens=? WHERE id=?").bind(now - 60, february).run();
-    await call(`/polls/${february}/nominations`, "POST", { game: games[1] }, member);
-    await call(`/polls/${february}/nominations`, "POST", { game: games[2] }, member);
-    await call(`/polls/${february}/nominations`, "POST", { game: games[3] }, admin);
+    // Legacy ballot deliberately favors one old option, without weighting the new candidate set.
+    await db.batch([
+      db.prepare("DROP TRIGGER monthly_no_vote"),
+      db.prepare("INSERT INTO nominations(poll,game,member,reason) VALUES(?,?,?,'legado')").bind(january, one, memberId),
+      db.prepare(`INSERT INTO votes SELECT n.poll,m.id,n.id FROM nominations n CROSS JOIN members m
+        WHERE n.poll=? AND m.status='active'`).bind(january),
+      db.prepare(`CREATE TRIGGER monthly_no_vote BEFORE INSERT ON votes WHEN
+        EXISTS(SELECT 1 FROM polls WHERE id=NEW.poll AND month IS NOT NULL)
+        BEGIN SELECT RAISE(ABORT,'monthly draw has no vote'); END`),
+    ]);
+    assert.equal(await db.prepare("SELECT count(*) n FROM xp_events WHERE kind='vote' AND ref=?").bind(String(january)).first("n"), 0);
     await db.prepare(`CREATE TRIGGER fixture_draw_failure BEFORE INSERT ON cycles
-      WHEN NEW.month='2027-02' BEGIN SELECT RAISE(ABORT,'simulated cycle write failure'); END`).run();
-    await scheduled("2027-02").catch(() => {});
-    assert.equal(await db.prepare("SELECT draw_state FROM polls WHERE id=?").bind(february).first("draw_state"), null);
-    assert.equal(await db.prepare("SELECT count(*) FROM cycles WHERE month='2027-02'").first("count(*)"), 0);
+      WHEN NEW.month='${month}' BEGIN SELECT RAISE(ABORT,'simulated cycle write failure'); END`).run();
+    await schedule(month).catch(() => {});
+    assert.equal(await db.prepare("SELECT draw_state FROM polls WHERE id=?").bind(january).first("draw_state"), null);
     await db.prepare("DROP TRIGGER fixture_draw_failure").run();
-    await Promise.all([scheduled("2027-02", 3), scheduled("2027-02", 3)]);
-    const febDraw = await db.prepare("SELECT draw_state,finalists,winner FROM polls WHERE id=?").bind(february).first();
-    assert.equal(febDraw.draw_state, "complete");
-    assert.deepEqual(JSON.parse(febDraw.finalists), [games[1], games[2], games[3]]);
-    assert.ok(JSON.parse(febDraw.finalists).includes(febDraw.winner));
-    assert.equal(await db.prepare("SELECT count(*) FROM posts WHERE activity_ref='cycle:2027-02'").first("count(*)"), 1);
+    await Promise.all([schedule(month, 3), schedule(month, 3)]);
+    const draw = await db.prepare("SELECT draw_state,draw_entries,winner,finalists FROM polls WHERE id=?").bind(january).first();
+    assert.equal(draw.draw_state, "complete");
+    assert.deepEqual(JSON.parse(draw.draw_entries), monthly.options.map(x => x.game));
+    assert.equal(draw.finalists, null);
+    assert.ok(JSON.parse(draw.draw_entries).includes(draw.winner));
+    assert.equal(await db.prepare("SELECT count(*) n FROM cycles WHERE month=?").bind(month).first("n"), 1);
+    assert.equal(await db.prepare("SELECT count(*) n FROM posts WHERE activity_ref=?").bind("cycle:" + month).first("n"), 1);
+    assert.equal(await db.prepare("SELECT count(*) n FROM votes WHERE poll=?").bind(january).first("n"), 2);
+    assert.deepEqual(await db.prepare("SELECT id,game FROM cycles WHERE month='2025-11'").first(), chronoCycle);
+    const next = await db.prepare("SELECT id FROM polls WHERE month=?").bind(followup).first("id");
+    await db.prepare("UPDATE polls SET opens=? WHERE id=?").bind(now-60, next).run();
+    await call("/polls/" + next + "/nominations", "POST", {game: draw.winner}, member, 409);
+    const blocked = await create("Revogado antes do sorteio");
+    await call("/polls/" + next + "/nominations", "POST", {game: blocked}, member);
+    await call("/admin/games/" + blocked + "/draw-review", "PUT", {compatibility:"blocked", evidence:"Fixture de revogação"}, admin);
+    await schedule(followup);
+    const empty = await db.prepare("SELECT draw_state,draw_entries,drawn_at FROM polls WHERE id=?").bind(next).first();
+    assert.equal(empty.draw_state, "needs_admin");
+    assert.equal(empty.draw_entries, "[]");
+    assert.ok(empty.drawn_at);
+    assert.equal(await db.prepare("SELECT count(*) n FROM notices WHERE kind='admin' AND ref=?").bind(String(next)).first("n"), 1);
+    await call("/polls/" + next + "/winner", "PUT", {game: three}, admin, 409);
+  });
 
-    const march = await db.prepare("SELECT id FROM polls WHERE month='2027-03'").first("id");
-    assert.ok(march, "February's run opens March nominations");
-    await db.prepare("UPDATE polls SET opens=?,closes=? WHERE id=?").bind(now - 120, now - 60, march).run();
-    await scheduled("2027-03");
-    assert.equal(await db.prepare("SELECT draw_state FROM polls WHERE id=?").bind(march).first("draw_state"), "needs_admin");
-    assert.equal(await db.prepare("SELECT count(*) count FROM cycles WHERE month='2027-03'").first("count"), 0);
-    await call(`/polls/${march}/winner`, "PUT", { game: games[2] }, admin);
-    assert.equal(await db.prepare("SELECT game FROM cycles WHERE month='2027-03'").first("game"), games[2]);
-    assert.equal(await db.prepare("SELECT count(*) count FROM notices WHERE kind='admin' AND ref=?").bind(String(march)).first("count"), 1);
+  await t.test("V4: ciclos, credenciais, presença e ausências com evidência privada", async () => {
+    const adminId = (await call("/me", "GET", undefined, admin)).data.id;
+    const credentials = (id) => db.prepare("SELECT number,joined FROM member_credentials WHERE member=?").bind(id).first();
+    const firstCredential = await credentials(memberId);
+    await call("/admin/members/" + memberId, "PUT", {status:"active"}, admin);
+    assert.deepEqual(await credentials(memberId), firstCredential);
 
-    const april = await db.prepare("SELECT id FROM polls WHERE month='2027-04'").first("id");
-    assert.ok(april, "March's run opens April nominations");
-    await db.prepare("UPDATE polls SET opens=?,closes=? WHERE id=?").bind(now - 120, now - 60, april).run();
-    await db.prepare("INSERT INTO cycles(game,month) VALUES(?,'2027-04')").bind(games[3]).run();
-    await scheduled("2027-04");
-    const preserved = await db.prepare("SELECT winner,draw_state FROM polls WHERE id=?").bind(april).first();
-    assert.equal(preserved.winner, games[3]);
-    assert.equal(preserved.draw_state, "preserved");
-    assert.equal(await db.prepare("SELECT game FROM cycles WHERE month='2027-04'").first("game"), games[3]);
+    const freshEmail = "v4-pendente@example.test";
+      const fresh = (await call("/register", "POST", {email:freshEmail,name:"Nova integrante",password})).cookie;
+    const freshId = (await call("/me", "GET", undefined, fresh)).data.id;
+    assert.equal(await credentials(freshId), null);
+    const pendingCookie = (await call("/auth/sign-in/email", "POST", {email:freshEmail,password})).cookie;
+    assert.equal((await call("/me", "GET", undefined, pendingCookie)).data.status, "pending");
+    for (const path of ["/posts", "/polls/monthly", "/cycles/open", "/meetings", "/admin/absences"])
+      await call(path, "GET", undefined, pendingCookie, 403);
 
-    const may = await db.prepare("SELECT id FROM polls WHERE month='2027-05'").first("id");
-    assert.ok(may, "April's run opens May nominations");
-    await db.prepare("UPDATE polls SET opens=? WHERE id=?").bind(now - 60, may).run();
-    const mayNominations = [];
-    for (const game of games.slice(0, 3))
-      mayNominations.push((await call(`/polls/${may}/nominations`, "POST", { game }, member)).data.id);
-    await call(`/polls/${may}/nominations`, "POST", { game: games[3] }, admin);
-    await call(`/polls/${may}/vote`, "PUT", { nomination: mayNominations[0] }, member);
-    await scheduled("2027-05");
-    const mayDraw = await db.prepare("SELECT draw_state,finalists,winner FROM polls WHERE id=?").bind(may).first();
-    assert.equal(mayDraw.draw_state, "complete");
-    assert.equal(JSON.parse(mayDraw.finalists).length, 4, "the top-three cutoff expands to include tied candidates");
-    assert.ok(JSON.parse(mayDraw.finalists).includes(mayDraw.winner));
+    const cycles = (await call("/cycles/open", "GET", undefined, admin)).data;
+    assert.ok(cycles.length >= 2);
+    const older = cycles.at(-1).id;
+    const newer = cycles[0].id;
+    const startMeeting = (title, cycle = null) => db.prepare(`INSERT INTO meetings(title,starts,location,address,description,cycle,phase)
+      VALUES(?,unixepoch()-5,'Sede','','',?,'scheduled') RETURNING id`).bind(title, cycle).first("id");
+    // The fixture distinguishes long-standing members from a freshly admitted account.
+    await db.prepare("UPDATE member_credentials SET joined=unixepoch()-100 WHERE member IN (?,?)").bind(adminId, memberId).run();
+    const meeting = await startMeeting("Encontro de ciclo anterior", older);
+    const meetingPath = "/meetings/" + meeting;
+    const adminPath = "/admin" + meetingPath;
+    const change = (meeting, phase) => call("/admin/meetings/" + meeting + "/phase", "PUT", {phase, reason:"Registro local de teste"}, admin);
+    await call("/admin/cycles/" + older + "/phase", "PUT", {phase:"closed",reason:"Tentativa antecipada"}, admin, 409);
+    await call(meetingPath + "/attendance", "PUT", {status:"yes"}, member);
+    assert.equal(await db.prepare("SELECT count(*) n FROM xp_events WHERE kind='attend' AND ref=?").bind(String(meeting)).first("n"), 0);
+    await call("/admin/members/" + freshId, "PUT", {status:"active"}, member, 403);
+    await call("/admin/members/" + freshId, "PUT", {status:"active"}, admin);
+    assert.ok((await credentials(freshId)).number > 0);
+    assert.equal((await call("/me", "GET", undefined, pendingCookie)).data.status, "active");
+    await change(meeting, "in_progress");
+    await call(adminPath + "/absences", "GET", undefined, member, 403);
+    assert.deepEqual((await call(adminPath + "/absences", "GET", undefined, admin)).data, []);
+    await call(meetingPath + "/attended", "PUT", {member:freshId}, admin, 409);
+    await call(meetingPath + "/attended", "PUT", {member:adminId,mode:"listener"}, admin);
+    await call(meetingPath + "/attended", "PUT", {member:adminId,mode:"listener"}, admin);
+    assert.equal((await call(meetingPath, "GET", undefined, member)).data.attendance.find(row => row.member === adminId).verified, 1);
+    assert.equal(await db.prepare("SELECT count(*) n FROM xp_events WHERE kind='attend' AND ref=?").bind(String(meeting)).first("n"), 1);
+
+    await change(meeting, "completed");
+    const records = (await call(adminPath + "/absences", "GET", undefined, admin)).data;
+    assert.equal(records.find(row => row.member === adminId).result, "present");
+    assert.equal(records.find(row => row.member === memberId).result, "absent");
+    assert.equal(records.find(row => row.member === freshId), undefined);
+    for (let i = 0; i < 2; i++)
+      await call(adminPath + "/absences/" + memberId, "PUT", {result:"excused",reason:"Ausência justificada"}, admin);
+    assert.equal(await db.prepare("SELECT count(*) n FROM club_admin_audit WHERE action='meeting.attendance_correction' AND subject=?").bind(String(meeting)).first("n"), 1);
+    assert.equal((await call(adminPath + "/absences", "GET", undefined, admin)).data.find(row => row.member === memberId).total, 1);
+
+    for (const title of ["Encontro adicional 1", "Encontro adicional 2"]) {
+      const another = await startMeeting(title);
+      await change(another, "in_progress");
+      await change(another, "completed");
+    }
+    const cancelled = await startMeeting("Encontro cancelado");
+    await change(cancelled, "in_progress");
+    await change(cancelled, "cancelled");
+    const postponed = await startMeeting("Encontro adiado");
+    await change(postponed, "postponed");
+    assert.deepEqual((await call("/admin/meetings/" + cancelled + "/absences", "GET", undefined, admin)).data, []);
+    const total = (await call("/admin/absences", "GET", undefined, admin)).data.find(row => row.member === memberId);
+    assert.deepEqual(total, {member:memberId,total:3,review:1});
+    assert.equal((await call("/me", "GET", undefined, member)).data.status, "active");
+
+    assert.equal((await call("/cycles/" + older, "GET", undefined, member)).data.meeting, meeting);
+    assert.equal((await call("/cycles/" + older, "GET", undefined, member)).data.phase, "verdict");
+    assert.equal((await call("/cycles/" + newer, "GET", undefined, member)).data.phase, "playing");
+    await call("/admin/cycles/" + older + "/phase", "PUT", {phase:"awaiting_close",reason:"Veredito concluído em reunião"}, admin);
+    await call("/admin/cycles/" + older + "/phase", "PUT", {phase:"closed",reason:"Encerramento confirmado"}, admin);
+    await call("/cycles/" + older + "/progress", "PUT", {status:"finished"}, member, 404);
+    assert.ok((await call("/cycles/open", "GET", undefined, member)).data.every(cycle => cycle.id !== older));
+    assert.equal((await call("/cycles/" + older, "GET", undefined, member)).data.phase, "closed");
+
+    const profile = {name:"Nova integrante",nickname:"jogadora-v4",bio:"",avatar:undefined};
+    const badge = async () => (await call("/progression", "GET", undefined, pendingCookie)).data.badges.find(row => row.code === "character-1");
+    const image = (await call("/images", "POST", await readFile("tests/fixtures/photo.jpg"), pendingCookie, 201)).data.id;
+    assert.equal((await badge()).earned, null);
+    await call("/profile", "PUT", {...profile,bio:"Jogo RPG"}, pendingCookie);
+    await call("/progression/sync", "POST", {}, pendingCookie);
+    assert.equal((await badge()).earned, null);
+    await call("/profile", "PUT", {...profile,avatar:image}, pendingCookie);
+    await call("/progression/sync", "POST", {}, pendingCookie);
+    assert.equal((await badge()).earned, null);
+    await call("/profile", "PUT", {...profile,bio:"Jogo RPG",avatar:image}, pendingCookie);
+    await Promise.all([call("/progression/sync", "POST", {}, pendingCookie), call("/progression/sync", "POST", {}, pendingCookie)]);
+    assert.equal((await badge()).xp, 25);
+    assert.equal((await badge()).rarity, "common");
+    assert.ok((await badge()).earned);
+    assert.equal(await db.prepare("SELECT count(*) n FROM badges WHERE code='character-1' AND member=?").bind(freshId).first("n"), 1);
+
+    const credential = await credentials(freshId);
+    await call("/admin/members/" + freshId, "PUT", {status:"blocked"}, admin);
+    await call("/club/month", "GET", undefined, pendingCookie, 401);
+    await call("/admin/members/" + freshId, "PUT", {status:"active"}, admin);
+    assert.deepEqual(await credentials(freshId), credential);
+    assert.equal(await db.prepare("SELECT count(*) n FROM club_admin_audit WHERE action='member.status' AND subject=?").bind(freshId).first("n"), 3);
+
   });
 
   await t.test("encontro do mês, planejamento de meses futuros e permissões de disponibilidade", async () => {

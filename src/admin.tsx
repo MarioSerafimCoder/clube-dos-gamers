@@ -7,6 +7,7 @@ import {
   api,
   date,
   json,
+  invalidateQueries,
   useQuery,
   type GameDetails,
   type Meeting,
@@ -22,6 +23,7 @@ import {
   TextArea,
 } from "./ui";
 import { usePaged } from "./paged";
+import { CyclePicker } from "./meetings";
 import { AdminSocial } from "./admin-social";
 import { AdminDiagnostics } from "./admin-diagnostics";
 const seconds = (value: FormDataEntryValue | null) =>
@@ -48,12 +50,16 @@ export default function Admin() {
     version,
   );
   const [tab, setTab] = useState("membros"),
+    [reviewing, setReviewing] = useState<number | null>(null),
     [editingGame, setEditingGame] = useState<number | null>(null),
     [editingMeeting, setEditingMeeting] = useState<number | null>(null),
     [status, setStatus] = useState<{ id: string; status: string } | null>(null),
     [error, setError] = useState("");
   const usage = useQuery<{ total: number; clubLimit: number; memberLimit: number; members: {owner: string; bytes: number}[] }>(
     member.role === "admin" && tab === "imagens" ? "/admin/image-usage" : null, version,
+  );
+  const absences = useQuery<{ member: string; total: number; review: number }[]>(
+    member.role === "admin" && tab === "membros" ? "/admin/absences" : null, version,
   );
   if (member.role !== "admin")
     return (
@@ -101,6 +107,7 @@ export default function Admin() {
             <h2>Integrantes</h2>
             <p>O Clube dos Gamers é privado. Novas contas aguardam sua aprovação antes de acessar os dados do clube.</p>
             <a className="button secondary" href={"mailto:?subject=" + encodeURIComponent("Convite para o Clube dos Gamers") + "&body=" + encodeURIComponent("Entre no Clube dos Gamers: https://clubedosgamers.marioserafim.com.br")}>Enviar convite por e-mail</a>
+            <ErrorBox error={absences.error} retry={absences.retry} />
             <ErrorBox error={members.error} retry={members.retry} />
             {members.loading && <Loading />}
             {members.data?.map((p) => (
@@ -108,6 +115,10 @@ export default function Admin() {
                 <div>
                   <strong>{p.name}</strong>
                   <small>{p.email}</small>
+                  {absences.data?.find(row => row.member === p.id && row.total > 0) && <small>
+                    {absences.data.find(row => row.member === p.id)?.total} ausências
+                    {!!absences.data.find(row => row.member === p.id)?.review && " · Revisar desligamento"}
+                  </small>}
                   <span className="badge">
                     {p.status === "active" ? "Ativo" : p.status === "pending" ? "Aguardando aprovação" : "Bloqueado"}
                   </span>
@@ -147,17 +158,16 @@ export default function Admin() {
                     {g.platform} · {g.year}
                   </small>
                 </div>
-                <button
-                  className="secondary"
-                  onClick={() => setEditingGame(g.id)}
-                >
-                  Editar
-                </button>
+                <div className="row">
+                  <button className="secondary" onClick={() => setEditingGame(g.id)}>Editar</button>
+                  <button className="secondary" onClick={() => setReviewing(g.id)}>Revisar sorteio</button>
+                </div>
               </div>
             ))}
           </section>
           <section className="card">
-            <h2>Definir jogo do mês</h2>
+            <h2>Registrar ciclo de contingência</h2>
+            <p>Use para um sorteio sem indicações elegíveis ou para registrar um ciclo anterior.</p>
             <ActionForm
               label="Criar ciclo mensal"
               done={() => {
@@ -227,6 +237,7 @@ export default function Admin() {
               <div>
                 {m.title}
                 <small>{date(m.starts)}</small>
+                <a href={"#/encontro/" + m.id}>Administrar encontro</a>
               </div>
               <button
                 className="secondary"
@@ -307,6 +318,7 @@ export default function Admin() {
           />
         </Modal>
       )}
+      {reviewing !== null && <DrawReview id={reviewing} close={() => setReviewing(null)} />}
       {editingGame !== null && (
         <Modal
           title={selectedGame ? "Editar jogo" : "Cadastrar jogo"}
@@ -420,10 +432,11 @@ export default function Admin() {
               await api(
                 "/meetings" + (selectedMeeting ? "/" + selectedMeeting.id : ""),
                 selectedMeeting ? "PATCH" : "POST",
-                value,
+                { ...value, cycle: Number(d.get("cycle")) || undefined },
               );
             }}
           >
+            <CyclePicker selected={selectedMeeting?.cycle} />
             <Field
               label="Título do encontro"
               name="title"
@@ -496,4 +509,39 @@ function GameSelect() {
       </select>
     </label>
   );
+}
+
+
+function DrawReview({ id, close }: { id: number; close: () => void }) {
+  const { games, notify } = useClub();
+  const path = "/admin/games/" + id + "/draw-review";
+  const review = useQuery<{ compatibility: string | null; equivalent: number | null; evidence: string } | null>(path);
+  return <Modal title="Revisar elegibilidade para sorteio" close={close}>
+    <ErrorBox error={review.error} retry={review.retry} />
+    {review.loading && <Loading />}
+    {!review.loading && !review.error && <ActionForm label="Salvar revisão" submit={data => api(path, "PUT", {
+      compatibility: data.get("compatibility") || null,
+      equivalent: Number(data.get("equivalent")) || null,
+      evidence: data.get("evidence"),
+    })} done={() => {
+      invalidateQueries(path, "/games/" + id, "/catalog/games", "/polls", "/club/month");
+      notify("Revisão registrada");
+      close();
+    }}>
+      <label>Compatibilidade<select name="compatibility" defaultValue={review.data?.compatibility ?? ""}>
+        <option value="">Usar a plataforma do catálogo</option>
+        <option value="mame">Compatível com MAME</option>
+        <option value="portmaster">Porte confirmado no PortMaster</option>
+        <option value="cps">Capcom CPS confirmado</option>
+        <option value="pico8">Jogo PICO-8 confirmado</option>
+        <option value="blocked">Inelegível</option>
+      </select></label>
+      <label>Mesmo jogo que<select name="equivalent" defaultValue={review.data?.equivalent ?? ""}>
+        <option value="">Sem vínculo adicional</option>
+        {games.filter(game => game.id !== id).map(game =>
+          <option key={game.id} value={game.id}>{game.title} · {game.platform} · {game.year}</option>)}
+      </select></label>
+      <TextArea name="evidence" label="Fonte e motivo da revisão" required defaultValue={review.data?.evidence} />
+    </ActionForm>}
+  </Modal>;
 }

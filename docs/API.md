@@ -46,43 +46,43 @@ A tela deve ocultar texto, link e fotos de posts com spoiler até o clique. Vinc
 
 | Método e caminho | Comportamento |
 |---|---|
-| GET /games ou /games/:id | Lista paginada por before ou ficha individual. |
+| GET /games ou /games/:id | Lista paginada por before ou ficha individual com `nomination`. |
 | POST /games ou PUT /games/:id | Administrador envia GameInput com ficha manual. |
-| POST /cycles | Administrador envia `{game,month:"YYYY-MM"}`. |
-| GET /cycles/current ou /cycles/:id | Ciclo mais recente cujo mês já começou em `America/Fortaleza`, mantido ativo até registrar o próximo, ou ciclo por ID. Inclui dados do jogo, média e participantes. A rota `current` também retorna `myProgress` e `myRating` da sessão. |
+| POST /cycles | Administrador registra um ciclo anterior ou contingência após rodada vazia com `{game,month:"YYYY-MM"}`. Aplica elegibilidade e histórico. |
+| GET /cycles/current ou /cycles/:id | Ciclo mais recente cujo mês já começou em `America/Fortaleza`, mantido ativo até registrar o próximo, ou ciclo por ID. Inclui dados do jogo, média e participantes. Ambas retornam `myProgress` e `myRating` da sessão, além de `phase` e `meeting`. |
+| GET /cycles/open | Resumo dos ciclos abertos com mês, título, estado e encontro. |
 | GET /archive | Filtros platform, genre, year, before. Até 30 ciclos. |
-| GET /cycles/:id/participants | Membro, progresso e nota quando disponível. |
+| GET /cycles/:id/participants | Apenas Membros com progresso em playing, tried ou finished e nota opcional. |
 | PUT /cycles/:id/progress | `{status}` em new, playing, tried, finished, skip. |
 | PUT /cycles/:id/rating | `{score}`, inteiro de 1 a 5. |
-| GET /club/month | Projeção autenticada com `cycle`, `poll` mensal aberta, `meeting` do mês civil de Fortaleza e `draw` mais recente encerrado. Cada campo pode ser nulo. A prioridade do encontro é confirmado futuro, disponibilidade aberta e realizado. O campo `poll.hasVoted` indica se o integrante já votou. O campo `meeting.myAvailability` indica se ele marcou pelo menos uma opção de data. A lista `/meetings` inclui os demais meses. |
-| GET /polls/monthly | Detalhe da primeira votação mensal aberta no mesmo formato de `/polls/:id`, incluindo autor das indicações e voto da sessão. Responde `null` quando a janela estiver fechada. Requer integrante ativo. |
+| GET /club/month | Projeção com `cycle`, `poll` aberta, `meeting`, `draw` e `openCycles`. Prioriza o encontro vinculado ao jogo em destaque. Sem vínculo, considera encontros gerais no mês civil de Fortaleza. `poll.myNominations` conta as indicações da sessão e `meeting.myAvailability` indica se a sessão marcou horário. |
+| GET /polls/monthly | Detalhe da primeira rodada de indicações aberta, com autor de cada entrada. Responde `null` quando a janela estiver fechada. |
 | GET ou POST /polls | Lista por before. Administrador cria com `{title,opens,closes}`. |
 | GET /nominations | Banco histórico de indicações, paginado por before. |
-| POST /polls/:id/nominations | `{game,reason?}`, até o encerramento; no máximo três indicações próprias e um uso por jogo no ciclo. `reason` é opcional. |
+| POST /polls/:id/nominations | `{game,reason?}`, até o encerramento; no máximo três indicações próprias e um uso por jogo no ciclo. Em rodadas mensais, aplica plataformas autorizadas, equivalências e exclusão do histórico. `reason` é opcional. |
 | PUT /polls/:id/nominations/:nomination | Substitui uma indicação própria antes do encerramento. |
 | DELETE /polls/:id/nominations/:nomination | Remove uma indicação própria antes do encerramento. |
-| PUT /polls/:id/vote | `{nomination}`. Substitui o voto durante a janela [opens,closes). |
-| GET /polls/:id/results | Indicações com total, ordenadas por votos. |
-| PUT /polls/:id/winner | Administrador confirma `{game}` após o prazo. Apenas um dos líderes pode vencer. A escolha registrada é definitiva. |
+| PUT /polls/:id/vote | `{nomination}`. Substitui o voto durante a janela [opens,closes) de votações sobre decisões. Rodadas de sorteio respondem 409. |
+| GET /polls/:id/results | Votações sobre decisões ordenam pelo total de votos. Rodadas mensais retornam a ordem de indicação. |
+| PUT /polls/:id/winner | Administrador confirma `{game}` após o prazo somente em votações sobre decisões. Basta um dos líderes e a confirmação é definitiva. |
+
+O cron existente executa o sorteio após a meia-noite do dia 2 em America/Fortaleza. A rotina retoma uma rodada vencida que permaneça sem resultado. Cada jogo elegível tem uma chance igual. O resultado, horário e lista usada ficam em `polls.winner`, `drawn_at` e `draw_entries`. Uma lista vazia resulta em `needs_admin` e aviso privado. Ciclos preexistentes são preservados. Votos registrados antes do V4 permanecem no histórico.
 
 ## Encontros e perfis
 
 | Método e caminho | Comportamento |
 |---|---|
 | GET /meetings | Histórico e próximos encontros, paginados por before. |
-| POST /meetings | Administrador envia MeetingInput com slots opcionais. HTTP 201. |
-| POST /meetings/planning | Administrador envia `{title,month:"YYYY-MM",slots:[unixSeconds...]}` para abrir uma enquete com 1–12 horários futuros dentro do mês. |
+| POST /meetings | Administrador envia MeetingInput com slots opcionais e `cycle` opcional para o vínculo explícito. HTTP 201. |
+| POST /meetings/planning | Administrador envia `{title,month:"YYYY-MM",slots:[unixSeconds...],cycle?}` para abrir uma enquete com 1–12 horários futuros dentro do mês. |
 | GET /meetings/:id | Dados do encontro, disponibilidade por horário/membro, presenças e contribuições. |
-| PATCH /meetings/:id | Administrador envia dados do encontro, exceto slots. |
+| PATCH /meetings/:id | Administrador confirma ou reagenda um encontro. Aceita `cycle` em encontro que ainda está sem vínculo. |
 | PUT /meetings/:id/attendance | `{status}` em yes, maybe, no. |
 | PUT ou DELETE /slots/:id/availability | Marca ou remove a própria disponibilidade. |
 | POST /meetings/:id/contributions | `{item}`. |
 | DELETE /contributions/:id | Próprio integrante ou administrador. |
 | GET /members ou /members/:id | Diretório ou perfil. |
 
-O cron do Worker usa `*/15 * * * *` em UTC para processar a fila de Web Push e tarefas de limpeza. O sorteio mensal só é executado quando a data local é dia 02 em `America/Fortaleza`; a votação fecha à meia-noite local. Os três primeiros na classificação participam, incluindo todos os empatados na última vaga. Sem votos, todas as indicações são elegíveis. Sem candidatos, `draw_state=needs_admin` mantém o resultado em aberto para decisão administrativa. O resultado, horário e finalistas ficam em `polls`; a inclusão do vencedor em `cycles` é idempotente e nunca substitui um ciclo existente.
-
-`GET /polls/:id` inclui `month`, `finalists`, `drawn_at` e `draw_state` nas votações mensais. `PUT /polls/:id/winner` permite decisão administrativa em uma votação mensal somente quando o agendamento marcou `needs_admin`; nos demais casos mensais, o sorteio é definitivo. Dezembro de 2026 é preservado sem sorteio; o primeiro ciclo automatizado ocorre em 02/01/2027.
 | PUT /profile | ProfileInput. Substitui o perfil próprio. avatar e cover recebem IDs de uploads privados próprios. |
 | GET /members/:id/history ou /members/:id/meetings | Participação individual em ciclos ou encontros. Publicações via GET /posts?author=ID. |
 | GET /settings | Configurações do clube. |
@@ -99,6 +99,12 @@ A página de notificações chama `PUT /notifications/read-through` com o maior 
 |---|---|
 | GET /admin/members | Lista e-mail, papel e status dos integrantes. A administração exige sessão ativa do email marioserafim.da@gmail.com. |
 | PUT /admin/members/:id | `{status}` em active ou blocked. Bloqueio revoga sessões. |
+| GET ou PUT /admin/games/:id/draw-review | Consulta ou verifica compatibilidade especial, registro equivalente e evidência. `{compatibility,equivalent?,evidence}`. |
+| PUT /admin/cycles/:id/phase | `{phase,reason}` para `awaiting_meeting`, `awaiting_close` ou `closed`, respeitando a ordem das etapas. |
+| PUT /admin/meetings/:id/phase | `{phase,reason}` para iniciar, encerrar, adiar ou cancelar. |
+| GET /admin/absences | Total por integrante, com `review` a partir de três ausências. |
+| GET /admin/meetings/:id/absences | Registros de um encontro encerrado. |
+| PUT /admin/meetings/:id/absences/:member | `{result,reason}`. Resultados `present`, `absent`, `excused` e `excluded`. |
 | POST /admin/notices | `{message}`. Distribui aviso aos membros ativos. |
 | PUT /admin/settings | `{welcome}`. Configura mensagem de boas-vindas. |
 
@@ -120,16 +126,17 @@ const { id } = await response.json();
 
 ### Evolução 02
 
-- `GET /polls/:id` retorna datas, opções e totais, `myVote`, `totalVotes`, `status`, `tied` e `winner`. A rota antiga `/results` mantém seu formato.
+- `GET /polls/:id` retorna datas, opções e totais, `myVote`, `totalVotes`, `status`, `tied` e `winner`. Esses campos de votação se referem a decisões do clube. Rodadas mensais devolvem indicações sem totais e incluem `draw_entries`.
 - `GET /catalog` indica se a IGDB está habilitada e o ano limite. `GET /catalog/search?q=…&platform=…`, `GET /catalog/platforms`, `GET /catalog/games/:id` e `POST /catalog/import` com `{externalId}` exigem membro ativo. O administrador pode consultar metadados atuais em `GET /catalog/games/:id/refresh` e escolher quais mudanças aplicar pela edição manual.
 - `GET /admin/image-usage` retorna consumo agregado, por membro e limites em bytes.
 - `POST /auth/request-password-reset` recebe `{email}` e confirma a solicitação genericamente. `POST /auth/reset-password` recebe `{token,newPassword}`. Ambas dependem de remetente e credencial configurados.
-- O ciclo retorna `participants`, `activeMembers` e `participation` como objeto JSON serializado de contagens por estado. Avaliação sem progresso é contabilizada como `tried`.
+- O ciclo retorna `participants`, `activeMembers` e `participation` como objeto JSON serializado de contagens por estado. Avaliações sem progresso ficam no acervo e na média do ciclo, enquanto a participação oficial exige progresso.
 
 ### Evolução 03.1 — explorar jogos e fichas IGDB
 
 Todas as rotas de catálogo abaixo exigem membro ativo. A busca e a exploração usam o recorte de jogos retrô definido por `IGDB_MAX_YEAR` (padrão 2006). Nenhuma ficha é importada automaticamente.
 
+- `GET /catalog/games/:id/nomination` consulta a disponibilidade oficial. A ficha usa a fonte oficial já vinculada ou envia seus metadados locais como prévia. A escrita revalida tudo com os dados do catálogo importado no servidor.
 - `GET /catalog/filters` retorna plataformas, gêneros e temas da IGDB com IDs originais e rótulos em português quando há tradução conhecida.
 - `GET /catalog/explore` aceita `q`, listas CSV `platforms`, `genres`, `themes`, `decade`, `year`, `from`, `to`, `sort` e `offset`. A resposta contém até 24 fichas, `next` e `metric`. Ordenações: `popular` (visitas IGDB), `rating`, `rated`, `newest`, `oldest`, `az` e `za`. `year` é exato; `from`/`to` são limites inclusivos de ano.
 - `GET /catalog/games/:id` retorna a ficha IGDB, avaliações públicas dos integrantes e resenhas do clube. `personal`, `myReview` e `experiences` pertencem apenas ao integrante autenticado.
@@ -155,7 +162,7 @@ A leitura de perfis e do feed expõe fotos de perfil somente a integrantes ativo
 
 `GET /api/progression/xp` retorna regras, recompensas efetivas, contadores diários e histórico recente da própria conta. `GET /api/me` registra o primeiro acesso elegível de cada dia. `POST /api/progression/active` registra o uso ativo elegível depois de dois minutos do primeiro acesso, no máximo uma vez por dia. O servidor calcula todos os valores. O dia usa o fuso de Fortaleza.
 
-`PUT /api/meetings/:id/attended` recebe `{member}` e permite ao administrador confirmar a presença de um integrante ativo que marcou “Sim”, depois que o encontro começa. A confirmação fica registrada durante uma pausa da Jornada. O XP só é concedido na confirmação inicial, se a Jornada estiver habilitada.
+`PUT /api/meetings/:id/attended` recebe `{member,mode?}` e permite ao administrador registrar quem compareceu após o início. `mode` aceita `player` e `listener`. A intenção de comparecimento é independente. A confirmação fica registrada durante uma pausa da Jornada. O XP só é concedido na confirmação inicial, se a Jornada estiver habilitada.
 
 ## Introdução, acervo, listas e recomendações
 

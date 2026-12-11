@@ -26,14 +26,11 @@ const factsSql = `WITH
   activity AS (SELECT kind,subject FROM member_activity WHERE member=?1),
   cycles_seen AS (
     SELECT cycle FROM progress WHERE member=?1 AND status IN ('playing','tried','finished')
-    UNION SELECT cycle FROM ratings WHERE member=?1
-    UNION SELECT subject FROM activity WHERE kind IN ('cycle.played','cycle.finished')
   ),
   attempts AS (
     SELECT c.game AS game, p.status='finished' AS finished
       FROM progress p JOIN cycles c ON c.id=p.cycle
       WHERE p.member=?1 AND p.status IN ('tried','finished')
-    UNION ALL SELECT c.game,0 FROM ratings r JOIN cycles c ON c.id=r.cycle WHERE r.member=?1
     UNION ALL SELECT c.game,a.kind='cycle.finished' FROM activity a JOIN cycles c ON c.id=a.subject
       WHERE a.kind IN ('cycle.played','cycle.finished')
     UNION ALL SELECT s.game,e.status='finished' FROM game_experiences e
@@ -47,8 +44,9 @@ const factsSql = `WITH
     UNION SELECT subject FROM activity WHERE kind='catalog.reviewed'
   ),
   voted AS (
-    SELECT poll FROM votes WHERE member=?1
-    UNION SELECT subject FROM activity WHERE kind='poll.voted'
+    SELECT v.poll FROM votes v JOIN polls p ON p.id=v.poll WHERE v.member=?1 AND p.month IS NULL
+    UNION SELECT a.subject FROM activity a JOIN polls p ON p.id=a.subject
+      WHERE a.kind='poll.voted' AND p.month IS NULL
   ),
   rated AS (
     SELECT c.game FROM ratings r JOIN cycles c ON c.id=r.cycle WHERE r.member=?1
@@ -56,7 +54,7 @@ const factsSql = `WITH
       JOIN game_sources s ON s.provider=r.provider AND s.external_id=r.external_id WHERE r.member=?1
   )
   SELECT 1 AS registered,
-    EXISTS(SELECT 1 FROM activity WHERE kind='avatar.created') AS character,
+    EXISTS(SELECT 1 FROM members WHERE id=?1 AND avatar IS NOT NULL AND length(trim(json_extract(profile,'$.bio')))>0) AS character,
     (SELECT count(DISTINCT game) FROM attempts) AS played,
     (SELECT count(DISTINCT game) FROM attempts WHERE finished) AS finished,
     (SELECT count(*) FROM voted) AS votes,
@@ -84,7 +82,8 @@ async function progressFacts(c: C) {
 export async function reconcileBadges(c: C) {
   const facts = await progressFacts(c);
   const newAwards = badgeCatalog.filter((badge) =>
-    facts.metrics[badge.metric] >= badge.target && (facts.earned.get(badge.code)?.xp ?? 0) === 0,
+    facts.metrics[badge.metric] >= badge.target && (badge.metric === "character"
+      ? !facts.earned.has(badge.code) : (facts.earned.get(badge.code)?.xp ?? 0) === 0),
   );
   if (!newAwards.length) return [];
   const awards = JSON.stringify(newAwards.map(({ code, title, xp }) => ({ code, title, xp })));
@@ -105,11 +104,15 @@ export async function playerXp(c: C, memberId = me(c)) {
   return total ?? 0;
 }
 
+const xpEventTitle = `CASE WHEN e.kind='vote' AND EXISTS(
+  SELECT 1 FROM polls WHERE id=CAST(e.ref AS INTEGER) AND month IS NOT NULL
+) THEN 'Voto mensal histórico' ELSE r.title END`;
+
 progression.get("/progression/xp", async (c) => {
   const [rules, today, history, total] = await c.env.DB.batch([
     stmt(c, "SELECT kind,title,base,scope,quota,cap,decay FROM xp_rules ORDER BY kind"),
     stmt(c, "SELECT quota,count(*) count,sum(xp) xp FROM xp_events WHERE member=? AND period=date('now','-3 hours') GROUP BY quota", me(c)),
-    stmt(c, `SELECT r.title,e.earned,e.xp FROM xp_events e JOIN xp_rules r ON r.kind=e.kind WHERE e.member=? ORDER BY e.id DESC LIMIT 12`, me(c)),
+    stmt(c, `SELECT ${xpEventTitle} title,e.earned,e.xp FROM xp_events e JOIN xp_rules r ON r.kind=e.kind WHERE e.member=? ORDER BY e.id DESC LIMIT 12`, me(c)),
     stmt(c, "SELECT xp FROM xp_totals WHERE member=?", me(c)),
   ]);
   const level = playerLevel(Number((total.results[0] as { xp: number }).xp)).level;
@@ -170,12 +173,12 @@ progression.get("/progression", async (c) => {
     playerXp(c),
     stmt(c, `SELECT title,earned,xp FROM mission_rewards WHERE member=?1
       UNION ALL SELECT c.title,r.earned,?2 xp FROM challenge_rewards r JOIN challenges c ON c.id=r.challenge
-        WHERE r.member=?1 UNION ALL SELECT r.title,e.earned,e.xp FROM xp_events e JOIN xp_rules r ON r.kind=e.kind WHERE e.member=?1 ORDER BY earned DESC LIMIT 15`, me(c), legacyChallengeXp).all<PlayerProgress["rewards"][number]>(),
+        WHERE r.member=?1 UNION ALL SELECT ${xpEventTitle},e.earned,e.xp FROM xp_events e JOIN xp_rules r ON r.kind=e.kind WHERE e.member=?1 ORDER BY earned DESC LIMIT 15`, me(c), legacyChallengeXp).all<PlayerProgress["rewards"][number]>(),
   ]);
   const level = playerLevel(xp);
   const badges: BadgeProgress[] = badgeCatalog.flatMap(({ metric, secret, ...badge }) => {
     const unlock = earned.get(badge.code);
-    if ((secret || metric === "character") && !unlock) return [];
+    if (secret && !unlock) return [];
     return [{ ...badge, progress: unlock ? badge.target : Math.min(metrics[metric], badge.target), earned: unlock?.earned ?? null }];
   });
   return c.json<PlayerProgress>({

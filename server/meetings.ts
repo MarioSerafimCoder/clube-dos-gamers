@@ -21,8 +21,10 @@ meetings.get("/meetings/:id", async (c) => {
       "SELECT s.id,s.starts,a.member FROM slots s LEFT JOIN availability a ON a.slot=s.id WHERE s.meeting=? ORDER BY starts",
       key,
     ),
-    stmt(c, `SELECT a.member,a.status,EXISTS(SELECT 1 FROM verified_attendance v WHERE v.meeting=a.meeting AND v.member=a.member) verified
-      FROM attendance a WHERE a.meeting=?`, key),
+    stmt(c, `SELECT a.member,a.status,v.mode,v.member IS NOT NULL verified
+      FROM attendance a LEFT JOIN verified_attendance v USING(meeting,member) WHERE a.meeting=?1
+      UNION ALL SELECT v.member,NULL,v.mode,1 FROM verified_attendance v WHERE v.meeting=?1
+        AND NOT EXISTS(SELECT 1 FROM attendance a WHERE a.meeting=v.meeting AND a.member=v.member)`, key),
     stmt(
       c,
       "SELECT id,member,item FROM contributions WHERE meeting=? ORDER BY id",
@@ -40,24 +42,29 @@ meetings.get("/meetings/:id", async (c) => {
 });
 meetings.post("/meetings", async (c) => {
   admin(c);
-  const p = await body(c, meeting);
+  const p = await body(c, meeting.extend({ cycle: id.optional() }));
   const results = await c.env.DB.batch([
     stmt(
       c,
-      "INSERT INTO meetings(title,starts,location,address,maps,description) VALUES(?,?,?,?,?,?) RETURNING id",
+      `INSERT INTO meetings(title,starts,location,address,maps,description,cycle,phase)
+        SELECT ?1,?2,?3,?4,?5,?6,?7,'scheduled' WHERE ?7 IS NULL OR EXISTS(
+          SELECT 1 FROM cycles WHERE id=?7 AND phase IN ('playing','awaiting_meeting'))
+        ON CONFLICT DO NOTHING RETURNING id`,
       p.title,
       p.starts,
       p.location,
       p.address,
       p.maps ?? null,
       p.description,
+      p.cycle ?? null,
     ),
     stmt(
       c,
-      "INSERT INTO slots(meeting,starts) SELECT (SELECT max(id) FROM meetings),value FROM json_each(?)",
+      "INSERT INTO slots(meeting,starts) SELECT (SELECT max(id) FROM meetings),value FROM json_each(?) WHERE changes()=1",
       JSON.stringify([...new Set(p.slots)]),
     ),
   ]);
+  if (!results[0].results.length) fail(409, "Ciclo ou planejamento indisponível.");
   return c.json(results[0].results[0], 201);
 });
 meetings.post("/meetings/planning", async (c) => {
@@ -65,6 +72,7 @@ meetings.post("/meetings/planning", async (c) => {
   const p = await body(c, z.object({
     title: short,
     month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
+    cycle: id.optional(),
     slots: z.array(id).min(1).max(12),
   }).refine((v) => new Set(v.slots).size === v.slots.length, "Horários duplicados"));
   const monthOf = (seconds: number) => new Date(seconds * 1000)
@@ -72,38 +80,47 @@ meetings.post("/meetings/planning", async (c) => {
   if (p.slots.some((slot) => slot <= Date.now() / 1000 || monthOf(slot) !== p.month))
     fail(400, "Escolha opções futuras dentro do mês planejado.");
   const results = await c.env.DB.batch([
-    stmt(c, `INSERT INTO meetings(title,starts,location,address,maps,description,planning,planning_month)
-      VALUES(?,0,'','',NULL,'',1,?) RETURNING id`, p.title, p.month),
+    stmt(c, `INSERT INTO meetings(title,starts,location,address,maps,description,planning,planning_month,cycle,phase)
+      SELECT ?1,0,'','',NULL,'',1,?2,?3,'planning' WHERE ?3 IS NULL OR EXISTS(
+        SELECT 1 FROM cycles WHERE id=?3 AND phase IN ('playing','awaiting_meeting'))
+      ON CONFLICT DO NOTHING RETURNING id`, p.title, p.month, p.cycle ?? null),
     stmt(c, `INSERT INTO slots(meeting,starts)
-      SELECT (SELECT max(id) FROM meetings),value FROM json_each(?)`, JSON.stringify(p.slots)),
+      SELECT (SELECT max(id) FROM meetings),value FROM json_each(?) WHERE changes()=1`, JSON.stringify(p.slots)),
   ]);
+  if (!results[0].results.length) fail(409, "Ciclo ou planejamento indisponível.");
   return c.json(results[0].results[0], 201);
 });
 meetings.put("/meetings/:id/attendance", async (c) =>
   one(c,
     `INSERT INTO attendance(meeting,member,status)
-      SELECT id,?,? FROM meetings WHERE id=? AND planning=0
+      SELECT id,?,? FROM meetings WHERE id=? AND planning=0 AND phase IN ('scheduled','in_progress')
       ON CONFLICT(meeting,member) DO UPDATE SET status=excluded.status RETURNING status`,
     me(c), (await body(c, z.object({ status: attendanceStatus }))).status, c.req.param("id")),
 );
 meetings.put("/meetings/:id/attended", async (c) => {
   admin(c);
   const meetingId = id.parse(Number(c.req.param("id")));
-  const { member } = await body(c, z.strictObject({ member: z.string().min(1).max(80) }));
+  const { member, mode } = await body(c, z.strictObject({
+    member: z.string().min(1).max(80), mode: z.enum(["player","listener"]).default("listener"),
+  }));
   const [, verified] = await c.env.DB.batch([
-    stmt(c, `INSERT INTO verified_attendance(meeting,member)
-      SELECT m.id,a.member FROM meetings m JOIN attendance a ON a.meeting=m.id JOIN members p ON p.id=a.member
-      WHERE m.id=?1 AND a.member=?2 AND a.status='yes' AND m.planning=0 AND m.starts<=unixepoch() AND p.status='active'
-      ON CONFLICT(meeting,member) DO NOTHING`, meetingId, member),
+    stmt(c, `INSERT INTO verified_attendance(meeting,member,mode)
+      SELECT m.id,p.id,?3 FROM meetings m JOIN members p ON p.id=?2 AND p.status='active'
+      JOIN member_credentials mc ON mc.member=p.id AND mc.joined<=m.starts
+      WHERE m.id=?1 AND m.phase IN ('scheduled','in_progress') AND m.starts<=unixepoch()
+      AND (m.phase='scheduled' OR EXISTS(SELECT 1 FROM meeting_roster WHERE meeting=m.id AND member=p.id))
+      ON CONFLICT(meeting,member) DO NOTHING`, meetingId, member, mode),
     stmt(c, "SELECT 1 AS verified FROM verified_attendance WHERE meeting=? AND member=?", meetingId, member),
   ]);
-  if (!verified.results.length) fail(409, "O encontro precisa ter começado e a presença precisa estar confirmada");
+  if (!verified.results.length) fail(409, "O encontro precisa ter começado e o integrante precisa estar elegível");
   return c.json({ verified: true });
 });
 meetings.put("/slots/:id/availability", (c) =>
   run(
     c,
-    "INSERT INTO availability VALUES(?,?) ON CONFLICT DO NOTHING",
+    `INSERT INTO availability(slot,member)
+      SELECT s.id,?2 FROM slots s JOIN meetings m ON m.id=s.meeting
+      WHERE s.id=?1 AND m.phase IN ('planning','scheduled','in_progress') ON CONFLICT DO NOTHING`,
     c.req.param("id"),
     me(c),
   ),
@@ -136,17 +153,24 @@ meetings.delete("/contributions/:id", (c) =>
 );
 meetings.patch("/meetings/:id", async (c) => {
   admin(c);
-  const p = await body(c, meeting.omit({ slots: true }));
-  const id = c.req.param("id");
+  const p = await body(c, meeting.omit({ slots: true }).extend({ cycle: id.optional() }));
+  const key = c.req.param("id");
   const [updated] = await c.env.DB.batch([
-    stmt(c, `UPDATE meetings SET title=?,starts=?,location=?,address=?,maps=?,description=?,planning=0,planning_month=NULL
-      WHERE id=? RETURNING id`, p.title, p.starts, p.location, p.address, p.maps ?? null, p.description, id),
+    stmt(c, `UPDATE OR IGNORE meetings SET title=?1,starts=?2,location=?3,address=?4,maps=?5,description=?6,
+      planning=0,planning_month=NULL,cycle=coalesce(?8,cycle),phase='scheduled'
+      WHERE id=?7 AND phase IN ('historical','scheduled','planning','postponed')
+      AND (cycle IS NULL OR ?8 IS NULL OR cycle=?8)
+      AND (coalesce(?8,cycle) IS NULL OR EXISTS(SELECT 1 FROM cycles WHERE id=coalesce(?8,meetings.cycle)
+        AND phase IN ('playing','awaiting_meeting')))
+      AND NOT EXISTS(SELECT 1 FROM verified_attendance WHERE meeting=?7)
+      AND (phase NOT IN ('historical','postponed') OR ?2>unixepoch())
+      RETURNING id`, p.title, p.starts, p.location, p.address, p.maps ?? null, p.description, key, p.cycle ?? null),
     stmt(c, `INSERT INTO notices(member,kind,ref,message)
       SELECT id,'meetings',?,'O encontro foi confirmado ou teve seus detalhes alterados.'
-      FROM members WHERE status='active' AND NOT EXISTS(
+      FROM members WHERE status='active' AND changes()=1 AND NOT EXISTS(
         SELECT 1 FROM notices WHERE member=members.id AND kind='meetings' AND ref=? AND created>=unixepoch()-600
-      )`, id, id),
+      )`, key, key),
   ]);
-  if (!updated.results.length) return c.json({ error: "Registro ausente" }, 404);
+  if (!updated.results.length) fail(409, "Esta data ou vínculo de ciclo não pode ser alterado.");
   return c.json(updated.results[0]);
 });

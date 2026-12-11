@@ -19,7 +19,7 @@ export default function XpGuide({ level, close }: { level: number; close: () => 
         <span>{rule.title}</span><span>{rule.effective} XP · {rule.scope === "daily" ? `${query.data!.today.find((entry) => entry.quota === rule.quota)?.count ?? 0}/${rule.cap} hoje` : rule.scope === "cycle" ? "até 3 por ciclo" : "uma vez por registro"}</span>
       </div>)}
       <div className="list-row"><span>Desbloquear conquista</span><span>25–150 XP · uma vez por conquista</span></div>
-      <p>Texto e foto usam a mesma cota. Quando o progresso já rendeu XP pessoal, o ciclo concede apenas a diferença.</p>
+      <p>Texto e foto usam a mesma cota. Votações sobre decisões do clube rendem XP. A presença validada de jogadores e ouvintes rende XP. Quando o progresso já rendeu XP pessoal, o ciclo concede apenas a diferença.</p>
       <h3>Histórico recente</h3>
       {query.data.history.map((reward, index) => <div className="list-row" key={index}><span>{reward.title} · {date(reward.earned)}</span><strong>+{reward.xp} XP</strong></div>)}
     </>}

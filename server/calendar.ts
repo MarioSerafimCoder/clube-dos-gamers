@@ -25,7 +25,7 @@ calendar.get("/calendar", async (c) => {
   const to = Date.UTC(year, month, 1, 3) / 1000;
   const [timed, cycle, anniversaries] = await c.env.DB.batch([
     stmt(c, `SELECT 'meeting-'||id id,title,'meeting' kind,starts,NULL ends,'#/encontro/'||id href,NULL note
-      FROM meetings WHERE starts>=?1 AND starts<?2
+      FROM meetings WHERE starts>=?1 AND starts<?2 AND phase NOT IN ('cancelled','postponed')
       UNION ALL SELECT 'poll-start-'||id,'Início: '||title,'poll',opens,NULL,'#/jogos/votacoes',NULL
       FROM polls WHERE opens>=?1 AND opens<?2
       UNION ALL SELECT 'poll-end-'||id,'Prazo: '||title,'poll',closes,NULL,'#/jogos/votacoes',NULL
