@@ -1,3 +1,4 @@
+import { readLobbyQuota, verifyLobbyQuota } from "./lobby-quota";
 import { HTTPException } from "hono/http-exception";
 import { bodyLimit } from "hono/body-limit";
 import { ZodError } from "zod";
@@ -34,7 +35,7 @@ app.use("*", async (c, next) => {
   c.header("X-Content-Type-Options", "nosniff");
   c.header("X-Robots-Tag", "noindex, nofollow, noarchive");
   const sync = c.req.method === "GET" && isMeetingSync(c.req.path);
-  if (sync && !lobbySyncVerified(c.env))
+  if (sync && !c.env.LOBBY_QUOTA_API_TOKEN && !lobbySyncVerified(c.env))
     return c.json({ error: "Sincronização automática indisponível.", code: "lobby_sync_unverified" }, 503);
   const write = !["GET", "HEAD"].includes(c.req.method);
   if (write && c.req.header("Origin") !== c.env.ORIGIN)
@@ -80,6 +81,8 @@ app.use("*", async (c, next) => {
   c.set("member", member);
   if (c.req.path !== "/api/me" && member.status !== "active")
     fail(403, "Acesso depende da aprovação");
+  if (isMeetingSync(c.req.path) && (await readLobbyQuota(c.env)) === false)
+    return c.json({ error: "Sincronização automática indisponível.", code: "lobby_sync_unverified" }, 503);
   await next();
 });
 app.get("/me", async (c) => {
@@ -163,6 +166,7 @@ export default {
         purge,
         "DELETE FROM limits WHERE bucket < unixepoch()/60-2",
       ].map((sql) => env.DB.prepare(sql))),
+      verifyLobbyQuota(env, event.scheduledTime),
       expireScores(env.DB),
       runMonthlyCycle(env, event.scheduledTime),
       deliverScheduledPush(env),

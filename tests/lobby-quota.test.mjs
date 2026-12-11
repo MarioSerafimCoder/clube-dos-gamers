@@ -1,0 +1,37 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { verifyLobbyQuota, readLobbyQuota } from "../server/lobby-quota.ts";
+
+test("O cron só libera o Lobby com plano gratuito explícito e métricas completas", async () => {
+  let proof;
+  let calls = 0;
+  const env = {
+    LOBBY_QUOTA_API_TOKEN:"fixture", LOBBY_QUOTA_ACCOUNT_ID:"a".repeat(32), READ_LIMITER:{},
+    DB:{prepare:()=>({bind:(_,value)=>({
+      run:async()=>{proof=value;}, first:async()=>proof,
+    })})},
+  };
+  const run = (plan, requests=1000, status=200) => verifyLobbyQuota(env, Date.now(), async url => {
+    calls++;
+    if (url.endsWith("/subscriptions")) return Response.json({success:true,result:plan},{status});
+    return Response.json({data:{viewer:{accounts:[{
+      workers:[{sum:{requests}}],d1:[{sum:{rowsRead:1200,rowsWritten:100}}],
+    }]}}});
+  });
+  const free = [{state:"Provisioned",price:0,rate_plan:{id:"workers_fixture",public_name:"Workers Free"}}];
+  await run(free);
+  assert.equal(await readLobbyQuota(env),true);
+  assert.equal(calls,2);
+  await run(free,36_000);
+  assert.equal(await readLobbyQuota(env),false);
+  await run(free);
+  await run(free,1000,403);
+  assert.equal(await readLobbyQuota(env),false);
+  await run([]);
+  assert.equal(await readLobbyQuota(env),false);
+  await run(free,1000,429);
+  assert.equal(await readLobbyQuota(env),false);
+  const checked = Date.now()-20*60_000;
+  proof=JSON.stringify({checked,until:checked+18*60_000});
+  assert.equal(await readLobbyQuota(env),false);
+});

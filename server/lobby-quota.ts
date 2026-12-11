@@ -1,0 +1,75 @@
+import { z } from "zod";
+import type { Env } from "./core";
+
+type Bindings = Env["Bindings"];
+const key = "lobby_quota_proof";
+const lifetime = 18 * 60_000;
+const api = "https://api.cloudflare.com/client/v4";
+const count = z.number().int().nonnegative();
+const plans = z.object({success:z.literal(true),result:z.array(z.object({
+  state:z.string(), price:z.number().optional(), rate_plan:z.object({id:z.string(),public_name:z.string().optional()}),
+}))});
+const usage = z.object({errors:z.array(z.unknown()).length(0).nullish(),data:z.object({
+  viewer:z.object({accounts:z.tuple([z.object({
+    workers:z.tuple([z.object({sum:z.object({requests:count})})]),
+    d1:z.tuple([z.object({sum:z.object({rowsRead:count,rowsWritten:count})})]),
+  })])}),
+})});
+const query = `query LobbyQuota($id:string!,$start:Time!,$end:Time!) {
+  viewer { accounts(filter:{accountTag:$id}) {
+    workers:workersInvocationsAdaptive(limit:1,filter:{datetime_geq:$start,datetime_leq:$end}) { sum {requests} }
+    d1:d1AnalyticsAdaptiveGroups(limit:1,filter:{datetime_geq:$start,datetime_leq:$end}) { sum {rowsRead rowsWritten} }
+  } }
+}`;
+const dayStart = (time:number) => Math.floor(time / 86_400_000) * 86_400_000;
+
+export async function verifyLobbyQuota(env:Bindings, time:number, request = fetch) {
+  const { LOBBY_QUOTA_API_TOKEN:token, LOBBY_QUOTA_ACCOUNT_ID:account } = env;
+  if (!token || !account || !/^[a-f\d]{32}$/.test(account) || !env.READ_LIMITER) return;
+  const headers = {Authorization:"Bearer " + token, "Content-Type":"application/json"};
+  const start = dayStart(time);
+  let until = 0;
+  try {
+    const subscriptions = await request(api + "/accounts/" + account + "/subscriptions", {
+      headers, redirect:"error", signal:AbortSignal.timeout(4500),
+    });
+    if (!subscriptions.ok) throw Error();
+    const {result} = plans.parse(await subscriptions.json());
+    // Require an explicit Free subscription. Empty or unrecognized billing data grants no proof.
+    const workers = result.filter(row => /worker/i.test(row.rate_plan.id));
+    if (workers.length !== 1 || workers[0].price !== 0 ||
+        !/^workers free$/i.test(workers[0].rate_plan.public_name ?? "") ||
+        !/^(paid|provisioned)$/i.test(workers[0].state))
+      throw Error();
+    const response = await request(api + "/graphql", {
+      method:"POST", headers, redirect:"error", signal:AbortSignal.timeout(4500),
+      body:JSON.stringify({query,variables:{id:account,start:new Date(start).toISOString(),end:new Date(time).toISOString()}}),
+    });
+    if (!response.ok) throw Error();
+    const [current] = usage.parse(await response.json()).data.viewer.accounts;
+    const {rowsRead,rowsWritten} = current.d1[0].sum;
+    if (current.workers[0].sum.requests + 35_000 <= 70_000 &&
+        rowsRead + 650_000 <= 3_500_000 && rowsWritten + 100 <= 70_000)
+      until = Math.min(time + lifetime, start + 86_400_000);
+  } catch {
+    console.warn("Franquia do Player Lobby não confirmada");
+  }
+  await env.DB.prepare(`INSERT INTO settings(key,value) VALUES(?,?)
+    ON CONFLICT(key) DO UPDATE SET value=excluded.value
+    WHERE json_extract(settings.value,'$.checked') < ?`)
+    .bind(key, JSON.stringify({checked:time,until}), time).run();
+}
+
+export async function readLobbyQuota(env:Bindings) {
+  if (!env.LOBBY_QUOTA_API_TOKEN) return undefined;
+  if (!env.LOBBY_QUOTA_ACCOUNT_ID || !env.LOBBY_QUOTA_API_TOKEN || !env.READ_LIMITER) return false;
+  try {
+    const value = await env.DB.prepare("SELECT value FROM settings WHERE key=?").bind(key).first<string>("value");
+    const proof = z.object({checked:count,until:count}).parse(JSON.parse(value ?? "null"));
+    const now = Date.now();
+    return proof.checked <= now && proof.until > now && proof.until <= proof.checked + lifetime &&
+      dayStart(now) === dayStart(proof.checked);
+  } catch {
+    return false;
+  }
+}

@@ -133,7 +133,7 @@ members.post("/admin/notices", async (c) =>
     (await body(c, z.object({ message: note.min(1) }))).message,
   ),
 );
-members.get("/settings", (c) => list(c, "SELECT * FROM settings"));
+members.get("/settings", (c) => list(c, "SELECT * FROM settings WHERE key<>'lobby_quota_proof'"));
 members.put("/admin/settings", async (c) =>
   run(
     c,

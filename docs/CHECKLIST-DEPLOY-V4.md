@@ -31,3 +31,15 @@ O Wrangler 4.169.0 exportou o gatilho `xp_award_write` antes da declaração da 
 Antes de novas gravações, suspenda o tráfego mutável, reverta o D1 ao bookmark anterior à 0039 e só então reative a versão original do Worker. Verifique a integridade antes de reabrir. Time Travel restaura todo o banco do Clube e exige autorização para descartar escritas posteriores ao bookmark. Em caso de indisponibilidade, valide o export em um destino local isolado e coordene a recuperação do recurso dedicado.
 
 Após reabrir gravações, prefira correção compatível com o schema atual e preserve os registros novos. A 0039 modifica o contrato do sorteio, então reverter apenas o Worker para a versão anterior pode corromper a rodada. Documente as escritas posteriores e reconcilie-as antes de qualquer volta de banco. [Time Travel do D1](https://developers.cloudflare.com/d1/reference/time-travel/) · [Rollback do Worker](https://developers.cloudflare.com/workers/configuration/versions-and-deployments/rollbacks/)
+
+## Verificação automática do Player Lobby
+
+O cron existente de 15 minutos consulta as assinaturas e o uso agregado da conta com `LOBBY_QUOTA_API_TOKEN` (segredo dedicado com Billing Read e Account Analytics Read) e `LOBBY_QUOTA_ACCOUNT_ID`. O token deve ficar restrito à conta do Clube dos Gamers. São até 192 chamadas diárias à API de administração e 96 atualizações de uma chave no D1. Cada consulta autenticada de revisão acrescenta uma leitura indexada. Não há cron, banco ou produto adicional.
+
+O verificador exige uma assinatura explícita Workers Free com preço zero, métricas completas do dia UTC e margem abaixo de 70% após reservar 35 mil requisições, 650 mil leituras e 100 escritas. A evidência expira em 18 minutos ou na virada UTC. Erros, plano desconhecido, 403 e 429 invalidam a prova. Os medidores podem ter atraso e a margem considera esse atraso e o uso compartilhado. Se o endpoint de assinaturas omitir o plano gratuito, a automação fica fechada até existir uma fonte oficial que o confirme. O instante da assinatura não deve ser inferido pela ausência de cobrança.
+
+Para ativar, confirme o painel e os agregados, configure o segredo e aguarde o cron. Confira o retorno da consulta de revisão em uma sessão ativa de teste autorizada. Sem segredo, a janela manual vigente continua aplicável até expirar. Quando a automação está configurada, ela tem precedência. Se a janela estiver fechada ao entrar no encontro, reabra a tela após a recuperação da verificação. A validação manual do check-in continua disponível.
+
+- [Workers Free](https://developers.cloudflare.com/workers/platform/pricing/)
+- [D1](https://developers.cloudflare.com/d1/platform/pricing/)
+- [Permissões de token](https://developers.cloudflare.com/fundamentals/api/reference/permissions/)

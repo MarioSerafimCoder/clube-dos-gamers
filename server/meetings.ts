@@ -1,3 +1,4 @@
+import { readLobbyQuota } from "./lobby-quota";
 import { z } from "zod";
 import { meeting, attendanceStatus, short, id } from "../shared/contracts";
 import type { MeetingSync } from "../shared/meeting-sync";
@@ -55,7 +56,7 @@ meetings.get("/meetings/:id", async (c) => {
   if (!results[0].results.length)
     return c.json({ error: "Encontro ausente" }, 404);
   const { attendance, cyclePhase, poll, startIn, attendance_revision: _revision, ...meeting } = results[0].results[0];
-  const enabled = lobbySyncVerified(c.env);
+  const enabled = c.env.READ_LIMITER && ((await readLobbyQuota(c.env)) ?? lobbySyncVerified(c.env));
   return c.json({
     ...meeting,
     sync: { phase: meeting.phase, attendance, cyclePhase, scoreRevision: meeting.scoreRevision,
