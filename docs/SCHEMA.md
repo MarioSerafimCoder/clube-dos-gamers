@@ -41,3 +41,9 @@ A migration `0039_player_manual_v4.sql` preserva `nominations` e `votes` das rod
 `draw_platforms` reúne IDs verificados, `draw_platform_aliases` guarda nomes equivalentes do catálogo manual e `draw_game_reviews` guarda exceções verificadas. `draw_games` resolve a elegibilidade e a identidade reaproveitada na validação. As fichas públicas de catálogo e os registros pessoais conservam seus identificadores.
 
 `meetings.cycle` liga encontro e ciclo por chave estrangeira. A lista em `meeting_roster` é formada na abertura de um encontro administrado e consolida presença/ausência no encerramento. `club_admin_audit` guarda ator, ação, referência, motivo e transições. `verified_attendance.mode` guarda o papel quando conhecido. `official_cycle_participation` exige progresso e `official_verdict_eligibility` cruza esse progresso com a presença validada de jogador no encontro vinculado. As tabelas de intenção e avaliações individuais permanecem disponíveis.
+
+### Experiência presencial · 0040
+
+`member_credentials.qr` é opaco, único e substituível. `contributions.validator` identifica quem validou o item. `attendance_adjustments` registra estornos e restituições vinculados ao evento original de XP. A visão `xp_totals` inclui o saldo desses ajustes.
+
+`score_sessions` guarda a ordem, o turno, a revisão, a publicação e a cópia definitiva das notas válidas por encontro. `score_entries` usa a chave encontro e integrante. A visão `score_players` reutiliza a elegibilidade oficial. A operação condicional de publicação aciona o comunicado, o XP e a transição de ciclo na mesma transação. Uma falha reverte o conjunto. O vínculo com jogo e mês é feito por `meetings.cycle`.

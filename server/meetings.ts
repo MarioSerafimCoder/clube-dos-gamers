@@ -15,7 +15,7 @@ meetings.get("/meetings", (c) =>
 meetings.get("/meetings/:id", async (c) => {
   const key = c.req.param("id");
   const results = await c.env.DB.batch<Record<string, unknown>>([
-    stmt(c, "SELECT * FROM meetings WHERE id=?", key),
+    stmt(c, "SELECT m.*,s.published scorePublished,s.revision scoreRevision FROM meetings m LEFT JOIN score_sessions s ON s.meeting=m.id WHERE m.id=?", key),
     stmt(
       c,
       "SELECT s.id,s.starts,a.member FROM slots s LEFT JOIN availability a ON a.slot=s.id WHERE s.meeting=? ORDER BY starts",
@@ -27,7 +27,7 @@ meetings.get("/meetings/:id", async (c) => {
         AND NOT EXISTS(SELECT 1 FROM attendance a WHERE a.meeting=v.meeting AND a.member=v.member)`, key),
     stmt(
       c,
-      "SELECT id,member,item FROM contributions WHERE meeting=? ORDER BY id",
+      "SELECT id,member,item,validator IS NOT NULL validated FROM contributions WHERE meeting=? ORDER BY id",
       key,
     ),
   ]);
@@ -100,20 +100,25 @@ meetings.put("/meetings/:id/attendance", async (c) =>
 meetings.put("/meetings/:id/attended", async (c) => {
   admin(c);
   const meetingId = id.parse(Number(c.req.param("id")));
-  const { member, mode } = await body(c, z.strictObject({
-    member: z.string().min(1).max(80), mode: z.enum(["player","listener"]).default("listener"),
-  }));
-  const [, verified] = await c.env.DB.batch([
+  const input = await body(c, z.union([
+    z.strictObject({member:z.string().min(1).max(80), mode:z.enum(["player","listener"]).optional()}),
+    z.strictObject({qr:z.string().uuid()}),
+  ]));
+  const scan = "qr" in input;
+  const [verified] = await c.env.DB.batch<Record<string,unknown>>([
     stmt(c, `INSERT INTO verified_attendance(meeting,member,mode)
-      SELECT m.id,p.id,?3 FROM meetings m JOIN members p ON p.id=?2 AND p.status='active'
+      SELECT m.id,p.id,CASE WHEN EXISTS(SELECT 1 FROM official_cycle_participation
+        WHERE cycle=m.cycle AND member=p.id) THEN 'player' ELSE 'listener' END
+      FROM meetings m JOIN meeting_roster r ON r.meeting=m.id
+      JOIN members p ON p.id=r.member AND p.status='active'
       JOIN member_credentials mc ON mc.member=p.id AND mc.joined<=m.starts
-      WHERE m.id=?1 AND m.phase IN ('scheduled','in_progress') AND m.starts<=unixepoch()
-      AND (m.phase='scheduled' OR EXISTS(SELECT 1 FROM meeting_roster WHERE meeting=m.id AND member=p.id))
-      ON CONFLICT(meeting,member) DO NOTHING`, meetingId, member, mode),
-    stmt(c, "SELECT 1 AS verified FROM verified_attendance WHERE meeting=? AND member=?", meetingId, member),
+      WHERE m.id=?1 AND m.phase='in_progress' AND ${scan ? "mc.qr" : "p.id"}=?2
+      AND NOT EXISTS(SELECT 1 FROM score_sessions WHERE meeting=m.id AND published IS NOT NULL)
+      ON CONFLICT(meeting,member) DO UPDATE SET mode=excluded.mode RETURNING member,mode`,
+      meetingId, scan ? input.qr : input.member),
   ]);
-  if (!verified.results.length) fail(409, "O encontro precisa ter começado e o integrante precisa estar elegível");
-  return c.json({ verified: true });
+  if (!verified.results.length) fail(409, "Credencial inválida ou encontro indisponível.");
+  return c.json({ verified: true, ...verified.results[0] });
 });
 meetings.put("/slots/:id/availability", (c) =>
   run(
@@ -145,7 +150,7 @@ meetings.post("/meetings/:id/contributions", async (c) =>
 meetings.delete("/contributions/:id", (c) =>
   one(
     c,
-    "DELETE FROM contributions WHERE id=? AND (member=? OR ?='admin') RETURNING id",
+    "DELETE FROM contributions WHERE id=? AND validator IS NULL AND (member=? OR ?='admin') RETURNING id",
     c.req.param("id"),
     me(c),
     c.get("member").role,

@@ -4,6 +4,7 @@ import {
   type ProfileInput,
 } from "../shared/contracts";
 import { playerLevel, type EarnedBadge, type ProfileProgress } from "../shared/progression";
+import { CredentialQR } from "./credential-qr";
 import { ProfileCredential } from "./profile-credential";
 import {
   api,
@@ -48,7 +49,7 @@ export function ProfilePage({ id, section = "" }: { id: string; section?: string
       version,
     ),
     meetings = useQuery<
-      { meeting: number; status: string; title: string; starts: number }[]
+      { meeting: number; status: string | null; title: string; starts: number; verified:number; published:number|null; officialScore:number|null }[]
     >(tab === "history" ? "/members/" + id + "/meetings" : null, version);
   const [edit, setEdit] = useState(false),
     [guideOpen, setGuideOpen] = useState(false),
@@ -69,6 +70,7 @@ export function ProfilePage({ id, section = "" }: { id: string; section?: string
         loading={progress.loading} showProgress={tab !== "journey"}
         onXpGuide={() => setGuideOpen(true)} onEdit={ownProfile ? () => setEdit(true) : undefined}
         onSettings={ownProfile ? () => setSettingsOpen(true) : undefined} />
+      {ownProfile && <CredentialQR/>}
       {(p.favoriteGame || p.favoriteConsole || p.firstConsole || p.birthday || p.genres?.length || p.games?.length) ? <details><summary>Preferências e detalhes</summary><div className="profile-facts">
         {p.favoriteGame && (
           <span>
@@ -165,7 +167,10 @@ export function ProfilePage({ id, section = "" }: { id: string; section?: string
                 key={m.meeting}
                 href={"#/encontro/" + m.meeting}
               >
-                {m.title}
+                <span>{m.title}
+                  {!!m.verified && <small>Presença validada</small>}
+                  {!!m.published && <small>Final Score · {m.officialScore === null ? "Sem veredito" : m.officialScore.toFixed(1).replace(".",",") + "/10"}</small>}
+                </span>
                 <small>{meetingDate(m.starts)}</small>
               </a>
             ))}

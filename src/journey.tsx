@@ -115,7 +115,7 @@ export default function Journey() {
       {!recent.length && <Empty>As recompensas desbloqueadas aparecerão aqui.</Empty>}
       {recent.map((reward, index) => <div className="list-row row between" key={reward.title + index}>
         <span className="row">{"code" in reward && typeof reward.code === "string" && <AchievementSprite code={reward.code} size={42} />}{reward.title}</span>
-        <small>{date(reward.earned)} · +{reward.xp} XP</small>
+        <small>{date(reward.earned)} · {reward.xp>0?"+":""}{reward.xp} XP</small>
       </div>)}
     </section>}
     {selected && <Modal title={selected.title} close={() => setSelected(null)}>

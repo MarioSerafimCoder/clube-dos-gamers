@@ -1,5 +1,9 @@
 # Estado do Clube dos Gamers
 
+## Manual do Jogador V4 · Fase 02 · 11/12/2026 · local
+
+QR da credencial, presença, Player Lobby, Final Score, XP e Hall dos Clássicos usam a migration incremental 0040. Sem publicação remota. [Relatório](RELATORIO-FASE02.md) · [Handoff](HANDOFF-FASE03.md)
+
 ## Manual do Jogador V4 · Fase 01 · 11/12/2026 · local
 
 Sorteio igualitário, indicações elegíveis, ciclos independentes, admissão auditada, ausências administrativas e atualização de Identidade desbloqueada. A migration 0039 preserva os dados históricos e foi validada localmente. A implementação usa os recursos existentes e aguarda validação de franquia e implantação futura. [Diretrizes](DIRETRIZES-V4.md) · [Relatório](RELATORIO-FASE01.md) · [Handoff](HANDOFF-FASE02.md)

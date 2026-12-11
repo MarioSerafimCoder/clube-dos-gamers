@@ -141,7 +141,15 @@ members.put("/admin/settings", async (c) =>
 members.get("/members/:id/meetings", (c) =>
   list(
     c,
-    "SELECT a.meeting,a.status,m.title,m.starts FROM attendance a JOIN meetings m ON m.id=a.meeting WHERE a.member=? AND a.meeting<? ORDER BY a.meeting DESC LIMIT 30",
+    `SELECT h.meeting,a.status,m.title,m.starts,m.cycle,v.mode,v.member IS NOT NULL verified,
+      s.published,s.score officialScore
+      FROM (SELECT meeting FROM attendance WHERE member=?1 AND meeting<?2
+        UNION SELECT meeting FROM verified_attendance WHERE member=?1 AND meeting<?2) h
+      JOIN meetings m ON m.id=h.meeting
+      LEFT JOIN attendance a ON a.meeting=h.meeting AND a.member=?1
+      LEFT JOIN verified_attendance v ON v.meeting=h.meeting AND v.member=?1
+      LEFT JOIN score_sessions s ON s.meeting=h.meeting AND s.published IS NOT NULL
+      ORDER BY h.meeting DESC LIMIT 30`,
     c.req.param("id"),
     before(c),
   ),

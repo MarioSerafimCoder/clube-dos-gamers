@@ -62,7 +62,8 @@ retrospective.get("/retrospective", async (c) => {
       (SELECT coalesce(sum(xp),0) FROM badges WHERE member=?3 AND earned<?2) +
       (SELECT coalesce(sum(xp),0) FROM mission_rewards WHERE member=?3 AND earned<?2) +
       (SELECT count(*)*?4 FROM challenge_rewards WHERE member=?3 AND earned<?2) +
-      (SELECT coalesce(sum(xp),0) FROM xp_events WHERE member=?3 AND earned<?2) xp`, start, end, owner, legacyChallengeXp),
+      (SELECT coalesce(sum(xp),0) FROM xp_events WHERE member=?3 AND earned<?2) +
+      (SELECT coalesce(sum(a.delta),0) FROM attendance_adjustments a JOIN xp_events e ON e.id=a.event WHERE e.member=?3 AND a.created<?2) xp`, start, end, owner, legacyChallengeXp),
       stmt(c, `SELECT code,earned FROM badges WHERE member=?3 AND earned>=?1 AND earned<?2 AND xp>0
         ORDER BY earned DESC,code LIMIT 8`, start, end, owner)] : []),
   ]);

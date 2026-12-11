@@ -717,6 +717,8 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
       VALUES('Confirmação sem XP',unixepoch(),'Clube','','','scheduled') RETURNING id`).first("id");
     const meetingPath = "/meetings/" + meeting;
     await call(meetingPath + "/attendance", "PUT", { status: "yes" }, member);
+    await call(meetingPath + "/attended", "PUT", { member: memberId }, admin, 409);
+    await call("/admin" + meetingPath + "/phase", "PUT", {phase:"in_progress",reason:"Início"}, admin);
     await call("/admin/feature-flags", "PUT", { disabled: ["journey"] }, admin);
     await call(meetingPath + "/attended", "PUT", { member: memberId }, admin);
     assert.equal((await call(meetingPath, "GET", undefined, member)).data.attendance.find((entry) => entry.member === memberId).verified, 1);
@@ -1382,6 +1384,8 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     assert.equal((await call(meetingPath, "GET", undefined, member)).data.attendance.find(row => row.member === adminId).verified, 1);
     assert.equal(await db.prepare("SELECT count(*) n FROM xp_events WHERE kind='attend' AND ref=?").bind(String(meeting)).first("n"), 1);
 
+    await call(meetingPath + "/lobby", "GET", undefined, member, 403);
+    await call(meetingPath + "/lobby", "PUT", {action:"start",order:[]}, admin);
     await change(meeting, "completed");
     const records = (await call(adminPath + "/absences", "GET", undefined, admin)).data;
     assert.equal(records.find(row => row.member === adminId).result, "present");
@@ -1410,7 +1414,12 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     assert.equal((await call("/cycles/" + older, "GET", undefined, member)).data.meeting, meeting);
     assert.equal((await call("/cycles/" + older, "GET", undefined, member)).data.phase, "verdict");
     assert.equal((await call("/cycles/" + newer, "GET", undefined, member)).data.phase, "playing");
-    await call("/admin/cycles/" + older + "/phase", "PUT", {phase:"awaiting_close",reason:"Veredito concluído em reunião"}, admin);
+    await call("/admin/cycles/" + older + "/phase", "PUT", {phase:"awaiting_close",reason:"Veredito concluído em reunião"}, admin, 409);
+    const lobby = meetingPath + "/lobby";
+    const state = async () => (await call(lobby,"GET",undefined,admin)).data;
+    const reveal = {action:"reveal",revision:(await state()).revision};
+    await Promise.all([1,2].map(() => call(lobby,"PUT",reveal,admin)));
+    assert.equal((await state()).result.score, null);
     await call("/admin/cycles/" + older + "/phase", "PUT", {phase:"closed",reason:"Encerramento confirmado"}, admin);
     await call("/cycles/" + older + "/progress", "PUT", {status:"finished"}, member, 404);
     assert.ok((await call("/cycles/open", "GET", undefined, member)).data.every(cycle => cycle.id !== older));
@@ -1440,6 +1449,121 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     assert.deepEqual(await credentials(freshId), credential);
     assert.equal(await db.prepare("SELECT count(*) n FROM club_admin_audit WHERE action='member.status' AND subject=?").bind(freshId).first("n"), 3);
 
+  });
+
+  await t.test("Final Score presencial, prazo, QR e classificação", async t => {
+    const adminId = (await call("/me","GET",undefined,admin)).data.id;
+    const qrPath = "/credential/qr";
+    const old = (await call(qrPath,"GET",undefined,member)).data;
+    await call("/admin/credential","POST",old,member,403);
+    const card = (await call(qrPath,"PUT",old,member)).data;
+    assert.notEqual(card.qr,old.qr);
+    assert.deepEqual((await call(qrPath,"GET",undefined,member)).data,card);
+    assert.deepEqual(Object.keys(card),["qr"]);
+    for (const scenario of ["live","timeout","waive","zero","cancel"]) await t.test(scenario,async()=>{
+      const game = await db.prepare("INSERT INTO games(title,platform,genre,year,details) VALUES(?,'SNES','RPG',1995,'{}') RETURNING id").bind(scenario).first("id");
+      const cycle = await db.prepare("INSERT INTO cycles(game,month) VALUES(?,?) RETURNING id").bind(game, "2040-0"+({live:1,timeout:2,waive:3,zero:4,cancel:5})[scenario]).first("id");
+      const key = await db.prepare("INSERT INTO meetings(title,cycle,starts,location,address,description,phase) VALUES('Final',?,unixepoch(),'Sede','','','scheduled') RETURNING id").bind(cycle).first("id");
+      const path="/meetings/"+key, lobby=path+"/lobby";
+      const phase=phase=>call("/admin"+path+"/phase","PUT",{phase,reason:"Teste local"},admin);
+      const get=async(who=admin)=>(await call(lobby,"GET",undefined,who)).data;
+      const put=(data,who=admin,status=200)=>call(lobby,"PUT",data,who,status);
+      const progress=who=>call("/cycles/"+cycle+"/progress","PUT",{status:"tried"},who);
+      const xp=async kind=>db.prepare("SELECT count(*) n FROM xp_events WHERE kind=? AND ref=?").bind(kind,String(key)).first("n");
+      await phase("in_progress");
+      await call(path+"/attended","PUT",old,admin,409);
+      await call(path+"/attended","PUT",{qr:"invalid"},admin,400);
+      await call(path+"/attended","PUT",card,admin);
+      await call(path+"/attended","PUT",{member:memberId},admin);
+      assert.equal(await xp("attend"),1);
+      assert.equal((await get(member)).people[0].player,0);
+      const total=()=>db.prepare("SELECT xp FROM xp_totals WHERE member=?").bind(memberId).first("xp");
+      const before=await total();
+      const reward=await db.prepare("SELECT xp,base FROM xp_events WHERE ref=? AND member=? AND kind='attend'").bind(String(key),memberId).first();
+      assert.equal(reward.base,150);
+      await call("/admin"+path+"/revoke","PUT",{member:memberId,reason:"Engano"},admin);
+      await call(lobby,"GET",undefined,member,403);
+      assert.equal(await total(),before-reward.xp);
+      await call(path+"/attended","PUT",card,admin);
+      assert.equal(await total(),before);
+      assert.equal(await xp("attend"),1);
+      const item=(await call(path+"/contributions","POST",{item:"Bolo"},member)).data.id;
+      assert.equal(await xp("contribute"),0);
+      for(let i=0;i<2;i++) await call("/admin/contributions/"+item+"/validate","PUT",{},admin);
+      assert.equal(await xp("contribute"),1);
+      await progress(member);
+      await put({action:"start",order:[memberId]},member,403);
+      await put({action:"start",order:[memberId]});
+      await call("/cycles/"+cycle+"/progress","PUT",{status:"skip"},member,404);
+      await progress(admin);
+      await call(path+"/attended","PUT",{member:adminId},admin);
+      let revision=(await get()).revision;
+      await put({action:"next",member:adminId,revision},admin,409);
+      await put({action:"done",marks:[1,2,3,4,5],revision},admin,409);
+      await put({action:"reveal",revision},admin,409);
+      for(const n of [-1,11,1.5,null]) await put({action:"done",marks:[0,1,2,3,n],revision},member,400);
+      const draft=[0,10,null,null,null];
+      await put({action:"draft",marks:draft,revision},member);
+      await put({action:"draft",marks:draft,revision},member,409);
+      assert.deepEqual(JSON.parse((await get(member)).people[0].marks),draft);
+      assert.equal((await get()).people[0].marks,null);
+      revision=(await get()).revision;
+      await put({action:"done",marks:[0,0,0,0,0],revision},member);
+      await put({action:"next",member:adminId,revision:++revision});
+      if(scenario==="cancel"){
+        await phase("cancelled");
+        await call(lobby,"GET",undefined,member,403);
+        await put({action:"reveal",revision:revision+1},admin,409);
+        assert.equal(await xp("final_score"),0);
+        assert.equal((await call("/cycles/"+cycle,"GET",undefined,member)).data.phase,"awaiting_meeting");
+        return;
+      }
+      const marks=scenario==="zero"?[0,0,0,0,0]:[0,10,5,5,5];
+      await put({action:"done",marks,revision:++revision},member);
+      revision++;
+      if(scenario==="zero"){
+        await phase("completed");
+        revision=(await get()).revision;
+        await put({action:"done",marks,revision});
+        await put({action:"reveal",revision:revision+1});
+      } else if(scenario==="timeout"){
+        await put({action:"draft",marks:draft,revision});
+        await phase("completed");
+        await db.prepare("UPDATE meetings SET closed_at=unixepoch()-86400 WHERE id=?").bind(key).run();
+        await put({action:"done",marks,revision:revision+2},admin,409);
+      } else {
+        if(scenario==="waive"){
+          await put({action:"waive",revision},admin,400);
+          await put({action:"waive",revision,confirmed:true});
+        } else await put({action:"done",marks:[10,0,5,7,3],revision});
+        const reveal={action:"reveal",revision:++revision};
+        if(scenario==="live"){
+          await db.prepare("CREATE TRIGGER fixture_score_failure BEFORE INSERT ON posts WHEN NEW.activity_kind='final.score' BEGIN SELECT raise(ABORT,'constraint fixture'); END").run();
+          await put(reveal,admin,[409,500]);
+          assert.equal((await get()).result,null);
+          assert.equal(await xp("final_score"),0);
+          await db.prepare("DROP TRIGGER fixture_score_failure").run();
+        }
+        await Promise.all([put(reveal),put(reveal)]);
+        await phase("completed");
+      }
+      const {result}=await get(member);
+      assert.equal(result.score,scenario==="zero"?0:5);
+      assert.deepEqual(result.categories,scenario==="live"?[5,5,5,6,4]:marks);
+      assert.equal(result.count,scenario==="live" || scenario==="zero"?2:1);
+      assert.equal(await xp("final_score"),result.count);
+      assert.equal(await db.prepare("SELECT count(*) n FROM posts WHERE meeting=? AND activity_kind='final.score'").bind(key).first("n"),1);
+      await put({action:"done",marks,revision:(await get()).revision},member,409);
+      const history=(await call("/members/"+memberId+"/meetings","GET",undefined,member)).data.find(row=>row.meeting===key);
+      assert.equal(history.verified,1);
+      assert.equal(history.status,null);
+      assert.equal(history.officialScore,result.score);
+      assert.equal((await call("/official/club/"+game,"GET",undefined,member)).data[0].meeting,key);
+      assert.equal((await call("/verdicts/"+key,"GET",undefined,member)).data.score,result.score);
+    });
+    const hall=(await call("/hall","GET",undefined,member)).data;
+    assert.deepEqual(hall.map(row=>row.position),[1,1,1,4]);
+    assert.deepEqual((await db.prepare("PRAGMA foreign_key_check").all()).results,[]);
   });
 
   await t.test("encontro do mês, planejamento de meses futuros e permissões de disponibilidade", async () => {

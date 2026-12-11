@@ -1,4 +1,5 @@
 import { lazy, Suspense, useState, useEffect, useRef } from "react";
+import { Hall, GameResult } from "./verdict";
 import { CatalogExplorer } from "./catalog";
 import { PollCard } from "./poll-card";
 import { CurrentGame } from "./current-game";
@@ -60,6 +61,7 @@ export function GamesPage({ tab = "explorar" }: { tab?: string }) {
       ) : tab === "acervo" ? (
         <>
           <CurrentGame />
+          <Hall/>
           <section className="card">
             <h2>Acervo do clube</h2><a href="#/listas">Listas de jogos</a>
             <ActionForm
@@ -211,6 +213,7 @@ function LocalGamePage({
           </p>
         </div>
       </section>
+      <GameResult provider="club" id={localId}/>
       <div className="game-action-toolbar">
         {cycle ? <p className="muted">Este jogo já fez parte de um ciclo do Clube dos Gamers.</p> : <NominateGame game={{ provider: "club", id: localId }} status={g.nomination} />}
         <div className="game-icon-actions">
@@ -236,7 +239,7 @@ function LocalGamePage({
           <div className="game-progress-options" role="group" aria-label="Seu progresso">
             <strong>Seu progresso</strong>
             {(Object.entries(progressNames) as [keyof typeof progressNames,string][]).map(([status, label]) => (
-              <button key={status} type="button" disabled={saving || participants.loading || g.phase === "closed"}
+              <button key={status} type="button" disabled={saving || participants.loading || g.phase === "closed" || g.phase === "awaiting_close"}
                 aria-pressed={(pending.status ?? g.myProgress ?? my?.status ?? "new") === status}
                 onClick={() => void register({ status })}>{label}</button>
             ))}
@@ -317,7 +320,6 @@ export function Polls() {
 function CycleAdministration({ id, phase }: { id: string; phase: keyof typeof cyclePhaseLabels }) {
   const { notify } = useClub();
   const next = phase === "playing" ? ["awaiting_meeting", "Marcar como aguardando encontro"] :
-    phase === "verdict" ? ["awaiting_close", "Confirmar conclusão do veredito presencial"] :
     phase === "awaiting_close" ? ["closed", "Encerrar ciclo"] : null;
   if (!next) return null;
   return <details><summary>{next[1]}</summary>

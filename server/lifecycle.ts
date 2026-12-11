@@ -18,9 +18,9 @@ lifecycle.put("/admin/meetings/:id/phase", async (c) => {
       WHERE id=?1 AND CASE ?2
         WHEN 'in_progress' THEN phase='scheduled' AND starts<=unixepoch()
           AND (cycle IS NULL OR EXISTS(SELECT 1 FROM cycles WHERE id=meetings.cycle AND phase IN ('playing','awaiting_meeting')))
-        WHEN 'completed' THEN phase='in_progress'
+        WHEN 'completed' THEN phase='in_progress' AND (cycle IS NULL OR EXISTS(SELECT 1 FROM score_sessions WHERE meeting=?1))
         WHEN 'postponed' THEN phase='scheduled' AND NOT EXISTS(SELECT 1 FROM verified_attendance WHERE meeting=?1)
-        WHEN 'cancelled' THEN phase IN ('scheduled','in_progress','postponed','planning')
+        WHEN 'cancelled' THEN NOT EXISTS(SELECT 1 FROM score_sessions WHERE meeting=?1 AND published IS NOT NULL) AND phase IN ('scheduled','in_progress','postponed','planning')
       END RETURNING id,phase,closed_at`, meeting, phase),
     stmt(c, audit, me(c), "meeting.phase", String(meeting), JSON.stringify({ phase, reason: detail })),
   ]);
@@ -34,7 +34,8 @@ lifecycle.put("/admin/cycles/:id/phase", async (c) => {
   const { phase, reason: detail } = await body(c, z.strictObject({
     phase: z.enum(["awaiting_meeting","awaiting_close","closed"]), reason,
   }));
-  const previous = { awaiting_meeting: "playing", awaiting_close: "verdict", closed: "awaiting_close" }[phase];
+  if (phase === "awaiting_close") fail(409, "Revele o Final Score no encontro.");
+  const previous = phase === "closed" ? "awaiting_close" : "playing";
   const [updated] = await c.env.DB.batch([
     stmt(c, `UPDATE cycles SET phase=?2,closed_at=CASE WHEN ?2='closed' THEN unixepoch() END
       WHERE id=?1 AND phase=?3 RETURNING id,phase,closed_at`, cycle, phase, previous),
@@ -75,7 +76,8 @@ lifecycle.put("/admin/meetings/:id/absences/:member", async (c) => {
       SELECT ?3,'meeting.attendance_correction',CAST(m.id AS TEXT),
         json_object('member',?2,'from',r.result,'to',?4,'reason',?5)
       FROM meeting_roster r JOIN meetings m ON m.id=r.meeting
-      WHERE r.meeting=?1 AND r.member=?2 AND m.phase='completed' AND r.result<>?4 RETURNING id`,
+      WHERE r.meeting=?1 AND r.member=?2 AND m.phase='completed' AND r.result<>?4
+        AND ((r.result<>'present' AND ?4<>'present') OR NOT EXISTS(SELECT 1 FROM score_sessions WHERE meeting=m.id AND published IS NULL)) RETURNING id`,
     meeting, member, me(c), result, detail),
     stmt(c, `UPDATE meeting_roster SET result=?3 WHERE meeting=?1 AND member=?2 AND changes()=1 RETURNING result`, meeting, member, result),
     stmt(c, `INSERT INTO verified_attendance(meeting,member,mode)

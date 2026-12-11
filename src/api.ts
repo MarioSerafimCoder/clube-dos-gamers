@@ -13,6 +13,7 @@ const cached = new Map<string, { data: unknown; expires: number }>();
 const listeners = new Map<string, Set<() => void>>();
 // Memory belongs to the current authenticated session and is cleared on logout.
 function freshness(path: string) {
+  if (path.endsWith("/lobby") || path === "/credential/qr" || path === "/hall" || path.startsWith("/verdicts/") || path.startsWith("/official/")) return 0;
   if (/^\/(members|games)(\/|$)/.test(path)) return 120000;
   if (/^\/(settings|providers|appearance)$/.test(path)) return 300000;
   if (path === "/notifications") return 20000;
@@ -81,7 +82,7 @@ export async function api<T = unknown>(
         (Array.isArray(result?.fields) && result.fields.length ? " · " + result.fields.join(", ") : ""),
     );
   if ((method === "POST" || method === "PUT" || method === "PATCH") &&
-    /^\/(posts(?:$|\/\d+\/(?:like|comments)$)|games\/\d+\/preferences$|catalog\/games\/\d+\/(?:state|rating|reviews)$|cycles\/\d+\/(?:progress|rating)$|polls\/\d+\/(?:vote|nominations)(?:\/\d+)?$|meetings\/\d+\/contributions$|progression\/active$)/.test(path)) {
+    /^\/(posts(?:$|\/\d+\/(?:like|comments)$)|games\/\d+\/preferences$|catalog\/games\/\d+\/(?:state|rating|reviews)$|cycles\/\d+\/(?:progress|rating)$|polls\/\d+\/(?:vote|nominations)(?:\/\d+)?$|meetings\/\d+\/attended$|admin\/contributions\/\d+\/validate$|progression\/active$)/.test(path)) {
     window.dispatchEvent(new Event("clube-xp-action"));
   }
   return result as T;
@@ -346,9 +347,11 @@ export interface Meeting {
   myAttendance?: "yes" | "maybe" | "no" | null;
 }
 export interface MeetingFull extends Meeting {
+  scorePublished?:number|null;
+  scoreRevision?:number|null;
   slots: { id: number; starts: number; member: string | null }[];
   attendance: { member: string; status: string | null; verified?: number; mode?: "player" | "listener" }[];
-  contributions: { id: number; member: string; item: string }[];
+  contributions: { id: number; member: string; item: string; validated?:number }[];
 }
 export interface Poll {
   id: number;

@@ -15,7 +15,8 @@ A curva usa a fórmula proposta com `k = nível − 1` e `round(30k + 2,5k(k−1
 | Experimentar, zerar, avaliar, resenhar | 10, 25, 5, 15 | Uma vez por ação e jogo reconhecido |
 | Indicar e votar em decisões do clube | 10 e 15 | Até três indicações premiadas por rodada e um voto premiado por decisão |
 | Experimentar e zerar jogo do mês | 30 e 50 | Uma vez por ação e ciclo. Credita apenas a diferença se a ação pessoal já foi premiada |
-| Presença verificada e contribuição | 50 e 20 | Uma vez por ação e encontro |
+| Presença e contribuição validadas | 150 e 50 | Uma vez por ação e encontro |
+| Final Score completo | 75 | Uma vez por encontro, na publicação |
 | Conquista | 25–150 | Uma vez por conquista |
 
 O multiplicador usa `1 − redução × (nível − 1) / 99`, com redução de 50% para ações recorrentes e de 25% para ações relevantes. O resultado é arredondado e a recompensa elegível tem mínimo de 1 XP. O valor e o multiplicador da concessão ficam registrados. Ações em jogos de catálogo que o servidor ainda não reconhece não geram XP. O próprio autor não recebe XP por curtir ou comentar sua publicação. A administração verifica a presença de jogadores e ouvintes depois de o encontro ter começado. A intenção de comparecimento fica separada. Alterar o voto, refazer a mesma ação ou abrir o aplicativo novamente no mesmo dia não gera novo XP elegível.

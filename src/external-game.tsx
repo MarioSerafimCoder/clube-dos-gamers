@@ -1,3 +1,4 @@
+import { GameResult } from "./verdict";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { api, invalidateQueries, useQuery, type CatalogGame, type Cycle } from "./api";
 import { useClub } from "./context";
@@ -139,6 +140,7 @@ export function ExternalGamePage({ id }: { id: string }) {
           </div>
         </section>
         {game.synopsis && <section className="card prose game-synopsis"><h2>Sobre o jogo</h2><small className="muted">Texto da IGDB no idioma original</small><p>{game.synopsis.slice(0, 240)}{game.synopsis.length > 240 ? "…" : ""}</p>{(game.synopsis.length > 240 || game.storyline) && <details><summary>Ler mais</summary>{game.synopsis.length > 240 && <p>{game.synopsis.slice(240)}</p>}{game.storyline && <><h3>História</h3><p>{game.storyline}</p></>}</details>}</section>}
+        <GameResult provider="igdb" id={externalId}/>
         <section className="card game-nomination"><h2><Icon name="game" /> No Clube</h2><NominateGame inspect game={{ provider: "igdb", id: externalId, title: game.title, year: game.year, platform: game.platforms[0], platformIds: game.platformIds, drawParent: game.drawParent ?? (game.category?.toLowerCase() === "port" ? game.parent?.id : undefined) }} /></section>
         {video && <GameVideo key={video.id} video={video} candidates={game.videos} online={online} />}
         <div className="game-action-toolbar">

@@ -20,7 +20,7 @@ export function useProgressionFeedback(member: Member | null, notify: ClubContex
         if (document.hidden || !navigator.onLine) return;
         try {
           const result = await api<{ xp: number }>("/progression/summary", "GET", undefined, controller.signal);
-          if (controller.signal.aborted || !Number.isFinite(result.xp) || (xp !== undefined && result.xp < xp)) return;
+          if (controller.signal.aborted || !Number.isFinite(result.xp)) return;
           const increase = xp === undefined ? 0 : result.xp - xp;
           if (increase > 0) {
             const next = playerLevel(result.xp);

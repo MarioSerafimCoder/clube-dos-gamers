@@ -63,7 +63,9 @@ const factsSql = `WITH
     (SELECT count(DISTINCT lower(trim(g.platform))) FROM games g JOIN attempts a ON a.game=g.id WHERE trim(g.platform)<>'') AS platforms,
     (SELECT count(DISTINCT lower(trim(g.genre))) FROM games g JOIN attempts a ON a.game=g.id WHERE trim(g.genre)<>'') AS genres,
     (SELECT count(*) FROM rated) AS ratings,
-    (SELECT count(DISTINCT meeting) FROM contributions WHERE member=?1) AS meetings`;
+    (SELECT count(DISTINCT c.meeting) FROM contributions c WHERE c.member=?1 AND
+      (c.validator IS NOT NULL OR EXISTS(SELECT 1 FROM xp_events e WHERE e.member=?1
+        AND e.kind='contribute' AND e.ref=CAST(c.meeting AS TEXT)))) AS meetings`;
 
 type Earned = { code: string; earned: number; xp: number };
 async function progressFacts(c: C) {
@@ -112,7 +114,8 @@ progression.get("/progression/xp", async (c) => {
   const [rules, today, history, total] = await c.env.DB.batch([
     stmt(c, "SELECT kind,title,base,scope,quota,cap,decay FROM xp_rules ORDER BY kind"),
     stmt(c, "SELECT quota,count(*) count,sum(xp) xp FROM xp_events WHERE member=? AND period=date('now','-3 hours') GROUP BY quota", me(c)),
-    stmt(c, `SELECT ${xpEventTitle} title,e.earned,e.xp FROM xp_events e JOIN xp_rules r ON r.kind=e.kind WHERE e.member=? ORDER BY e.id DESC LIMIT 12`, me(c)),
+    stmt(c, `SELECT ${xpEventTitle} title,e.earned,e.xp FROM xp_events e JOIN xp_rules r ON r.kind=e.kind WHERE e.member=?1
+      UNION ALL SELECT 'Correção · '||r.title,a.created,a.delta FROM attendance_adjustments a JOIN xp_events e ON e.id=a.event JOIN xp_rules r ON r.kind=e.kind WHERE e.member=?1 ORDER BY earned DESC LIMIT 12`, me(c)),
     stmt(c, "SELECT xp FROM xp_totals WHERE member=?", me(c)),
   ]);
   const level = playerLevel(Number((total.results[0] as { xp: number }).xp)).level;
@@ -173,7 +176,8 @@ progression.get("/progression", async (c) => {
     playerXp(c),
     stmt(c, `SELECT title,earned,xp FROM mission_rewards WHERE member=?1
       UNION ALL SELECT c.title,r.earned,?2 xp FROM challenge_rewards r JOIN challenges c ON c.id=r.challenge
-        WHERE r.member=?1 UNION ALL SELECT ${xpEventTitle},e.earned,e.xp FROM xp_events e JOIN xp_rules r ON r.kind=e.kind WHERE e.member=?1 ORDER BY earned DESC LIMIT 15`, me(c), legacyChallengeXp).all<PlayerProgress["rewards"][number]>(),
+        WHERE r.member=?1 UNION ALL SELECT ${xpEventTitle},e.earned,e.xp FROM xp_events e JOIN xp_rules r ON r.kind=e.kind WHERE e.member=?1
+      UNION ALL SELECT 'Correção · '||r.title,a.created,a.delta FROM attendance_adjustments a JOIN xp_events e ON e.id=a.event JOIN xp_rules r ON r.kind=e.kind WHERE e.member=?1 ORDER BY earned DESC LIMIT 15`, me(c), legacyChallengeXp).all<PlayerProgress["rewards"][number]>(),
   ]);
   const level = playerLevel(xp);
   const badges: BadgeProgress[] = badgeCatalog.flatMap(({ metric, secret, ...badge }) => {

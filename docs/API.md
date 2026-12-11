@@ -84,7 +84,7 @@ O cron existente executa o sorteio após a meia-noite do dia 2 em America/Fortal
 | GET /members ou /members/:id | Diretório ou perfil. |
 
 | PUT /profile | ProfileInput. Substitui o perfil próprio. avatar e cover recebem IDs de uploads privados próprios. |
-| GET /members/:id/history ou /members/:id/meetings | Participação individual em ciclos ou encontros. Publicações via GET /posts?author=ID. |
+| GET /members/:id/history ou /members/:id/meetings | Participação individual em ciclos ou encontros. O histórico de encontros reúne intenções e check-ins sem resposta prévia, com `status` anulável, `verified`, `mode`, `cycle`, `published` e `officialScore`. Publicações via GET /posts?author=ID. |
 | GET /settings | Configurações do clube. |
 | GET /notifications | Notificações próprias, paginadas por before. |
 | PUT /notifications/:id/read | Marca uma notificação própria como lida. |
@@ -100,7 +100,7 @@ A página de notificações chama `PUT /notifications/read-through` com o maior 
 | GET /admin/members | Lista e-mail, papel e status dos integrantes. A administração exige sessão ativa do email marioserafim.da@gmail.com. |
 | PUT /admin/members/:id | `{status}` em active ou blocked. Bloqueio revoga sessões. |
 | GET ou PUT /admin/games/:id/draw-review | Consulta ou verifica compatibilidade especial, registro equivalente e evidência. `{compatibility,equivalent?,evidence}`. |
-| PUT /admin/cycles/:id/phase | `{phase,reason}` para `awaiting_meeting`, `awaiting_close` ou `closed`, respeitando a ordem das etapas. |
+| PUT /admin/cycles/:id/phase | `{phase,reason}` para `awaiting_meeting` ou `closed`, respeitando a ordem das etapas. |
 | PUT /admin/meetings/:id/phase | `{phase,reason}` para iniciar, encerrar, adiar ou cancelar. |
 | GET /admin/absences | Total por integrante, com `review` a partir de três ausências. |
 | GET /admin/meetings/:id/absences | Registros de um encontro encerrado. |
@@ -162,7 +162,7 @@ A leitura de perfis e do feed expõe fotos de perfil somente a integrantes ativo
 
 `GET /api/progression/xp` retorna regras, recompensas efetivas, contadores diários e histórico recente da própria conta. `GET /api/me` registra o primeiro acesso elegível de cada dia. `POST /api/progression/active` registra o uso ativo elegível depois de dois minutos do primeiro acesso, no máximo uma vez por dia. O servidor calcula todos os valores. O dia usa o fuso de Fortaleza.
 
-`PUT /api/meetings/:id/attended` recebe `{member,mode?}` e permite ao administrador registrar quem compareceu após o início. `mode` aceita `player` e `listener`. A intenção de comparecimento é independente. A confirmação fica registrada durante uma pausa da Jornada. O XP só é concedido na confirmação inicial, se a Jornada estiver habilitada.
+`PUT /api/meetings/:id/attended` recebe `{member}` ou `{qr}` do administrador em encontro iniciado. O servidor deriva `player` ou `listener` pelo progresso oficial e ignora o campo legado `mode`. A intenção de comparecimento é independente. A confirmação fica registrada durante uma pausa da Jornada. O XP só é concedido na confirmação inicial, se a Jornada estiver habilitada.
 
 ## Introdução, acervo, listas e recomendações
 
@@ -206,3 +206,21 @@ No feed, `GET /posts` aceita `saved=1`, retorna ordem cronológica e inclui `act
 A Evolução 10 encerrou as rotas de diário, afinidade, desafios, missões e Jogando agora. Consulte o [relatório de homologação](../EVOLUCAO_10.md).
 
 `PATCH /api/games/:id/preferences` aceita `{favorite?,wishlist?}` em jogos manuais e grava apenas os campos enviados para a conta ativa. A ficha local e o acervo retornam esses marcadores para a mesma conta.
+
+### Experiência presencial · Fase 02
+
+Todas as rotas abaixo usam o prefixo `/api` e exigem conta ativa. As mutações exigem a origem do aplicativo.
+
+| Método e rota | Autorização e contrato |
+| --- | --- |
+| GET e PUT /credential/qr | Titular. GET cria o identificador na primeira apresentação. PUT exige `{qr}` atual e devolve outro. |
+| POST /admin/credential | Administração. Recebe `{qr}` no corpo e retorna o nome para conferência, sem validar presença. |
+| PUT /admin/meetings/:id/revoke | Administração. `{member,reason}` remove check-in durante o encontro antes da publicação. Após o encerramento, usar a correção de ausências. |
+| PUT /admin/contributions/:id/validate | Administração. Confirma o item de um presente no encontro em curso. O item validado fica preservado. |
+| GET /meetings/:id/lobby | Presente ou administração. Retorna jogo, mês, estado, turno, revisão, participantes, marcas próprias em JSON e resultado publicado. |
+| PUT /meetings/:id/lobby | Administração usa `{action:"start",order:[ids]}`, `{action:"next",revision,member}` ou `{action:"reveal",revision}`. O jogador usa `{action:"draft" ou "done",revision,marks:[…]}` ou `{action:"waive",revision,confirmed:true}`. Em conflito 409, atualizar a sala. Só o rascunho aceita null nas cinco posições. |
+| GET /verdicts/:id | ID de encontro. Retorna null até publicar. Depois inclui jogo, ciclo, encontro, nota, categorias e avaliações completas. |
+| GET /official/:provider/:id | Fichas club e igdb. Retorna os resultados oficiais do jogo, inclusive sem veredito. |
+| GET /hall | Resultados com nota e posição compartilhada nos empates. |
+
+O encontro de ciclo exige início do Final Score antes de registrar `completed`. Esse registro consolida ausências e inicia o prazo excepcional se houver pendências. A transição para `awaiting_close` exige publicação e encerramento presencial. Só então a administração confirma `closed`.

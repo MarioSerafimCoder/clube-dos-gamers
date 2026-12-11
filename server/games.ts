@@ -150,7 +150,12 @@ games.get("/club/month", async (c) => {
 games.put("/cycles/:id/progress", async (c) =>
   one(
     c,
-    "INSERT INTO progress SELECT id,?2,?3 FROM cycles WHERE id=?1 AND closed_at IS NULL ON CONFLICT(cycle,member) DO UPDATE SET status=excluded.status RETURNING status",
+    `INSERT INTO progress SELECT id,?2,?3 FROM cycles WHERE id=?1 AND closed_at IS NULL
+      AND NOT EXISTS(SELECT 1 FROM meetings m JOIN score_sessions s ON s.meeting=m.id
+        WHERE m.cycle=?1 AND m.phase IN ('in_progress','completed')
+        AND (m.phase='completed' OR s.published IS NOT NULL OR
+          (?3 IN ('skip','new') AND EXISTS(SELECT 1 FROM score_players WHERE meeting=m.id AND member=?2))))
+      ON CONFLICT(cycle,member) DO UPDATE SET status=excluded.status RETURNING status`,
     c.req.param("id"),
     me(c),
     (await body(c, z.object({ status: progressStatus }))).status,

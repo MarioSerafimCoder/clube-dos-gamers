@@ -68,7 +68,7 @@ export const badgeCatalog: Badge[] = [
   ...milestones("ratings", "Jogos", "heart", "Avalie {n} jogo(s) reconhecido(s) pelo clube", [
     [1, "Primeira nota"], [3, "Escala pessoal"], [5, "Olhar crítico"], [10, "Estrelas retrô"], [25, "Guia de avaliações"],
   ]),
-  ...milestones("meetings", "Encontros", "people", "Contribua com itens para {n} encontro(s) do clube", [
+  ...milestones("meetings", "Encontros", "people", "Tenha contribuições validadas em {n} encontro(s) do clube", [
     [1, "Ajuda no encontro"], [3, "Parceiro de mesa"], [6, "Encontros em equipe"], [12, "Ponto de apoio"], [24, "Guardião dos encontros"],
   ]),
 ];

@@ -123,3 +123,16 @@
 }
 .club-activity-actions > a { display: inline-flex; align-items: center; }
 .club-dialog .nomination-status { overflow-wrap: anywhere; }
+
+.score-game { display:grid; grid-template-columns:minmax(52px,22%) minmax(0,1fr); align-items:center; gap:1rem; padding-block:1rem; overflow-wrap:anywhere }
+.score-game .game-cover { width:100%; height:auto; aspect-ratio:3/4; border-radius:.6rem; overflow:hidden }
+.score-game :is(small,strong,a), .player-lobby small {display:block}
+.score-number { font-size:clamp(1.5rem,6vw,2.25rem); font-variant-numeric:tabular-nums }
+.player-lobby fieldset { display:grid; gap:.8rem; min-width:0; padding:.8rem 0; border:0 }
+.player-lobby label { display:grid; gap:.35rem }
+.score-reveal details { padding:.7rem 0; overflow-wrap:anywhere }
+.score-reveal summary { cursor:pointer; font-weight:600 }
+@media (prefers-reduced-motion:no-preference) {
+  .score-reveal .score-number { animation:score-in .48s ease-out }
+  @keyframes score-in { from { opacity:0; transform:translateY(.6rem) } }
+}

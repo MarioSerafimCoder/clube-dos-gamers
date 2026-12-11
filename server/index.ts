@@ -9,6 +9,7 @@ import { collection } from "./collection";
 import { catalog } from "./catalog";
 import { meetings } from "./meetings";
 import { nominations } from "./nominations";
+import { scores, expireScores } from "./scores";
 import { lifecycle } from "./lifecycle";
 import { members } from "./members";
 import { progression } from "./progression";
@@ -109,7 +110,7 @@ app.use("*", async (c, next) => {
 
   const write = ["PUT", "POST", "PATCH"].includes(c.req.method);
   const progressionAction = path === "/api/progression/sync" ||
-    (write && /^\/api\/(cycles\/\d+\/(progress|rating)|polls\/\d+\/vote|catalog\/games\/\d+\/(state|rating|reviews)|meetings\/\d+\/contributions)$/.test(path));
+    (write && /^\/api\/(cycles\/\d+\/(progress|rating)|polls\/\d+\/vote|catalog\/games\/\d+\/(state|rating|reviews)|admin\/contributions\/\d+\/validate)$/.test(path));
   const maySendPush = Boolean(c.env.WEB_PUSH_PRIVATE_JWK && (write || path === "/api/notifications"));
   if (!c.res.ok || (!progressionAction && !maySendPush)) return;
   c.executionCtx.waitUntil((async () => {
@@ -118,7 +119,7 @@ app.use("*", async (c, next) => {
     if (maySendPush && !flags.includes("webPush")) await deliverPush(c);
   })().catch((error) => console.error("Falha em atualização do clube", error.name)));
 });
-for (const module of [feed, games, catalog, collection, meetings, members, nominations, lifecycle, media, progression, achievements, onboarding, gameLists, recommendations, push, retrospective, memories, calendar, appearance, governance, social])
+for (const module of [feed, games, catalog, collection, meetings, members, nominations, lifecycle, scores, media, progression, achievements, onboarding, gameLists, recommendations, push, retrospective, memories, calendar, appearance, governance, social])
   app.route("/", module);
 app.notFound((c) => c.json({ error: "Rota ausente" }, 404));
 app.onError((err, c) => {
@@ -159,6 +160,7 @@ export default {
         purge,
         "DELETE FROM limits WHERE bucket < unixepoch()/60-2",
       ].map((sql) => env.DB.prepare(sql))),
+      expireScores(env.DB),
       runMonthlyCycle(env, event.scheduledTime),
       deliverScheduledPush(env),
     ]);

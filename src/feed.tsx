@@ -310,12 +310,12 @@ const PostCard = memo(function PostCard({ priority = false, post: p, focusCommen
     finally { saveLock.current = false; setSaveBusy(false); }
   }
   const activityLabels: Record<string, string> = {
-    "catalog.playing": "Começou a jogar", "catalog.finished": "Jogo zerado", "cycle.played": "Jogo do mês iniciado",
+    "final.score": "Final Score", "catalog.playing": "Começou a jogar", "catalog.finished": "Jogo zerado", "cycle.played": "Jogo do mês iniciado",
     "cycle.finished": "Jogo do mês concluído", achievement: "Conquista desbloqueada", mission: "Missão concluída",
     challenge: "Desafio", level: "Nível novo", list: "Lista compartilhada", meeting: "Presença confirmada", recommendation: "Recomendação de jogo",
   };
   const activityReference = p.activityRef?.split(":").at(-1);
-  const activityDestination = p.activityKind === "meeting" && p.meeting ? "#/encontro/" + p.meeting
+  const activityDestination = (p.activityKind === "meeting" || p.activityKind === "final.score") && p.meeting ? "#/encontro/" + p.meeting
     : p.activityKind === "list" && activityReference ? "#/listas/" + activityReference
         : p.activityKind === "cycle.played" || p.activityKind === "cycle.finished" ? "#/ciclo/" + activityReference
           : ["catalog.playing", "catalog.finished", "recommendation"].includes(p.activityKind ?? "")

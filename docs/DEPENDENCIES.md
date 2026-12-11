@@ -20,3 +20,5 @@ IGDB oferece metadados e exige cliente Twitch e token de aplicação. RAWG ofere
 A Evolução 02 usa fetch para a IGDB e para o envio opcional pela Resend. Não adiciona SDKs ou pacotes. O cliente precisa de credenciais Twitch do tipo confidencial. A recuperação exige uma credencial Resend com permissão de envio e um remetente verificado.
 
 Produção usa o domínio de envio dedicado `auth.clubedosgamers.marioserafim.com.br` no plano Free da Resend, com chave restrita ao envio nesse domínio. Os valores são instalados no Worker sob `RESEND_API_KEY` e `RECOVERY_FROM`. O dashboard confirmou a entrega simulada a `delivered@resend.dev`. [Preços da Resend](https://resend.com/pricing) · [Teste de entrega](https://resend.com/changelog/sending-test-emails)
+
+A Fase 02 carrega `qrcode.react` (ISC) ao apresentar a carteirinha e `jsqr` (Apache-2.0) ao abrir a câmera administrativa. A geração e a leitura são locais. Nenhum quadro da câmera sai do navegador.

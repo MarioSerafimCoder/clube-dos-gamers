@@ -163,3 +163,70 @@ test("central mensal mantém indicações, disponibilidade e administração em 
     await memberContext.close();
   }
 });
+
+test("QR, Player Lobby e veredito em dois dispositivos", async ({page,browser})=>{
+  await page.setViewportSize({width:320,height:844});
+  await call(page.request,"/register","POST",{email:"verdict@example.test",name:"Admin Final",password});
+  const player=await browser.newPage({baseURL:origin,viewport:{width:320,height:844}});
+  try {
+    await call(player.request,"/register","POST",{email:"score@example.test",name:"Jogador Final",password});
+    const {id}=await call(player.request,"/me");
+    const game=await call(page.request,"/games","POST",{title:"Aventura do veredito",platform:"SNES",genre:"RPG",year:1995,details:{synopsis:"",developer:"Clube",trivia:"",legal:""}});
+    const cycle=await call(page.request,"/cycles","POST",{game:game.id,month:"2019-04"});
+    await call(player.request,"/cycles/"+cycle.id+"/progress","PUT",{status:"playing"});
+    const meeting=await call(page.request,"/meetings","POST",{title:"Rodada presencial",cycle:cycle.id,starts:Math.floor(Date.now()/1000),location:"Sede",address:"Rua do clube",description:""});
+    const path="/meetings/"+meeting.id;
+    await call(page.request,"/admin"+path+"/phase","PUT",{phase:"in_progress",reason:"Abertura"});
+    await player.goto("/#/perfil/"+id);
+    await player.getByText("Apresentar QR da carteirinha").click();
+    const svg=await player.locator("dialog svg, [role=dialog] svg").filter({has:player.locator("title",{hasText:"QR de presença"})}).first().evaluate(node=>new XMLSerializer().serializeToString(node));
+    await page.goto("/#/encontro/"+meeting.id);
+    const camera = await page.evaluate(async source=>{
+      if (!navigator.mediaDevices || !HTMLCanvasElement.prototype.captureStream) return false;
+      const img=new Image();
+      img.src="data:image/svg+xml,"+encodeURIComponent(source);
+      await img.decode();
+      const canvas=document.createElement("canvas");
+      canvas.width=canvas.height=480;
+      const ctx=canvas.getContext("2d")!;
+      Object.defineProperty(navigator.mediaDevices,"getUserMedia",{value:async()=>{
+        const stream=canvas.captureStream(5);
+        const timer=setInterval(()=>stream.active ? ctx.drawImage(img,0,0,480,480) : clearInterval(timer),120);
+        return stream;
+      }});
+      return true;
+    },svg);
+    await page.getByText("Ler QR da carteirinha").click();
+    if(camera) {
+      await page.getByText("Validar presença de Jogador Final").click();
+    } else {
+      const dialog=page.getByRole("dialog");
+      await expect(dialog.getByText(/Câmera indisponível/)).toBeVisible();
+      await dialog.getByRole("button",{name:/Fechar/}).first().click();
+      await page.getByLabel("Integrante presente").selectOption(id);
+      await page.getByRole("button",{name:"Validar presença",exact:true}).click();
+    }
+    await expect(page.getByText("Jogadores · 1")).toBeVisible();
+    await page.getByText("Iniciar Final Score").click();
+    await expect(page.getByText("Veredito em andamento")).toBeVisible();
+    await player.goto("/#/encontro/"+meeting.id);
+    const fields=player.locator(".player-lobby select");
+    await fields.first().selectOption("0");
+    await player.getByText("Salvar rascunho").click();
+    await expect(player.getByText("Registro confirmado")).toBeVisible();
+    await player.reload();
+    await expect(fields.first()).toHaveValue("0");
+    for(let i=1;i<5;i++) await fields.nth(i).selectOption("10");
+    await player.getByText("Concluir avaliação").click();
+    await expect(player.getByText("Atualizar notas")).toBeVisible();
+    await page.getByText("Atualizar sala").click();
+    await page.getByText("Revelar resultado").click();
+    await expect(page.locator(".score-number")).toHaveText("8,0/10");
+    await player.reload();
+    await expect(player.locator(".score-number")).toHaveText("8,0/10");
+    expect(await player.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
+    await player.goto("/#/jogos/acervo");
+    await player.getByText("Ver veredito",{exact:true}).first().click();
+    await expect(player.locator(".score-number")).toHaveText("8,0/10");
+  } finally {await player.close();}
+});
