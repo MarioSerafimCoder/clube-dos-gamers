@@ -87,7 +87,7 @@ app.use("*", async (c, next) => {
 });
 app.get("/me", async (c) => {
   const member = c.get("member");
-  if (member.status !== "active") return c.json({ ...member, onboardingStep: null, disabled: [] });
+  if (member.status !== "active") return c.json({ ...member, email: c.get("preferences").email, onboardingStep: null, disabled: [] });
   const preferences = c.get("preferences");
   const disabled = readDisabledFeatures(typeof preferences?.disabled === "string" ? preferences.disabled : null);
   let xp: number | undefined;

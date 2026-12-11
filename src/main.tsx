@@ -348,8 +348,9 @@ function App() {
           <p>
             {member.status === "pending"
               ? "Seu cadastro foi recebido. Aguarde a aprovação da administração para acessar o Clube dos Gamers."
-              : "Converse com a administração do clube para verificar seu acesso."}
+              : "Se entrou com outra conta Google, saia e selecione o e-mail cadastrado no clube."}
           </p>
+          {member.email && <p>Conta conectada · {member.email}</p>}
           <button className="primary" onClick={check}>
             Verificar acesso
           </button>

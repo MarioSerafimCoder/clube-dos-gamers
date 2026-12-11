@@ -113,6 +113,7 @@ access.post("/google", async (c) => {
       provider: "google",
       callbackURL: c.env.ORIGIN,
       requestSignUp: true,
+    additionalParams: { prompt: "select_account" },
     },
     headers: c.req.raw.headers,
     asResponse: true,
@@ -140,7 +141,7 @@ export async function identity(c: C): Promise<Member> {
   });
   if (!session) fail(401, "Entre para continuar");
   if (c.req.path === "/api/me") {
-    const profile = await stmt(c, `SELECT m.id,CASE WHEN lower(u.email)='marioserafim.da@gmail.com' AND u.emailVerified=1 AND m.status='active' THEN 'admin' ELSE 'member' END role,m.status,u.name,m.nickname,m.profile,m.avatar,m.cover,
+    const profile = await stmt(c, `SELECT m.id,CASE WHEN lower(u.email)='marioserafim.da@gmail.com' AND u.emailVerified=1 AND m.status='active' THEN 'admin' ELSE 'member' END role,m.status,u.name,u.email,m.nickname,m.profile,m.avatar,m.cover,
       (SELECT step FROM member_onboarding WHERE member=m.id) onboardingStep,
       (SELECT data FROM appearance_preferences WHERE member=m.id) appearance,
       CASE WHEN m.status='active' THEN (SELECT xp FROM xp_totals WHERE member=m.id) END xp,

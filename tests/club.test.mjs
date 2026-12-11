@@ -160,6 +160,7 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
         origin + "/api/auth/callback/google",
       );
       assert.ok(consent.searchParams.get("state"));
+      assert.equal(consent.searchParams.get("prompt"), "select_account");
     },
   );
   await t.test("Leitura usa o limitador do Worker e evita escritas no D1", async () => {
