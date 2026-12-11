@@ -1,6 +1,5 @@
 {
   "name": "clube-dos-gamers",
-  "keep_vars": true,
   "main": "server/index.ts",
   "compatibility_date": "2026-11-01",
   "compatibility_flags": [
@@ -26,7 +25,8 @@
     ]
   },
   "vars": {
-    "ORIGIN": "https://clubedosgamers.marioserafim.com.br"
+    "ORIGIN": "https://clubedosgamers.marioserafim.com.br",
+    "LOBBY_QUOTA_ACCOUNT_ID": "7bfc908c25ef636aade196a09572a11c"
   },
   "ratelimits": [
     {
