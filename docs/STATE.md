@@ -1,8 +1,8 @@
 # Estado do Clube dos Gamers
 
-## Estabilização V4 · 11/12/2026 · candidata local
+## Estabilização V4 · 11/12/2026 · publicada
 
-Sincronização privada por revisão, presença validável até o encerramento presencial, correções auditadas e simulador alimentado pelas regras do D1. A migration 0042 é incremental. O Worker publicado ainda corresponde ao build auditado, com as migrations 0039 a 0041 aplicadas. A sincronização requer nova conferência da franquia agregada antes da ativação. [Auditoria e evidências](AUDITORIA-ESTABILIZACAO-V4.md) · [Publicação](CHECKLIST-DEPLOY-V4.md)
+Sincronização privada por revisão, presença validável até o encerramento presencial, correções auditadas e simulador alimentado pelas regras do D1. A `main` recebeu o commit de código `e647dd8`. O Worker ativo é `be3283a4-cf4e-4c75-a2ed-33ebd7eda521`, com a 0042 aplicada. A sincronização está habilitada até 12/12/2026 às 14:26:43 de Brasília após conferência do Workers Free e da franquia agregada. [Auditoria e evidências](AUDITORIA-ESTABILIZACAO-V4.md) · [Publicação](CHECKLIST-DEPLOY-V4.md)
 
 ## Manual do Jogador V4 · Fase 03 · 11/12/2026 · local
 

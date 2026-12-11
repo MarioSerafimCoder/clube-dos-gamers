@@ -4,7 +4,7 @@
 
 Painel autenticado confirmou Workers Free e um cron `*/15 * * * *` no Worker `clube-dos-gamers`. A conta registrava 1.318/100.000 requisições e 112/200.000 eventos de observabilidade. O D1 agregado estava em 700,94 mil/5 milhões de leituras, 1,92 mil/100 mil escritas, 27,82 MB/5 GB e 10/10 bancos. O banco dedicado tinha 2.560.000 bytes no inventário Wrangler. O reset dos medidores diários é em UTC. [Workers](https://developers.cloudflare.com/workers/platform/pricing/) · [D1](https://developers.cloudflare.com/d1/platform/pricing/)
 
-Uma checagem posterior confirmou as 41 migrations aplicadas e a versão ativa `1f6d7c66-e97b-43e3-8369-b0aaa76b9013`. A 0042 é a migration da estabilização local. Confira novamente o plano, uso agregado, binding, domínio, horário do cron, versão ativa e lista de migrations na janela autorizada. Use os limiares de 70%, 85% e 95% da política do repositório. O cron atual atende sorteio e expiração. [Auditoria da estabilização](AUDITORIA-ESTABILIZACAO-V4.md)
+Antes da estabilização, o D1 tinha 41 migrations aplicadas e a versão ativa era `1f6d7c66-e97b-43e3-8369-b0aaa76b9013`. A publicação de 11/12 aplicou a 0042 e promoveu a versão `be3283a4-cf4e-4c75-a2ed-33ebd7eda521`. Confira o plano, uso agregado, binding, domínio, cron e lista de migrations em futuras janelas autorizadas. Use os limiares de 70%, 85% e 95% da política do repositório. O cron atende sorteio e expiração. [Auditoria da estabilização](AUDITORIA-ESTABILIZACAO-V4.md)
 
 ## Publicação da estabilização
 

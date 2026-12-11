@@ -1,6 +1,6 @@
 # Clube dos Gamers · Auditoria de estabilização V4
 
-11/12/2026 · Base auditada `9f0153897e845931688871d55268d0915bb4f120` · Candidato local
+11/12/2026 · Base auditada `9f0153897e845931688871d55268d0915bb4f120` · Estabilização publicada
 
 ## Lobby, presença e Final Score
 
@@ -126,3 +126,11 @@ A CI usa somente Ubuntu padrão em repositório público. Cache do pnpm, lockfil
 A janela autorizada deve conferir a versão publicada, o plano e consumo agregado da conta, os recursos dedicados, o cron e a integridade do banco. Registre um bookmark e faça backup privado antes de aplicar a 0042. Publique e confira uma sessão controlada em dois aparelhos. Para ativar a consulta, forneça `LOBBY_SYNC_VERIFIED_UNTIL` com data e hora UTC verificadas e prazo de até 24 horas, após confirmar a margem. Para suspender apenas o polling, retire a variável da configuração publicada ou deixe-a expirar. Para regressão de código, volte ao Worker V4 anterior com a 0042 presente. A mudança de schema é incremental. Preserve escritas novas. Use restauração integral do D1 somente após autorização e reconciliação. [Checklist de deploy](CHECKLIST-DEPLOY-V4.md)
 
 Em dois aparelhos físicos, abrir o encontro antes da hora, iniciar como administrador, ler o QR em iluminação normal e com permissão negada, validar pela alternativa manual, trocar turnos e revelar. Alternar rede móvel e Wi-Fi durante uma edição. Em um segundo encontro isolado, encerrar com pendência e simular o prazo no ambiente de ensaio. Confirmar em iOS e Android a PWA instalada, controles com o teclado aberto, área segura do rodapé, rolagem e movimento reduzido.
+
+## Publicação em 11/12/2026
+
+- A `main` recebeu `e647dd8215a4a3ac4630ae72de91bb571754791f`. A execução hospedada aprovou instalação com lockfile, typecheck, tokens, build, testes, simulador e a rodada Chromium direcionada, incluindo o hostname de teste. [GitHub Actions](https://github.com/MarioSerafimCoder/clube-dos-gamers/actions/runs/48846667482)
+- O Worker dedicado foi promovido a `be3283a4-cf4e-4c75-a2ed-33ebd7eda521` às 15:26 de Brasília, com 100% do tráfego. A anotação da versão identifica o commit publicado. O domínio e o cron de 15 minutos foram mantidos. [Clube dos Gamers](https://clubedosgamers.marioserafim.com.br/)
+- O painel confirmou o Workers Free antes da implantação. A conta estava em 1.716 requisições, 1.116.316 linhas lidas e 3.794 escritas no dia UTC. Com esse instantâneo e os limites da projeção, a sincronização foi habilitada até **12/12/2026 às 14:26:43 de Brasília**. Uma nova ativação requer verificação atual da franquia compartilhada.
+- O backup privado foi restaurado em SQLite isolado. A 0042 foi aplicada ao D1 dedicado, que passou a 42 migrations e zero pendências. A checagem de integridade retornou `ok`, sem violações de chaves estrangeiras, com os mesmos totais de membros, posts, imagens, credenciais, XP e conquistas. Chrono Trigger continua o primeiro jogo oficial.
+- A home respondeu 200 com o JS, o CSS e o runtime esperados. Os assets verificados coincidiram byte a byte com o build. Sem sessão, as APIs de perfil, feed, Lobby e revisão responderam 401 com `private, no-store`. O fluxo completo de encontro foi exercitado no ambiente isolado.
