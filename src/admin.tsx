@@ -26,6 +26,7 @@ import { usePaged } from "./paged";
 import { CyclePicker } from "./meetings";
 import { AdminSocial } from "./admin-social";
 import { AdminDiagnostics } from "./admin-diagnostics";
+import { AdminCredentialExport } from "./admin-credential-export";
 const seconds = (value: FormDataEntryValue | null) =>
   Math.floor(Date.parse(String(value) + "-03:00") / 1000);
 const localDate = (s: number) => {
@@ -139,6 +140,7 @@ export default function Admin() {
               </div>
             ))}
           </section>
+          <AdminCredentialExport />
         </>
       )}
       {tab === "jogos" && (

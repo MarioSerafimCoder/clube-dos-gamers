@@ -1469,6 +1469,12 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     assert.notEqual(card.qr,old.qr);
     assert.deepEqual((await call(qrPath,"GET",undefined,member)).data,card);
     assert.deepEqual(Object.keys(card),["qr"]);
+    await call("/admin/credentials/export","POST",{},member,403);
+    const exported = await call("/admin/credentials/export","POST",{},admin);
+    const exportedCredential = await db.prepare("SELECT number,qr FROM member_credentials WHERE member=?").bind(memberId).first();
+    const exportedMember = exported.data.cards.find(row => row.number === exportedCredential.number);
+    assert.equal(exportedMember.qr,card.qr);
+    assert.equal(await db.prepare("SELECT count(*) n FROM club_admin_audit WHERE action='member.qr.export' AND subject=?").bind(memberId).first("n"),1);
     const lateCookie = (await call("/register", "POST", { email:"late-score@example.test",name:"Pessoa atrasada",password })).cookie;
     const lateId = (await call("/me","GET",undefined,lateCookie)).data.id;
     await call("/admin/members/"+lateId,"PUT",{status:"active"},admin);
