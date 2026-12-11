@@ -64,9 +64,15 @@ Após conferir o painel e obter autorização de publicação, o comando de expo
 
 O build local empacotou 119 arquivos estáticos. O JavaScript inicial ficou em 398,14 kB (124,31 kB gzip) e o dry-run final do Worker em 2.715,34 KiB (480,10 KiB gzip).
 
+## Conferência com o Manual no Figma
+
+A versão V4 pôde ser consultada diretamente no navegador. A página 07 confirma o sorteio no dia 2, as indicações por integrante e Chrono Trigger como primeiro jogo do clube. A página 15 confirma foto e biografia para “Identidade desbloqueada”. A página 16 exclui o sorteio das conquistas por votos.
+
+Duas passagens divergem das regras aprovadas para esta implementação. Na página 11, o bloco do ciclo mensal ainda menciona votar. A Fase 01 usa sorteio igualitário e conserva as votações de decisões do clube. Na página 19, o texto diz que três ausências resultam em desligamento. O briefing aprovado determina revisão administrativa a partir da terceira ausência. As duas regras implementadas seguem as [Diretrizes V4](DIRETRIZES-V4.md). [Manual do Jogador V4 no Figma](https://www.figma.com/design/IjuN0ibg3kfWU54yMY2wTg/?node-id=22-13)
+
 ## Limitações e riscos remanescentes
 
-- O Figma exigiu reautenticação. A fonte funcional usada foi o briefing anexado com as diretrizes aprovadas. A aparência definitiva e a homologação em aparelhos físicos permanecem pendentes.
+- A implementação foi orientada pelo briefing aprovado. A conferência posterior no navegador cobriu os trechos do Manual relacionados às divergências acima. A aparência definitiva e a homologação em aparelhos físicos permanecem pendentes.
 - Catálogos podem omitir relações entre portes e nomes regionais. Quando os IDs e aliases verificados não determinarem a equivalência, a administração precisa conferir a ficha de origem e associá-la com evidência. A confirmação é por título, nunca por compatibilidade presumida de todo o catálogo.
 - Encontros históricos sem fechamento verificável ficam fora das ausências. A contagem vale para encontros administrados com a lista elegível registrada. O fluxo de admissão presencial e as etapas físicas continuam fora do aplicativo.
 - A Fase 02 tem contratos preparados no [Handoff](HANDOFF-FASE02.md). A migration e o código desta fase foram usados em ambientes locais e a implantação remota permanece pendente.
