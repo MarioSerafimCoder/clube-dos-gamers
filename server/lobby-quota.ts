@@ -7,7 +7,9 @@ const lifetime = 18 * 60_000;
 const api = "https://api.cloudflare.com/client/v4";
 const count = z.number().int().nonnegative();
 const plans = z.object({success:z.literal(true),result:z.array(z.object({
-  state:z.string(), price:z.number().optional(), rate_plan:z.object({id:z.string(),public_name:z.string().optional()}),
+  state:z.string(), price:z.number().optional(), rate_plan:z.object({
+    id:z.string(), public_name:z.string().optional(), sets:z.array(z.string()).optional(),
+  }),
 }))});
 const usage = z.object({errors:z.array(z.unknown()).length(0).nullish(),data:z.object({
   viewer:z.object({accounts:z.tuple([z.object({
@@ -35,10 +37,11 @@ export async function verifyLobbyQuota(env:Bindings, time:number, request = fetc
     });
     if (!subscriptions.ok) throw Error();
     const {result} = plans.parse(await subscriptions.json());
-    // Require an explicit Free subscription. Empty or unrecognized billing data grants no proof.
-    const workers = result.filter(row => /worker/i.test(row.rate_plan.id));
-    if (workers.length !== 1 || workers[0].price !== 0 ||
-        !/^workers free$/i.test(workers[0].rate_plan.public_name ?? "") ||
+    // The API uses the generic rate-plan ID "free". Identify Workers by product set/name.
+    // Empty, unrelated, or unrecognized billing data grants no proof.
+    const workers = result.filter(row => row.rate_plan.sets?.some(set => /^workers$/i.test(set)) ||
+      /^workers free(?: plan)?$/i.test(row.rate_plan.public_name ?? ""));
+    if (workers.length !== 1 || !/^free$/i.test(workers[0].rate_plan.id) || workers[0].price !== 0 ||
         !/^(paid|provisioned)$/i.test(workers[0].state))
       throw Error();
     const response = await request(api + "/graphql", {

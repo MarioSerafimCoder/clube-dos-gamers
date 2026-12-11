@@ -18,11 +18,15 @@ test("O cron só libera o Lobby com plano gratuito explícito e métricas comple
       workers:[{sum:{requests}}],d1:[{sum:{rowsRead:1200,rowsWritten:100}}],
     }]}}});
   });
-  const free = [{state:"Provisioned",price:0,rate_plan:{id:"workers_fixture",public_name:"Workers Free"}}];
+  const free = [{state:"Provisioned",price:0,rate_plan:{id:"free",public_name:"Workers Free",sets:["workers"]}}];
   await run(free);
   assert.equal(await readLobbyQuota(env),true);
   assert.equal(calls,2);
   await run(free,36_000);
+  assert.equal(await readLobbyQuota(env),false);
+  await run([{state:"Provisioned",price:0,rate_plan:{id:"free",public_name:"Free Plan",sets:["pages"]}}]);
+  assert.equal(await readLobbyQuota(env),false);
+  await run([{state:"Provisioned",price:0,rate_plan:{id:"lite",public_name:"Workers Free",sets:["workers"]}}]);
   assert.equal(await readLobbyQuota(env),false);
   await run(free);
   await run(free,1000,403);
