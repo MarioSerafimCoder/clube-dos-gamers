@@ -40,6 +40,8 @@ test("O cron só libera o Lobby com plano gratuito explícito e métricas comple
   await run(free,1000,429);
   assert.equal(await readLobbyQuota(env),false);
   assert.equal(JSON.parse(proof).reason,"subscriptions_http_429");
+  await verifyLobbyQuota(env,Date.now(),async()=>{throw new DOMException("fixture","TimeoutError");});
+  assert.equal(JSON.parse(proof).reason,"subscriptions_timeout");
   const checked = Date.now()-20*60_000;
   proof=JSON.stringify({checked,until:checked+18*60_000});
   assert.equal(await readLobbyQuota(env),false);

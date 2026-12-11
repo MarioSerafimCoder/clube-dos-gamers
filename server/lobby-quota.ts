@@ -33,9 +33,16 @@ export async function verifyLobbyQuota(env:Bindings, time:number, request = fetc
   let until = 0;
   let reason = "verification_failed";
   try {
-    const subscriptions = await request(api + "/accounts/" + account + "/subscriptions", {
-      headers, redirect:"error", signal:AbortSignal.timeout(4500),
-    });
+    let subscriptions:Response;
+    try {
+      subscriptions = await request(api + "/accounts/" + account + "/subscriptions", {
+        headers, redirect:"error", signal:AbortSignal.timeout(4500),
+      });
+    } catch (error) {
+      reason = error instanceof DOMException && error.name === "TimeoutError" ?
+        "subscriptions_timeout" : "subscriptions_request_failed";
+      throw Error();
+    }
     if (!subscriptions.ok) { reason = `subscriptions_http_${subscriptions.status}`; throw Error(); }
     const subscriptionData = plans.safeParse(await subscriptions.json());
     if (!subscriptionData.success) { reason = "subscriptions_response_invalid"; throw Error(); }
@@ -49,10 +56,17 @@ export async function verifyLobbyQuota(env:Bindings, time:number, request = fetc
       reason = "workers_free_plan_not_proven";
       throw Error();
     }
-    const response = await request(api + "/graphql", {
-      method:"POST", headers, redirect:"error", signal:AbortSignal.timeout(4500),
-      body:JSON.stringify({query,variables:{id:account,start:new Date(start).toISOString(),end:new Date(time).toISOString()}}),
-    });
+    let response:Response;
+    try {
+      response = await request(api + "/graphql", {
+        method:"POST", headers, redirect:"error", signal:AbortSignal.timeout(4500),
+        body:JSON.stringify({query,variables:{id:account,start:new Date(start).toISOString(),end:new Date(time).toISOString()}}),
+      });
+    } catch (error) {
+      reason = error instanceof DOMException && error.name === "TimeoutError" ?
+        "analytics_timeout" : "analytics_request_failed";
+      throw Error();
+    }
     if (!response.ok) { reason = `analytics_http_${response.status}`; throw Error(); }
     const usageData = usage.safeParse(await response.json());
     if (!usageData.success) { reason = "analytics_response_invalid"; throw Error(); }
