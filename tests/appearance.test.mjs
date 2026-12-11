@@ -5,6 +5,7 @@ import {
   appearanceInputSchema,
   appearanceSchema,
   consoleThemeTokens,
+  modernThemeTokens,
   consoleThemes,
   contrastRatio,
   defaultAppearance,
@@ -13,7 +14,8 @@ import {
 
 test("Cinco identidades e dois modos mantêm contraste WCAG AA", async () => {
   const generated = await readFile("src/console-theme-tokens.css", "utf8");
-  assert.equal(defaultAppearance.consoleTheme, "gameboy");
+  assert.equal(defaultAppearance.consoleTheme, null);
+  assert.equal(defaultAppearance.theme, "modern");
   assert.equal(defaultAppearance.mode, "system");
   assert.equal(defaultAppearance.sound, false);
   assert.equal(legacyDefaultAppearance.consoleTheme, null);
@@ -51,4 +53,15 @@ test("Cinco identidades e dois modos mantêm contraste WCAG AA", async () => {
   assert.deepEqual(consoleThemes.gameboy.palette, ["#303832", "#879B69", "#B6C28B", "#F1E8CA"]);
   assert.deepEqual(consoleThemes["gameboy-color"].palette, ["#29243D", "#77649E", "#BED68A", "#F0EDE4"]);
   assert.deepEqual(consoleThemes.megadrive.palette, ["#191C23", "#303B4C", "#BC4C45", "#E4E0D8"]);
+});
+
+test("Arcade Moderno preserva a paleta oficial e contraste do texto", () => {
+  for (const mode of ["light", "dark"]) {
+    const tokens = modernThemeTokens(mode);
+    assert.equal(tokens["--color-background"], mode === "light" ? "#F5F5F5" : "#141414");
+    for (const [text, background] of [
+      ["--color-text", "--color-background"], ["--color-text-muted", "--color-surface"],
+      ["--color-primary-contrast", "--color-primary"], ["--color-success", "--color-success-surface"],
+    ]) assert.ok(contrastRatio(tokens[text], tokens[background]) >= 4.5, mode + " " + text);
+  }
 });

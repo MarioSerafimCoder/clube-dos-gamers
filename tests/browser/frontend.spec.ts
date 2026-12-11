@@ -408,7 +408,10 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
   await expect(page.locator(".comment-reply")).toContainText("Resposta em conversa.");
   await page.locator(".comments").screenshot({ path: screenshots + "/social-comments-390.png", animations: "disabled" });
   await page.locator(".comments-heading").getByRole("button", { name: "Fechar comentários" }).click();
-  await page.getByRole("button", { name: "Ampliar foto 1" }).click();
+  const publishedPost = page.locator("article.post:visible").filter({
+    hasText: "O melhor da partida é ter uma história para compartilhar.",
+  });
+  await publishedPost.getByRole("button", { name: "Ampliar foto 1" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.getByRole("button", { name: "Fechar", exact: true }).click();
   await page.evaluate(() => window.scrollTo({ top: 220, behavior: "instant" }));

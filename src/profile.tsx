@@ -20,6 +20,7 @@ import {
   ActionForm,
   Empty,
   ErrorBox,
+  GameCover,
   Field,
   Icon,
   Loading,
@@ -44,12 +45,12 @@ export function ProfilePage({ id, section = "" }: { id: string; section?: string
   const query = useQuery<Person>("/members/" + id, version),
     progress = useQuery<ProfileProgress>("/members/" + id + "/progress-summary", version),
     achievements = useQuery<EarnedBadge[]>(tab === "achievements" ? "/members/" + id + "/achievements" : null, version),
-    history = useQuery<{ cycle: number; status: keyof typeof progressNames }[]>(
+    history = useQuery<{ cycle: number; status: keyof typeof progressNames; month: string; title: string; cover?: string; rating: number | null }[]>(
       tab === "history" ? "/members/" + id + "/history" : null,
       version,
     ),
     meetings = useQuery<
-      { meeting: number; status: string | null; title: string; starts: number; verified:number; published:number|null; officialScore:number|null }[]
+      { meeting: number; cycle: number | null; status: string | null; title: string; starts: number; verified:number; published:number|null; officialScore:number|null; individualScore:number|null }[]
     >(tab === "history" ? "/members/" + id + "/meetings" : null, version);
   const [edit, setEdit] = useState(false),
     [guideOpen, setGuideOpen] = useState(false),
@@ -64,13 +65,15 @@ export function ProfilePage({ id, section = "" }: { id: string; section?: string
   const person = query.data!,
     ownProfile = id === member.id,
     p = json<Partial<ProfileInput>>(person.profile, {});
+  const cycles = history.data ?? [];
+  const encounters = meetings.data ?? [];
   return (
     <>
       <ProfileCredential key={id} person={person} bio={p.bio} progress={progress.data}
         loading={progress.loading} showProgress={tab !== "journey"}
         onXpGuide={() => setGuideOpen(true)} onEdit={ownProfile ? () => setEdit(true) : undefined}
         onSettings={ownProfile ? () => setSettingsOpen(true) : undefined} />
-      {ownProfile && <CredentialQR/>}
+      {ownProfile && <CredentialQR name={person.name} number={progress.data?.credential?.number}/> }
       {(p.favoriteGame || p.favoriteConsole || p.firstConsole || p.birthday || p.genres?.length || p.games?.length) ? <details><summary>Preferências e detalhes</summary><div className="profile-facts">
         {p.favoriteGame && (
           <span>
@@ -128,7 +131,7 @@ export function ProfilePage({ id, section = "" }: { id: string; section?: string
               href={"#/perfil/" + id + (profileSections[value] ? "/" + profileSections[value] : "")}><Icon name={icon} />{label}</a>)}
         </div>
         <div className="profile-secondary-links">
-          <a aria-current={tab === "history" ? "page" : undefined} href={"#/perfil/" + id + "/historico"}>Histórico e participação</a>
+          <a className={ownProfile && tab === "posts" ? "button primary" : undefined} aria-current={tab === "history" ? "page" : undefined} href={"#/perfil/" + id + "/historico"}>{ownProfile ? "Minha trajetória" : "Trajetória"}</a>
           {ownProfile && <><a aria-current={tab === "saved" ? "page" : undefined} href={"#/perfil/" + id + "/salvos"}>Salvos</a>
           <a aria-current={tab === "journey" ? "page" : undefined} href={"#/perfil/" + id + "/jornada"}>Minha jornada</a></>}
         </div>
@@ -143,41 +146,32 @@ export function ProfilePage({ id, section = "" }: { id: string; section?: string
         <Suspense fallback={<Loading />}><Journey key={id} /></Suspense>
       ) : (
         <>
-          {ownProfile && <Suspense fallback={<Loading />}><RetrospectiveSummary /></Suspense>}
-          <section className="card">
-            <h2>Jogos experimentados</h2>
-            <ErrorBox error={history.error} retry={history.retry} />
-            {history.loading && <Loading />}
-            {history.data?.map((h) => (
-              <div className="list-row" key={h.cycle}>
-                <a href={"#/ciclo/" + h.cycle}>Ver jogo do ciclo</a>
-                <span className="badge">{progressNames[h.status]}</span>
+          <h1>{ownProfile ? "Minha trajetória" : "Trajetória"}</h1>
+          <ErrorBox error={history.error} retry={history.retry} />
+          <ErrorBox error={meetings.error} retry={meetings.retry} />
+          {(history.loading || meetings.loading) && <Loading />}
+          {cycles.map((cycle) => (
+            <section className="card" key={cycle.cycle}>
+              <div className="list-row trajectory-game">
+                <span className="trajectory-cover"><GameCover title={cycle.title} cover={cycle.cover} /></span>
+                <a href={"#/ciclo/" + cycle.cycle}>
+                  <small className="eyebrow">{cycle.month}</small>
+                  <strong>{cycle.title}</strong>
+                </a>
               </div>
-            ))}
-            {!history.loading && !history.data?.length && (
-              <Empty>A jornada nos jogos do clube está começando.</Empty>
-            )}
-          </section>
+              <div className="list-row"><span>Progresso</span><strong>{progressNames[cycle.status]}</strong></div>
+              {cycle.rating != null && <div className="list-row"><span>Avaliação pessoal</span><strong>{cycle.rating}/5</strong></div>}
+              {encounters.filter(event => event.cycle === cycle.cycle).map(event => <TrajectoryMeeting key={event.meeting} event={event} />)}
+            </section>
+          ))}
+          {!history.loading && !cycles.length && <Empty>A jornada nos jogos do clube está começando.</Empty>}
           <section className="card">
-            <h2>Encontros</h2>
-            <ErrorBox error={meetings.error} retry={meetings.retry} />
-            {meetings.data?.map((m) => (
-              <a
-                className="list-row"
-                key={m.meeting}
-                href={"#/encontro/" + m.meeting}
-              >
-                <span>{m.title}
-                  {!!m.verified && <small>Presença validada</small>}
-                  {!!m.published && <small>Final Score · {m.officialScore === null ? "Sem veredito" : m.officialScore.toFixed(1).replace(".",",") + "/10"}</small>}
-                </span>
-                <small>{meetingDate(m.starts)}</small>
-              </a>
-            ))}
-            {!meetings.loading && !meetings.data?.length && (
-              <p className="muted">Os encontros aparecerão aqui.</p>
-            )}
+            <h2>Memórias dos encontros</h2>
+            {encounters.filter(event => !cycles.some(cycle => event.cycle === cycle.cycle))
+              .map(event => <TrajectoryMeeting key={event.meeting} event={event} />)}
+            <a className="button secondary" href="#/memorias">Ver álbum do clube →</a>
           </section>
+          {ownProfile && <Suspense fallback={<Loading />}><RetrospectiveSummary /></Suspense>}
         </>
       )}
       {install && (
@@ -288,4 +282,21 @@ export function ProfilePage({ id, section = "" }: { id: string; section?: string
       )}
     </>
   );
+}
+
+function TrajectoryMeeting({ event }: {
+  event: { meeting: number; title: string; starts: number; verified: number; published: number | null;
+    individualScore: number | null; officialScore: number | null };
+}) {
+  const format = (score: number) => score.toFixed(1).replace(".", ",") + "/10";
+  return <>
+    <a className="list-row" href={"#/encontro/" + event.meeting}>
+      <span><strong>{event.title}</strong><small>{meetingDate(event.starts)}</small></span>
+      {!!event.verified && <span className="badge">Presença validada</span>}
+    </a>
+    {event.individualScore != null && <div className="list-row"><span>Avaliação individual</span><strong>{format(event.individualScore)}</strong></div>}
+    {!!event.published && <div className="list-row">
+      <span>Nota oficial</span><strong>{event.officialScore == null ? "Sem veredito" : format(event.officialScore)}</strong>
+    </div>}
+  </>;
 }

@@ -28,7 +28,10 @@ members.get("/members/:id", (c) =>
 members.get("/members/:id/history", (c) =>
   list(
     c,
-    "SELECT cycle,status FROM official_cycle_participation WHERE member=? ORDER BY cycle DESC LIMIT 50",
+    `SELECT c.id cycle,p.status,c.month,g.title,json_extract(g.details,'$.cover') cover,r.score rating
+      FROM official_cycle_participation p JOIN cycles c ON c.id=p.cycle JOIN games g ON g.id=c.game
+      LEFT JOIN ratings r ON r.cycle=c.id AND r.member=p.member
+      WHERE p.member=? ORDER BY c.month DESC LIMIT 50`,
     c.req.param("id"),
   ),
 );
@@ -142,7 +145,9 @@ members.get("/members/:id/meetings", (c) =>
   list(
     c,
     `SELECT h.meeting,a.status,m.title,m.starts,m.cycle,v.mode,v.member IS NOT NULL verified,
-      s.published,s.score officialScore
+      s.published,s.score officialScore,
+      (SELECT avg(j.value) FROM json_each(s.ballots) b,json_each(b.value,'$.marks') j
+        WHERE json_extract(b.value,'$.member')=?1) individualScore
       FROM (SELECT meeting FROM attendance WHERE member=?1 AND meeting<?2
         UNION SELECT meeting FROM verified_attendance WHERE member=?1 AND meeting<?2) h
       JOIN meetings m ON m.id=h.meeting

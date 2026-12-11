@@ -17,7 +17,7 @@ import {
   type Person,
 } from "./api";
 import { Club, Session, type SharedGame } from "./context";
-import { defaultAppearance, legacyDefaultAppearance, type Appearance } from "../shared/appearance";
+import { defaultAppearance, type Appearance } from "../shared/appearance";
 import { applyAppearance, broadcastAppearance, clearActiveAppearance, clearAppearanceForLogout, clearQueuedAppearance, readQueuedAppearance, saveAppearanceCache, subscribeAppearance } from "./appearance-client";
 import { pageFeature } from "../shared/features";
 import { feedback, prepareFeedback, type FeedbackCue } from "./feedback";
@@ -45,6 +45,7 @@ import "./evolution06.css";
 import "./social.css";
 import "./club.css";
 import "./console-themes.css";
+import "./arcade-modern.css";
 import "./evolution10.css";
 import "./experience-v2.css";
 const Admin = lazy(() => import("./admin"));
@@ -198,7 +199,7 @@ function App() {
         await clearFeedCache(member.id);
         clearAppearanceForLogout(member.id);
       } else if (e instanceof ApiError && (e.status === 401 || e.status === 403)) clearActiveAppearance();
-      applyAppearance("guest", legacyDefaultAppearance);
+      applyAppearance("guest", defaultAppearance);
       setMember(null);
       if (!(e instanceof ApiError && e.status === 401))
         setSessionError((e as Error).message);
@@ -300,7 +301,7 @@ function App() {
         void import("./catalog").then((module) => module.clearCatalogNavigation(member.id));
         clearAppearanceForLogout(member.id);
       }
-      applyAppearance("guest", legacyDefaultAppearance);
+      applyAppearance("guest", defaultAppearance);
       setMember(null);
       setComposer(null);
       setToast(null);
@@ -507,7 +508,7 @@ function App() {
             </div>
           </header>
           <div className={"content-grid " + (section ? "single-page" : "home-grid")}>
-            {homeVisited && <main id={section ? undefined : "main-content"} tabIndex={-1} className="route-content" hidden={!!section}>
+            {homeVisited && <main id={section ? undefined : "main-content"} tabIndex={-1} className="route-content home-route" hidden={!!section}>
               <Home active={!section} focus={focus} focusComment={focusComment} onReady={() => setHomeFeedReady(true)} />
             </main>}
             <main id={section ? "main-content" : undefined} hidden={!section} tabIndex={-1} className="route-content" key={section}

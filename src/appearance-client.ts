@@ -12,8 +12,9 @@ export function applyAppearance(id: string, appearance: Appearance) {
   const root = document.documentElement;
   const systemDark = matchMedia("(prefers-color-scheme: dark)").matches;
   const mode = appearance.mode === "system" ? (systemDark ? "dark" : "light") : appearance.mode;
-  root.dataset.theme = appearance.consoleTheme ? "retro" : appearance.theme;
+  root.dataset.theme = appearance.consoleTheme || appearance.theme === "modern" ? "retro" : appearance.theme;
   if (appearance.consoleTheme) root.dataset.consoleTheme = appearance.consoleTheme;
+  else if (appearance.theme === "modern") root.dataset.consoleTheme = "modern";
   else delete root.dataset.consoleTheme;
   root.dataset.appearanceMode = mode;
   root.dataset.appearancePreference = appearance.mode;

@@ -711,7 +711,10 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     assert.equal(await uses(), 3);
     const guide = (await call("/progression/xp", "GET", undefined, member)).data;
     assert.equal(guide.today.find((row) => row.quota === "publication").count, 3);
-    assert.ok(guide.rules.find((rule) => rule.kind === "finish").effective <= 25);
+    const bases = {visit:5,active:5,post:10,photo:15,comment:5,like:1,save:2,favorite:2,
+      try:15,finish:30,rate:10,review:25,nominate:15,vote:15,cycle_try:50,cycle_finish:100,attend:150,contribute:50,final_score:75};
+    assert.deepEqual(Object.fromEntries(guide.rules.map(r => [r.kind,r.base])), bases);
+    for (const rule of guide.rules) assert.equal(rule.decay, rule.scope === "daily" ? 0.5 : 0.15);
     await call("/meetings/1/attended", "PUT", { member: memberId }, member, 403);
     const meeting = await db.prepare(`INSERT INTO meetings(title,starts,location,address,description,phase)
       VALUES('Confirmação sem XP',unixepoch(),'Clube','','','scheduled') RETURNING id`).first("id");
@@ -867,8 +870,8 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
   });
   await t.test("Temas e feedback persistem somente para o dono da conta", async () => {
     const initial = (await call("/appearance", "GET", undefined, member)).data;
-    assert.equal(initial.theme, "retro");
-    assert.equal(initial.consoleTheme, "gameboy");
+    assert.equal(initial.theme, "modern");
+    assert.equal(initial.consoleTheme, null);
     assert.equal(initial.mode, "system");
     assert.equal(initial.sound, false);
     await call("/appearance", "PUT", { ...initial, theme: "arcade", consoleTheme: "megadrive", mode: "light", reducedMotion: true }, member);
@@ -876,7 +879,7 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     assert.equal(saved.theme, "arcade");
     assert.equal(saved.consoleTheme, "megadrive");
     assert.equal(saved.mode, "light");
-    assert.equal((await call("/appearance", "GET", undefined, admin)).data.consoleTheme, "gameboy");
+    assert.equal((await call("/appearance", "GET", undefined, admin)).data.consoleTheme, null);
     await call("/appearance", "PUT", { theme: "monochrome", reducedMotion: true, sound: false, volume: 30, haptic: false }, member);
     saved = (await call("/appearance", "GET", undefined, member)).data;
     assert.equal(saved.theme, "monochrome");
@@ -927,6 +930,8 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     await db.batch([
       db.prepare("INSERT OR IGNORE INTO achievements VALUES('character-1','Identidade desbloqueada')"),
       db.prepare("INSERT OR IGNORE INTO badges(member,code,xp) VALUES(?,'character-1',25)").bind(memberId),
+      db.prepare("INSERT OR IGNORE INTO achievements VALUES('ratings-3','Escala pessoal')"),
+      db.prepare("INSERT INTO badges(member,code,xp) VALUES(?,'ratings-3',40) ON CONFLICT(member,code) DO UPDATE SET xp=excluded.xp").bind(memberId),
     ]);
     const [first, second] = await Promise.all([
       call("/progression/sync", "POST", {}, member),
@@ -937,6 +942,7 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     assert.ok(progress.badges.length >= 50);
     assert.ok(progress.badges.find((badge) => badge.code === "registered-1").earned);
     assert.ok(progress.badges.find((badge) => badge.code === "character-1").earned);
+    assert.equal(progress.badges.find((badge) => badge.code === "ratings-3").xp, 40);
     assert.equal(progress.badges.find((badge) => badge.code === "finished-3").progress, 2);
     assert.ok(progress.xp > 0);
     await call("/members/" + memberId + "/progress-summary", "GET", undefined, "", 401);

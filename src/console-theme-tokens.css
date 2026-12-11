@@ -344,3 +344,73 @@
   color-scheme: dark;
 }
 :root[data-console-theme="megadrive"] { --console-theme-year: "1988"; }
+:root[data-console-theme="modern"][data-appearance-mode="light"] {
+  --color-background: #F5F5F5;
+  --color-surface: #FFFFFF;
+  --color-surface-elevated: #EAEAEA;
+  --color-border: #DCDCDC;
+  --color-text: #1C1C1A;
+  --color-text-muted: #606060;
+  --color-surface-text: #1C1C1A;
+  --color-surface-muted: #606060;
+  --color-primary: #C9232B;
+  --color-primary-contrast: #FFFFFF;
+  --color-secondary: #EAEAEA;
+  --color-accent: #FFC52A;
+  --color-accent-text: #C9232B;
+  --color-surface-accent-text: #C9232B;
+  --color-warning-text: #755100;
+  --color-surface-warning-text: #755100;
+  --color-icon: #606060;
+  --color-icon-active: #C9232B;
+  --color-navigation: #FFFFFF;
+  --color-navigation-text: #606060;
+  --color-navigation-active: #EAEAEA;
+  --color-navigation-active-text: #C9232B;
+  --color-input: #FFFFFF;
+  --color-button: #C9232B;
+  --color-button-secondary: #EAEAEA;
+  --color-button-secondary-text: #1C1C1A;
+  --color-focus: #C9232B;
+  --color-shadow: #141414;
+  --color-danger: #C9232B;
+  --color-success: #23613D;
+  --color-success-surface: #E1F2E7;
+  --color-warning: #FFC52A;
+  color-scheme: light;
+}
+:root[data-console-theme="modern"][data-appearance-mode="dark"] {
+  --color-background: #141414;
+  --color-surface: #222222;
+  --color-surface-elevated: #303030;
+  --color-border: #3B3B3B;
+  --color-text: #F5F5F5;
+  --color-text-muted: #B8B8B8;
+  --color-surface-text: #F5F5F5;
+  --color-surface-muted: #B8B8B8;
+  --color-primary: #FF6266;
+  --color-primary-contrast: #141414;
+  --color-secondary: #303030;
+  --color-accent: #FFC52A;
+  --color-accent-text: #FF6266;
+  --color-surface-accent-text: #FF6266;
+  --color-warning-text: #FFC52A;
+  --color-surface-warning-text: #FFC52A;
+  --color-icon: #B8B8B8;
+  --color-icon-active: #FF6266;
+  --color-navigation: #222222;
+  --color-navigation-text: #B8B8B8;
+  --color-navigation-active: #303030;
+  --color-navigation-active-text: #FF6266;
+  --color-input: #222222;
+  --color-button: #FF6266;
+  --color-button-secondary: #303030;
+  --color-button-secondary-text: #F5F5F5;
+  --color-focus: #FF6266;
+  --color-shadow: #141414;
+  --color-danger: #FF6266;
+  --color-success: #A5E0B5;
+  --color-success-surface: #20372A;
+  --color-warning: #FFC52A;
+  color-scheme: dark;
+}

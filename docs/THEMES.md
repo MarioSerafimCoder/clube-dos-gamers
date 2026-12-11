@@ -1,6 +1,6 @@
 # Temas do Clube dos Gamers
 
-O seletor fica no perfil da própria conta em `#/perfil/:id/temas`, com atalho também em Configurações. Ele apresenta cinco identidades de console e uma miniatura CSS da interface, permite pré-visualização imediata e grava somente depois de “Aplicar tema”. Cancelar restaura a preferência aplicada.
+O seletor fica no perfil da própria conta em `#/perfil/:id/temas`, com atalho também em Configurações. Ele apresenta o Arcade Moderno e cinco identidades de console e uma miniatura CSS da interface, permite pré-visualização imediata e grava somente depois de “Aplicar tema”. Cancelar restaura a preferência aplicada.
 
 Voltar ao perfil também restaura a última escolha confirmada. A prévia em modo automático acompanha a luminosidade do sistema enquanto o seletor está aberto. Uma escolha salva com conexão descarta a pendência offline anterior do mesmo dispositivo.
 
@@ -26,7 +26,7 @@ O fundo claro do Game Boy é creme, e os cartões de conteúdo usam grafite esve
 
 O D1 continua guardando um JSON privado por integrante em `appearance_preferences`. `consoleTheme` e `mode` são campos adicionais ao tema legado. Um cliente antigo que não envia esses campos mantém a escolha de console e luminosidade já gravada. Preferências legadas sem os campos novos são exibidas sem substituição; o integrante pode escolher uma identidade nova voluntariamente.
 
-A migration `0025_console_themes.sql` define Game Boy e modo automático somente ao inserir uma nova linha de integrante. Cache local, fila offline e comunicação entre abas são particionados pelo ID opaco do integrante e armazenam apenas aparência. O HTML aplica o último tema confirmado com `theme-bootstrap.js` antes de iniciar React; `/me` substitui esse valor pela preferência do servidor após validar a sessão. Logout e sessão expirada limpam a referência local e a fila pendente. A próxima conexão sincroniza uma preferência offline por `PUT /appearance`.
+A migration `0041_arcade_moderno.sql` torna Arcade Moderno automático para novas contas. Preferências e contas antigas mantêm suas escolhas. O Arcade Moderno usa Space Grotesk, Pixelify Sans e IBM Plex Mono e alterna a marca oficial conforme a luminosidade. Cache local, fila offline e comunicação entre abas são particionados pelo ID opaco do integrante e armazenam apenas aparência. O HTML aplica o último tema confirmado com `theme-bootstrap.js` antes de iniciar React; `/me` substitui esse valor pela preferência do servidor após validar a sessão. Logout e sessão expirada limpam a referência local e a fila pendente. A próxima conexão sincroniza uma preferência offline por `PUT /appearance`.
 
 ## Validação
 

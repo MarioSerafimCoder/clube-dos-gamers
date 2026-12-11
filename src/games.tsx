@@ -38,11 +38,12 @@ const ExternalGamePage = lazy(() => import("./external-game").then(module => ({ 
 const AddToGameList = lazy(() => import("./game-lists").then((module) => ({ default: module.AddToGameList })));
 export { CurrentGame };
 export function GamesPage({ tab = "explorar" }: { tab?: string }) {
-  const { version } = useClub(),
+  const { version, member } = useClub(),
     [filters, setFilters] = useState(""),
     archive = usePaged<Cycle>(tab === "acervo" ? "/archive" + filters : null, version);
   return (
     <>
+      <small className="eyebrow">Seu acervo</small>
       <h1>Jogos</h1>
       <nav className="tabs games-tabs" aria-label="Seções de jogos">
         <a href="#/jogos/explorar" aria-current={tab === "explorar" || tab === "catalogo" || tab === "recomendacoes" ? "page" : undefined}>
@@ -53,7 +54,7 @@ export function GamesPage({ tab = "explorar" }: { tab?: string }) {
         </a>
         <a href="#/jogos/votacoes" aria-current={tab === "votacoes" ? "page" : undefined}>Votações</a>
       </nav>
-      {(tab === "explorar" || tab === "catalogo" || tab === "recomendacoes") && <div className="row journal-actions"><a href="#/jogos/recomendacoes" aria-current={tab === "recomendacoes" ? "page" : undefined}>Para você</a></div>}
+      {(tab === "explorar" || tab === "catalogo" || tab === "recomendacoes") && <div className="row journal-actions"><a href={"#/perfil/" + member.id + "/acervo"}>Seu acervo</a><a href="#/jogos/acervo">Hall dos Clássicos</a><a href="#/jogos/recomendacoes" aria-current={tab === "recomendacoes" ? "page" : undefined}>Para você</a></div>}
       {tab === "votacoes" ? (
         <MonthlyNominations><Polls /></MonthlyNominations>
       ) : tab === "recomendacoes" ? (
@@ -213,7 +214,7 @@ function LocalGamePage({
           </p>
         </div>
       </section>
-      <GameResult provider="club" id={localId}/>
+      {d.synopsis && <p className="game-brief prose">{d.synopsis}</p>}
       <div className="game-action-toolbar">
         {cycle ? <p className="muted">Este jogo já fez parte de um ciclo do Clube dos Gamers.</p> : <NominateGame game={{ provider: "club", id: localId }} status={g.nomination} />}
         <div className="game-icon-actions">
@@ -254,8 +255,8 @@ function LocalGamePage({
         </section>
       )}
       <section className="card prose">
-        <h2>Sobre o jogo</h2>
-        <p>{d.synopsis || "Sinopse ainda não cadastrada."}</p>
+        <h2>Mais sobre o jogo</h2>
+        {!d.synopsis && <p>Sinopse ainda não cadastrada.</p>}
         {d.trivia && (
           <>
             <h3>Você sabia?</h3>
@@ -281,6 +282,7 @@ function LocalGamePage({
           )}
         </section>
       )}
+      <GameResult provider="club" id={localId}/>
       <h2>Conversas sobre o jogo</h2>
       <Feed filter={"game=" + (cycle ? g.game : g.id)} />
     </>

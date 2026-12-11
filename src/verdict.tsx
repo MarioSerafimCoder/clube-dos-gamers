@@ -46,10 +46,12 @@ export function Verdict({
         </div>
       </div>
       {result.categories.map((value, i) => (
-        <div className="list-row" key={i}>
-          {categories[i]} <strong>{format(value)}</strong>
+        <div className="score-category" key={i}>
+          <div className="row between">{categories[i]} <strong>{format(value)}</strong></div>
+          <meter min={0} max={10} value={value} aria-label={categories[i]} />
         </div>
       ))}
+      {!!result.ballots.length && <details className="score-ballots"><summary>Consultar notas individuais</summary>
       {result.ballots.map((b) => (
         <details key={b.member}>
           <summary>
@@ -61,7 +63,7 @@ export function Verdict({
             </div>
           ))}
         </details>
-      ))}
+      ))}</details>}
     </section>
   );
 }
@@ -97,14 +99,14 @@ export function Hall() {
   const q = useQuery<Game[]>("/hall");
   const [selected, setSelected] = useState<number>();
   return (
-    <section className="card">
+    <section className="card hall-classics">
       <h2>Hall dos Clássicos</h2>
       <ErrorBox error={q.error} retry={q.retry} />
       {q.loading && <Loading />}
       {q.data?.length === 0 && <p>O primeiro veredito com notas abrirá a classificação.</p>}
       {Array.isArray(q.data) &&
         q.data.map((g) => (
-          <div key={g.meeting}>
+          <div className="hall-entry" key={g.meeting}>
             <div className="score-game">
               <GameCover title={g.title} cover={g.cover} />
               <div>
@@ -112,7 +114,7 @@ export function Hall() {
                   {g.position}º lugar · {g.month}
                 </small>
                 <h3>{g.title}</h3>
-                <strong>{format(g.score)}</strong>
+                <strong className="hall-score">{format(g.score)}</strong>
                 <button
                   className="text-button"
                   aria-expanded={selected === g.meeting}

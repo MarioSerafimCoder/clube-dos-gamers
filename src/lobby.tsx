@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { api, invalidateQueries, useQuery, type MeetingFull } from "./api";
 import { useClub } from "./context";
 import { ErrorBox, Loading } from "./ui";
@@ -151,6 +151,11 @@ export function Lobby({ meeting: m }: { meeting: MeetingFull }) {
           fora.
         </p>
       )}
+      {!!room.revision && !room.result && <div className="score-turn" role="status">
+        <strong>{grace ? "Avaliação individual" : current ? current === me ? "É a sua vez" : "Vez de " + current.name : "Turno concluído"}</strong>
+        <span>{players.length - waiting.length} de {players.length} avaliações resolvidas</span>
+        {!!players.length && <progress max={players.length} value={players.length - waiting.length} aria-label="Avaliações resolvidas" />}
+      </div>}
       <h3>Jogadores · {players.length}</h3>
       {players.map((p, i) => (
         <div className="list-row" key={p.member}>
@@ -239,29 +244,33 @@ function Ballot({
     person.marks ? JSON.parse(person.marks) : Array(5).fill(null),
   );
   const done = person.state === "done";
+  const scaleId = useId();
+  const setMark = (index: number, value: number) => setMarks(previous => previous.map((mark, key) => key === index ? value : mark));
   return (
     <fieldset disabled={busy}>
       <legend>Final Score · suas notas</legend>
-      {categories.map((label, i) => (
-        <label key={label}>
-          {label}
-          <select
-            value={marks[i] ?? ""}
-            onChange={(e) =>
-              setMarks(
-                marks.map((n, k) => (k === i ? (e.target.value === "" ? null : Number(e.target.value)) : n)),
-              )
-            }
-          >
-            <option value="">Escolha de 0 a 10</option>
-            {Array.from({ length: 11 }, (_, n) => (
-              <option key={n} value={n}>
-                {n}
-              </option>
-            ))}
-          </select>
-        </label>
-      ))}
+      {categories.map((label, i) => {
+        const mark = marks[i];
+        const id = scaleId + i;
+        return <div className="score-scale" key={label}>
+          <label htmlFor={id}>{label}</label>
+          <output className="score-mark" htmlFor={id}>{mark ?? "—"}</output>
+          <small aria-hidden="true">0</small>
+          <input id={id} type="range" min={0} max={10} step={1} value={mark ?? 0}
+            aria-valuetext={mark === null ? "Sem nota" : mark + " de 10"}
+            onChange={event => setMark(i, Number(event.currentTarget.value))}
+            onClick={event => { if (mark === null) setMark(i, Number(event.currentTarget.value)); }}
+            onKeyDown={event => {
+              if (mark !== null || !["Home", "End", " ", "ArrowLeft", "ArrowDown"].includes(event.key)) return;
+              event.preventDefault();
+              setMark(i, event.key === "End" ? 10 : 0);
+            }}
+          />
+          <small aria-hidden="true">10</small>
+        </div>;
+      })}
+      {person.state === "draft" && <p className="score-status" role="status">Rascunho salvo</p>}
+      {done && <p className="score-status" role="status">Cinco notas confirmadas</p>}
       <div className="club-activity-actions">
         {!done && (
           <button className="secondary" onClick={() => send("draft", { marks })}>

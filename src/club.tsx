@@ -25,7 +25,8 @@ export function ClubPage() {
   const pendingMeeting = meeting && !answered && (meeting.planning || meeting.starts > Date.now() / 1000);
   const canNominate = (poll?.myNominations ?? 0) < 3;
   const pendingPoll = poll && poll.closes > Date.now() / 1000 && canNominate;
-  const meetingFirst = !!pendingMeeting && (!pendingPoll || (!meeting.planning && meeting.starts <= poll.closes));
+  const meetingLive = meeting?.phase === "in_progress";
+  const meetingFirst = meetingLive || (!!pendingMeeting && (!pendingPoll || (!meeting.planning && meeting.starts <= poll.closes)));
   const draw = month.data?.draw;
   const monthLabel = new Intl.DateTimeFormat("pt-BR", {
     month: "long", year: "numeric", timeZone: "America/Fortaleza",
@@ -45,7 +46,7 @@ export function ClubPage() {
         <div className="club-activity-actions">
           {meeting && <a className={"button " + (meetingFirst ? "primary" : "secondary")} href={"#/encontro/" + meeting.id +
             (meeting.planning ? "?disponibilidade=1" : "")}>
-            {answered ? "Ver minha resposta" : meeting.planning ? "Registrar disponibilidade" : !meeting.myAttendance && meeting.starts > Date.now() / 1000 ? "Confirmar presença" : "Ver encontro"}
+            {meetingLive ? "Acompanhar encontro" : answered ? "Ver minha resposta" : meeting.planning ? "Registrar disponibilidade" : !meeting.myAttendance && meeting.starts > Date.now() / 1000 ? "Confirmar presença" : "Ver encontro"}
           </a>}
           {!meeting && member.role === "admin" && <button className="primary" onClick={() => setPlanner(true)}>Propor datas</button>}
           <a className="text-button" href="#/encontros">Todos os encontros <Icon name="arrow" width="14" height="14" /></a>
@@ -70,20 +71,24 @@ export function ClubPage() {
         </div>}
       </section>;
 
+  const current = month.data?.cycle;
+  const gameCard = current && <section className="card club-activity" aria-labelledby="club-current-game">
+    <div className="club-activity-heading"><span className="club-hub-icon"><Icon name="game" /></span><h2 id="club-current-game">Jogo do mês</h2></div>
+    <a className="club-current-game" href={"#/ciclo/" + current.id}>
+      <GameCover title={current.title} cover={json<GameDetails>(current.details, {}).cover} />
+      <span><strong>{current.title}</strong><small>{current.platform} · {current.year}</small><span>Acompanhar o ciclo <Icon name="arrow" width="14" height="14" /></span></span>
+    </a>
+  </section>;
+
   return <>
     <header className="club-page-heading"><h1>Clube</h1><p className="muted">{monthLabel}</p></header>
     <ErrorBox error={month.error} retry={month.retry} />
     {month.loading && !month.data && <Loading label="Carregando atividades do mês" />}
     {month.data && <>
+      {!meetingFirst && gameCard}
       {meetingCard}
       {pollCard}
-      {month.data.cycle && <section className="card club-activity" aria-labelledby="club-current-game">
-        <div className="club-activity-heading"><span className="club-hub-icon"><Icon name="game" /></span><h2 id="club-current-game">Jogo do mês</h2></div>
-        <a className="club-current-game" href={"#/ciclo/" + month.data.cycle.id}>
-          <GameCover title={month.data.cycle.title} cover={json<GameDetails>(month.data.cycle.details, {}).cover} />
-          <span><strong>{month.data.cycle.title}</strong><small>{month.data.cycle.platform} · {month.data.cycle.year}</small><span>Acompanhar o ciclo <Icon name="arrow" width="14" height="14" /></span></span>
-        </a>
-      </section>}
+      {meetingFirst && gameCard}
 
       {!!month.data.openCycles?.length && <section className="card">
         <h2>Ciclos abertos</h2>

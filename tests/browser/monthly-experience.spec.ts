@@ -164,7 +164,7 @@ test("central mensal mantém indicações, disponibilidade e administração em 
   }
 });
 
-test("QR, Player Lobby e veredito em dois dispositivos", async ({page,browser})=>{
+test("QR, Player Lobby e veredito em dois dispositivos", async ({page,browser}, testInfo)=>{
   await page.setViewportSize({width:320,height:844});
   await call(page.request,"/register","POST",{email:"verdict@example.test",name:"Admin Final",password});
   const player=await browser.newPage({baseURL:origin,viewport:{width:320,height:844}});
@@ -209,24 +209,38 @@ test("QR, Player Lobby e veredito em dois dispositivos", async ({page,browser})=
     await expect(page.getByText("Jogadores · 1")).toBeVisible();
     await page.getByText("Iniciar Final Score").click();
     await expect(page.getByText("Veredito em andamento")).toBeVisible();
+    const lobbyStart = Date.now();
     await player.goto("/#/encontro/"+meeting.id);
-    const fields=player.locator(".player-lobby select");
-    await fields.first().selectOption("0");
+    const fields=player.getByRole("slider");
+    await expect(fields.first()).toBeVisible();
+    const lobbyMs = Date.now() - lobbyStart;
+    await fields.first().scrollIntoViewIfNeeded();
+    await player.screenshot({path:testInfo.outputPath("v4-turno.png"), animations:"disabled"});
+    await fields.first().press("Home");
     await player.getByText("Salvar rascunho").click();
     await expect(player.getByText("Registro confirmado")).toBeVisible();
     await player.reload();
-    await expect(fields.first()).toHaveValue("0");
-    for(let i=1;i<5;i++) await fields.nth(i).selectOption("10");
+    await expect(fields.first()).toHaveAttribute("aria-valuetext", "0 de 10");
+    for(let i=1;i<5;i++) await fields.nth(i).press("End");
     await player.getByText("Concluir avaliação").click();
     await expect(player.getByText("Atualizar notas")).toBeVisible();
     await page.getByText("Atualizar sala").click();
+    const revealStart = Date.now();
     await page.getByText("Revelar resultado").click();
     await expect(page.locator(".score-number")).toHaveText("8,0/10");
+    console.log("PERF_V4_LOBBY",JSON.stringify({lobbyMs,revealMs:Date.now()-revealStart,width:320}));
     await player.reload();
     await expect(player.locator(".score-number")).toHaveText("8,0/10");
     expect(await player.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
+    await player.goto("/#/perfil/"+id+"/historico");
+    await expect(player.getByRole("heading",{name:"Minha trajetória"})).toBeVisible();
+    await expect(player.getByText("Avaliação individual",{exact:true})).toBeVisible();
+    await expect(player.getByRole("link",{name:/Ver álbum do clube/})).toBeVisible();
+    await player.screenshot({path:testInfo.outputPath("v4-trajetoria.png"), animations:"disabled"});
     await player.goto("/#/jogos/acervo");
     await player.getByText("Ver veredito",{exact:true}).first().click();
     await expect(player.locator(".score-number")).toHaveText("8,0/10");
+    await player.locator(".score-reveal").scrollIntoViewIfNeeded();
+    await player.screenshot({path:testInfo.outputPath("v4-veredito.png"), animations:"disabled"});
   } finally {await player.close();}
 });

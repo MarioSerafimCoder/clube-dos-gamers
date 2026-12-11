@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 export const legacyThemes = {
+  modern: "Arcade Moderno",
   retro: "Clube Retrô",
   arcade: "Arcade",
   monochrome: "Monocromático",
@@ -86,8 +87,8 @@ export const storedAppearanceSchema = z.strictObject({
 export type Appearance = z.infer<typeof appearanceSchema>;
 
 export const defaultAppearance: Appearance = {
-  theme: "retro",
-  consoleTheme: "gameboy",
+  theme: "modern",
+  consoleTheme: null,
   mode: "system",
   reducedMotion: false,
   sound: false,
@@ -98,6 +99,7 @@ export const defaultAppearance: Appearance = {
 // appearance. New members receive defaultAppearance from the insert trigger.
 export const legacyDefaultAppearance: Appearance = {
   ...defaultAppearance,
+  theme: "retro",
   consoleTheme: null,
   mode: "dark",
 };
@@ -228,5 +230,31 @@ export function consoleThemeTokens(theme: ConsoleTheme, mode: Exclude<Appearance
     "--color-danger": primary.background,
     "--color-success": readableText(midtone, background, text),
     "--color-warning": warning,
+  };
+}
+
+export function modernThemeTokens(mode: "light" | "dark"): ConsoleThemeTokens & Record<"--color-success-surface", string> {
+  const dark = mode === "dark";
+  const bg = dark ? "#141414" : "#F5F5F5";
+  const surface = dark ? "#222222" : "#FFFFFF";
+  const text = dark ? "#F5F5F5" : "#1C1C1A";
+  const muted = dark ? "#B8B8B8" : "#606060";
+  const primary = dark ? "#FF6266" : "#C9232B";
+  const secondary = dark ? "#303030" : "#EAEAEA";
+  const accent = "#FFC52A";
+  return {
+    "--color-background": bg, "--color-surface": surface, "--color-surface-elevated": secondary,
+    "--color-border": dark ? "#3B3B3B" : "#DCDCDC",
+    "--color-text": text, "--color-text-muted": muted, "--color-surface-text": text, "--color-surface-muted": muted,
+    "--color-primary": primary, "--color-primary-contrast": dark ? "#141414" : "#FFFFFF",
+    "--color-secondary": secondary, "--color-accent": accent,
+    "--color-accent-text": primary, "--color-surface-accent-text": primary,
+    "--color-warning-text": dark ? accent : "#755100", "--color-surface-warning-text": dark ? accent : "#755100",
+    "--color-icon": muted, "--color-icon-active": primary, "--color-navigation": surface,
+    "--color-navigation-text": muted, "--color-navigation-active": secondary, "--color-navigation-active-text": primary,
+    "--color-input": surface, "--color-button": primary, "--color-button-secondary": secondary,
+    "--color-button-secondary-text": text, "--color-focus": primary, "--color-shadow": "#141414",
+    "--color-danger": primary, "--color-success": dark ? "#A5E0B5" : "#23613D",
+    "--color-success-surface": dark ? "#20372A" : "#E1F2E7", "--color-warning": accent,
   };
 }

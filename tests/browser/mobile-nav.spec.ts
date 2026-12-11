@@ -34,7 +34,8 @@ test("a navegação inferior continua tocável depois de rolar a home no navegad
   });
   await page.reload();
   await expect.poll(() => page.locator("article.post").count()).toBeGreaterThanOrEqual(5);
-  await page.evaluate(() => window.scrollTo(0, 220));
+  await expect(page.locator(".month-loading")).toHaveCount(0);
+  await page.evaluate(() => document.fonts.ready.then(() => window.scrollTo({top:220, behavior:"instant"})));
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
   const previousScroll = await page.evaluate(() => window.scrollY);
   const loadedPosts = await page.locator("article.post").count();

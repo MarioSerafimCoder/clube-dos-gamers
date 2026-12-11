@@ -21,7 +21,7 @@ export type Badge = {
 };
 
 const rarity: Rarity[] = ["common", "uncommon", "rare", "epic", "legendary"];
-const xpByRarity = { common: 25, uncommon: 40, rare: 60, epic: 90, legendary: 150 };
+const xpByRarity = { common: 25, uncommon: 50, rare: 100, epic: 200, legendary: 350 };
 type Milestone = readonly [target: number, title: string, legacyCode?: string];
 function milestones(
   metric: Metric, category: string, icon: string, criterion: string, goals: readonly Milestone[],

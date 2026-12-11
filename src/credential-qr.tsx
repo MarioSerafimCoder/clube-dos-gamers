@@ -5,7 +5,7 @@ import { ErrorBox, Loading, Modal } from "./ui";
 const Code = lazy(() => import("qrcode.react").then((m) => ({ default: m.QRCodeSVG })));
 const path = "/credential/qr";
 
-export function CredentialQR() {
+export function CredentialQR({name, number}: {name: string; number?: number}) {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState("");
   const query = useQuery<{ qr: string }>(open ? path : null);
@@ -26,11 +26,14 @@ export function CredentialQR() {
         Apresentar QR da carteirinha
       </button>
       {open && (
-        <Modal title="Carteirinha · Clube dos Gamers" close={() => setOpen(false)}>
+        <Modal title="Sua carteirinha" className="credential-dialog" close={() => setOpen(false)}>
           <ErrorBox error={error || query.error} retry={query.retry} />
           {query.loading && <Loading />}
           {query.data && (
-            <>
+            <div className="credential-qr-panel">
+              <span className="brand-logo" aria-hidden="true" />
+              <h3>{name}</h3>
+              {number != null && <p className="muted">Membro #{String(number).padStart(4, "0")}</p>}
               <Suspense fallback={<Loading />}>
                 <Code
                   value={query.data.qr}
@@ -45,7 +48,7 @@ export function CredentialQR() {
               <button className="secondary" onClick={renew}>
                 Reemitir QR
               </button>
-            </>
+            </div>
           )}
         </Modal>
       )}

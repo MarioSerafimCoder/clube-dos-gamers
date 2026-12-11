@@ -84,7 +84,7 @@ O cron existente executa o sorteio após a meia-noite do dia 2 em America/Fortal
 | GET /members ou /members/:id | Diretório ou perfil. |
 
 | PUT /profile | ProfileInput. Substitui o perfil próprio. avatar e cover recebem IDs de uploads privados próprios. |
-| GET /members/:id/history ou /members/:id/meetings | Participação individual em ciclos ou encontros. O histórico de encontros reúne intenções e check-ins sem resposta prévia, com `status` anulável, `verified`, `mode`, `cycle`, `published` e `officialScore`. Publicações via GET /posts?author=ID. |
+| GET /members/:id/history ou /members/:id/meetings | Participação individual em ciclos ou encontros. O histórico de encontros reúne intenções e check-ins sem resposta prévia, com `status` anulável, `verified`, `mode`, `cycle`, `published`, `officialScore` e a nota individual publicada `individualScore`. Os ciclos incluem título, mês, capa e avaliação pessoal. Publicações via GET /posts?author=ID. |
 | GET /settings | Configurações do clube. |
 | GET /notifications | Notificações próprias, paginadas por before. |
 | PUT /notifications/:id/read | Marca uma notificação própria como lida. |

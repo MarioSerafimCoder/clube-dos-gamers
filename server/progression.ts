@@ -183,7 +183,7 @@ progression.get("/progression", async (c) => {
   const badges: BadgeProgress[] = badgeCatalog.flatMap(({ metric, secret, ...badge }) => {
     const unlock = earned.get(badge.code);
     if (secret && !unlock) return [];
-    return [{ ...badge, progress: unlock ? badge.target : Math.min(metrics[metric], badge.target), earned: unlock?.earned ?? null }];
+    return [{ ...badge, xp: unlock?.xp ?? badge.xp, progress: unlock ? badge.target : Math.min(metrics[metric], badge.target), earned: unlock?.earned ?? null }];
   });
   return c.json<PlayerProgress>({
     xp, level, nextLevel: playerLevels[level.level] ?? null, badges, pinned, rewards: recent.results,

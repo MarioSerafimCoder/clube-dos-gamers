@@ -31,24 +31,25 @@ function ThemePreview({ theme, mode }: { theme: ConsoleTheme; mode: AppearanceMo
 export default function ConsoleThemeSettings({ appearance, update }: { appearance: Appearance; update: (next: Appearance) => void }) {
   const { member, playFeedback } = useClub();
   const [draftTheme, setDraftTheme] = useState<ConsoleTheme | null>(appearance.consoleTheme);
+  const [draftBase, setDraftBase] = useState(appearance.theme);
   const [draftMode, setDraftMode] = useState<AppearanceMode>(appearance.mode);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
   const [confirmation, setConfirmation] = useState(false);
-  const changed = appearance.consoleTheme !== draftTheme || appearance.mode !== draftMode;
+  const changed = appearance.consoleTheme !== draftTheme || appearance.theme !== draftBase || appearance.mode !== draftMode;
   const confirmed = useRef(appearance);
 
   useLayoutEffect(() => { confirmed.current = appearance; }, [appearance]);
-  useEffect(() => { setDraftTheme(appearance.consoleTheme); setDraftMode(appearance.mode); }, [appearance.consoleTheme, appearance.mode]);
+  useEffect(() => { setDraftTheme(appearance.consoleTheme); setDraftBase(appearance.theme); setDraftMode(appearance.mode); }, [appearance.consoleTheme, appearance.theme, appearance.mode]);
   useEffect(() => {
-    const draft = { ...appearance, consoleTheme: draftTheme, mode: draftMode };
+    const draft = { ...appearance, theme: draftBase, consoleTheme: draftTheme, mode: draftMode };
     const system = matchMedia("(prefers-color-scheme: dark)");
     const preview = () => applyAppearance(member.id, draft);
     preview();
     system.addEventListener("change", preview);
     return () => system.removeEventListener("change", preview);
-  }, [member.id, appearance, draftTheme, draftMode]);
+  }, [member.id, appearance, draftBase, draftTheme, draftMode]);
   useEffect(() => () => { applyAppearance(member.id, confirmed.current); }, [member.id]);
 
   function selectTheme(theme: ConsoleTheme) {
@@ -58,7 +59,7 @@ export default function ConsoleThemeSettings({ appearance, update }: { appearanc
 
   async function save() {
     setBusy(true); setError("");
-    const next: Appearance = { ...appearance, consoleTheme: draftTheme, mode: draftMode };
+    const next: Appearance = { ...appearance, theme: draftBase, consoleTheme: draftTheme, mode: draftMode };
     let offline = !navigator.onLine;
     try {
       let saved = next;
@@ -96,11 +97,18 @@ export default function ConsoleThemeSettings({ appearance, update }: { appearanc
     <div className="theme-picker-heading">
       <div><a href={"#/perfil/" + encodeURIComponent(member.id)} className="text-button"><Icon name="arrow" /> Voltar ao perfil</a>
         <h1 id="theme-picker-title">Escolha seu tema</h1>
-        <p className="muted">Cinco consoles clássicos para deixar o clube com a sua cara.</p></div>
+        <p className="muted">Escolha a identidade oficial ou um dos cinco consoles clássicos.</p></div>
     </div>
     <ErrorBox error={error} />
     {status && <p className="theme-feedback" role="status">{status}</p>}
     <div className="theme-grid" role="group" aria-label="Temas de console">
+      <button type="button" className="theme-choice theme-official" disabled={busy}
+        aria-pressed={draftTheme === null && draftBase === "modern"}
+        onClick={() => { setDraftBase("modern"); setDraftTheme(null); playFeedback("select"); }}>
+        <span className="theme-choice-title">Arcade Moderno</span>
+        <img src="/brand/arcade-light.svg" alt="" width="116" height="38" />
+        <span className="theme-choice-description">Tema oficial · Claro e escuro</span>
+      </button>
       {themeIds.map((id) => {
         const theme = consoleThemes[id];
         return <button type="button" className="theme-choice" key={id} disabled={busy} aria-pressed={draftTheme === id}

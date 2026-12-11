@@ -1,5 +1,9 @@
 # Estado do Clube dos Gamers
 
+## Manual do Jogador V4 · Fase 03 · 11/12/2026 · local
+
+Arcade Moderno, Minha trajetória e rebalanceamento incremental de XP pela migration 0041. [Relatório](RELATORIO-FASE03.md) · [Relatório final](RELATORIO-FINAL-V4.md) · [Publicação](CHECKLIST-DEPLOY-V4.md)
+
 ## Manual do Jogador V4 · Fase 02 · 11/12/2026 · local
 
 QR da credencial, presença, Player Lobby, Final Score, XP e Hall dos Clássicos usam a migration incremental 0040. Sem publicação remota. [Relatório](RELATORIO-FASE02.md) · [Handoff](HANDOFF-FASE03.md)
