@@ -31,36 +31,44 @@ export async function verifyLobbyQuota(env:Bindings, time:number, request = fetc
   const headers = {Authorization:"Bearer " + token, "Content-Type":"application/json"};
   const start = dayStart(time);
   let until = 0;
+  let reason = "verification_failed";
   try {
     const subscriptions = await request(api + "/accounts/" + account + "/subscriptions", {
       headers, redirect:"error", signal:AbortSignal.timeout(4500),
     });
-    if (!subscriptions.ok) throw Error();
-    const {result} = plans.parse(await subscriptions.json());
+    if (!subscriptions.ok) { reason = `subscriptions_http_${subscriptions.status}`; throw Error(); }
+    const subscriptionData = plans.safeParse(await subscriptions.json());
+    if (!subscriptionData.success) { reason = "subscriptions_response_invalid"; throw Error(); }
+    const {result} = subscriptionData.data;
     // The API uses the generic rate-plan ID "free". Identify Workers by product set/name.
     // Empty, unrelated, or unrecognized billing data grants no proof.
     const workers = result.filter(row => row.rate_plan.sets?.some(set => /^workers$/i.test(set)) ||
       /^workers free(?: plan)?$/i.test(row.rate_plan.public_name ?? ""));
     if (workers.length !== 1 || !/^free$/i.test(workers[0].rate_plan.id) || workers[0].price !== 0 ||
-        !/^(paid|provisioned)$/i.test(workers[0].state))
+        !/^(paid|provisioned)$/i.test(workers[0].state)) {
+      reason = "workers_free_plan_not_proven";
       throw Error();
+    }
     const response = await request(api + "/graphql", {
       method:"POST", headers, redirect:"error", signal:AbortSignal.timeout(4500),
       body:JSON.stringify({query,variables:{id:account,start:new Date(start).toISOString(),end:new Date(time).toISOString()}}),
     });
-    if (!response.ok) throw Error();
-    const [current] = usage.parse(await response.json()).data.viewer.accounts;
+    if (!response.ok) { reason = `analytics_http_${response.status}`; throw Error(); }
+    const usageData = usage.safeParse(await response.json());
+    if (!usageData.success) { reason = "analytics_response_invalid"; throw Error(); }
+    const [current] = usageData.data.data.viewer.accounts;
     const {rowsRead,rowsWritten} = current.d1[0].sum;
     if (current.workers[0].sum.requests + 35_000 <= 70_000 &&
         rowsRead + 650_000 <= 3_500_000 && rowsWritten + 100 <= 70_000)
-      until = Math.min(time + lifetime, start + 86_400_000);
+      { until = Math.min(time + lifetime, start + 86_400_000); reason = "verified"; }
+    else reason = "quota_reserve_exceeded";
   } catch {
-    console.warn("Franquia do Player Lobby não confirmada");
+    console.warn("Verificação do Player Lobby:", reason);
   }
   await env.DB.prepare(`INSERT INTO settings(key,value) VALUES(?,?)
     ON CONFLICT(key) DO UPDATE SET value=excluded.value
     WHERE json_extract(settings.value,'$.checked') < ?`)
-    .bind(key, JSON.stringify({checked:time,until}), time).run();
+    .bind(key, JSON.stringify({checked:time,until,reason}), time).run();
 }
 
 export async function readLobbyQuota(env:Bindings) {
