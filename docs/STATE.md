@@ -2,7 +2,11 @@
 
 ## Estabilização V4 · 11/12/2026 · publicada
 
-Sincronização privada por revisão, presença validável até o encerramento presencial, correções auditadas e simulador alimentado pelas regras do D1. A `main` recebeu o commit de código `e647dd8`. O Worker ativo é `be3283a4-cf4e-4c75-a2ed-33ebd7eda521`, com a 0042 aplicada. A sincronização está habilitada até 12/12/2026 às 14:26:43 de Brasília após conferência do Workers Free e da franquia agregada. [Auditoria e evidências](AUDITORIA-ESTABILIZACAO-V4.md) · [Publicação](CHECKLIST-DEPLOY-V4.md)
+Sincronização privada por revisão, presença validável até o encerramento presencial, correções auditadas e simulador alimentado pelas regras do D1. A `main` recebeu o commit de código `e647dd8`; a migration 0042 está aplicada. A janela manual original foi substituída pelo verificador do cron existente quando `LOBBY_QUOTA_API_TOKEN` foi configurado. Após corrigir a identificação da assinatura Workers Free e declarar `LOBBY_QUOTA_ACCOUNT_ID` na configuração de produção, o Worker está na versão `ce20bbed-ae97-4e4e-94e3-c9b220b4f53c`. A nova execução do cron ainda precisa confirmar a franquia antes de reabrir a sincronização. [Auditoria e evidências](AUDITORIA-ESTABILIZACAO-V4.md) · [Publicação](CHECKLIST-DEPLOY-V4.md)
+
+## Verificação automática do Lobby · 11/12/2026 · aguardando confirmação do cron
+
+O código `5e21e02` está em `main` e publicado. `LOBBY_QUOTA_API_TOKEN` e `LOBBY_QUOTA_ACCOUNT_ID` estão configurados sem versionar o token; a autorização da API e a resposta do plano/métricas ainda aguardam conferência. O cron atual permanece `*/15 * * * *`; a prova anterior expirou ou ficou inválida e a sincronização falha fechada até uma execução obter plano gratuito de Workers e margens agregadas suficientes. Typecheck e 63 testes passaram. Próxima conferência prevista para 16:15 (Brasília). Não houve criação de cron, banco, serviço ou plano adicional.
 
 ## Manual do Jogador V4 · Fase 03 · 11/12/2026 · local
 
