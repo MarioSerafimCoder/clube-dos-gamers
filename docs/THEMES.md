@@ -22,9 +22,11 @@ As duas variações de cada identidade usam tonalidades acessíveis inspiradas n
 
 O fundo claro do Game Boy é creme, e os cartões de conteúdo usam grafite esverdeado com texto creme; a navegação e seleção usam a escala oliva/sálvia. A versão escura usa fundo grafite e superfícies elevadas derivadas da paleta. Fotografias, capas, avatares, sprites e ilustrações de conquistas não recebem filtros.
 
+O Game Boy original usa botões pixelados em relevo, seleção em verde LCD e um direcional com botões vinho no cabeçalho. O tema reutiliza o bundle e a fonte local, sem novas requisições ou operações no D1.
+
 O Super Nintendo usa as referências dos cinco frames de Início, Jogos, Criar, Clube e Perfil. A paleta cinza-lilás com violeta, as molduras de cartucho e os detalhes do controle são aplicados aos componentes dinâmicos. A navegação móvel usa ícones cinza-violeta nos itens inativos e violeta sobre lavanda no item selecionado. O tema reaproveita fontes, ícones e fluxos existentes e adiciona somente um SVG decorativo estático. A mudança não requer integrações, chamadas ao Worker ou operações no D1 adicionais.
 
-O Mega Drive usa a grade de perspectiva da prévia do Início, superfícies grafite e molduras azuis. No modo escuro, a navegação usa ícones claros e seleciona em amarelo. O modo claro conserva a geometria e usa texto escuro para contraste. A ilustração é estática e decorativa. O jogo do mês, o feed e as demais áreas exibem os dados do clube pelas rotas existentes.
+O Mega Drive usa a grade de perspectiva da prévia do Início, superfícies grafite e molduras azuis. A moldura do jogo do mês inclui o botão “Ver detalhes”. No modo escuro, a navegação usa ícones claros e seleciona em amarelo. O modo claro conserva a geometria e usa texto escuro para contraste. A ilustração é estática e decorativa. O jogo do mês, o feed e as demais áreas exibem os dados do clube pelas rotas existentes.
 
 O PlayStation remete à primeira geração com controles cinza-lilás em relevo, texto pixelado e seleção azul com contorno ciano. O cabeçalho traz as quatro formas coloridas do controle e o cartão do jogo do mês tem um detalhe circular inspirado na tampa do disco. A miniatura do seletor acompanha os dois modos. O tema reaproveita a fonte local e acrescenta apenas CSS ao bundle existente, sem novas requisições de runtime, uso de D1 ou dependências. Compatível com a [política de custo zero](../ZERO_COST_POLICY.md).
 

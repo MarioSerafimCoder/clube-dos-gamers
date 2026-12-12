@@ -51,6 +51,7 @@ import "./mega-drive.css";
 import "./evolution10.css";
 import "./experience-v2.css";
 import "./playstation.css";
+import "./game-boy.css";
 const Admin = lazy(() => import("./admin"));
 const Onboarding = lazy(() => import("./onboarding"));
 const GameLists = lazy(() => import("./game-lists"));
@@ -500,6 +501,11 @@ function App() {
               <i className="playstation-circle" />
               <i className="playstation-cross" />
               <i className="playstation-square" />
+            </div>
+            <div className="game-boy-controls" aria-hidden="true">
+              <i className="game-boy-dpad" />
+              <i className="game-boy-action">B</i>
+              <i className="game-boy-action">A</i>
             </div>
             <div className="row">
               <a

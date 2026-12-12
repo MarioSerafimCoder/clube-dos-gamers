@@ -33,6 +33,17 @@ test("Mega Drive preserva o conteúdo e aplica o visual aprovado nas cinco área
   const neutral = "rgb(203, 217, 244)";
   const home = nav.getByRole("link", { name: "Início" });
   const game = page.locator(".month-card.compact");
+  const details = game.getByRole("link", { name: /Ver detalhes/ });
+  const expectDetailsWithinFrame = async () => {
+    await expect(details).toBeVisible();
+    expect(await details.evaluate(link => {
+      const card = link.closest(".month-card")!;
+      const frame = card.getBoundingClientRect();
+      const button = link.getBoundingClientRect();
+      const frameBottom = frame.bottom - parseFloat(getComputedStyle(card, "::before").bottom);
+      return button.left > frame.left && button.right < frame.right && button.bottom < frameBottom;
+    })).toBe(true);
+  };
   await expect(root).toHaveAttribute("data-console-theme", "megadrive");
   await expect(page.getByRole("heading", { name: "Início", level: 1 })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Feed do clube", level: 2 })).toBeVisible();
@@ -41,7 +52,7 @@ test("Mega Drive preserva o conteúdo e aplica o visual aprovado nas cinco área
   await expect(home.locator("svg")).toHaveCSS("color", selected);
   await expect(nav.getByRole("button", { name: "Criar" }).locator("svg")).toHaveCSS("color", neutral);
   expect(await game.evaluate(card => getComputedStyle(card, "::before").backgroundImage)).toContain("/design/mega-drive-grid.svg");
-  await expect(game.getByRole("link", { name: /Ver detalhes/ })).toBeVisible();
+  await expectDetailsWithinFrame();
   await page.screenshot({ path: testInfo.outputPath("mega-drive-inicio-escuro.png") });
 
   const games = nav.getByRole("link", { name: "Jogos" });
@@ -79,6 +90,9 @@ test("Mega Drive preserva o conteúdo e aplica o visual aprovado nas cinco área
   await expect(profile.locator("svg")).toHaveCSS("color", "rgb(103, 71, 7)");
   await home.click();
   await expect(game.getByRole("heading")).toHaveText("Horizonte de Aço");
+  await expectDetailsWithinFrame();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: testInfo.outputPath("mega-drive-inicio-claro.png") });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expectDetailsWithinFrame();
 });

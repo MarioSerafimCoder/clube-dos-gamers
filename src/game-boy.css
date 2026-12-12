@@ -1,0 +1,99 @@
+:is(:root[data-console-theme="gameboy"], .theme-mini[data-preview-theme="gameboy"]) {
+  --gb-shell: #d6dec0;
+  --gb-ink: #20291e;
+  --gb-lcd: #3c4a34;
+  --gb-lcd-text: #f1f5df;
+  --gb-bevel: inset 0 2px #ffffff60, inset 0 -3px #17211750, 0 2px #172117;
+}
+
+.game-boy-controls { display: none; }
+
+:root[data-console-theme="gameboy"] :is(.topbar, .bottom-nav) {
+  box-shadow: inset 0 -2px #252b2140;
+}
+
+:root[data-console-theme="gameboy"] .game-boy-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  border: 1px solid #808b72;
+  border-radius: 4px 4px 9px 4px;
+  background: var(--gb-shell);
+}
+
+.game-boy-dpad {
+  width: 20px;
+  height: 20px;
+  margin-inline-end: 4px;
+  background: linear-gradient(#52634a, var(--gb-ink));
+  clip-path: polygon(32% 0, 68% 0, 68% 32%, 100% 32%, 100% 68%, 68% 68%, 68% 100%, 32% 100%, 32% 68%, 0 68%, 0 32%, 32% 32%);
+}
+
+.game-boy-action {
+  display: grid;
+  width: 16px;
+  height: 16px;
+  place-items: center;
+  border-radius: 50%;
+  background: #8b2850;
+  color: #fff0f6;
+  box-shadow: inset 0 2px #f4a4c755, 0 2px #43132c;
+  font: 700 11px/1 var(--display);
+}
+
+:root[data-console-theme="gameboy"] :is(.post, .month-card, .club-activity, .modal-inner) {
+  border-radius: 7px 7px 14px 7px;
+  box-shadow: inset 0 2px #afbd9355, inset 0 -2px #141e1655;
+}
+
+:root[data-console-theme="gameboy"] .month-card.compact {
+  background-image: repeating-linear-gradient(0deg, transparent 0 3px, #c7d6a40c 3px 4px);
+}
+
+:root[data-console-theme="gameboy"] :is(.secondary, .primary, .cream, .tabs > :is(a, button)):not(.danger),
+:root[data-console-theme="gameboy"] .bottom-nav :is(a, button),
+.theme-mini[data-preview-theme="gameboy"] :is(.theme-mini-button, .theme-mini-nav b) {
+  border-radius: 5px;
+  corner-shape: bevel;
+  font-family: var(--display);
+  box-shadow: var(--gb-bevel);
+}
+
+:root[data-console-theme="gameboy"] :is(.secondary, .tabs > :is(a, button)):not(.danger),
+:root[data-console-theme="gameboy"] .bottom-nav :is(a, button) {
+  background: var(--gb-shell);
+  border-color: #879679;
+  color: var(--gb-ink);
+}
+
+:root[data-console-theme="gameboy"] :is(.primary, .cream):not(.danger),
+:root[data-console-theme="gameboy"] :is(.tabs, .bottom-nav, .theme-mode) :is([aria-current="page"], [aria-pressed="true"], [aria-expanded="true"]):not(.danger),
+.theme-mini[data-preview-theme="gameboy"] :is(.theme-mini-button, .theme-mini-nav b) {
+  background: var(--gb-lcd);
+  border-color: #9ba987;
+  color: var(--gb-lcd-text);
+}
+
+:root[data-console-theme="gameboy"] .bottom-nav .nav-publish svg {
+  background: #8b2850;
+  color: #fff0f6;
+  border-radius: 50%;
+  box-shadow: inset 0 2px #f4a4c755;
+}
+
+:root[data-console-theme="gameboy"] :is(.secondary, .primary, .cream, .tabs > :is(a, button)):not(.danger, :disabled):active {
+  box-shadow: inset 0 2px 4px #17211788;
+}
+
+:root[data-console-theme="gameboy"] :focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px var(--color-focus);
+}
+
+.theme-mini[data-preview-theme="gameboy"] .theme-mini-top { font-family: var(--display); }
+
+@media (max-width: 359px) {
+  :root[data-console-theme="gameboy"] .game-boy-controls { display: none; }
+}
