@@ -56,7 +56,7 @@ button[aria-pressed="true"] { color: var(--action-selected); }
 .post-carousel { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
 .post-carousel .image-button { flex: 0 0 100%; min-width: 0; width: 100%; aspect-ratio: 1; scroll-snap-align: center; touch-action: manipulation; padding: 0; border: 0; border-radius: 0; }
 .post-carousel img { height: 100%; width: 100%; object-fit: cover; }
-.gallery-controls { padding: 0 8px; }
+.gallery-controls { display: block; text-align: center; padding-top: 6px; color: var(--muted); }
 .photo-like-pulse { position: absolute; left: 50%; top: 45%; font-size: 80px; color: white; filter: drop-shadow(0 2px 5px #0008); pointer-events: none; animation: photo-heart 240ms ease-out forwards; }
 .game-progress-options { display: flex; flex-wrap: wrap; gap: 8px; }
 .game-progress-options strong { flex-basis: 100%; }

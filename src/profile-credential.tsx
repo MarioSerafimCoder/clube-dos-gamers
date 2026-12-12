@@ -1,3 +1,4 @@
+import { CredentialQR } from "./credential-qr";
 import { useEffect, useRef, type CSSProperties } from "react";
 import { playerLevels, profileFrameMilestones, type ProfileProgress } from "../shared/progression";
 import { AchievementSprite } from "./achievement-icon";
@@ -114,6 +115,7 @@ export function ProfileCredential({ person, bio, progress, loading, showProgress
         </svg>
         Configurações
       </button>}
+      <CredentialQR name={person.name} number={credential?.number} />
     </div>}
   </section>;
 }

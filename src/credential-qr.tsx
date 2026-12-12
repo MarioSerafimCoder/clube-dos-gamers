@@ -1,5 +1,6 @@
+import { downloadQR } from "./download-qr";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { api, invalidateQueries, useQuery } from "./api";
+import { api, useQuery } from "./api";
 import { ErrorBox, Loading, Modal } from "./ui";
 
 const Code = lazy(() => import("qrcode.react").then((m) => ({ default: m.QRCodeSVG })));
@@ -7,30 +8,18 @@ const path = "/credential/qr";
 
 export function CredentialQR({name, number}: {name: string; number?: number}) {
   const [open, setOpen] = useState(false);
-  const [error, setError] = useState("");
   const query = useQuery<{ qr: string }>(open ? path : null);
-  async function renew() {
-    if (!confirm("Invalidar o QR anterior? Seu número de integrante permanece o mesmo.")) return;
-    try {
-      await api(path, "PUT", query.data);
-      setError("");
-      invalidateQueries(path);
-    } catch (e) {
-      setError((e as Error).message);
-      query.retry();
-    }
-  }
   return (
     <>
-      <button className="secondary" onClick={() => setOpen(true)}>
+      <button className="secondary credential-present" onClick={() => setOpen(true)}>
         Apresentar QR da carteirinha
       </button>
       {open && (
         <Modal title="Sua carteirinha" className="credential-dialog" close={() => setOpen(false)}>
-          <ErrorBox error={error || query.error} retry={query.retry} />
+          <ErrorBox error={query.error} retry={query.retry} />
           {query.loading && <Loading />}
           {query.data && (
-            <div className="credential-qr-panel">
+            <div id="personal-qr" className="credential-qr-panel">
               <span className="brand-logo" aria-hidden="true" />
               <h3>{name}</h3>
               {number != null && <p className="muted">Membro #{String(number).padStart(4, "0")}</p>}
@@ -43,11 +32,11 @@ export function CredentialQR({name, number}: {name: string; number?: number}) {
                   title="QR de presença"
                   style={{ display: "block", margin: "auto", maxWidth: "100%", height: "auto" }}
                 />
+                <p>Mostre este código à administração para validar sua presença.</p>
+                <button className="secondary" onClick={() => downloadQR("personal-qr", number)}>
+                  Baixar SVG
+                </button>
               </Suspense>
-              <p>Mostre este código à administração para validar sua presença.</p>
-              <button className="secondary" onClick={renew}>
-                Reemitir QR
-              </button>
             </div>
           )}
         </Modal>
@@ -58,7 +47,7 @@ export function CredentialQR({name, number}: {name: string; number?: number}) {
 
 export function Scan({ meeting, done }: { meeting: number; done: () => void }) {
   const [open, setOpen] = useState(false);
-  const [card, setCard] = useState<{ qr: string; name: string }>();
+  const [card, setCard] = useState<{ qr: string; name: string; number: number }>();
   const [error, setError] = useState("");
   const video = useRef<HTMLVideoElement>(null);
   useEffect(() => {
@@ -97,12 +86,12 @@ export function Scan({ meeting, done }: { meeting: number; done: () => void }) {
               canvas.height,
             );
             if (hit) {
-              stop();
+              stream?.getTracks().forEach(track => track.stop());
               try {
-                const { name } = await api<{ name: string }>("/admin/credential", "POST", { qr: hit.data });
-                setCard({ name, qr: hit.data });
+                const { name, number } = await api<{ name: string; number: number }>("/admin/credential", "POST", { qr: hit.data, meeting });
+                if (!stopped) setCard({ name, number, qr: hit.data });
               } catch {
-                setError("QR inválido ou indisponível. Tente novamente ou valide manualmente.");
+                if (!stopped) setError("QR inválido ou indisponível. Tente novamente ou valide manualmente.");
               }
               return;
             }
@@ -117,7 +106,7 @@ export function Scan({ meeting, done }: { meeting: number; done: () => void }) {
     }
     void read();
     return stop;
-  }, [open, card]);
+  }, [open, card, meeting]);
   return (
     <>
       <button
@@ -146,7 +135,7 @@ export function Scan({ meeting, done }: { meeting: number; done: () => void }) {
                 }
               }}
             >
-              Validar presença de {card.name}
+              Validar presença de {card.name} #{card.number}
             </button>
           ) : (
             !error && <video muted playsInline ref={video} style={{ width: "100%", maxHeight: "50vh" }} />

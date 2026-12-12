@@ -16,65 +16,35 @@ const command = z.discriminatedUnion("action", [
 ]);
 
 scores.get("/credential/qr", async (c) => {
-  const current = await stmt(c, "SELECT qr FROM member_credentials WHERE member=?", me(c)).first<string>("qr");
-  if (current) return c.json({ qr: current });
-  const row = await stmt(
-    c,
-    "UPDATE member_credentials SET qr=coalesce(qr,?) WHERE member=? RETURNING qr",
-    crypto.randomUUID(),
-    me(c),
-  ).first();
+  const row = await stmt(c, `SELECT mc.qr FROM member_credentials mc JOIN members m ON m.id=mc.member
+    WHERE mc.member=? AND m.status='active' AND mc.qr IS NOT NULL`, me(c)).first();
   if (!row) fail(409, "Credencial indisponível.");
   return c.json(row);
 });
 scores.post("/admin/credential", async (c) => {
   admin(c);
-  const { qr } = await body(c, z.strictObject({ qr: z.string().uuid() }));
-  const row = await stmt(
-    c,
-    "SELECT u.name FROM member_credentials mc JOIN members p ON p.id=mc.member JOIN user u ON u.id=p.id WHERE mc.qr=? AND p.status='active'",
-    qr,
-  ).first();
-  if (!row) fail(404, "Credencial inválida.");
+  const { qr, meeting } = await body(c, z.strictObject({ qr: z.string().uuid(), meeting: id }));
+  const row = await stmt(c, `SELECT u.name,mc.number FROM member_credentials mc
+    JOIN members p ON p.id=mc.member AND p.status='active' JOIN user u ON u.id=p.id
+    JOIN meeting_roster r ON r.member=p.id JOIN meetings m ON m.id=r.meeting
+    WHERE mc.qr=? AND m.id=? AND m.phase='in_progress' AND mc.joined<=m.starts
+      AND NOT EXISTS(SELECT 1 FROM verified_attendance WHERE meeting=m.id AND member=p.id)`,
+    qr, meeting).first();
+  if (!row) fail(409, "Confira o encontro, a credencial e a lista de presenças.");
   return c.json(row);
 });
 scores.post("/admin/credentials/export", async (c) => {
   admin(c);
   await body(c, z.strictObject({}));
-  const targets = (await stmt(c, `SELECT m.id,u.name,mc.number FROM members m
-    JOIN user u ON u.id=m.id JOIN member_credentials mc ON mc.member=m.id
-    WHERE m.role='member' AND m.status='active' ORDER BY mc.number`).all<{
-      id:string;name:string;number:number;
-    }>()).results;
-  if (!targets.length) fail(404, "Nenhum integrante ativo para exportar.");
-  const statements = targets.flatMap(target => [
-    stmt(c, `UPDATE member_credentials SET qr=coalesce(qr,?) WHERE member=?
-      AND EXISTS(SELECT 1 FROM members WHERE id=? AND role='member' AND status='active') RETURNING qr`,
-    crypto.randomUUID(), target.id, target.id),
+  const targets = `FROM members m JOIN user u ON u.id=m.id JOIN member_credentials mc ON mc.member=m.id
+    WHERE m.role='member' AND m.status='active' AND mc.qr IS NOT NULL`;
+  const [cards] = await c.env.DB.batch([
+    stmt(c, `SELECT u.name,mc.number,mc.qr ${targets} ORDER BY mc.number`),
     stmt(c, `INSERT INTO club_admin_audit(actor,action,subject,detail)
-      SELECT ?,'member.qr.export',?,json_object('number',?) WHERE changes()=1`,
-    me(c), target.id, target.number),
+      SELECT ?,'member.qr.export',m.id,json_object('number',mc.number) ${targets}`, me(c)),
   ]);
-  const results = await c.env.DB.batch(statements);
-  const cards = targets.map((target, index) => ({
-    name:target.name,
-    number:target.number,
-    qr:(results[index * 2].results[0] as {qr?:string} | undefined)?.qr,
-  }));
-  if (cards.some(card => !card.qr)) fail(409, "Atualize a lista de integrantes e tente novamente.");
-  return c.json({cards});
-});
-scores.put("/credential/qr", async (c) => {
-  const { qr } = await body(c, z.strictObject({ qr: z.string().uuid() }));
-  const row = await stmt(
-    c,
-    "UPDATE member_credentials SET qr=? WHERE member=? AND qr=? RETURNING qr",
-    crypto.randomUUID(),
-    me(c),
-    qr,
-  ).first();
-  if (!row) fail(409, "Atualize a carteirinha.");
-  return c.json(row);
+  if (!cards.results.length) fail(404, "Nenhum integrante ativo para exportar.");
+  return c.json({ cards: cards.results });
 });
 
 scores.put("/admin/contributions/:id/validate", async (c) => {

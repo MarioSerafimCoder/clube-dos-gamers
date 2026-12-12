@@ -74,29 +74,39 @@ function ProfileThumbnail({ id }: { id: number }) {
     }} />;
 }
 function Gallery({ images, priority = false, onLike }: { images: number[]; priority?: boolean; onLike?: () => void }) {
-  const lastTap = useRef<{ image: number; at: number } | null>(null);
+  const lastTap = useRef<{ image: number; timer: number } | null>(null);
+  useEffect(() => () => window.clearTimeout(lastTap.current?.timer), []);
   const [pulse, setPulse] = useState(0);
   const [position, setPosition] = useState(0);
-  const [active, setActive] = useState<number | null>(null),
-    [touch, setTouch] = useState<number | null>(null);
+  const [active, setActive] = useState<number | null>(null);
+  const swipeStart = useRef<React.Touch | null>(null);
   return (
     <>
-      <div className="post-carousel" onScroll={(event) => setPosition(Math.round(event.currentTarget.scrollLeft / event.currentTarget.clientWidth))}>
+      <div className="post-carousel" onScroll={({ currentTarget }) => {
+        const { scrollLeft, clientWidth } = currentTarget;
+        if (clientWidth) setPosition(Math.max(0, Math.min(images.length - 1, Math.round(scrollLeft / clientWidth))));
+      }}>
         {images.map((id, i) => (
           <button
             className="image-button"
             key={id}
-            aria-label={"Foto " + (i + 1) + ": toque duas vezes para curtir"}
+            aria-label={"Ampliar foto " + (i + 1)}
             onClick={(event) => {
-              if (event.detail === 0) { setActive(i); return; }
-              const now = Date.now();
               const previous = lastTap.current;
-              if (previous?.image === id && now - previous.at < 300) {
-                onLike?.();
-                setPulse(now);
-                lastTap.current = null;
+              window.clearTimeout(previous?.timer);
+              lastTap.current = null;
+              if (!event.detail || !onLike) {
+                setActive(i);
+              } else if (previous?.image === id) {
+                onLike();
+                setPulse(Date.now());
               } else {
-                lastTap.current = { image: id, at: now };
+                // A second tap likes the photo before the lightbox opens.
+                const timer = window.setTimeout(() => {
+                  lastTap.current = null;
+                  setActive(i);
+                }, 280);
+                lastTap.current = { image: id, timer };
               }
             }}
           >
@@ -110,7 +120,7 @@ function Gallery({ images, priority = false, onLike }: { images: number[]; prior
           </button>
         ))}
       </div>
-      <div className="row between gallery-controls"><small aria-live="polite">{position + 1} / {images.length}</small><button className="text-button" aria-label={"Ampliar foto " + (position + 1)} onClick={() => setActive(position)}>Ampliar foto</button></div>
+      {images.length > 1 && <small className="gallery-controls" aria-live="polite">{position + 1} / {images.length}</small>}
       {pulse > 0 && <span key={pulse} className="photo-like-pulse" aria-hidden="true">♥</span>}
       {active !== null && (
         <Modal
@@ -119,11 +129,15 @@ function Gallery({ images, priority = false, onLike }: { images: number[]; prior
         >
           <div
             className="lightbox"
-            onTouchStart={(e) => setTouch(e.touches[0].clientX)}
+            onTouchStart={(e) => { swipeStart.current = e.touches.length === 1 ? e.touches[0] : null; }}
+            onTouchCancel={() => { swipeStart.current = null; }}
             onTouchEnd={(e) => {
-              if (touch === null) return;
-              const delta = e.changedTouches[0].clientX - touch;
-              if (Math.abs(delta) > 40)
+              const start = swipeStart.current;
+              swipeStart.current = null;
+              if (!start || e.touches.length || images.length < 2) return;
+              const end = e.changedTouches[0];
+              const delta = end.clientX - start.clientX;
+              if (Math.abs(delta) > Math.max(40, Math.abs(end.clientY - start.clientY)))
                 setActive(
                   (active + (delta > 0 ? -1 : 1) + images.length) %
                     images.length,
@@ -135,7 +149,7 @@ function Gallery({ images, priority = false, onLike }: { images: number[]; prior
               alt={"Foto " + (active + 1) + " ampliada"}
             />
           </div>
-          <div className="row between">
+          {images.length > 1 && <div className="row between">
             <button
               className="secondary"
               onClick={() =>
@@ -150,7 +164,7 @@ function Gallery({ images, priority = false, onLike }: { images: number[]; prior
             >
               Próxima
             </button>
-          </div>
+          </div>}
         </Modal>
       )}
     </>
@@ -339,7 +353,7 @@ const PostCard = memo(function PostCard({ priority = false, post: p, focusCommen
           <Icon name="arrow" />
         </a>
       )}
-      {p.images.length > 0 && <Gallery priority={priority} images={p.images} onLike={() => { if (!liked) void like(); }} />}
+      {p.images.length > 0 && <Gallery key={p.images.join(",")} priority={priority} images={p.images} onLike={() => { if (!liked) void like(); }} />}
     </>
   );
   return (
@@ -562,7 +576,10 @@ function FeedView({ emptyMessage, grid = false, active = true, filter: normalize
   const [opened, setOpened] = useState<number | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [pullStatus, setPullStatus] = useState("");
-  const manual = useRef(false), refreshButton = useRef<HTMLButtonElement>(null);
+  const manual = useRef(false);
+  const refreshRegion = useRef<HTMLDivElement>(null);
+  const refreshAction = useRef<() => void>(() => {});
+  const [pullFailed, setPullFailed] = useState(false);
   const globalFeed = !normalizedFilter;
   const [snapshot] = useState(() => currentFeed(memberId, normalizedFilter));
   const [items, setItems] = useState<FeedPost[]>(snapshot?.items ?? []), [newPosts, setNewPosts] = useState<FeedPost[]>([]),
@@ -698,6 +715,7 @@ function FeedView({ emptyMessage, grid = false, active = true, filter: normalize
       if (manual.current) return;
       manual.current = true;
       clearTimeout(timer);
+      setPullFailed(false);
       setPullStatus("Atualizando…");
       try {
         if (!navigator.onLine) throw Error();
@@ -707,23 +725,25 @@ function FeedView({ emptyMessage, grid = false, active = true, filter: normalize
         setError("");
         timer = window.setTimeout(() => setPullStatus(""), 2000);
       } catch (failure) {
-        if (!controller.signal.aborted && !authorizationFailed(failure))
+        if (!controller.signal.aborted && !authorizationFailed(failure)) {
+          setPullFailed(true);
           setPullStatus(navigator.onLine ? feedFailure(failure) : "Sem conexão");
+        }
       } finally { manual.current = false; }
     };
-    const button = refreshButton.current;
-    const main = button?.closest("main");
+    refreshAction.current = refresh;
+    const main = refreshRegion.current?.closest("main");
     let start: {x: number; y: number} | undefined;
-    let armed = false;
+    let armed = false, pulling = false;
     const cancel = () => {
-      if (start && !manual.current) setPullStatus("");
+      if (pulling && !manual.current) setPullStatus("");
+      pulling = false;
       start = undefined; armed = false;
     };
     const begin = (e: TouchEvent) => {
       cancel();
       if (manual.current || window.scrollY > 0 || e.touches.length !== 1 || document.querySelector("dialog[open]") ||
-        (e.target instanceof Element && e.target.closest(".post-carousel, input, textarea, select"))) return;
-      clearTimeout(timer);
+        (e.target instanceof Element && e.target.closest("input, textarea, select"))) return;
       start = {x: e.touches[0].clientX, y: e.touches[0].clientY};
     };
     const move = (e: TouchEvent) => {
@@ -731,7 +751,10 @@ function FeedView({ emptyMessage, grid = false, active = true, filter: normalize
       if (e.touches.length !== 1) return cancel();
       const dx = e.touches[0].clientX - start.x, dy = e.touches[0].clientY - start.y;
       if (dy < 0 || (Math.abs(dx) > 6 && Math.abs(dx) >= dy)) return cancel();
-      if (dy < 6) { armed = false; setPullStatus(""); return; }
+      if (dy < 6) { armed = false; return; }
+      pulling = true;
+      clearTimeout(timer);
+      setPullFailed(false);
       if (e.cancelable) e.preventDefault();
       armed = dy >= 72;
       setPullStatus(armed ? "Solte para atualizar" : "Puxe para atualizar");
@@ -743,7 +766,6 @@ function FeedView({ emptyMessage, grid = false, active = true, filter: normalize
       cancel();
       if (accepted) void refresh();
     };
-    button?.addEventListener("click", refresh);
     main?.addEventListener("touchstart", begin, { passive: true });
     main?.addEventListener("touchmove", move, { passive: false });
     main?.addEventListener("touchend", end);
@@ -752,7 +774,7 @@ function FeedView({ emptyMessage, grid = false, active = true, filter: normalize
     if (Date.now() - lastSync.current > 45000) void run().catch(() => {});
     return () => {
       stop(); controller.abort(); clearTimeout(timer); setPullStatus("");
-      button?.removeEventListener("click", refresh);
+      setPullFailed(false);
       main?.removeEventListener("touchstart", begin);
       main?.removeEventListener("touchmove", move);
       main?.removeEventListener("touchend", end);
@@ -774,11 +796,17 @@ function FeedView({ emptyMessage, grid = false, active = true, filter: normalize
     const announce = async (event: Event) => {
       const id = (event as CustomEvent<{ id?: number }>).detail?.id;
       if (!Number.isSafeInteger(id) || !id) return;
+      const filters = new URLSearchParams(normalizedFilter);
+      if (filters.has("saved")) return;
       try {
         const post = await api<FeedPost>("/posts/" + id);
         const existing = itemsRef.current.some((item) => item.id === post.id);
         if (existing) updatePost(post.id, post);
-        else if (!globalFeed && ((new URLSearchParams(normalizedFilter).get("author") && new URLSearchParams(normalizedFilter).get("author") !== post.author) || new URLSearchParams(normalizedFilter).has("saved"))) return;
+        else if (filters.has("author") && filters.get("author") !== post.author) return;
+        else if (filters.has("game") && Number(filters.get("game")) !== post.game) return;
+        else if (filters.has("meeting") && Number(filters.get("meeting")) !== post.meeting) return;
+        else if (filters.has("externalGame") && (post.gameProvider !== "igdb" || Number(filters.get("externalGame")) !== post.externalGameId)) return;
+        else if (filters.get("reviewsOnly") === "1" && !post.isReview) return;
         else if (!globalFeed || window.scrollY < 120) setItems((current) => sortPosts([post, ...current]));
         else setNewPosts((current) => sortPosts([post, ...current]));
       } catch (failure) {
@@ -788,7 +816,7 @@ function FeedView({ emptyMessage, grid = false, active = true, filter: normalize
     };
     window.addEventListener("clube-feed-post", announce);
     return () => window.removeEventListener("clube-feed-post", announce);
-  }, [updatePost, clearForUnauthorized, globalFeed]);
+  }, [updatePost, clearForUnauthorized, globalFeed, normalizedFilter]);
 
   useEffect(() => {
     if (pullStatus === "Feed em dia" && newPosts.length) {
@@ -841,10 +869,10 @@ function FeedView({ emptyMessage, grid = false, active = true, filter: normalize
 
   const posts = items, hasVisiblePosts = posts.length > 0;
   return <>
-    {globalFeed && ready && <div className="feed-refresh row">
-      <button className="icon-button" ref={refreshButton} disabled={pullStatus === "Atualizando…"}>
-        <Icon name="reload" /><span className="sr-only">{pullStatus === "Sem conexão" || pullStatus === "Não foi possível carregar as publicações" ? "Tentar novamente" : "Atualizar feed"}</span>
-      </button><span role="status">{pullStatus}</span>
+    {globalFeed && ready && <div className="feed-refresh" ref={refreshRegion}>
+      <span role="status">{pullStatus}</span>
+      <button className={pullFailed ? "text-button" : "refresh-access"} onClick={() => refreshAction.current()}
+        disabled={pullStatus === "Atualizando…"}>{pullFailed ? "Tentar novamente" : "Atualizar feed"}</button>
     </div>}
     <ErrorBox error={error} retry={!ready ? () => { setError(""); setLoading(true); setAttempt((value) => value + 1); } : undefined} />
     {loading && !ready && <div className="feed-skeletons" role="status" aria-label="Carregando publicações">

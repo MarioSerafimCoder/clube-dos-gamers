@@ -105,10 +105,18 @@ members.get("/admin/members", (c) =>
 members.put("/admin/members/:id", async (c) => {
   const { status } = await body(
     c,
-    z.object({ status: z.enum(["active", "blocked"]) }),
+    z.strictObject({ status: z.enum(["active", "blocked"]) }),
   );
   const target = c.req.param("id");
+  const seed = status === "active" ? [
+    stmt(c, `INSERT INTO credential_seed(member,value)
+      SELECT m.id,? FROM members m JOIN user u ON u.id=m.id
+      WHERE m.id=? AND m.status<>'active' AND lower(u.email)<>'marioserafim.da@gmail.com'
+        AND NOT EXISTS(SELECT 1 FROM member_credentials WHERE member=m.id AND qr IS NOT NULL)`,
+    crypto.randomUUID(), target),
+  ] : [];
   const result = await c.env.DB.batch([
+    ...seed,
     stmt(c, `INSERT INTO club_admin_audit(actor,action,subject,detail)
       SELECT ?1,'member.status',m.id,json_object('from',m.status,'to',?2)
       FROM members m JOIN user u ON u.id=m.id
@@ -121,7 +129,7 @@ members.put("/admin/members/:id", async (c) => {
       target,
     ),
   ]);
-  if (!result[1].results.length && !await stmt(c, `SELECT 1 FROM members m JOIN user u ON u.id=m.id
+  if (!result[seed.length + 1].results.length && !await stmt(c, `SELECT 1 FROM members m JOIN user u ON u.id=m.id
     WHERE m.id=? AND m.status=? AND lower(u.email)<>'marioserafim.da@gmail.com'`, target, status).first())
     fail(404, "Integrante indisponível");
   return c.json({ id: target, status });

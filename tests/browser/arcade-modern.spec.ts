@@ -44,6 +44,8 @@ test("Início V4 segue o modo do dispositivo e mantém apenas o jogo e o feed", 
   await expect(home.locator("article.post").first()).toContainText("Foto e conversa do clube");
   const visibleMs = Date.now() - started;
   await expect(home.getByRole("button",{name:"Ampliar foto 1"}).first()).toBeVisible();
+  await expect(home.getByText("Ampliar foto", { exact: true })).toHaveCount(0);
+  await expect(home.locator(".gallery-controls")).toHaveCount(0);
   const closeReward = page.getByRole("button",{name:"Fechar celebração"});
   if (await closeReward.isVisible()) await closeReward.click();
   await expect(home.locator(".player-lobby,.score-reveal,.xp-guide,.club-activity")).toHaveCount(0);

@@ -44,6 +44,12 @@ A migration `0039_player_manual_v4.sql` preserva `nominations` e `votes` das rod
 
 ### Experiência presencial · 0040
 
-`member_credentials.qr` é opaco, único e substituível. `contributions.validator` identifica quem validou o item. `attendance_adjustments` registra estornos e restituições vinculados ao evento original de XP. A visão `xp_totals` inclui o saldo desses ajustes.
+`member_credentials.qr` é opaco, único e permanente desde a migration `0043`. `contributions.validator` identifica quem validou o item. `attendance_adjustments` registra estornos e restituições vinculados ao evento original de XP. A visão `xp_totals` inclui o saldo desses ajustes.
 
 `score_sessions` guarda a ordem, o turno, a revisão, a publicação e a cópia definitiva das notas válidas por encontro. `score_entries` usa a chave encontro e integrante. A visão `score_players` reutiliza a elegibilidade oficial. A operação condicional de publicação aciona o comunicado, o XP e a transição de ciclo na mesma transação. Uma falha reverte o conjunto. O vínculo com jogo e mês é feito por `meetings.cycle`.
+
+### Identidade permanente · 0043
+
+A tabela `member_credentials` conserva `number` autoincremental, `member` exclusivo e `joined` em segundos Unix. O QR é um UUIDv4 exclusivo. A emissão grava `issued` em segundos Unix. O valor nulo indica data histórica desconhecida ou emissão pendente de uma conta inativa legada. Somente essas contas podem continuar com QR nulo até a ativação.
+
+O identificador interno fica reservado mesmo após exclusão física da conta. A tabela histórica independe da cascata de `members`. Os gatilhos bloqueiam exclusão, substituição, transferência e reutilização do ID por outra conta. A aprovação consome o UUID de `credential_seed` dentro do mesmo lote D1. A visão `credential_uuid` atende também a ativações feitas por SQL e à migração. Consultas usam o QR armazenado na tabela histórica.

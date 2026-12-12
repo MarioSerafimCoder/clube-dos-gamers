@@ -95,6 +95,10 @@ for (const width of [320, 390, 1280]) test(`capas e ações integradas no Clube 
   }, { title: titles[1], cover: covers[1] });
   await page.goto("/#/perfil/" + member.id);
   await page.getByRole("link", { name: "Acervo", exact: true }).click();
+  const filters = page.getByRole("group", { name: "Filtros do acervo" });
+  await expect(filters.getByRole("button")).toHaveText([/^Todos/, /^Quero jogar/, /^Favoritos/]);
+  expect(await filters.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await expect(page.locator(".profile-navigation [aria-current]")).toHaveCount(1);
   const cards = page.locator(".collection-game");
   for (let index = 0; index < titles.length; index++) {
     await expect(cards.nth(index).getByRole("img", { name: "Capa de " + titles[index] })).toBeVisible();

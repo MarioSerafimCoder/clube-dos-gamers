@@ -8,7 +8,7 @@ import { Empty, ErrorBox, GameCover, Loading } from "./ui";
 import { MonthlyNominations, NominateGame } from "./nomination";
 import { GameQuickActions } from "./game-quick-actions";
 
-const filters = { all: "Todos", want: "Quero jogar", favorite: "Favoritos", playing: "Jogando", played: "Já joguei", finished: "Zerei", rated: "Avaliações", reviewed: "Resenhas" };
+const filters = { all: "Todos", want: "Quero jogar", favorite: "Favoritos" };
 export default function Collection({ memberId }: { memberId: string }) {
   const { member } = useClub();
   const own = memberId === member.id;
@@ -22,21 +22,21 @@ export default function Collection({ memberId }: { memberId: string }) {
   const query = showFirst ? first : page;
   const lists = useQuery<{ items: GameList[] }>(own ? "/game-lists" : "/game-lists?scope=club&owner=" + encodeURIComponent(memberId));
   return <>
-    <div className="row between">
+    <div className="row between collection-heading">
       <h2>{own ? "Meu acervo" : "Listas compartilhadas"}</h2>
       {own && <a className="text-button" href="#/listas">Listas de jogos</a>}
     </div>
     {own && <>
-      <div className="tabs" role="group" aria-label="Filtros do acervo">{Object.entries(filters).map(([value, label]) => <button key={value} aria-pressed={filter === value} onClick={() => { setFilter(value); setPages([]); }}>{label}{first.data?.counts ? " " + (first.data.counts[value] ?? 0) : ""}</button>)}</div>
+      <div className="tabs collection-filters" role="group" aria-label="Filtros do acervo">{Object.entries(filters).map(([value, label]) => <button key={value} aria-pressed={filter === value} onClick={() => { setFilter(value); setPages([]); }}>{label}{first.data?.counts ? " " + (first.data.counts[value] ?? 0) : ""}</button>)}</div>
       <ErrorBox error={query.error ?? first.error} retry={query.retry} />{query.loading && <Loading />}
       <MonthlyNominations><div className="game-grid collection-grid">{query.data?.items.map((game) => <CollectionCard key={game.provider + ":" + game.id} game={game}
         known={first.data?.items.find(item => item.provider === game.provider && item.id === game.id)} />)}</div></MonthlyNominations>
-      {!query.loading && !query.data?.items.length && <Empty>Nenhum jogo neste filtro.</Empty>}
+      {!query.loading && !query.error && !first.error && !query.data?.items.length && <Empty>Nenhum jogo neste filtro.</Empty>}
       <div className="row between">{pages.length > 0 && <button onClick={() => setPages((values) => values.slice(0, -1))}>Anterior</button>}{query.data?.next && <button onClick={() => setPages((values) => [...values, query.data!.next!])}>Próximos jogos</button>}</div>
     </>}
     <ErrorBox error={lists.error} retry={lists.retry} />
     {lists.data?.items.map((list) => <a className="list-row" key={list.id} href={"#/listas/" + list.id}>{list.name} · {list.count} jogos</a>)}
-    {!own && !lists.loading && !lists.data?.items.length && <Empty>Este integrante ainda não compartilhou listas.</Empty>}
+    {!own && !lists.loading && !lists.error && !lists.data?.items.length && <Empty>Este integrante ainda não compartilhou listas.</Empty>}
   </>;
 }
 

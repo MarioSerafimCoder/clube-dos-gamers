@@ -99,7 +99,7 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
   const db = await mf.getD1Database("DB");
   for (const file of (await readdir("migrations")).sort()) {
     const sql = await readFile("migrations/" + file, "utf8");
-    const statements = sql.trim().split(/;\r?\n(?=(?:CREATE|INSERT|ALTER|DROP) )/);
+    const statements = sql.trim().split(/;\r?\n(?=(?:CREATE|INSERT|ALTER|DROP|UPDATE sqlite_sequence|UPDATE member_credentials) )/);
     await db.batch(statements.map((s) => db.prepare(s)));
   }
   let requestSequence = 0;
@@ -146,6 +146,7 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
       headers: { cacheControl: res.headers.get("cache-control"), etag: res.headers.get("etag") },
     };
   }
+  const updatedAdminPassword = randomBytes(18).toString("hex");
   const password = randomBytes(18).toString("hex"),
     email = "marioserafim.da@gmail.com";
   let admin, member, memberId, post, photo;
@@ -1027,19 +1028,22 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
       assert.ok(recoveryLink);
       return recoveryLink;
     };
+    const originalQR = (await call("/credential/qr","GET",undefined,admin)).data;
     const expired = await requestReset();
     const identifier = createHash("sha256").update("reset-password:" + expired).digest("base64url");
     assert.ok(await db.prepare("SELECT 1 FROM verification WHERE identifier=?").bind(identifier).first());
     await db.prepare("UPDATE verification SET expiresAt=0 WHERE identifier=?").bind(identifier).run();
     await call("/auth/reset-password", "POST", { token: expired, newPassword: password }, "", 400);
     const token = await requestReset();
-    await call("/auth/reset-password", "POST", { token, newPassword: password });
+    await call("/auth/reset-password", "POST", { token, newPassword: updatedAdminPassword });
     await call("/auth/reset-password", "POST", { token, newPassword: password }, "", 400);
     await call("/me", "GET", undefined, admin, 401);
-    admin = (await call("/auth/sign-in/email", "POST", { email, password })).cookie;
+    admin = (await call("/auth/sign-in/email", "POST", { email, password: updatedAdminPassword })).cookie;
+    assert.deepEqual((await call("/credential/qr","GET",undefined,admin)).data,originalQR);
   });
   await t.test("Evolução 07: fila global, atividade privada, reações, respostas e salvos", async () => {
     const adminId = (await call("/me", "GET", undefined, admin)).data.id;
+    const levelQR = (await call("/credential/qr","GET",undefined,admin)).data;
     const postBoundary = Number((await db.prepare("SELECT coalesce(max(id),0) id FROM posts").first("id")));
     const initialPrefs = (await call("/activity/preferences", "GET", undefined, admin)).data;
     assert.ok(initialPrefs.length >= 8 && initialPrefs.every((preference) => preference.enabled === false));
@@ -1137,6 +1141,7 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     const after = (await call("/progression/summary", "GET", undefined, admin)).data;
     assert.equal(after.xp, before.xp + earnedXp);
     assert.ok(after.level > before.level);
+    assert.deepEqual((await call("/credential/qr","GET",undefined,admin)).data,levelQR);
     const pending = (await call("/celebrations", "GET", undefined, admin)).data;
     const repeated = (await call("/celebrations", "GET", undefined, admin)).data;
     assert.deepEqual(repeated.map((event) => event.id), pending.map((event) => event.id));
@@ -1246,7 +1251,7 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     },
   );
 
-  admin = (await call("/auth/sign-in/email", "POST", {email: "marioserafim.da@gmail.com", password})).cookie;
+  admin = (await call("/auth/sign-in/email", "POST", {email: "marioserafim.da@gmail.com", password: updatedAdminPassword})).cookie;
   await call("/admin/members/" + memberId, "PUT", {status:"active"}, admin);
   member = (await call("/auth/sign-in/email", "POST", {email: "membro@example.test", password})).cookie;
 
@@ -1351,13 +1356,13 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
 
   await t.test("V4: ciclos, credenciais, presença e ausências com evidência privada", async () => {
     const adminId = (await call("/me", "GET", undefined, admin)).data.id;
-    const credentials = (id) => db.prepare("SELECT number,joined FROM member_credentials WHERE member=?").bind(id).first();
+    const credentials = (id) => db.prepare("SELECT number,joined,qr,issued FROM member_credentials WHERE member=?").bind(id).first();
     const firstCredential = await credentials(memberId);
     await call("/admin/members/" + memberId, "PUT", {status:"active"}, admin);
     assert.deepEqual(await credentials(memberId), firstCredential);
 
     const freshEmail = "v4-pendente@example.test";
-      const fresh = (await call("/register", "POST", {email:freshEmail,name:"Nova integrante",password})).cookie;
+    const fresh = (await call("/register", "POST", {email:freshEmail,name:"Nova integrante",password})).cookie;
     const freshId = (await call("/me", "GET", undefined, fresh)).data.id;
     assert.equal(await credentials(freshId), null);
     const pendingCookie = (await call("/auth/sign-in/email", "POST", {email:freshEmail,password})).cookie;
@@ -1371,8 +1376,6 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     const newer = cycles[0].id;
     const startMeeting = (title, cycle = null) => db.prepare(`INSERT INTO meetings(title,starts,location,address,description,cycle,phase)
       VALUES(?,unixepoch()-5,'Sede','','',?,'scheduled') RETURNING id`).bind(title, cycle).first("id");
-    // The fixture distinguishes long-standing members from a freshly admitted account.
-    await db.prepare("UPDATE member_credentials SET joined=unixepoch()-100 WHERE member IN (?,?)").bind(adminId, memberId).run();
     const meeting = await startMeeting("Encontro de ciclo anterior", older);
     const meetingPath = "/meetings/" + meeting;
     const adminPath = "/admin" + meetingPath;
@@ -1381,7 +1384,12 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     await call(meetingPath + "/attendance", "PUT", {status:"yes"}, member);
     assert.equal(await db.prepare("SELECT count(*) n FROM xp_events WHERE kind='attend' AND ref=?").bind(String(meeting)).first("n"), 0);
     await call("/admin/members/" + freshId, "PUT", {status:"active"}, member, 403);
-    await call("/admin/members/" + freshId, "PUT", {status:"active"}, admin);
+    await Promise.all([1,2].map(() => call("/admin/members/" + freshId, "PUT", {status:"active"}, admin)));
+    const issued = await credentials(freshId);
+    assert.ok(issued.qr && issued.issued);
+    assert.equal(await db.prepare("SELECT count(*) n FROM credential_seed").first("n"),0);
+    await call("/admin/members/" + freshId, "PUT", {status:"active",qr:crypto.randomUUID()}, admin,400);
+    assert.notEqual(issued.qr,firstCredential.qr);
     assert.ok((await credentials(freshId)).number > 0);
     assert.equal((await call("/me", "GET", undefined, pendingCookie)).data.status, "active");
     await change(meeting, "in_progress");
@@ -1452,6 +1460,7 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     assert.equal(await db.prepare("SELECT count(*) n FROM badges WHERE code='character-1' AND member=?").bind(freshId).first("n"), 1);
 
     const credential = await credentials(freshId);
+    assert.deepEqual(credential,issued);
     await call("/admin/members/" + freshId, "PUT", {status:"blocked"}, admin);
     await call("/club/month", "GET", undefined, pendingCookie, 401);
     await call("/admin/members/" + freshId, "PUT", {status:"active"}, admin);
@@ -1463,18 +1472,24 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
   await t.test("Final Score presencial, prazo, QR e classificação", async t => {
     const adminId = (await call("/me","GET",undefined,admin)).data.id;
     const qrPath = "/credential/qr";
-    const old = (await call(qrPath,"GET",undefined,member)).data;
-    await call("/admin/credential","POST",old,member,403);
-    const card = (await call(qrPath,"PUT",old,member)).data;
-    assert.notEqual(card.qr,old.qr);
+    const card = (await call(qrPath,"GET",undefined,member)).data;
+    await call("/admin/credential","POST",card,member,403);
+    for (const who of [admin,member]) await call(qrPath,"PUT",card,who,404);
+    await call(qrPath,"GET",undefined,"",401);
     assert.deepEqual((await call(qrPath,"GET",undefined,member)).data,card);
     assert.deepEqual(Object.keys(card),["qr"]);
     await call("/admin/credentials/export","POST",{},member,403);
-    const exported = await call("/admin/credentials/export","POST",{},admin);
+    const [exported, secondExport, presented] = await Promise.all([
+      call("/admin/credentials/export","POST",{},admin),
+      call("/admin/credentials/export","POST",{},admin),
+      call(qrPath,"GET",undefined,member),
+    ]);
+    assert.deepEqual(secondExport.data,exported.data);
+    assert.deepEqual(presented.data,card);
     const exportedCredential = await db.prepare("SELECT number,qr FROM member_credentials WHERE member=?").bind(memberId).first();
     const exportedMember = exported.data.cards.find(row => row.number === exportedCredential.number);
     assert.equal(exportedMember.qr,card.qr);
-    assert.equal(await db.prepare("SELECT count(*) n FROM club_admin_audit WHERE action='member.qr.export' AND subject=?").bind(memberId).first("n"),1);
+    assert.equal(await db.prepare("SELECT count(*) n FROM club_admin_audit WHERE action='member.qr.export' AND subject=?").bind(memberId).first("n"),2);
     const lateCookie = (await call("/register", "POST", { email:"late-score@example.test",name:"Pessoa atrasada",password })).cookie;
     const lateId = (await call("/me","GET",undefined,lateCookie)).data.id;
     await call("/admin/members/"+lateId,"PUT",{status:"active"},admin);
@@ -1494,11 +1509,22 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
         assert.equal((await sync()).data.phase,"scheduled");
         assert.equal((await sync()).headers.cacheControl,"private, no-store");
       }
+      await call("/admin/credential","POST",{...card,meeting:key},admin,409);
       await phase("in_progress");
       const beforeArrival = scenario==="live" ? (await sync()).data : null;
-      await call(path+"/attended","PUT",old,admin,409);
+      await call(path+"/attended","PUT",{qr:crypto.randomUUID()},admin,409);
       await call(path+"/attended","PUT",{qr:"invalid"},admin,400);
-      await call(path+"/attended","PUT",card,admin);
+      if (scenario === "live") {
+        const preview = await call("/admin/credential","POST",{...card,meeting:key},admin);
+        assert.equal(preview.data.number,exportedCredential.number);
+        await db.prepare("UPDATE members SET status='blocked' WHERE id=?").bind(memberId).run();
+        await call("/admin/credential","POST",{...card,meeting:key},admin,409);
+        await call(path+"/attended","PUT",card,admin,409);
+        await db.prepare("UPDATE members SET status='active' WHERE id=?").bind(memberId).run();
+      }
+      await Promise.all([1,2].map(() => call(path+"/attended","PUT",card,admin)));
+      assert.equal(await db.prepare("SELECT count(*) n FROM verified_attendance WHERE meeting=? AND member=?").bind(key,memberId).first("n"),1);
+      await call("/admin/credential","POST",{...card,meeting:key},admin,409);
       const afterArrival = scenario==="live" ? (await sync()).data : null;
       await call(path+"/attended","PUT",{member:memberId},admin);
       if (scenario==="live") {

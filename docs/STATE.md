@@ -1,5 +1,9 @@
 # Estado do Clube dos Gamers
 
+## Carteirinhas permanentes · 12/12/2026 · local
+
+A migration 0043 preserva os códigos existentes, reserva o vínculo após exclusão e emite o QR na primeira aprovação. A versão local inclui exportação SVG pelo titular e conferência administrativa por encontro. Passaram a checagem de tipos, 67 testes de unidade e integração e 77 testes no Chromium. A liberação para impressão depende da migração em produção e da comparação com os exemplares antigos. [Auditoria de credenciais](AUDITORIA-QR.md)
+
 ## Estabilização V4 · 11/12/2026 · publicada; prova de franquia aguardando nova tentativa
 
 A sincronização privada por revisão, check-in até o encerramento presencial, correções auditadas e simulador baseado nas regras do D1 estão publicados. A migration 0042 está aplicada; a listagem remota confirmou zero migrations pendentes. O HEAD da `main` é `27db890` e o Worker está na versão `ad6cbd54-f8fd-4977-8782-608026f92e0d` (19:43 UTC), com o cron existente `*/15 * * * *`. A página inicial respondeu 200 e `/api/me`, sem sessão, respondeu 401 com `private, no-store`. Os três integrantes fundadores aparecem ativos no painel administrativo. [Auditoria e evidências](AUDITORIA-ESTABILIZACAO-V4.md) · [Publicação](CHECKLIST-DEPLOY-V4.md)

@@ -4,7 +4,6 @@ import {
   type ProfileInput,
 } from "../shared/contracts";
 import { playerLevel, type EarnedBadge, type ProfileProgress } from "../shared/progression";
-import { CredentialQR } from "./credential-qr";
 import { ProfileCredential } from "./profile-credential";
 import {
   api,
@@ -73,8 +72,7 @@ export function ProfilePage({ id, section = "" }: { id: string; section?: string
         loading={progress.loading} showProgress={tab !== "journey"}
         onXpGuide={() => setGuideOpen(true)} onEdit={ownProfile ? () => setEdit(true) : undefined}
         onSettings={ownProfile ? () => setSettingsOpen(true) : undefined} />
-      {ownProfile && <CredentialQR name={person.name} number={progress.data?.credential?.number}/> }
-      {(p.favoriteGame || p.favoriteConsole || p.firstConsole || p.birthday || p.genres?.length || p.games?.length) ? <details><summary>Preferências e detalhes</summary><div className="profile-facts">
+      {(p.favoriteGame || p.favoriteConsole || p.firstConsole || p.birthday || p.genres?.length || p.games?.length) ? <details className="profile-details"><summary>Preferências e detalhes</summary><div className="profile-facts">
         {p.favoriteGame && (
           <span>
             Jogo favorito <strong>{p.favoriteGame}</strong>
@@ -131,7 +129,7 @@ export function ProfilePage({ id, section = "" }: { id: string; section?: string
               href={"#/perfil/" + id + (profileSections[value] ? "/" + profileSections[value] : "")}><Icon name={icon} />{label}</a>)}
         </div>
         <div className="profile-secondary-links">
-          <a className={ownProfile && tab === "posts" ? "button primary" : undefined} aria-current={tab === "history" ? "page" : undefined} href={"#/perfil/" + id + "/historico"}>{ownProfile ? "Minha trajetória" : "Trajetória"}</a>
+          <a aria-current={tab === "history" ? "page" : undefined} href={"#/perfil/" + id + "/historico"}>{ownProfile ? "Minha trajetória" : "Trajetória"}</a>
           {ownProfile && <><a aria-current={tab === "saved" ? "page" : undefined} href={"#/perfil/" + id + "/salvos"}>Salvos</a>
           <a aria-current={tab === "journey" ? "page" : undefined} href={"#/perfil/" + id + "/jornada"}>Minha jornada</a></>}
         </div>

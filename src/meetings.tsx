@@ -54,7 +54,7 @@ function MeetingAdministration({ meeting }: { meeting: MeetingFull }) {
       {canCancel && <button className="secondary" onClick={() => setTransition("cancelled")}>Cancelar encontro</button>}
       {meeting.phase === "postponed" && <a href="#/admin">Reagendar na administração</a>}
     </div>
-    {live && <Scan meeting={meeting.id} done={done}/>}
+    {live && <Scan key={meeting.id} meeting={meeting.id} done={done}/>}
     {live && <ActionForm label="Validar presença" done={done}
       submit={data => api(key + "/attended", "PUT", { member: data.get("member") })}>
       <label>Integrante presente<select name="member" required>

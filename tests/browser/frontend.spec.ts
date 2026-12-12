@@ -411,7 +411,7 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
   const publishedPost = page.locator("article.post:visible").filter({
     hasText: "O melhor da partida é ter uma história para compartilhar.",
   });
-  await publishedPost.getByRole("button", { name: "Ampliar foto 1" }).click();
+  await publishedPost.getByRole("img", { name: "Foto 1 da publicação" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.getByRole("button", { name: "Fechar", exact: true }).click();
   await page.evaluate(() => window.scrollTo({ top: 220, behavior: "instant" }));

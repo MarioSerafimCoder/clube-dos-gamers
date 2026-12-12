@@ -98,7 +98,7 @@ A página de notificações chama `PUT /notifications/read-through` com o maior 
 | Método e caminho | Comportamento |
 |---|---|
 | GET /admin/members | Lista e-mail, papel e status dos integrantes. A administração exige sessão ativa do email marioserafim.da@gmail.com. |
-| PUT /admin/members/:id | `{status}` em active ou blocked. Bloqueio revoga sessões. |
+| PUT /admin/members/:id | `{status}` em active ou blocked. A primeira aprovação emite o QR no mesmo lote. Bloqueio revoga sessões e a reativação conserva a credencial. |
 | GET ou PUT /admin/games/:id/draw-review | Consulta ou verifica compatibilidade especial, registro equivalente e evidência. `{compatibility,equivalent?,evidence}`. |
 | PUT /admin/cycles/:id/phase | `{phase,reason}` para `awaiting_meeting` ou `closed`, respeitando a ordem das etapas. |
 | PUT /admin/meetings/:id/phase | `{phase,reason}` para iniciar, encerrar, adiar ou cancelar. |
@@ -213,9 +213,9 @@ Todas as rotas abaixo usam o prefixo `/api` e exigem conta ativa. As mutações 
 
 | Método e rota | Autorização e contrato |
 | --- | --- |
-| GET e PUT /credential/qr | Titular. GET cria o identificador na primeira apresentação. PUT exige `{qr}` atual e devolve outro. |
-| POST /admin/credential | Administração. Recebe `{qr}` no corpo e retorna o nome para conferência, sem validar presença. |
-| POST /admin/credentials/export | Administração. Recebe `{}` e retorna os QRs permanentes dos integrantes ativos, com nome e número, para exportação SVG. Gera somente os QRs ainda ausentes; cada exportação é auditada. |
+| GET /credential/qr | Titular ativo. Devolve o QR original da primeira aprovação. Apenas leitura. A rota PUT foi removida. |
+| POST /admin/credential | Administração. Recebe `{qr,meeting}` e devolve nome e número para conferência. Exige membro ativo e elegível no encontro em andamento, com presença ainda pendente. A confirmação usa PUT /meetings/:id/attended e revalida a elegibilidade. |
+| POST /admin/credentials/export | Administração. Recebe `{}` e retorna nome, número e QR dos integrantes ativos com papel de membro. Cada exportação é auditada no mesmo lote. |
 | PUT /admin/meetings/:id/revoke | Administração. `{member,reason}` remove check-in durante o encontro antes da publicação. Após o encerramento, usar a correção de ausências. |
 | PUT /admin/contributions/:id/validate | Administração. Confirma o item de um presente no encontro em curso. O item validado fica preservado. |
 | GET /meetings/:id/lobby | Presente ou administração. Retorna jogo, mês, estado, turno, revisão, participantes, marcas próprias em JSON e resultado publicado. |

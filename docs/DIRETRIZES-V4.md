@@ -28,7 +28,7 @@ O mês de referência, jogo, integrantes, progresso, indicações, resultado, en
 
 ## Presença e ausências
 
-A administração valida o check-in manualmente ou pelo QR permanente e reemitível da credencial. O código identifica o integrante e não autentica a sessão. A lista de integrantes elegíveis considera quem já havia ingressado e possuía acesso no horário do encontro. Uma intenção de comparecer é apenas planejamento. Após o encerramento de um encontro realizado, a presença validada de jogador ou ouvinte evita a ausência. Toda ausência, mesmo justificada, conta. A terceira sinaliza revisão de desligamento, que depende da administração. Cancelamentos e adiamentos não geram ausência. Correções exigem motivo e ficam auditadas. Histórico com evidência incompleta fica fora da contagem. Dados disciplinares são privados.
+A administração valida o check-in manualmente ou pelo QR permanente e imutável da credencial. O código identifica o integrante e não autentica a sessão. A lista de integrantes elegíveis considera quem já havia ingressado e possuía acesso no horário do encontro. Uma intenção de comparecer é apenas planejamento. Após o encerramento de um encontro realizado, a presença validada de jogador ou ouvinte evita a ausência. Toda ausência, mesmo justificada, conta. A terceira sinaliza revisão de desligamento, que depende da administração. Cancelamentos e adiamentos não geram ausência. Correções exigem motivo e ficam auditadas. Histórico com evidência incompleta fica fora da contagem. Dados disciplinares são privados.
 
 ## Progressão e identidade
 

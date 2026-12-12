@@ -34,7 +34,9 @@ test("gesto no Início compartilha a sincronização, preserva a lista e permite
   });
   await page.goto("/");
   const button = page.getByRole("button", { name: "Atualizar feed" });
-  await expect(button).toBeVisible();
+  await expect(button).toBeAttached();
+  await expect(page.locator(".feed-refresh svg")).toHaveCount(0);
+  await expect.poll(() => page.locator(".feed-refresh").evaluate(el => el.clientHeight)).toBe(0);
   for (const [x, y, finish, fingers] of [[0, 30, "touchend", 1], [95, 80, "touchend", 1],
     [0, 90, "touchcancel", 1], [0, 90, "touchend", 2]] as const) {
     await touch(page, "touchstart", 0, 0);
