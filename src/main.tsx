@@ -50,6 +50,7 @@ import "./super-nintendo.css";
 import "./mega-drive.css";
 import "./evolution10.css";
 import "./experience-v2.css";
+import "./playstation.css";
 const Admin = lazy(() => import("./admin"));
 const Onboarding = lazy(() => import("./onboarding"));
 const GameLists = lazy(() => import("./game-lists"));
@@ -493,6 +494,12 @@ function App() {
                     )[section] ?? "Clube")
                   : "Início"}
               </span>
+            </div>
+            <div className="playstation-controls" aria-hidden="true">
+              <i className="playstation-triangle" />
+              <i className="playstation-circle" />
+              <i className="playstation-cross" />
+              <i className="playstation-square" />
             </div>
             <div className="row">
               <a

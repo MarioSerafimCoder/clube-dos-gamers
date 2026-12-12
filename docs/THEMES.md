@@ -26,6 +26,8 @@ O Super Nintendo usa as referências dos cinco frames de Início, Jogos, Criar, 
 
 O Mega Drive usa a grade de perspectiva da prévia do Início, superfícies grafite e molduras azuis. No modo escuro, a navegação usa ícones claros e seleciona em amarelo. O modo claro conserva a geometria e usa texto escuro para contraste. A ilustração é estática e decorativa. O jogo do mês, o feed e as demais áreas exibem os dados do clube pelas rotas existentes.
 
+O PlayStation remete à primeira geração com controles cinza-lilás em relevo, texto pixelado e seleção azul com contorno ciano. O cabeçalho traz as quatro formas coloridas do controle e o cartão do jogo do mês tem um detalhe circular inspirado na tampa do disco. A miniatura do seletor acompanha os dois modos. O tema reaproveita a fonte local e acrescenta apenas CSS ao bundle existente, sem novas requisições de runtime, uso de D1 ou dependências. Compatível com a [política de custo zero](../ZERO_COST_POLICY.md).
+
 ## Persistência e compatibilidade
 
 O D1 continua guardando um JSON privado por integrante em `appearance_preferences`. `consoleTheme` e `mode` são campos adicionais ao tema legado. Um cliente antigo que não envia esses campos mantém a escolha de console e luminosidade já gravada. Preferências legadas sem os campos novos são exibidas sem substituição; o integrante pode escolher uma identidade nova voluntariamente.

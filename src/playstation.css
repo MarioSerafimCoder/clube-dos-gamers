@@ -1,0 +1,129 @@
+:is(:root[data-console-theme="playstation"], .theme-mini[data-preview-theme="playstation"]) {
+  --ps-selection: linear-gradient(#36599f, #243d77);
+  --ps-selection-ink: #f4f7ff;
+  --ps-selection-rim: #71e0ec;
+  --ps-metal: linear-gradient(#d4d4e0, #a6a8bc);
+  --ps-metal-ink: #202238;
+  --ps-metal-rim: #6b6d86;
+  --ps-bevel: inset 0 2px #ffffff65, inset 0 -3px #12162d4d, 0 2px #15182c77;
+  --ps-glow: inset 0 2px #c2f8ff55, inset 0 -3px #142449aa, 0 0 8px #25c9ea55;
+}
+
+.playstation-controls { display: none; }
+
+:root[data-console-theme="playstation"] .topbar {
+  background-image: linear-gradient(180deg, #ffffff14, transparent 58%, #171a3922);
+  box-shadow: inset 0 -2px #1c203b23;
+}
+
+:root[data-console-theme="playstation"] .playstation-controls {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 6px;
+  border: 1px solid #73768a;
+  border-radius: 5px;
+  background: #252638;
+  box-shadow: inset 0 2px 3px #111224;
+}
+
+.playstation-controls i {
+  display: grid;
+  width: 17px;
+  height: 17px;
+  place-items: center;
+  border-radius: 50%;
+  background: #383b54;
+  box-shadow: inset 0 1px #a2a3b980, 0 1px #0d0f1e;
+}
+
+.playstation-controls i::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+}
+
+.playstation-triangle::before {
+  background: #78edb9;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%, 50% 0, 50% 35%, 26% 82%, 74% 82%, 50% 35%);
+}
+
+.playstation-circle::before { border: 1.5px solid #ff879c; border-radius: 50%; }
+.playstation-square::before { border: 1.5px solid #eba2e7; }
+.playstation-cross::before {
+  background: linear-gradient(45deg, transparent 42%, #a6bdff 43% 57%, transparent 58%),
+              linear-gradient(-45deg, transparent 42%, #a6bdff 43% 57%, transparent 58%);
+}
+
+:root[data-console-theme="playstation"] :is(.post, .month-card, .club-activity, .club-link, .modal-inner) {
+  background-color: var(--color-surface);
+  border-color: var(--color-border);
+  border-radius: 8px;
+  box-shadow: inset 0 2px #ffffff25, 0 2px #16182726;
+}
+
+:root[data-console-theme="playstation"] .month-card.compact {
+  background-image:
+    radial-gradient(circle at calc(100% - 92px) 55%, transparent 29px, #8186a333 30px 32px, transparent 33px 54px, #8186a355 55px 56px, #8186a31a 57px 80px, transparent 81px),
+    linear-gradient(160deg, #ffffff12, transparent 68%);
+}
+
+:root[data-console-theme="playstation"] :is(.primary, .cream, .secondary, .nav-publish, .tabs > :is(a, button)):not(.danger),
+.theme-mini[data-preview-theme="playstation"] .theme-mini-button {
+  border-radius: 6px;
+  corner-shape: bevel;
+  font-family: var(--display);
+  box-shadow: var(--ps-bevel);
+}
+
+:root[data-console-theme="playstation"] :is(.secondary, .bottom-nav .nav-publish, .tabs > :is(a, button)):not(.danger) {
+  background: var(--ps-metal);
+  border-color: var(--ps-metal-rim);
+  color: var(--ps-metal-ink);
+}
+
+:root[data-console-theme="playstation"] :is(.primary, .cream, .side-nav .nav-publish):not(.danger),
+:root[data-console-theme="playstation"] :is(.side-nav, .bottom-nav, .tabs, .theme-mode) :is([aria-current="page"], [aria-pressed="true"], .nav-publish[aria-expanded="true"]):not(.danger),
+.theme-mini[data-preview-theme="playstation"] :is(.theme-mini-button, .theme-mini-nav b) {
+  background: var(--ps-selection);
+  color: var(--ps-selection-ink);
+  border-color: var(--ps-selection-rim);
+  box-shadow: var(--ps-glow);
+}
+
+:root[data-console-theme="playstation"] :is(.primary, .cream, .secondary, .tabs > :is(a, button), .side-nav .nav-publish):not(.danger, :disabled):hover {
+  box-shadow: var(--ps-bevel), 0 0 0 2px var(--ps-selection-rim);
+}
+
+:root[data-console-theme="playstation"] :is(.primary, .cream, .secondary, .tabs > :is(a, button)):not(.danger, :disabled):active {
+  box-shadow: inset 0 2px 4px #15182c88, inset 0 -1px #ffffff50;
+}
+
+:root[data-console-theme="playstation"] :is(.primary, .secondary, .cream):disabled {
+  opacity: .65;
+  box-shadow: none;
+}
+
+:root[data-console-theme="playstation"] :focus-visible {
+  outline: 2px solid var(--color-accent-text);
+  outline-offset: 3px;
+}
+
+:root[data-console-theme="playstation"] .bottom-nav [aria-current="page"] { border-radius: 6px; }
+:root[data-console-theme="playstation"] :is(.bottom-nav, .side-nav) .nav-publish svg {
+  background: transparent;
+  color: inherit;
+}
+
+.theme-mini[data-preview-theme="playstation"] :is(.theme-mini-top, .theme-mini-nav) { font-family: var(--display); }
+.theme-mini[data-preview-theme="playstation"] .theme-mini-top { box-shadow: inset 0 -2px #8186a345; }
+
+@media (max-width: 359px) {
+  :root[data-console-theme="playstation"] .playstation-controls { display: none; }
+}
+
+@media (forced-colors: active) {
+  :root[data-console-theme="playstation"] :is(.side-nav, .bottom-nav, .tabs, .theme-mode) :is([aria-current="page"], [aria-pressed="true"], .nav-publish[aria-expanded="true"]) {
+    border-color: Highlight;
+  }
+}

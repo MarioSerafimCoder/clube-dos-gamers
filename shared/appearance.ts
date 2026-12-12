@@ -24,7 +24,7 @@ export const consoleThemes = {
     name: "PlayStation",
     year: 1994,
     generation: "32 bits",
-    description: "Tons industriais e azuis discretos para uma identidade tecnológica.",
+    description: "Cinza de console, botões pixelados e seleção azul inspirados na primeira geração.",
     palette: ["#23262D", "#414650", "#7296BA", "#D5D4CF"],
     icon: "playstation",
   },

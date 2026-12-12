@@ -8,20 +8,20 @@ import { ErrorBox, Icon } from "./ui";
 const themeIds = Object.keys(consoleThemes) as ConsoleTheme[];
 const silhouette: Record<ConsoleTheme, string> = {
   snes: "M4 6h16v12H4zM7 3h10v3H7zM7 9h2v2H7zm0 4h2v2H7zm8-3h3v3h-3zm0 4h3v2h-3z",
-  playstation: "M10 3v18l-3-1V5zm2 2 4 1c2 .6 3 2 3 4v6l-3-1V9l-4-1zM7 15l-3 1v2l6-1v-2l-3 1zm7 3 6 1v-2l-6-1z",
+  playstation: "M4 5h16l2 2v10l-2 2H4l-2-2V7zm6 2L8 9v5l2 2h4l2-2V9l-2-2zm1 3h2v3h-2zM4 14v2h2v-2zm14 0v2h2v-2z",
   gameboy: "M7 2h10v20H7zM9 4h6v6H9zm1 9v5m-2.5-2.5h5M14 14h.1m1.5 2h.1",
   "gameboy-color": "M6 2h12v20H6zM8 4h8v7H8zm1 10v4m-2-2h4m5-2h.1m1.5 2h.1",
   megadrive: "M3 6h18v12H3zM6 3h12v3H6zm3 7v5m-2.5-2.5h5m4-2h3v3h-3z",
 };
 
 function ConsoleIcon({ theme }: { theme: ConsoleTheme }) {
-  return <svg className="theme-console-icon" viewBox="0 0 24 24" aria-hidden="true" shapeRendering="crispEdges"><path fill="currentColor" d={silhouette[theme]} /></svg>;
+  return <svg className="theme-console-icon" viewBox="0 0 24 24" aria-hidden="true" shapeRendering="crispEdges"><path fill="currentColor" fillRule={theme === "playstation" ? "evenodd" : undefined} d={silhouette[theme]} /></svg>;
 }
 
 function ThemePreview({ theme, mode }: { theme: ConsoleTheme; mode: AppearanceMode }) {
   const dark = mode === "dark" || mode === "system" && matchMedia("(prefers-color-scheme: dark)").matches;
   const tokens = consoleThemeTokens(theme, dark ? "dark" : "light");
-  return <div className="theme-mini" style={tokens as React.CSSProperties} aria-hidden="true">
+  return <div className="theme-mini" data-preview-theme={theme} style={tokens as React.CSSProperties} aria-hidden="true">
     <div className="theme-mini-top">CLUBE DOS GAMERS</div>
     <div className="theme-mini-post"><strong>Uma aventura começa</strong><small>Publicação do clube</small><span className="theme-mini-button">Ver mais</span></div>
     <div className="theme-mini-nav"><span>Início</span><b>Jogos</b><span>Perfil</span></div>
