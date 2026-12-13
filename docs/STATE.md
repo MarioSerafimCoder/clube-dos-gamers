@@ -1,5 +1,9 @@
 # Estado do Clube dos Gamers
 
+## CDG Fluid Architecture · Final Fix · 13/12/2026 · publicado
+
+Código `9641ccf` na main, CI aprovado antes do deploy; versão ativa `5a8aa66d-2637-4016-822c-909b445e42d6`, às 13:48 (America/Sao_Paulo). Corrigidos recorte horizontal do carrossel, publicação no perfil oculto, paginação suspensa e frescor indevido. Novos uploads embutem miniatura no mesmo WebP/payload, com cota combinada; grade entrega a variante privada e mantém fallback histórico. Maior amostra: principal 443.486 B, miniatura 13.008 B (−97,07%), pacote 456.502 B. Typecheck/build, dois testes de mídia e 11 cenários Chromium direcionados aprovados; suíte geral aprovada pelo CI. Sem migration ou recurso novo, cotas mantidas, prefetch remoto desligado. Static-v7 e assets conferidos em produção; APIs privadas com 401 sem sessão; rollback apenas de código disponível. [Relatório final das correções](performance/FINAL-FIX-REPORT.md).
+
 ## CDG Fluid Architecture · Fase 04 e consolidação 00–04 · 13/12/2026
 
 Imagens visíveis com prioridade e carregamento fora da tela controlado; grade reutiliza mídia privada sem canvas ou Object URLs derivados. Activity/cache/sessão preservados, sem variantes persistentes, migration, dependência ou recurso novo. Prefetch remoto continua desativado. Static-v6 remove caches anteriores e mantém HTML pela rede/API privada fora do cache. Typecheck, build/dry-run, 79 testes e quatro cenários Chromium afetados passaram. Benchmark de três amostras: imagem fria 8.117→7.584 ms; render React 11,1→3,7 ms; revisita 47,2 ms, zero queries/loading. Feed frio 2.307 ms e outlier de primeiro perfil 1.239 ms ainda superam referências. Franquia Free/margem e zero migrations pendentes verificados; publicação autorizada, com rollback apenas de código. [Relatório final](performance/04-FINAL-REPORT.md) · [Resultados](performance/04-RESULTS.json).
