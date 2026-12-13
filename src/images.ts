@@ -66,6 +66,7 @@ export async function compressImage(file: File, maxSide = 1920): Promise<Blob> {
 }
 export function sendImage(blob: Blob, onProgress?: (amount: number) => void) {
   return new Promise<number>((resolve, reject) => {
+    const generation = privateGeneration(), signal = privateSignal();
     const request = new XMLHttpRequest();
     request.open("POST", "/api/images");
     request.responseType = "json";
@@ -75,16 +76,25 @@ export function sendImage(blob: Blob, onProgress?: (amount: number) => void) {
       if (event.lengthComputable) onProgress?.(event.loaded / event.total);
     };
     request.onload = () => {
+      try { assertPrivateGeneration(generation); } catch (error) { reject(error); return; }
       if (request.status === 201 && Number.isInteger(request.response?.id)) {
         onProgress?.(1);
         resolve(request.response.id);
       } else reject(Error(request.response?.error ?? "Falha no envio da imagem"));
     };
     request.onerror = request.ontimeout = () => reject(Error("Conexão interrompida ao enviar a imagem"));
+    const abort = () => request.abort();
+    signal.addEventListener("abort", abort, { once: true });
+    request.onabort = () => reject(new DOMException("Envio cancelado", "AbortError"));
+    request.onloadend = () => signal.removeEventListener("abort", abort);
     request.send(blob);
   });
 }
 export async function upload(file: FormDataEntryValue | null, progress?: (amount: number) => void, maxSide = 1920) {
   if (!(file instanceof File) || !file.size) return undefined;
-  return sendImage(await compressImage(file, maxSide), progress);
+  const generation = privateGeneration();
+  const blob = await compressImage(file, maxSide);
+  assertPrivateGeneration(generation);
+  return sendImage(blob, progress);
 }
+import { assertPrivateGeneration, privateGeneration, privateSignal } from "./private-session";

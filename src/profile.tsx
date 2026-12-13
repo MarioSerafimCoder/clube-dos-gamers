@@ -1,4 +1,5 @@
 import { lazy, Suspense, useState } from "react";
+import { performanceEnabled, useDiagnosticLifecycle } from "./performance";
 import {
   profile as profileSchema,
   type ProfileInput,
@@ -38,6 +39,7 @@ const Journey = lazy(() => import("./journey"));
 const profileSections = { posts: "", history: "historico", saved: "salvos", collection: "acervo", journey: "jornada", achievements: "conquistas" };
 
 export function ProfilePage({ id, section = "" }: { id: string; section?: string }) {
+  if (performanceEnabled) useDiagnosticLifecycle("profile");
   const { version, member, notify } = useClub();
   const tab = Object.entries(profileSections).find(([key, path]) => path === section &&
     (id === member.id || (key !== "saved" && key !== "journey")))?.[0] ?? "posts";
@@ -60,7 +62,7 @@ export function ProfilePage({ id, section = "" }: { id: string; section?: string
   const standalone = matchMedia("(display-mode: standalone)").matches ||
     (navigator as Navigator & { standalone?: boolean }).standalone;
   if (query.loading && !query.data) return <Loading />;
-  if (query.error) return <ErrorBox error={query.error} retry={query.retry} />;
+  if (query.error && !query.data) return <ErrorBox error={query.error} retry={query.retry} />;
   const person = query.data!,
     ownProfile = id === member.id,
     p = json<Partial<ProfileInput>>(person.profile, {});
@@ -68,6 +70,8 @@ export function ProfilePage({ id, section = "" }: { id: string; section?: string
   const encounters = meetings.data ?? [];
   return (
     <>
+      <ErrorBox error={query.error} retry={query.retry} />
+      <ErrorBox error={progress.error} retry={progress.retry} />
       <ProfileCredential key={id} person={person} bio={p.bio} progress={progress.data}
         loading={progress.loading} showProgress={tab !== "journey"}
         onXpGuide={() => setGuideOpen(true)} onEdit={ownProfile ? () => setEdit(true) : undefined}
@@ -188,7 +192,7 @@ export function ProfilePage({ id, section = "" }: { id: string; section?: string
           <ActionForm
             done={() => {
               setEdit(false);
-              invalidateQueries("/members", "/members/" + id, "/admin/members", "/recommendations");
+              invalidateQueries("/admin/members", "/recommendations");
               notify("Perfil atualizado");
             }}
             submit={async (d) => {

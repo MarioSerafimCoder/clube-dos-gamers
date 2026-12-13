@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { performanceEnabled, useDiagnosticLifecycle } from "./performance";
 import { CurrentGame } from "./current-game";
 import { Feed } from "./feed";
 
@@ -10,6 +11,7 @@ export function Home({ active, focus, focusComment, onReady, visibleHeadings = f
   visibleHeadings?: boolean;
 }) {
   const [gameReady, setGameReady] = useState(false);
+  if (performanceEnabled) useDiagnosticLifecycle("home");
   // Feed starts its request on mount. Start the game request on the next render.
   useEffect(() => setGameReady(true), []);
   return <>

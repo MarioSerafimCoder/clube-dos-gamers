@@ -1,4 +1,12 @@
 import { useEffect, useState, useRef } from "react";
+import { diagnostic, performanceEnabled } from "./performance";
+import { assertPrivateGeneration, onPrivateReset, privateGeneration, privateSignal, resetPrivateSession, privateMember } from "./private-session";
+import { QueryCache } from "./query-cache";
+import { beginPriorityWork, prefetch, prefetchResponse, prefetchSkipped, remotePrefetchAllowed } from "./prefetch";
+import { patchFeedViews, patchFeedAuthor } from "./feed-cache";
+import type { ProfileInput, FeedPost } from "../shared/contracts";
+import type { CollectionPage } from "../shared/collection";
+import type { GameListDetail } from "../shared/game-lists";
 import type { Member } from "../shared/contracts";
 import type { CyclePhase, MeetingPhase, MeetingSync } from "../shared/meeting-sync";
 export type { CyclePhase, MeetingPhase } from "../shared/meeting-sync";
@@ -11,21 +19,32 @@ export class ApiError extends Error {
     super(message);
   }
 }
+export const membershipLost = (error: unknown) => error instanceof ApiError &&
+  (error.status === 401 || error.status === 403 && ["member_inactive", "member_missing"].includes(error.code ?? ""));
 const pending = new Map<string, { value: Promise<unknown>; controller: AbortController }>();
-const cached = new Map<string, { data: unknown; expires: number }>();
 const listeners = new Map<string, Set<() => void>>();
-// Memory belongs to the current authenticated session and is cleared on logout.
-function freshness(path: string) {
-  if (path.endsWith("/lobby") || path === "/credential/qr" || path === "/hall" || path.startsWith("/verdicts/") || path.startsWith("/official/")) return 0;
-  if (/^\/(members|games)(\/|$)/.test(path)) return 120000;
-  if (/^\/(settings|providers|appearance)$/.test(path)) return 300000;
-  if (path === "/notifications") return 20000;
-  if (path === "/cycles/current" || path === "/club/month") return 60000;
-  return 30000;
+const cached = new QueryCache(100, path => Boolean(listeners.get(path)?.size));
+const orphans = new Map<string, number>();
+let cancellation: ReturnType<typeof setTimeout> | undefined;
+const notifyQuery = (path: string) => listeners.get(path)?.forEach(listener => listener());
+function rememberQuery(path: string, data: unknown) { cached.set(path, data); }
+function cancelQuery(path: string) {
+  pending.get(path)?.controller.abort(); pending.delete(path); orphans.delete(path);
 }
-function rememberQuery(path: string, data: unknown) {
-  if (!cached.has(path) && cached.size >= 100) cached.delete(cached.keys().next().value!);
-  cached.set(path, { data, expires: Date.now() + freshness(path) });
+function cancelOrphans() {
+  clearTimeout(cancellation);
+  const now = Date.now();
+  for (const [path, until] of orphans) {
+    if (listeners.get(path)?.size) orphans.delete(path);
+    else if (until <= now) cancelQuery(path);
+  }
+  cancellation = orphans.size ? setTimeout(cancelOrphans, Math.max(1, Math.min(...orphans.values()) - now)) : undefined;
+}
+const matchesQuery = (path: string, prefix: string) => prefix.includes("?") ? path === prefix
+  : path.split("?")[0] === prefix || prefix.endsWith("/") && path.split("?")[0].startsWith(prefix);
+function invalidateKey(path: string, revive = false) {
+  if (performanceEnabled) diagnostic("query:invalidate", path);
+  cancelQuery(path); cached.invalidate(path, revive); notifyQuery(path);
 }
 export function sessionPerson(member: Member): Person {
   return { id: member.id, name: member.name ?? "Meu perfil", nickname: member.nickname ?? null,
@@ -34,21 +53,85 @@ export function sessionPerson(member: Member): Person {
 export function primeSessionProfile(member: Member) {
   if (member.name !== undefined) rememberQuery("/members/" + member.id, sessionPerson(member));
 }
-function forget(path: string) {
-  pending.get(path)?.controller.abort();
-  pending.delete(path);
-  cached.delete(path);
-}
 export function clearRequests() {
-  for (const path of pending.keys()) forget(path);
-  cached.clear();
+  for (const path of pending.keys()) cancelQuery(path);
+  cached.clear(); orphans.clear(); clearTimeout(cancellation);
 }
+onPrivateReset(() => { clearRequests(); listeners.clear(); });
 export function invalidateQueries(...prefixes: string[]) {
-  for (const path of new Set([...pending.keys(), ...cached.keys(), ...listeners.keys()])) {
-    const route = path.split("?")[0];
-    if (!prefixes.some((prefix) => route === prefix || (prefix.endsWith("/") && route.startsWith(prefix)))) continue;
-    forget(path);
-    listeners.get(path)?.forEach((listener) => listener());
+  for (const path of new Set([...pending.keys(), ...cached.entries.keys(), ...listeners.keys()]))
+    if (prefixes.some(prefix => matchesQuery(path, prefix))) invalidateKey(path);
+}
+export function removeQueries(...prefixes: string[]) {
+  for (const path of new Set([...pending.keys(), ...cached.entries.keys(), ...listeners.keys(), ...prefixes]))
+    if (prefixes.some(prefix => matchesQuery(path, prefix))) {
+      cancelQuery(path); cached.remove(path, "Conteúdo indisponível."); notifyQuery(path);
+    }
+}
+export function setQueryData<T>(path: string, update: (previous: T | undefined) => T | undefined) {
+  const previous = cached.get(path)?.data as T | undefined;
+  const value = update(previous);
+  if (value === undefined || value === previous) return;
+  cancelQuery(path); cached.set(path, value); notifyQuery(path);
+}
+export function prefetchQuery(path: string) {
+  const entry = cached.get(path);
+  if (entry && !entry.removed && entry.expires > Date.now()) {
+    prefetchSkipped("query", path, "fresh"); return Promise.resolve(false);
+  }
+  const shared = pending.get(path);
+  if (shared) return shared.value.then(() => false, () => false); // Borrow real work, never start a second query.
+  if (!remotePrefetchAllowed()) prefetchSkipped("query", path, "budget");
+  return Promise.resolve(false); // A future remote path requires an appropriate verified/reserved budget.
+}
+function confirmedMutation(path: string, method: string, input: unknown, output: unknown) {
+  const member = privateMember();
+  if (!member || method === "GET") return;
+  const result = (output ?? {}) as Record<string, unknown>;
+  const post = path.match(/^\/posts\/(\d+)(?:\/(like|save|comments))?$/);
+  if (post) {
+    const id = Number(post[1]), action = post[2];
+    if (method === "DELETE" && !action) {
+      patchFeedViews(member, id, { deleted: true }); removeQueries("/posts/" + id, "/posts/" + id + "/comments");
+    } else if (action === "like") patchFeedViews(member, id, { likes: Number(result.likes), likedByMe: Boolean(result.likedByMe) });
+    else if (action === "save") patchFeedViews(member, id, { savedByMe: Boolean(result.saved) });
+    else if (action === "comments" && typeof result.comments === "number") patchFeedViews(member, id, { comments: result.comments });
+  }
+  if (method === "DELETE" && /^\/catalog\/reviews\/\d+$/.test(path)) {
+    const id = Number(path.split("/").at(-1)); patchFeedViews(member, id, { deleted: true }); removeQueries("/posts/" + id, "/posts/" + id + "/comments");
+  }
+  if (path === "/profile" && method === "PUT") {
+    const { name, nickname, avatar, cover, ...details } = input as ProfileInput;
+    const person: Person = { id: member, name, nickname, avatar: avatar ?? null, cover: cover ?? null, profile: JSON.stringify(details) };
+    setQueryData<Person>("/members/" + member, () => person);
+    setQueryData<Person[]>("/members", rows => rows?.map(row => row.id === member ? person : row));
+    patchFeedAuthor(member, member, { authorName: name, authorNickname: nickname, authorAvatar: person.avatar });
+    window.dispatchEvent(new CustomEvent("clube-profile-updated", { detail: person }));
+  }
+  const game = path.match(/^\/(games|catalog\/games)\/(\d+)\/(preferences|state)$/);
+  if (game) {
+    const id = Number(game[2]), provider = game[1] === "games" ? "club" : "igdb";
+    const patch = method === "DELETE" ? { status: null, wishlist: false, favorite: false } : result;
+    for (const [key, entry] of [...cached.entries]) {
+      if (!entry.data || entry.removed) continue;
+      if (key.split("?")[0] === "/collection") {
+        const filter = new URLSearchParams(key.split("?")[1]).get("filter");
+        setQueryData<CollectionPage>(key, page => page && ({ ...page, items: page.items.map(row => row.id === id && row.provider === provider ? { ...row, ...patch } as typeof row : row)
+          .filter(row => filter !== "favorite" || !!row.favorite).filter(row => filter !== "want" || !!row.wishlist || row.status === "want") }));
+        invalidateKey(key);
+      } else if (/^\/game-lists\/\d+$/.test(key)) {
+        setQueryData<GameListDetail>(key, list => list && list.items.some(row => row.game === id && row.provider === provider) ? ({ ...list, items: list.items.map(row => row.game === id && row.provider === provider
+          ? { ...row, favorite: "favorite" in patch ? Number(patch.favorite) : row.favorite, saved: "wishlist" in patch ? Number(patch.wishlist) : row.saved } : row) }) : list);
+      } else if (provider === "igdb" && key.startsWith("/catalog/personal?")) {
+        setQueryData<Record<string, unknown>>(key, rows => rows && rows[id] ? { ...rows, [id]: { ...rows[id] as object, ...patch } } : rows);
+      } else if (key === "/games/" + id && provider === "club") {
+        setQueryData<Record<string, unknown>>(key, row => row && { ...row, ...patch });
+      } else if (provider === "igdb" && key === "/catalog/games/" + id + "?personal=1") {
+        setQueryData<Record<string, unknown>>(key, row => row && { ...row, personal: { ...row.personal as object, ...patch } });
+        if ((input as Record<string, unknown>)?.experience) invalidateKey(key);
+      }
+    }
+    invalidateQueries("/recommendations");
   }
 }
 export async function api<T = unknown>(
@@ -57,8 +140,14 @@ export async function api<T = unknown>(
   data?: unknown,
   signal?: AbortSignal,
 ): Promise<T> {
+  const endPriority = beginPriorityWork();
+  try {
+  const generation = privateGeneration();
+  signal = signal ? AbortSignal.any([privateSignal(), signal]) : privateSignal();
   const binary = data instanceof Blob;
-  const response = await fetch("/api" + path, {
+  const diagnosticStart = performanceEnabled ? performance.now() : 0;
+  if (performanceEnabled) diagnostic("request:start:" + method, path);
+  const request = fetch("/api" + path, {
     method,
     signal,
     credentials: "same-origin",
@@ -67,8 +156,16 @@ export async function api<T = unknown>(
       : undefined,
     body: binary ? data : data === undefined ? undefined : JSON.stringify(data),
   });
+  const response = performanceEnabled ? await request.catch(error => {
+    if (performanceEnabled) diagnostic(signal?.aborted ? "request:cancel" : "request:network-error", path, undefined, performance.now() - diagnosticStart);
+    throw error;
+  }) : await request;
+  assertPrivateGeneration(generation);
+  prefetchResponse(response.status);
+  if (performanceEnabled) diagnostic("request:end:" + method, path, response.status, performance.now() - diagnosticStart);
   const result = (await response.json().catch((error: unknown) => {
     if (signal?.aborted) throw error;
+    if (response.status === 401) resetPrivateSession("authorization");
     if (response.status === 429) throw new ApiError(429, "Muitas requisições. Aguarde um momento e tente novamente.");
     throw new ApiError(response.status, response.ok
       ? "O servidor enviou uma resposta inesperada."
@@ -79,98 +176,89 @@ export async function api<T = unknown>(
     fields?: string[];
     code?: string;
   };
-  if (!response.ok)
-    throw new ApiError(
+  assertPrivateGeneration(generation);
+  if (!response.ok) {
+    const failure = new ApiError(
       response.status,
       (result?.error ?? result?.message ?? "Não foi possível concluir") +
         (Array.isArray(result?.fields) && result.fields.length ? " · " + result.fields.join(", ") : ""),
       result?.code,
     );
+    if (membershipLost(failure)) resetPrivateSession("authorization");
+    else if ([403, 404].includes(response.status) && /^\/posts\/\d+$/.test(path) && privateMember())
+      patchFeedViews(privateMember()!, Number(path.split("/").at(-1)), { deleted: true });
+    throw failure;
+  }
+  confirmedMutation(path, method, data, result);
   if ((method === "POST" || method === "PUT" || method === "PATCH") &&
     /^\/(posts(?:$|\/\d+\/(?:like|comments)$)|games\/\d+\/preferences$|catalog\/games\/\d+\/(?:state|rating|reviews)$|cycles\/\d+\/(?:progress|rating)$|polls\/\d+\/(?:vote|nominations)(?:\/\d+)?$|meetings\/\d+\/attended$|admin\/contributions\/\d+\/validate$|progression\/active$)/.test(path)) {
     window.dispatchEvent(new Event("clube-xp-action"));
   }
   return result as T;
+  } finally { endPriority(); }
 }
-export function useQuery<T>(
-  path: string | null,
-  version = 0,
-  optional = false,
-) {
-  const initialState = () => {
-    const hit = path ? cached.get(path) : undefined;
-    return { path, data: hit?.data as T | undefined, loading: Boolean(path && !hit) };
-  };
-  const [state, set] = useState<{ path: string | null; data?: T; error?: string; loading: boolean }>(initialState);
+export function useQuery<T>(path: string | null, version = 0, optional = false) {
+  const generation = privateGeneration();
+  const [state, set] = useState<{ path: string | null; generation: number; data?: T; uncached?: boolean; error?: string }>({ path, generation });
   const [retry, setRetry] = useState(0);
   const previousVersion = useRef(version);
+  const hit = path ? cached.get(path) : undefined;
   useEffect(() => {
-    if (!path) {
-      set({ path, loading: false });
-      return;
-    }
+    if (!path) return;
+    prefetch.claim("query:" + path);
     let current = true;
-    const reload = () => setRetry((n) => n + 1);
+    const reload = () => { if (!cached.entries.has(path) || cached.entries.get(path)?.removed) set({ path, generation }); setRetry(n => n + 1); };
     const subscribers = listeners.get(path) ?? new Set();
-    listeners.set(path, subscribers);
-    subscribers.add(reload);
+    listeners.set(path, subscribers); subscribers.add(reload); orphans.delete(path);
     const changedVersion = previousVersion.current !== version;
     previousVersion.current = version;
-    const hit = cached.get(path);
+    if (changedVersion) { cached.invalidate(path); cancelQuery(path); }
+    const entry = cached.get(path);
     let request = pending.get(path);
-    if (!request && (changedVersion || !hit || hit.expires < Date.now())) {
+    if (performanceEnabled) diagnostic(request ? "query:reuse" : !entry ? "query:miss" : entry.expires <= Date.now() ? "query:stale" : "query:fresh", path);
+    if (!entry?.removed && !request && (!entry || entry.expires <= Date.now())) {
       const controller = new AbortController();
-      const value = api<T>(path, "GET", undefined, controller.signal);
-      request = { controller, value };
-      pending.set(path, request);
-      value.then((data) => {
-        if (pending.get(path)?.value !== value) return;
-        rememberQuery(path, data);
-      }).finally(() => {
-        if (pending.get(path)?.value === value) pending.delete(path);
-      }).catch(() => {});
+      const work = { controller, value: undefined as unknown as Promise<unknown> };
+      work.value = api<T>(path, "GET", undefined, controller.signal).then(data => {
+        assertPrivateGeneration(generation);
+        if (pending.get(path) !== work) throw new DOMException("Consulta substituída", "AbortError");
+        cached.set(path, data);
+        return data;
+      }).catch(error => {
+        if (generation === privateGeneration() && pending.get(path) === work && error.name !== "AbortError") {
+          if (error instanceof ApiError && [401, 403, 404].includes(error.status)) cached.remove(path, error.message, error.status);
+          else cached.fail(path, error.message, error instanceof ApiError ? error.status : undefined);
+        }
+        throw error;
+      }).finally(() => { if (pending.get(path) === work) pending.delete(path); });
+      request = work; pending.set(path, work);
     }
-    if (request) set((old) => {
-      const data = (hit?.data ?? (old.path === path ? old.data : undefined)) as T | undefined;
-      return { path, data, loading: data === undefined };
-    });
-    (request?.value ?? Promise.resolve(hit?.data))
-      .then((data) => {
-        if (current) set({ path, loading: false, data: data as T });
-      })
-      .catch((e) => {
-        if (e instanceof ApiError && [401, 403].includes(e.status)) cached.delete(path);
-        if (e instanceof ApiError && e.status === 401) {
-          clearRequests();
-          window.dispatchEvent(new Event("clube-auth-invalid"));
-        }
-        if (current && e.name !== "AbortError")
-          set({
-            path,
-            data: e instanceof ApiError && [401, 403, 404].includes(e.status) ? undefined : hit?.data as T | undefined,
-            loading: false,
-            error:
-              optional && e instanceof ApiError && e.status === 404
-                ? undefined
-                : e.message,
-          });
+    if (request) {
+      set({ path, generation });
+      if (performanceEnabled) diagnostic(entry?.data === undefined ? "query:blocking" : "query:revalidate", path);
+      request.value.then(data => {
+        if (current && generation === privateGeneration()) set({ path, generation, data: data as T, uncached: !cached.entries.has(path) });
+      }, error => {
+        if (current && generation === privateGeneration() && error.name !== "AbortError")
+          set({ path, generation, error: error.message });
       });
+    }
     return () => {
-      current = false;
-      subscribers.delete(reload);
-      queueMicrotask(() => {
-        if (!subscribers.size && listeners.get(path) === subscribers) {
-          listeners.delete(path);
-          if (pending.has(path)) {
-            pending.get(path)?.controller.abort();
-            pending.delete(path);
-          }
-        }
-      });
+      current = false; subscribers.delete(reload);
+      if (!subscribers.size && listeners.get(path) === subscribers) {
+        listeners.delete(path);
+        if (pending.has(path)) { orphans.set(path, Date.now() + 150); cancelOrphans(); }
+      }
     };
-  }, [path, version, retry, optional]);
-  const { data, loading, error } = state.path === path ? state : { ...initialState(), error: undefined };
-  return { data, loading, error, retry: () => path && invalidateQueries(path.split("?")[0]) };
+  }, [path, version, retry, generation]);
+  const local = state.path === path && state.generation === generation ? state : undefined;
+  const data = (hit?.removed ? undefined : hit?.data !== undefined ? hit.data : local?.uncached ? local.data : undefined) as T | undefined;
+  const error = optional && hit?.errorStatus === 404 ? undefined : hit ? hit.error : local?.error;
+  const refreshing = !!path && pending.has(path);
+  const status = hit?.removed ? "removed" : data === undefined ? "unavailable" : refreshing ? "revalidating" : hit && hit.expires <= Date.now() ? "stale" : "fresh";
+  return { data, error, loading: !!path && data === undefined && !error && !hit?.removed, refreshing,
+    stale: status === "stale" || status === "revalidating", status,
+    retry: () => { if (path) invalidateKey(path, true); } };
 }
 export const json = <T>(text: string, fallback: T): T => {
   try {

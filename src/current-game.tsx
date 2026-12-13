@@ -14,7 +14,7 @@ export function CurrentGame({ compact = false, active = true }: { compact?: bool
     return watchForeground(() => { refreshCurrent.current(); }, 60000);
   }, [active]);
   if (query.loading && !game) return <div className="card month-loading"><Loading label="Carregando jogo do mês" /></div>;
-  if (query.error) return <ErrorBox error={query.error} retry={query.retry} />;
+  if (query.error && !game) return <ErrorBox error={query.error} retry={query.retry} />;
   if (!game) return <section className={"card month-empty " + (compact ? "compact" : "")}>
     <small className="eyebrow">JOGO DO MÊS</small><p>O próximo jogo ainda será escolhido.</p><a href="#/clube">Acompanhar na central do clube →</a>
   </section>;
@@ -23,6 +23,7 @@ export function CurrentGame({ compact = false, active = true }: { compact?: bool
   const { myRating } = game;
   const myProgress = game.myProgress ?? (myRating != null ? "tried" : null);
   return <section className={"month-card " + (compact ? "compact" : "")}>
+    <ErrorBox error={query.error} retry={query.retry} />
     <div className="month-content"><small className="eyebrow">Jogo do mês{compact && game.month ? " · " + game.month.split("-").reverse().join("/") : ""}</small><h2>{game.title}</h2>
       <p className="muted">{game.year} <span>·</span> {game.platform}</p>
       {!compact && myProgress && <p className="muted month-progress">Seu progresso: {progressNames[myProgress]}{myRating !== null && myRating !== undefined ? " · Avaliação " + myRating + "/5" : ""}</p>}

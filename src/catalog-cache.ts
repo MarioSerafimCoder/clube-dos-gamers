@@ -1,5 +1,8 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { api, ApiError, type CatalogGame } from "./api";
+import { diagnostic, performanceEnabled } from "./performance";
+import { onPrivateReset, privateGeneration } from "./private-session";
+import { api, ApiError, type CatalogGame, type CatalogPage } from "./api";
+import { prefetch, prefetchSkipped } from "./prefetch";
 import { catalogValidity } from "../shared/catalog-cache";
 
 type Entry = { key: string; value: unknown; until: number; accessed: number; bytes: number };
@@ -113,18 +116,65 @@ async function saveCatalog(path: string, data: unknown) {
   } catch { /* Browsers may deny or evict storage. */ }
 }
 
-const metadataPending = new Map<string, Promise<unknown>>();
-export async function fetchCatalog<T>(path: string, signal: AbortSignal): Promise<T> {
-  let work = metadataPending.get(path);
-  if (!work) {
-    work = api<T>(path + (path.includes("?") ? "&" : "?") + "metadata=1", "GET", undefined, AbortSignal.timeout(20000));
-    metadataPending.set(path, work);
-    void work.finally(() => { if (metadataPending.get(path) === work) metadataPending.delete(path); }).catch(() => {});
-  }
-  const data = await work as T;
+type MetadataWork = { value: Promise<unknown>; controller: AbortController; consumers: Set<symbol>; timer?: ReturnType<typeof setTimeout> };
+const metadataPending = new Map<string, MetadataWork>();
+onPrivateReset(() => {
+  for (const work of metadataPending.values()) { clearTimeout(work.timer); work.controller.abort(); }
+  metadataPending.clear(); selectedSummary = undefined;
+});
+export function fetchCatalog<T>(path: string, signal: AbortSignal): Promise<T> {
   signal.throwIfAborted();
-  if (!(kind(path) === "detail" && (data as CatalogGame).limited)) void saveCatalog(path, data);
-  return data;
+  prefetch.claim("catalog:" + path);
+  const generation = privateGeneration();
+  let work = metadataPending.get(path);
+  if (performanceEnabled && work) diagnostic("catalog:reuse", path);
+  if (!work) {
+    const controller = new AbortController();
+    work = { controller, consumers: new Set(), value: api<T>(path + (path.includes("?") ? "&" : "?") + "metadata=1", "GET", undefined,
+      AbortSignal.any([controller.signal, AbortSignal.timeout(20000)])) };
+    metadataPending.set(path, work);
+    const created = work;
+    work.value = work.value.then(data => {
+      if (generation !== privateGeneration() || controller.signal.aborted || metadataPending.get(path) !== created)
+        throw new DOMException("Consulta encerrada", "AbortError");
+      if (!(kind(path) === "detail" && (data as CatalogGame).limited)) void saveCatalog(path, data);
+      return data;
+    });
+    void work.value.finally(() => {
+      clearTimeout(created.timer);
+      if (metadataPending.get(path) === created) metadataPending.delete(path);
+    }).catch(() => {});
+  }
+  const shared = work, consumer = Symbol();
+  clearTimeout(shared.timer); shared.consumers.add(consumer);
+  return new Promise<T>((resolve, reject) => {
+    const release = () => {
+      signal.removeEventListener("abort", abort);
+      if (!shared.consumers.delete(consumer)) return;
+      if (!shared.consumers.size && metadataPending.get(path) === shared) shared.timer = setTimeout(() => {
+        if (!shared.consumers.size && metadataPending.get(path) === shared) {
+          metadataPending.delete(path); shared.controller.abort();
+        }
+      }, 150);
+    };
+    const abort = () => { release(); reject(signal.reason ?? new DOMException("Consulta encerrada", "AbortError")); };
+    signal.addEventListener("abort", abort, { once: true });
+    void shared.value.then(data => {
+      release();
+      if (signal.aborted || generation !== privateGeneration()) reject(new DOMException("Sessão anterior encerrada", "AbortError"));
+      else resolve(data as T);
+    }, error => { release(); reject(error); });
+  });
+}
+export async function prefetchCatalogPage(path: string, signal: AbortSignal): Promise<CatalogPage | undefined> {
+  let data: CatalogPage | undefined;
+  const ready = await prefetch.enqueue({ key: "catalog:" + path, kind: "catalog", route: path, priority: 2, signal, run: async signal => {
+    const hit = await readCatalog<CatalogPage>(path);
+    if (signal.aborted) return false;
+    if (hit?.fresh) { data = hit.data; prefetchSkipped("catalog", path, "fresh"); return true; }
+    prefetchSkipped("catalog", path, "budget"); return false; // No speculative Worker/provider calls.
+  } });
+  return ready ? data : undefined;
 }
 function subscribeConnection(update: () => void) {
   window.addEventListener("online", update);
@@ -140,12 +190,14 @@ export function useCatalogQuery<T>(path: string | null, cacheOnly = false) {
   const [retry, setRetry] = useState<{ path: string | null }>();
   useEffect(() => {
     if (!path) return;
+    if (!cacheOnly) prefetch.claim("catalog:" + path);
     const controller = new AbortController();
     const signal = controller.signal;
     let mediaTimer: ReturnType<typeof setTimeout> | undefined;
     let polls = 0;
     async function load(key: string, refresh = false) {
       const cached = await readCatalog<T>(key);
+      if (performanceEnabled) diagnostic(!cached ? "catalog:miss" : cached.fresh ? "catalog:fresh" : "catalog:stale", key);
       const selection = selectedSummary;
       const hit = cached ?? (selection && key === "/catalog/games/" + selection.id
         ? { data: selection as T, fresh: false, limited: true }

@@ -12,6 +12,8 @@
     "setup": "node scripts/setup.mjs",
     "test:ui": "pnpm build && playwright test",
     "benchmark:feed": "node scripts/benchmark-feed.mjs",
+    "benchmark:fluid:build": "node scripts/performance/build.mjs",
+    "benchmark:fluid": "node scripts/performance/run.mjs",
     "deploy": "pnpm build && wrangler deploy --config wrangler.production.json",
     "themes:generate": "node scripts/generate-console-themes.mjs",
     "themes:check": "node scripts/generate-console-themes.mjs --check"

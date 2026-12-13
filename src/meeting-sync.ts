@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { MeetingSync } from "../shared/meeting-sync";
-import { ApiError, api, clearRequests, invalidateQueries, type MeetingFull } from "./api";
+import { ApiError, api, invalidateQueries, membershipLost, type MeetingFull } from "./api";
 
 export function refreshMeeting(meeting: Pick<MeetingFull, "id" | "cycle">) {
   const key = "/meetings/" + meeting.id;
@@ -67,10 +67,8 @@ export function useMeetingSync(meeting: MeetingFull | undefined) {
         opening = scheduledOpening(next);
       } catch (error) {
         if (stopped || (controller.signal.aborted && controller.signal.reason !== "timeout")) return;
-        if (error instanceof ApiError && [401, 403].includes(error.status)) {
+        if (membershipLost(error)) {
           stopped = true;
-          clearRequests();
-          window.dispatchEvent(new Event("clube-auth-invalid"));
           return;
         }
         if (error instanceof ApiError && (error.status === 404 || error.code === "lobby_sync_unverified")) {

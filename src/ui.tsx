@@ -90,7 +90,7 @@ export function Avatar({ person, size = "" }: { person?: Person; size?: string }
     .map((word) => Array.from(word)[0]).join("").toLocaleUpperCase("pt-BR") || "CG";
   return <span className={"avatar " + size}>
     {person?.avatar && person.avatar !== failedPhoto
-      ? <img src={imageUrl(person.avatar)} alt="" loading="lazy" onError={() => setFailedPhoto(person.avatar ?? undefined)} />
+      ? <img src={imageUrl(person.avatar)} alt="" width={192} height={192} loading="lazy" decoding="async" onError={() => setFailedPhoto(person.avatar ?? undefined)} />
       : initials}
   </span>;
 }
@@ -303,6 +303,7 @@ function GameCoverContent({ cover, fallbackCover, title, priority = false }: Gam
       crossOrigin={igdb && !direct ? "anonymous" : undefined}
       referrerPolicy="no-referrer"
       loading={priority ? "eager" : "lazy"}
+      decoding="async"
       fetchPriority={priority ? "high" : undefined}
       alt={"Capa de " + title}
       onError={() => setAttempt((current) => current === attempt ? current + 1 : current)}

@@ -16,7 +16,6 @@ export function GameQuickActions({ id, personal, rating = false, ratingDialog = 
     lock.current = true; setBusy(true); setState(next); setError("");
     try {
       await api(provider === "club" ? "/games/" + id + "/preferences" : "/catalog/games/" + id + "/state", "PATCH", { [field]: next[field] });
-      invalidateQueries("/games/" + id, "/catalog/games/" + id, "/catalog/personal", "/collection", "/game-lists/", "/recommendations");
     } catch (failure) { setState(previous); setError((failure as Error).message); }
     finally { lock.current = false; setBusy(false); }
   };

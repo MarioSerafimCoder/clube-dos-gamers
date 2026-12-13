@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useNavigationState } from "./navigation-state";
 import type { CollectionItem, CollectionPage } from "../shared/collection";
 import type { GameList } from "../shared/game-lists";
 import { useQuery, type CatalogGame } from "./api";
@@ -12,7 +12,8 @@ const filters = { all: "Todos", want: "Quero jogar", favorite: "Favoritos" };
 export default function Collection({ memberId }: { memberId: string }) {
   const { member } = useClub();
   const own = memberId === member.id;
-  const [filter, setFilter] = useState("all"), [pages, setPages] = useState<number[]>([]);
+  const [filter, setFilter] = useNavigationState("collection:" + memberId + ":filter", "all"),
+    [pages, setPages] = useNavigationState<number[]>("collection:" + memberId + ":pages", []);
   const first = useQuery<CollectionPage>(own ? "/collection?filter=all" : null);
   const before = pages.at(-1);
   const showFirst = filter === "all" && before === undefined;

@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+export { clearCatalogNavigation } from "./navigation-state";
 import { api, invalidateQueries, useQuery, type CatalogFilters, type CatalogGame, type CatalogPage, type Game } from "./api";
 import { useClub } from "./context";
 import { ActionForm, Empty, ErrorBox, GameCover, Icon, Loading, Modal } from "./ui";
-import { fetchCatalog, readCatalog, rememberCatalogGame, useCatalogOnline, useCatalogQuery } from "./catalog-cache";
+import { fetchCatalog, prefetchCatalogPage, readCatalog, rememberCatalogGame, useCatalogOnline, useCatalogQuery } from "./catalog-cache";
+import { prefetch } from "./prefetch";
 import { normalizeCatalogTerm } from "../shared/catalog-cache";
 import { NominateGame } from "./nomination";
 import { GameQuickActions } from "./game-quick-actions";
@@ -24,9 +26,6 @@ const explorerKey = "club-games-explorer";
 const defaultExplorerState: ExplorerState = {
   search: "", platforms: [], genres: [], themes: [], decade: "", year: "", from: "", to: "", sort: "auto", savedVersion: 2,
 };
-export function clearCatalogNavigation(member: string) {
-  try { for (const key of Object.keys(localStorage)) if (key.startsWith(explorerKey + ":" + member + ":")) localStorage.removeItem(key); } catch { /* Optional storage. */ }
-}
 function readExplorerState(key: string): ExplorerState {
   try {
     const saved = localStorage.getItem(key);
@@ -67,7 +66,7 @@ export function CatalogExplorer() {
   const [pageError, setPageError] = useState("");
   const sentinel = useRef<HTMLDivElement>(null);
   const request = useRef<AbortController | null>(null);
-  const speculation = useRef<{ path: string; promise: Promise<CatalogPage> } | undefined>(undefined);
+  const speculation = useRef<{ path: string; promise: Promise<CatalogPage | undefined> } | undefined>(undefined);
   const loadedOffsets = useRef<string[]>([]);
   const [restoring, setRestoring] = useState(true);
   const config = useCatalogQuery<{ enabled: boolean; maxYear: number }>("/catalog");
@@ -89,23 +88,23 @@ export function CatalogExplorer() {
   const path = !config.loading ? "/catalog/explore?" + params.toString() + "&offset=0" : null;
   const results = useCatalogQuery<CatalogPage>(path, !config.data?.enabled);
   const pageKey = navigationKey + "position";
+  const hydrated = useRef<string | null>(null);
   useEffect(() => {
     try { localStorage.setItem(navigationKey + "filters", JSON.stringify({ search, platforms, genres, themes, decade, year, from, to, sort, savedVersion: 2 })); } catch { /* Optional storage. */ }
   }, [navigationKey, search, platforms, genres, themes, decade, year, from, to, sort]);
   useEffect(() => {
-    setOlder([]);
-    setNext(null);
-    setLoadingMore(false);
-    setPageError("");
-    setRestoring(true);
-    loadedOffsets.current = [];
+    const retained = hydrated.current === path;
+    if (!retained) {
+      setOlder([]); setNext(null); setLoadingMore(false); setPageError("");
+      setRestoring(true); loadedOffsets.current = [];
+    }
     if (!path) return;
     let active = true;
     async function restore(key: string) {
       try {
         const saved = JSON.parse(localStorage.getItem(pageKey) ?? "null") as { path: string; offsets: string[]; scroll: number } | null;
-        if (saved?.path !== key) return;
-        for (const offset of saved.offsets.slice(0, 7)) {
+        if (saved?.path !== key) { if (active) window.scrollTo(0, 0); return; }
+        for (const offset of retained ? [] : saved.offsets.slice(0, 7)) {
           const hit = await readCatalog<CatalogPage>(key.replace("offset=0", "offset=" + offset));
           if (!active || !hit) break;
           loadedOffsets.current.push(offset);
@@ -114,7 +113,7 @@ export function CatalogExplorer() {
         }
         if (active) requestAnimationFrame(() => requestAnimationFrame(() => { if (active) window.scrollTo(0, saved.scroll); }));
       } catch { /* Optional storage. */ }
-      finally { if (active) setRestoring(false); }
+      finally { if (active) { hydrated.current = key; setRestoring(false); } }
     }
     void restore(path);
     return () => { active = false; request.current?.abort(); request.current = null; };
@@ -130,12 +129,13 @@ export function CatalogExplorer() {
     setPageError("");
     try {
       const target = path.replace("offset=0", "offset=" + next);
+      prefetch.claim("catalog:" + target);
       const cached = await readCatalog<CatalogPage>(target);
       controller.signal.throwIfAborted();
       const pending = speculation.current;
       const retrieve = () => fetchCatalog<CatalogPage>(target, controller.signal);
       const page = cached && (cached.fresh || !navigator.onLine) ? cached.data
-        : await (pending?.path === target ? pending.promise.catch(retrieve) : retrieve()).catch(error => {
+        : await (pending?.path === target ? pending.promise.catch(() => undefined).then(value => value ?? retrieve()) : retrieve()).catch(error => {
           if (cached && (!(error instanceof Error) || error.name !== "AbortError")) return cached.data;
           throw error;
         });
@@ -165,7 +165,7 @@ export function CatalogExplorer() {
         prefetched.current = path;
         observer.disconnect();
         const target = path.replace("offset=0", "offset=" + next);
-        const promise = readCatalog<CatalogPage>(target).then(hit => hit?.fresh ? hit.data : fetchCatalog<CatalogPage>(target, controller.signal));
+        const promise = prefetchCatalogPage(target, controller.signal);
         speculation.current = { path: target, promise };
         void promise.catch(() => {});
       }
@@ -180,10 +180,10 @@ export function CatalogExplorer() {
   function savePosition() {
     try { localStorage.setItem(pageKey, JSON.stringify({ path, offsets: loadedOffsets.current.slice(0, 7), scroll: window.scrollY })); } catch { /* Optional storage. */ }
   }
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!path || restoring) return;
     window.addEventListener("pagehide", savePosition);
-    return () => window.removeEventListener("pagehide", savePosition);
+    return () => { savePosition(); window.removeEventListener("pagehide", savePosition); };
   }, [path, pageKey, restoring]);
   const unique = new Map<number, CatalogGame>();
   for (const game of [...(results.data?.items ?? []), ...older]) unique.set(game.id, game);

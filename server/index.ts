@@ -131,7 +131,10 @@ app.notFound((c) => c.json({ error: "Rota ausente" }, 404));
 app.onError((err, c) => {
   c.header("Cache-Control", "private, no-store");
   if (err instanceof HTTPException)
-    return c.json({ error: err.message }, err.status);
+    return c.json({ error: err.message,
+      ...(err.status === 403 && err.message === "Acesso depende da aprovação" ? { code: "member_inactive" } : {}),
+      ...(err.status === 403 && err.message === "Integrante ausente" ? { code: "member_missing" } : {}),
+    }, err.status);
   if (err instanceof ZodError)
     return c.json(
       {

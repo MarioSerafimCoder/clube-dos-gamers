@@ -1,6 +1,7 @@
-import { memo, useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { diagnostic, performanceEnabled, useDiagnosticLifecycle } from "./performance";
 import type { FeedPost } from "../shared/contracts";
-import { api, ApiError, date, relativeDate, imageUrl, invalidateQueries, useQuery } from "./api";
+import { api, ApiError, date, relativeDate, imageUrl, invalidateQueries, useQuery, membershipLost } from "./api";
 import { useClub, useSession } from "./context";
 import type { ReactionKind } from "../shared/social";
 import {
@@ -17,8 +18,10 @@ import {
 import type { Person } from "./api";
 import { ReactionPicker } from "./reaction-picker";
 import { AchievementSprite } from "./achievement-icon";
-import { patchFeedViews, clearFeedCache, currentFeed, readFeedCache, subscribePostState, rememberFeed, subscribeFeedCache, writeFeedCache, type CachedFeed } from "./feed-cache";
+import { patchFeedViews, availableFeedPosts, clearFeedCache, currentFeed, readFeedCache, subscribePostState, rememberFeed, subscribeFeedCache, writeFeedCache, type CachedFeed } from "./feed-cache";
 import { watchForeground } from "./foreground-refresh";
+import { ViewportImage } from "./viewport-image";
+import { prefetch, usefulFeedReady } from "./prefetch";
 import { announceFeedPost } from "./feed-events";
 type Page = { items: FeedPost[]; next: string | null; revision: number };
 interface Comment {
@@ -35,43 +38,7 @@ interface Comment {
   reactionMembers: { kind: string; name: string; member: string }[];
 }
 function ProfileThumbnail({ id }: { id: number }) {
-  const generated = useRef<string | null>(null);
-  const cancel = useRef<() => void>(() => {});
-  useEffect(() => () => {
-    cancel.current();
-    if (generated.current) {
-      URL.revokeObjectURL(generated.current);
-      generated.current = null;
-    }
-  }, []);
-  return <img src={imageUrl(id)} loading="lazy" decoding="async" alt="Fotografia da publicação"
-    onLoad={(event) => {
-      const image = event.currentTarget, edge = 192;
-      if (generated.current || Math.max(image.naturalWidth, image.naturalHeight) <= edge) return;
-      cancel.current();
-      let cancelled = false;
-      const resize = () => {
-        if (cancelled || !image.isConnected) return;
-        const canvas = document.createElement("canvas");
-        canvas.width = canvas.height = edge;
-        const context = canvas.getContext("2d");
-        if (!context) return;
-        const crop = Math.min(image.naturalWidth, image.naturalHeight);
-        context.drawImage(image, (image.naturalWidth - crop) / 2, (image.naturalHeight - crop) / 2, crop, crop, 0, 0, edge, edge);
-        canvas.toBlob((blob) => {
-          if (cancelled || !blob || !image.isConnected || generated.current) return;
-          generated.current = URL.createObjectURL(blob);
-          image.src = generated.current;
-        }, "image/webp", 0.82);
-      };
-      if (typeof window.requestIdleCallback === "function") {
-        const task = window.requestIdleCallback(resize, { timeout: 2500 });
-        cancel.current = () => { cancelled = true; window.cancelIdleCallback(task); };
-      } else {
-        const task = window.setTimeout(resize, 150);
-        cancel.current = () => { cancelled = true; window.clearTimeout(task); };
-      }
-    }} />;
+  return <ViewportImage src={imageUrl(id)} alt="Fotografia da publicação" />;
 }
 function Gallery({ images, priority = false, onLike }: { images: number[]; priority?: boolean; onLike?: () => void }) {
   const lastTap = useRef<{ image: number; timer: number } | null>(null);
@@ -110,11 +77,9 @@ function Gallery({ images, priority = false, onLike }: { images: number[]; prior
               }
             }}
           >
-            <img
+            <ViewportImage
               src={imageUrl(id)}
-              loading={priority && i === 0 ? "eager" : "lazy"}
-              fetchPriority={priority && i === 0 ? "high" : "auto"}
-              decoding="async"
+              priority={priority && i === 0}
               alt={"Foto " + (i + 1) + " da publicação"}
             />
           </button>
@@ -302,7 +267,6 @@ const PostCard = memo(function PostCard({ priority = false, post: p, focusCommen
     try {
       const result = await api<{ likes: number; likedByMe: boolean }>("/posts/" + p.id + "/like", liked ? "DELETE" : "PUT");
       setOptimistic({ liked: result.likedByMe, count: result.likes });
-      patchFeedViews(member.id, p.id, result);
       onChange(p.id, result);
     } catch (e) {
       setOptimistic(null);
@@ -318,7 +282,6 @@ const PostCard = memo(function PostCard({ priority = false, post: p, focusCommen
     setSavePulse((pulse) => pulse + 1);
     try {
       const result = await api<{ saved: boolean }>("/posts/" + p.id + "/save", saved ? "DELETE" : "PUT");
-      patchFeedViews(member.id, p.id, { savedByMe: result.saved });
       onChange(p.id, { savedByMe: result.saved });
     } catch (failure) { setSaved(previous); setError((failure as Error).message); }
     finally { saveLock.current = false; setSaveBusy(false); }
@@ -500,13 +463,14 @@ const PostCard = memo(function PostCard({ priority = false, post: p, focusCommen
         </button>
       </footer>
       <ErrorBox error={error} />
-      {comments && <><button type="button" className="comments-backdrop" aria-label="Fechar comentários" onClick={() => setComments(false)} /><Comments postId={p.id} focusComment={focusComment} onClose={() => setComments(false)} onCommentCount={(comments) => onChange(p.id, { comments })} /></>}
+      {comments && <><button type="button" className="comments-backdrop" aria-label="Fechar comentários" onClick={() => setComments(false)} /><Comments postId={p.id} focusComment={focusComment} onClose={() => setComments(false)} onCommentCount={(comments) => { patchFeedViews(member.id, p.id, { comments }); onChange(p.id, { comments }); }} /></>}
       {edit && (
         <Modal title={p.isReview ? "Editar resenha" : "Editar publicação"} close={() => setEdit(false)}>
           <ActionForm
             done={async () => {
               setEdit(false);
               const updated = await api<FeedPost>("/posts/" + p.id);
+              patchFeedViews(member.id, p.id, updated);
               onChange(p.id, updated);
               if (p.externalGameId != null) invalidateQueries("/catalog/games/" + p.externalGameId);
             }}
@@ -550,7 +514,7 @@ const PostCard = memo(function PostCard({ priority = false, post: p, focusCommen
   );
 });
 type FeedUpdate = { reset: boolean; revision: number; posts: FeedPost[]; deleted: number[]; hasMore?: boolean; next?: string | null };
-const sortPosts = (posts: FeedPost[]) => [...new Map(posts.map((post) => [post.id, post])).values()]
+const sortPosts = (posts: FeedPost[]) => [...new Map(availableFeedPosts(posts).map((post) => [post.id, post])).values()]
   .sort((a, b) => b.created - a.created || b.id - a.id);
 const newerThan = (a: FeedPost, b?: FeedPost) => !b || a.created > b.created || a.created === b.created && a.id > b.id;
 const feedPageUrl = (filter: string, cursor?: string) => {
@@ -559,7 +523,7 @@ const feedPageUrl = (filter: string, cursor?: string) => {
   if (cursor) params.set("cursor", cursor);
   return "/posts?" + params.toString();
 };
-const authorizationFailed = (failure: unknown) => failure instanceof ApiError && (failure.status === 401 || failure.status === 403);
+const authorizationFailed = membershipLost;
 
 const feedFailure = (failure: unknown) => failure instanceof ApiError && failure.status === 429
   ? failure.message : "Não foi possível carregar as publicações";
@@ -568,6 +532,7 @@ interface FeedProps {
   emptyMessage?: string; grid?: boolean; active?: boolean; filter?: string; focus?: number; focusComment?: number; onReady?: () => void;
 }
 export function Feed(props: FeedProps) {
+  if (performanceEnabled) useDiagnosticLifecycle("feed");
   const { member } = useSession();
   const normalizedFilter = new URLSearchParams(props.filter).toString();
   return <FeedView key={member.id + ":" + normalizedFilter} {...props} filter={normalizedFilter} memberId={member.id} />;
@@ -590,15 +555,21 @@ function FeedView({ emptyMessage, grid = false, active = true, filter: normalize
     loadMoreRef = useRef<() => void>(() => {}), sentinel = useRef<HTMLDivElement>(null),
     readyRef = useRef(false), callbackRef = useRef(onReady), activeController = useRef<AbortController | null>(null);
   itemsRef.current = items; nextRef.current = next; revisionRef.current = revision; callbackRef.current = onReady;
+  useEffect(() => { if (globalFeed && active && items.length) usefulFeedReady(); }, [globalFeed, active, items.length]);
+  useEffect(() => { prefetch.claim("feed:" + normalizedFilter); }, [normalizedFilter]);
   const signalReady = useCallback(() => {
     setReady(true); setLoading(false);
     if (!readyRef.current) { readyRef.current = true; callbackRef.current?.(); }
   }, []);
+  useLayoutEffect(() => {
+    const prune = (rows: FeedPost[]) => { const next = availableFeedPosts(rows); return next.length === rows.length ? rows : next; };
+    setItems(prune); setNewPosts(prune);
+    setTarget(post => post && !availableFeedPosts([post]).length ? undefined : post);
+  }, [memberId, normalizedFilter]);
   const clearForUnauthorized = useCallback(async () => {
     await clearFeedCache(memberId);
     setItems([]); setNewPosts([]); setTarget(undefined); setNext(null); setRevision(0); setReady(false); setLoading(false);
     setError("Sua sessão ou autorização do clube expirou. Atualize a página para confirmar o acesso.");
-    window.dispatchEvent(new Event("clube-auth-invalid"));
   }, [memberId]);
   const updatePost = useCallback((id: number, patch: Partial<FeedPost>) => {
     setItems((current) => current.map((post) => post.id === id ? { ...post, ...patch } : post));
@@ -607,8 +578,18 @@ function FeedView({ emptyMessage, grid = false, active = true, filter: normalize
   }, []);
   useEffect(() => subscribePostState((account, id, patch) => {
     if (account !== memberId) return;
-    if (patch.savedByMe === false && new URLSearchParams(normalizedFilter).has("saved")) {
-      setItems((current) => current.filter((post) => post.id !== id));
+    if (patch.authorOnly) {
+      const { authorOnly, ...fields } = patch;
+      const update = (rows: FeedPost[]) => rows.map(post => post.author === authorOnly ? { ...post, ...fields } : post);
+      setItems(update); setNewPosts(update); setTarget(post => post?.author === authorOnly ? { ...post, ...fields } : post);
+    } else if (patch.deleted) {
+      setItems(current => current.filter(post => post.id !== id));
+      setNewPosts(current => current.filter(post => post.id !== id));
+      setTarget(post => post?.id === id ? undefined : post); setOpened(opened => opened === id ? null : opened);
+    } else if (patch.savedByMe !== undefined && new URLSearchParams(normalizedFilter).has("saved")) {
+      const remembered = currentFeed(memberId, normalizedFilter);
+      if (remembered) setItems(remembered.items);
+      if (remembered?.syncedAt === 0) setAttempt(value => value + 1);
     } else {
       updatePost(id, patch);
     }
@@ -619,6 +600,7 @@ function FeedView({ emptyMessage, grid = false, active = true, filter: normalize
     setTarget((post) => post?.id === id ? undefined : post);
   }, []);
   const applyUpdate = useCallback((update: FeedUpdate) => {
+    for (const id of update.deleted) patchFeedViews(memberId, id, { deleted: true });
     if (update.reset) {
       revisionRef.current = update.revision;
       setItems(sortPosts(update.posts)); setNewPosts([]); setNext(update.next ?? null);
@@ -643,20 +625,26 @@ function FeedView({ emptyMessage, grid = false, active = true, filter: normalize
     });
     revisionRef.current = update.revision;
     setRevision(update.revision);
-  }, []);
+  }, [memberId]);
 
   useEffect(() => {
     activeController.current?.abort();
     const controller = new AbortController(); activeController.current = controller;
     let active = true;
-    if (snapshot) {
+    const remembered = currentFeed(memberId, normalizedFilter) ?? (readyRef.current ? undefined : snapshot);
+    if (remembered) {
+      if (performanceEnabled) diagnostic("feed:memory-hit");
+      if (readyRef.current && remembered.items !== itemsRef.current) {
+        setItems(sortPosts(remembered.items)); setNext(remembered.next); setRevision(remembered.revision);
+      }
       signalReady();
-      if (!attempt && (globalFeed || Date.now() - (snapshot.syncedAt ?? 0) < 60000)) return () => controller.abort();
+      if (!attempt && (globalFeed || Date.now() - (remembered.syncedAt ?? 0) < 60000)) return () => controller.abort();
     }
     let receivedPage = false;
     let timedOut = false;
     const timeout = window.setTimeout(() => { timedOut = true; controller.abort(); }, 15000);
     void readFeedCache(memberId, normalizedFilter).then((cached) => {
+      if (performanceEnabled) diagnostic(cached ? "feed:disk-hit" : "feed:miss");
       if (active && !receivedPage && cached) {
         setItems(sortPosts(cached.items)); setNext(cached.next); setRevision(cached.revision); signalReady();
       }
@@ -667,7 +655,7 @@ function FeedView({ emptyMessage, grid = false, active = true, filter: normalize
         if (!active) return;
         if (!Array.isArray(page?.items) || !Number.isFinite(page.revision)) throw Error();
         receivedPage = true;
-        setItems(page.items); setNext(page.next); setRevision(page.revision); setError(""); signalReady();
+        setItems(availableFeedPosts(page.items)); setNext(page.next); setRevision(page.revision); setError(""); signalReady();
       } catch (failure) {
         if (!active || (!timedOut && (failure as Error).name === "AbortError")) return;
         if (authorizationFailed(failure)) { receivedPage = true; await clearForUnauthorized(); return; }
@@ -868,6 +856,7 @@ function FeedView({ emptyMessage, grid = false, active = true, filter: normalize
   }, [ready, active, grid]);
 
   const posts = items, hasVisiblePosts = posts.length > 0;
+  const firstPhoto = posts.find(post => !post.spoiler && post.images.length)?.id;
   return <>
     {globalFeed && ready && <div className="feed-refresh" ref={refreshRegion}>
       <span role="status">{pullStatus}</span>
@@ -887,7 +876,7 @@ function FeedView({ emptyMessage, grid = false, active = true, filter: normalize
       aria-label={post.spoiler ? "Abrir publicação com spoiler" : "Abrir publicação de " + post.authorName} onClick={() => setOpened(post.id)}>
       {post.spoiler ? <span><Icon name="shield" />Spoiler</span> : post.images.length ? <ProfileThumbnail key={post.images[0]} id={post.images[0]} /> : <span className="profile-text-tile"><Icon name="comment" /><span>Publicação de texto</span></span>}
       {post.images.length > 1 && <span className="profile-gallery-count" aria-label={post.images.length + " fotografias"}>▣ {post.images.length}</span>}
-    </button>)}</div> : posts.map((post, index) => <PostCard priority={index === 0} key={post.id} post={post} focusComment={post.id === focus ? focusComment : undefined} onChange={updatePost} onDelete={removePost} />)}
+    </button>)}</div> : posts.map((post) => <PostCard priority={post.id === firstPhoto} key={post.id} post={post} focusComment={post.id === focus ? focusComment : undefined} onChange={updatePost} onDelete={removePost} />)}
     {opened !== null && posts.some((post) => post.id === opened) && <Modal title="Publicação" className="profile-post-dialog" close={() => setOpened(null)}>
       <div className="row between"><button className="secondary" disabled={posts[0]?.id === opened} onClick={() => setOpened(posts[posts.findIndex((post) => post.id === opened) - 1].id)}>Publicação anterior</button>
       <button className="secondary" disabled={loadingMore || (posts.at(-1)?.id === opened && !next)} onClick={async () => {

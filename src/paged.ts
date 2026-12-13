@@ -1,13 +1,14 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { api, useQuery } from "./api";
+import { useNavigationState } from "./navigation-state";
 
 export function usePaged<T extends { id: number }>(path: string | null, version: number) {
   const query = useQuery<T[]>(path, version);
   const scope = useMemo(() => ({ path, version }), [path, version]);
-  const [pages, setPages] = useState<{ scope: typeof scope; extra: T[]; more: boolean; error?: string }>();
+  const [pages, setPages] = useNavigationState<{ extra: T[]; more: boolean; error?: string } | undefined>("paged:" + path + ":" + version, undefined);
   const [busyScope, setBusyScope] = useState<typeof scope>();
   const request = useRef<AbortController | null>(null);
-  const active = pages?.scope === scope ? pages : undefined;
+  const active = pages;
   const items = [...(query.data ?? []), ...(active?.extra ?? [])];
   useLayoutEffect(() => () => {
     request.current?.abort();
@@ -23,10 +24,10 @@ export function usePaged<T extends { id: number }>(path: string | null, version:
         "GET", undefined, controller.signal);
       if (!controller.signal.aborted) {
         const ids = new Set(items.map((item) => item.id));
-        setPages({ scope, extra: [...(active?.extra ?? []), ...rows.filter((row) => !ids.has(row.id))], more: rows.length === 30 });
+        setPages({ extra: [...(active?.extra ?? []), ...rows.filter((row) => !ids.has(row.id))], more: rows.length === 30 });
       }
     } catch (failure) {
-      if (!controller.signal.aborted) setPages({ scope, extra: active?.extra ?? [], more: active?.more ?? true, error: (failure as Error).message });
+      if (!controller.signal.aborted) setPages({ extra: active?.extra ?? [], more: active?.more ?? true, error: (failure as Error).message });
     } finally {
       if (request.current === controller) {
         request.current = null;

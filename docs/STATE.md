@@ -1,5 +1,27 @@
 # Estado do Clube dos Gamers
 
+## CDG Fluid Architecture · Fase 04 e consolidação 00–04 · 13/12/2026
+
+Imagens visíveis com prioridade e carregamento fora da tela controlado; grade reutiliza mídia privada sem canvas ou Object URLs derivados. Activity/cache/sessão preservados, sem variantes persistentes, migration, dependência ou recurso novo. Prefetch remoto continua desativado. Static-v6 remove caches anteriores e mantém HTML pela rede/API privada fora do cache. Typecheck, build/dry-run, 79 testes e quatro cenários Chromium afetados passaram. Benchmark de três amostras: imagem fria 8.117→7.584 ms; render React 11,1→3,7 ms; revisita 47,2 ms, zero queries/loading. Feed frio 2.307 ms e outlier de primeiro perfil 1.239 ms ainda superam referências. Franquia Free/margem e zero migrations pendentes verificados; publicação autorizada, com rollback apenas de código. [Relatório final](performance/04-FINAL-REPORT.md) · [Resultados](performance/04-RESULTS.json).
+
+## CDG Fluid Architecture · Fase 03 · 13/12/2026 · local
+
+Smart Prefetch centralizado: prioridade real preservada, uma tarefa especulativa por vez, teto de oito inícios por sessão, módulos após primeiro post útil e preparação por intenção. Perfil reutiliza caches locais; catálogo cancela pedidos sem consumidores após 150 ms. Prefetch remoto permanece desativado por falta de prova de franquia, sem novo recurso, dependência, periodicidade, custo autorizado ou deploy. Typecheck, cinco testes do coordenador e cinco cenários Chromium direcionados aprovados. Limitações e orientação de imagens/renderização no [handoff da Fase 04](performance/03-HANDOFF-FASE04.md). Fase 04 não iniciada.
+
+## CDG Fluid Architecture · Fase 02 · 13/12/2026 · local
+
+Cache geral com invalidação não destrutiva, revalidação silenciosa, LRU de até 100 entradas e retenção separada do frescor; remoção explícita e proteção contra respostas substituídas. Atualizações confirmadas propagam entre vistas; IndexedDB do feed usa recência, limpeza limitada e tratamento de bloqueio/versionchange. Fronteira de sessão e navegação da Fase 01 preservadas. Typecheck, cinco testes de cache/sessão e 11 cenários Chromium direcionados aprovados. Sem benchmark ou suíte completa, deploy, dependência ou custo adicional. [Handoff da Fase 03](performance/02-HANDOFF-FASE03.md). Fase 03 não iniciada.
+
+## CDG Fluid Architecture · Fase 01 · 13/12/2026 · local
+
+Fronteira de sessão com geração/cancelamento e códigos específicos de perda de filiação; Activity retém até três seções (Jogos, Clube e Meu perfil), preservando a Home existente. Filtros, paginação, rolagem e abas usam estado limitado por sessão; catálogo reaproveita sua restauração. Typecheck, build diagnóstico, um teste puro e oito cenários Chromium direcionados aprovados. Uma execução mobile de três amostras manteve zero requests/loading nas revisitas: mediana 54,7 ms (baseline 42,2); imagens 68,9 ms (76,3); render React 7,4 ms (11,1). DOM/estado preservados; não há comprovação populacional de ganho de latência. Sem deploy, dependência nova ou custo adicional. [Resultados](performance/01-RESULTS.json) · [Handoff da Fase 02](performance/01-HANDOFF-FASE02.md). Fase 02 não iniciada.
+
+## CDG Fluid Architecture · Fase 00 reduzida · 13/12/2026 · local
+
+Auditoria do HEAD `0a9e958`, confirmado na main remota. Instrumentação restrita a desenvolvimento/build diagnóstico e benchmark reutilizável local, sem dependência de runtime, migration, recurso remoto ou deploy. Por solicitação do proprietário, o fechamento usa três amostras essenciais em Chromium mobile (390×844, CPU 4×, latência 80 ms, download 200 kB/s), dispensando 30 amostras e sessão contínua de 20 minutos. Revisita ao perfil: 37–43 ms, sem consultas na janela medida; feed frio: 2,10–2,48 s; progresso do primeiro perfil: 749–803 ms. O perfil remonta mesmo com cache fresco; a grade produz miniaturas após baixar o original.
+
+Typecheck, build/dry-run e 69 testes de unidade/integração passaram. Playwright: 71 passaram e sete falharam por contraste; as mesmas sete falhas foram reproduzidas no HEAD sem instrumentação. Nenhuma alteração da interface oficial, regras, credenciais ou dados históricos. Política de custo zero mantida; consumo agregado Cloudflare atual não verificado porque o conector exige reautenticação. Baseline pequeno não homologa metas populacionais, memória prolongada ou produção. [Baseline e resultados](performance/00-BASELINE.md) · [Auditoria](performance/00-ARCHITECTURE-AUDIT.md) · [Handoff da Fase 01](performance/00-HANDOFF-FASE01.md). Fase 01 não iniciada.
+
 ## Carteirinhas permanentes · 12/12/2026 · local
 
 A migration 0043 preserva os códigos existentes, reserva o vínculo após exclusão e emite o QR na primeira aprovação. A versão local inclui exportação SVG pelo titular e conferência administrativa por encontro. Passaram a checagem de tipos, 67 testes de unidade e integração e 77 testes no Chromium. A liberação para impressão depende da migração em produção e da comparação com os exemplares antigos. [Auditoria de credenciais](AUDITORIA-QR.md)

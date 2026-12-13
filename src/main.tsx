@@ -1,16 +1,22 @@
 import { useProgressionFeedback } from "./progression-feedback";
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Profiler, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { diagnostic, diagnosticCommit, performanceEnabled } from "./performance";
+import { bindPrivateMember, onPrivateReset, privateGeneration, privateMember, resetPrivateSession } from "./private-session";
+import { catalogRoute, readNavigation, rememberNavigation } from "./navigation-state";
+import { PersistentSections, retainedSection } from "./persistent-navigation";
+import { afterUsefulFeed } from "./prefetch";
+import { loadScreen, prepareScreen, type MainScreen } from "./screen-modules";
 import { createRoot } from "react-dom/client";
 import type { Member } from "../shared/contracts";
 import {
   api,
   ApiError,
-  clearRequests,
   date,
   relativeDate,
   useQuery,
   invalidateQueries,
   primeSessionProfile,
+  prefetchQuery,
   sessionPerson,
   type Game,
   type Notice,
@@ -36,7 +42,7 @@ import { Feed } from "./feed";
 import { Home } from "./home-widgets";
 import { usePaged } from "./paged";
 import { AchievementIcon } from "./achievement-icon";
-import { clearFeedCache, subscribeFeedCache } from "./feed-cache";
+import { clearFeedCache, prepareProfileFeed, subscribeFeedCache } from "./feed-cache";
 
 import "./style.css";
 import "./experience.css";
@@ -61,12 +67,12 @@ const Calendar = lazy(() => import("./calendar"));
 const AppearanceSettings = lazy(() => import("./appearance-settings"));
 const ConsoleThemeSettings = lazy(() => import("./console-theme-settings"));
 const Composer = lazy(() => import("./feed-composer").then((module) => ({ default: module.Composer })));
-const GamesPage = lazy(() => import("./games").then((module) => ({ default: module.GamesPage })));
-const GamePage = lazy(() => import("./games").then((module) => ({ default: module.GamePage })));
+const GamesPage = lazy(() => loadScreen("games").then((module) => ({ default: module.GamesPage })));
+const GamePage = lazy(() => loadScreen("games").then((module) => ({ default: module.GamePage })));
 const MeetingPage = lazy(() => import("./meetings").then((module) => ({ default: module.MeetingPage })));
 const MeetingsPage = lazy(() => import("./meetings").then((module) => ({ default: module.MeetingsPage })));
-const ProfilePage = lazy(() => import("./profile").then((module) => ({ default: module.ProfilePage })));
-const ClubPage = lazy(() => import("./club").then((module) => ({ default: module.ClubPage })));
+const ProfilePage = lazy(() => loadScreen("profile").then((module) => ({ default: module.ProfilePage })));
+const ClubPage = lazy(() => loadScreen("club").then((module) => ({ default: module.ClubPage })));
 const CelebrationCenter = lazy(() => import("./social").then((module) => ({ default: module.CelebrationCenter })));
 const SocialPrivacySettings = lazy(() => import("./social").then((module) => ({ default: module.SocialPrivacySettings })));
 function oauthErrorMessage(code: string) {
@@ -96,8 +102,17 @@ function App() {
     } | null>(null),
     [toast, setToast] = useState<{ message: string; achievement?: string; cue?: FeedbackCue } | null>(null),
     [loggingOut, setLoggingOut] = useState(false);
-  const activeRoute = useRef(route), homeScroll = useRef(0),
+  const activeRoute = useRef(route),
     sessionCheckRef = useRef<() => Promise<void>>(async () => {});
+  useEffect(() => onPrivateReset((previous) => {
+    if (previous) clearAppearanceForLogout(previous);
+    else clearActiveAppearance();
+    applyAppearance("guest", defaultAppearance);
+    setMember(null); setChecking(false); setSessionError("");
+    setComposer(null); setToast(null); setAppearanceOverride(undefined);
+    setHomeFeedReady(false); setHomeVisited(!location.hash || location.hash === "#/"); setNoticesReady(false); setSocialReady(false);
+    if ("serviceWorker" in navigator) navigator.serviceWorker.controller?.postMessage({ type: "LOGOUT" });
+  }), []);
   const [appearanceOverride, setAppearanceOverride] = useState<{ id: string; settings: Appearance }>();
   useEffect(() => {
     const url = new URL(location.href), code = url.searchParams.get("error");
@@ -181,14 +196,14 @@ function App() {
     return () => window.removeEventListener("online", recover);
   }, [member?.id, member?.status]);
   async function check() {
+    const generation = privateGeneration();
     setChecking(true);
     setSessionError("");
     try {
       const current = await api<Member>("/me");
-      if (member && (member.id !== current.id || current.status !== "active")) {
-        clearRequests();
-        await clearFeedCache(member.id);
-      }
+      if (generation !== privateGeneration()) return;
+      if (current.status === "active") bindPrivateMember(current.id);
+      else resetPrivateSession("authorization");
       setAppearanceOverride(undefined);
       if (current.status === "active") {
         primeSessionProfile(current);
@@ -198,17 +213,12 @@ function App() {
         applyAppearance(current.id, resolved);
       } else setMember(current);
     } catch (e) {
-      clearRequests();
-      if (member?.id && e instanceof ApiError && (e.status === 401 || e.status === 403)) {
-        await clearFeedCache(member.id);
-        clearAppearanceForLogout(member.id);
-      } else if (e instanceof ApiError && (e.status === 401 || e.status === 403)) clearActiveAppearance();
-      applyAppearance("guest", defaultAppearance);
-      setMember(null);
+      if (generation !== privateGeneration()) return;
+      resetPrivateSession("authorization");
       if (!(e instanceof ApiError && e.status === 401))
         setSessionError((e as Error).message);
     } finally {
-      setChecking(false);
+      if (generation === privateGeneration()) setChecking(false);
     }
   }
   sessionCheckRef.current = check;
@@ -216,9 +226,17 @@ function App() {
     if (account === member?.id && view === "__cleared__") void sessionCheckRef.current();
   }), [member?.id]);
   useEffect(() => {
-    const verify = () => { void sessionCheckRef.current(); };
+    const verify = () => resetPrivateSession("authorization");
     window.addEventListener("clube-auth-invalid", verify);
     return () => window.removeEventListener("clube-auth-invalid", verify);
+  }, []);
+  useEffect(() => {
+    const update = (event: Event) => {
+      const person = (event as CustomEvent<Person>).detail;
+      setMember(current => current?.id === person.id ? { ...current, ...person } : current);
+    };
+    window.addEventListener("clube-profile-updated", update);
+    return () => window.removeEventListener("clube-profile-updated", update);
   }, []);
   useEffect(() => {
     void check();
@@ -230,20 +248,30 @@ function App() {
         next = "/";
         history.replaceState(history.state, "", location.pathname + location.search + "#/");
       }
-      if (previous === "/") homeScroll.current = window.scrollY;
+      const owner = privateMember();
+      const previousSlot = owner && retainedSection(previous, owner);
+      if (previousSlot) rememberNavigation("destination:" + previousSlot, previous);
+      if (!catalogRoute(previous)) rememberNavigation("scroll:" + previous, window.scrollY);
       activeRoute.current = next;
       setRoute(next);
     };
     window.addEventListener("hashchange", change);
     return () => window.removeEventListener("hashchange", change);
   }, []);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (route === "/") setHomeVisited(true);
+    if (checking || member?.status !== "active") return;
     if (route === "/" && !homeFeedReady) return;
-    const target = route === "/" ? homeScroll.current : 0;
-    const frame = requestAnimationFrame(() => window.scrollTo(0, target));
+    const target = readNavigation<number>("scroll:" + route) ?? 0;
+    const frame = requestAnimationFrame(() => {
+      if (!catalogRoute(route)) window.scrollTo(0, target);
+      const main = document.getElementById("main-content");
+      if (main && document.activeElement instanceof HTMLElement && document.activeElement.closest("main") !== main)
+        main.focus({ preventScroll: true });
+      if (performanceEnabled) diagnostic("scroll:restore", route, window.scrollY);
+    });
     return () => cancelAnimationFrame(frame);
-  }, [route, homeFeedReady]);
+  }, [route, homeFeedReady, checking, member?.id, member?.status]);
   useEffect(() => {
     if (!toast) return;
     const timer = setTimeout(() => setToast(null), 4500);
@@ -278,17 +306,60 @@ function App() {
     return () => window.removeEventListener("online", sync);
   }, [member?.id, member?.status, updateAppearance, notify]);
   useEffect(() => {
-    if (member?.status !== "active" || !routeSection && !homeFeedReady) return;
-    const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
-    if (connection?.saveData || connection?.effectiveType === "2g") return;
-    const timer = window.setTimeout(() => {
-      void Promise.allSettled([import("./profile"), import("./games"), import("./club")]);
-    }, 2500);
-    return () => clearTimeout(timer);
-  }, [member?.id, member?.status, routeSection, homeFeedReady]);
+    if (member?.status !== "active") return;
+    const controller = new AbortController(), signal = controller.signal;
+    const prepare = (name: MainScreen, priority: 1 | 2, interest = signal) => {
+      void prepareScreen(name, priority, interest);
+      if (name === "profile") {
+        void prefetchQuery("/members/" + member.id); // Primed from /me; never an extra profile GET.
+        void prefetchQuery("/members/" + member.id + "/progress-summary");
+        void prepareProfileFeed(member.id, interest, priority);
+      }
+    };
+    const detach = afterUsefulFeed(() => { for (const name of ["profile", "games", "club"] as const) prepare(name, 2); });
+    const destination = (target: EventTarget | null) => {
+      const link = target instanceof Element ? target.closest<HTMLAnchorElement>("a[href]") : null;
+      const href = link?.getAttribute("href");
+      const name: MainScreen | undefined = href === "#/perfil/" + member.id ? "profile"
+        : href === "#/jogos" || href?.startsWith("#/jogos/") ? "games" : href === "#/clube" ? "club" : undefined;
+      return { link, name };
+    };
+    let hover: number | undefined, hovered: HTMLAnchorElement | null = null, hoverWork: AbortController | undefined, focusWork: AbortController | undefined;
+    const focus = (event: FocusEvent) => {
+      const { link, name } = destination(event.target);
+      focusWork?.abort();
+      if (name && link?.matches(":focus-visible")) {
+        focusWork = new AbortController(); prepare(name, 1, AbortSignal.any([signal, focusWork.signal]));
+      }
+    };
+    const blur = () => focusWork?.abort();
+    const over = (event: PointerEvent) => {
+      if (event.pointerType !== "mouse" || event.buttons) return;
+      const { link, name } = destination(event.target);
+      if (!name || link === hovered) return;
+      clearTimeout(hover); hoverWork?.abort(); hovered = link;
+      hover = window.setTimeout(() => {
+        hoverWork = new AbortController(); prepare(name, 1, AbortSignal.any([signal, hoverWork.signal]));
+      }, 160);
+    };
+    const out = (event: PointerEvent) => {
+      if (hovered && !(event.relatedTarget instanceof Node && hovered.contains(event.relatedTarget))) {
+        clearTimeout(hover); hoverWork?.abort(); hovered = null;
+      }
+    };
+    document.addEventListener("focusin", focus); document.addEventListener("focusout", blur);
+    document.addEventListener("pointerover", over); document.addEventListener("pointerout", out);
+    return () => {
+      detach(); controller.abort(); clearTimeout(hover);
+      document.removeEventListener("focusin", focus); document.removeEventListener("focusout", blur);
+      document.removeEventListener("pointerover", over); document.removeEventListener("pointerout", out);
+    };
+  }, [member?.id, member?.status]);
   useProgressionFeedback(member, notify);
   async function logout() {
     setLoggingOut(true);
+    resetPrivateSession("logout");
+    const generation = privateGeneration();
     try {
       if ("serviceWorker" in navigator) {
         const registration = await navigator.serviceWorker.getRegistration().catch(() => undefined);
@@ -299,24 +370,13 @@ function App() {
         }
       }
       await api("/auth/sign-out", "POST", {});
-      clearRequests();
-      if (member) {
-        await clearFeedCache(member.id);
-        void import("./catalog").then((module) => module.clearCatalogNavigation(member.id));
-        clearAppearanceForLogout(member.id);
-      }
-      applyAppearance("guest", defaultAppearance);
-      setMember(null);
-      setComposer(null);
-      setToast(null);
-      setHomeFeedReady(false); setHomeVisited(false); setNoticesReady(false); setSocialReady(false);
-      setAppearanceOverride(undefined);
+      if (generation !== privateGeneration()) return;
       location.hash = "/";
       if ("serviceWorker" in navigator)
         navigator.serviceWorker.controller?.postMessage({ type: "LOGOUT" });
       refresh();
     } catch (e) {
-      notify((e as Error).message);
+      if (generation === privateGeneration()) setSessionError((e as Error).message);
     } finally {
       setLoggingOut(false);
     }
@@ -370,6 +430,10 @@ function App() {
     focusComment = Number(routeParams.get("comment")) || undefined;
   const feature = pageFeature(route);
   const paused = feature && member.disabled?.includes(feature);
+  const navigationHref = (href: string) => {
+    const destination = "/" + href, slot = retainedSection(destination, member.id);
+    return "#" + (slot ? readNavigation<string>("destination:" + slot) ?? destination : destination);
+  };
   const nav = [
     ["", "Início", "home"],
     ["jogos", "Jogos", "game"],
@@ -397,7 +461,7 @@ function App() {
         ) : (
           <a
             key={href}
-            href={"#/" + href}
+            href={navigationHref(href)}
             aria-current={
               (
                 href === ""
@@ -421,7 +485,7 @@ function App() {
     </nav>
   );
   return (
-    <Club.Provider value={clubValue!}><Session.Provider value={sessionValue}>
+    <Club.Provider key={privateGeneration()} value={clubValue!}><Session.Provider value={sessionValue}>
       {socialReady && <Suspense fallback={null}><CelebrationCenter /></Suspense>}
       <a
         className="skip-link"
@@ -527,7 +591,14 @@ function App() {
             {homeVisited && <main id={section ? undefined : "main-content"} tabIndex={-1} className="route-content home-route" hidden={!!section}>
               <Home active={!section} visibleHeadings={appearance.consoleTheme === "megadrive"} focus={focus} focusComment={focusComment} onReady={() => setHomeFeedReady(true)} />
             </main>}
-            <main id={section ? "main-content" : undefined} hidden={!section} tabIndex={-1} className="route-content" key={section}
+            <PersistentSections route={route} member={member.id} paused={!!paused}
+              onClickCapture={event => { if (event.target instanceof Element && event.target.closest(".tabs a, .tabs button")) playFeedback("select"); }}
+              render={destination => {
+                const [name, id, tab] = destination.split("?")[0].split("/").filter(Boolean);
+                return <Suspense fallback={<Loading />}>{name === "jogos" ? <GamesPage tab={id ?? "explorar"} />
+                  : name === "clube" ? <ClubPage /> : <ProfilePage key={member.id} id={member.id} section={tab} />}</Suspense>;
+              }} />
+            {section && (paused || !retainedSection(route, member.id)) && <main id="main-content" tabIndex={-1} className="route-content" key={section}
               onClickCapture={(event) => {
                 if (event.target instanceof Element && event.target.closest(".tabs a, .tabs button")) playFeedback("select");
               }}>
@@ -583,7 +654,7 @@ function App() {
                   <a href="#/">Voltar ao início</a>
                 </Empty>
               )}
-            </main>
+            </main>}
           </div>
         </div>
       </div>
@@ -665,7 +736,7 @@ function Auth({ onLogin, resetToken, initialError }: { onLogin: () => Promise<vo
           <ActionForm label="Redefinir senha" submit={async (data) => {
             if (data.get("password") !== data.get("confirm")) throw Error("As senhas precisam ser iguais");
             await api("/auth/reset-password", "POST", { token: resetToken, newPassword: data.get("password") });
-            clearRequests();
+            resetPrivateSession("account-change");
             location.replace("/#/");
             await onLogin();
           }}>
@@ -942,6 +1013,6 @@ function Settings({
     </div>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(performanceEnabled ? <Profiler id="app" onRender={diagnosticCommit}><App /></Profiler> : <App />);
 if ("serviceWorker" in navigator)
-  navigator.serviceWorker.register("/sw.js").catch(() => {});
+  navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" }).catch(() => {});

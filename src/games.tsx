@@ -188,7 +188,7 @@ function LocalGamePage({
     }
   };
   if (query.loading && !query.data) return <Loading />;
-  if (query.error) return <ErrorBox error={query.error} retry={query.retry} />;
+  if (query.error && !query.data) return <ErrorBox error={query.error} retry={query.retry} />;
   const g = query.data!;
   if (!cycle && g.externalId) return <Suspense fallback={<Loading />}><ExternalGamePage key={g.externalId} id={String(g.externalId)} /></Suspense>;
   const d = json<GameDetails>(g.details, {}),
@@ -200,6 +200,7 @@ function LocalGamePage({
         ← Todos os jogos
       </a>
       <section className="card game-detail">
+        <ErrorBox error={query.error} retry={query.retry} />
         <GameCover cover={d.cover} title={g.title} />
         <div>
           <small className="eyebrow">

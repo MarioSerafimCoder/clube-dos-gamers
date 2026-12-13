@@ -3,6 +3,11 @@ import { expect, test } from "@playwright/test";
 test.use({ serviceWorkers: "allow" });
 
 test("service worker ativo não guarda HTML como JavaScript nem API privada", async ({ page }) => {
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem("old-static-seeded")) {
+      sessionStorage.setItem("old-static-seeded", "1"); void caches.open("clube-dos-gamers-static-v5");
+    }
+  });
   await page.goto("/");
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload();
@@ -19,4 +24,7 @@ test("service worker ativo não guarda HTML como JavaScript nem API privada", as
   });
   expect(result).not.toContain("/assets/missing-bundle.js");
   expect(result).not.toContain("/api/me");
+  const keys = await page.evaluate(() => caches.keys());
+  expect(keys).toContain("clube-dos-gamers-static-v6");
+  expect(keys).not.toContain("clube-dos-gamers-static-v5");
 });

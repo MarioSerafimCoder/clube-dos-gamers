@@ -95,7 +95,6 @@ export function ExternalGamePage({ id }: { id: string }) {
         ...(experience ? { experience } : {}),
       });
       if (experience === "finished") notify("Jogo finalizado!", "celebrate");
-      refreshGame();
     } catch (exception) {
       setPersonal(activePersonal);
       setError((exception as Error).message);

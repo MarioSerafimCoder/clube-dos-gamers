@@ -1,0 +1,2327 @@
+{
+  "schema": 1,
+  "project": "Clube dos Gamers",
+  "commit": "0a9e958c064d908075a2938782d459e21b0f2f6a",
+  "date": "2026-12-13T11:32:45.596Z",
+  "instrumentation": "performance mode, react-dom/profiling; local only",
+  "environment": {
+    "platform": "win32",
+    "release": "10.0.26300",
+    "arch": "x64",
+    "cpu": "Intel(R) Core(TM) i5-9400F CPU @ 2.90GHz",
+    "logicalCPUs": 6,
+    "node": "v24.18.0"
+  },
+  "fixture": {
+    "kind": "deterministic synthetic LOCAL data, never production or user data",
+    "members": 3,
+    "posts": 37,
+    "images": 5,
+    "games": 3,
+    "cycle": 1,
+    "meeting": 1,
+    "image": {
+      "width": 1920,
+      "height": 1280,
+      "bytes": 515563,
+      "sha256": "2eae517d43af34bdc5870d2f9ed2ba0dab456136bf03b3aa7f5c223beae82e62",
+      "kind": "seeded canvas texture, synthetic local fixture"
+    },
+    "imageCorpus": [
+      {
+        "width": 512,
+        "height": 341,
+        "bytes": 72573,
+        "sha256": "ce6feacc53f9f7b1f0be6afa7056cd57589f56160416dbb2bbc189dd530c58be",
+        "kind": "seeded canvas texture, synthetic local fixture"
+      },
+      {
+        "width": 1280,
+        "height": 853,
+        "bytes": 470552,
+        "sha256": "d01bb2c047366a2f9bca20b1f90dbcbfc4ee649e7bf44ad0f2a4d088bc979dac",
+        "kind": "seeded canvas texture, synthetic local fixture"
+      },
+      {
+        "width": 1920,
+        "height": 1280,
+        "bytes": 515563,
+        "sha256": "2eae517d43af34bdc5870d2f9ed2ba0dab456136bf03b3aa7f5c223beae82e62",
+        "kind": "seeded canvas texture, synthetic local fixture"
+      }
+    ]
+  },
+  "limitations": [
+    "Local D1/Worker and synthetic data do not measure production latency or quota",
+    "No physical iPhone or installed mobile PWA",
+    "No Lighthouse installed: TBT unavailable",
+    "Event Timing samples are not field INP",
+    "Resource cached bytes are encodedBodySize for transferSize=0, not network savings proved by origin",
+    "Frame gaps are estimates, not GPU dropped-frame measurements",
+    "3 descriptive samples; no population confidence or long-term memory claim",
+    "Hidden Activity Effects restart on reveal; mount diagnostics are not tree reconstruction counts",
+    "Games/Club tab timings observe shell/container, not all provider data",
+    "No full suite or full browser matrix; seven pre-existing contrast failures were not reinvestigated",
+    "Current account quota remains unverified; no deploy"
+  ],
+  "environments": [
+    {
+      "name": "chromium-mobile-historical",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "cpu": 4,
+      "latencyMs": 80,
+      "downloadBytesPerSecond": 200000,
+      "uploadBytesPerSecond": 90000,
+      "serviceWorkers": "block",
+      "samples": [
+        {
+          "usefulMs": 62.60000000055879,
+          "mainMs": 62.60000000055879,
+          "firstFrameWithMainElementMs": 62.60000000055879,
+          "loadingFrames": 0,
+          "frameGapMs": 61.200000000186265,
+          "scrollY": 0,
+          "diagnostic": {
+            "events": [
+              {
+                "name": "navigation:start",
+                "at": 11085.5,
+                "route": "/perfil/:id"
+              },
+              {
+                "name": "react:update",
+                "at": 11122.299999999814,
+                "duration": 7.699999999254942
+              },
+              {
+                "name": "feed:memory-hit",
+                "at": 11129.799999999814
+              },
+              {
+                "name": "mount:feed",
+                "at": 11130.200000000186
+              },
+              {
+                "name": "mount:profile",
+                "at": 11130.200000000186
+              },
+              {
+                "name": "query:fresh",
+                "at": 11130.200000000186,
+                "route": "/members/:id"
+              },
+              {
+                "name": "query:fresh",
+                "at": 11130.200000000186,
+                "route": "/members/:id/progress-summary"
+              },
+              {
+                "name": "react:nested-update",
+                "at": 11136.799999999814,
+                "duration": 2.599999999627471
+              },
+              {
+                "name": "largest-contentful-paint",
+                "at": 11143.5,
+                "value": 11072,
+                "duration": 0
+              },
+              {
+                "name": "longtask",
+                "at": 11143.700000000186,
+                "value": 11085.299999999814,
+                "duration": 54
+              },
+              {
+                "name": "scroll:restore",
+                "at": 11148.700000000186,
+                "route": "/perfil/:id",
+                "value": 0
+              }
+            ],
+            "dropped": 0
+          },
+          "resources": {
+            "requests": 0,
+            "transferBytes": 0,
+            "cachedEncodedBytes": 0
+          },
+          "images": {
+            "visibleImages": 8,
+            "failed": 0,
+            "decodeWaitMs": 0.39999999944120646,
+            "visualCompleteMs": 82.20000000018626,
+            "estimatedDecodedBytes": 5856896
+          },
+          "network": []
+        },
+        {
+          "usefulMs": 54.700000000186265,
+          "mainMs": 54.700000000186265,
+          "firstFrameWithMainElementMs": 54.700000000186265,
+          "loadingFrames": 0,
+          "frameGapMs": 52.700000000186265,
+          "scrollY": 0,
+          "diagnostic": {
+            "events": [
+              {
+                "name": "navigation:start",
+                "at": 11236.299999999814,
+                "route": "/perfil/:id"
+              },
+              {
+                "name": "react:update",
+                "at": 11267.899999999441,
+                "duration": 5.599999998696148
+              },
+              {
+                "name": "feed:memory-hit",
+                "at": 11275.700000000186
+              },
+              {
+                "name": "mount:feed",
+                "at": 11276.099999999627
+              },
+              {
+                "name": "mount:profile",
+                "at": 11276.099999999627
+              },
+              {
+                "name": "query:fresh",
+                "at": 11276.099999999627,
+                "route": "/members/:id"
+              },
+              {
+                "name": "query:fresh",
+                "at": 11276.099999999627,
+                "route": "/members/:id/progress-summary"
+              },
+              {
+                "name": "react:nested-update",
+                "at": 11281.299999999814,
+                "duration": 1.7999999998137355
+              },
+              {
+                "name": "scroll:restore",
+                "at": 11290.299999999814,
+                "route": "/perfil/:id",
+                "value": 0
+              }
+            ],
+            "dropped": 0
+          },
+          "resources": {
+            "requests": 0,
+            "transferBytes": 0,
+            "cachedEncodedBytes": 0
+          },
+          "images": {
+            "visibleImages": 8,
+            "failed": 0,
+            "decodeWaitMs": 0.39999999944120646,
+            "visualCompleteMs": 68.8999999994412,
+            "estimatedDecodedBytes": 5856896
+          },
+          "network": []
+        },
+        {
+          "usefulMs": 44.700000000186265,
+          "mainMs": 44.700000000186265,
+          "firstFrameWithMainElementMs": 44.700000000186265,
+          "loadingFrames": 0,
+          "frameGapMs": 43.30000000074506,
+          "scrollY": 0,
+          "diagnostic": {
+            "events": [
+              {
+                "name": "navigation:start",
+                "at": 11381.299999999814,
+                "route": "/perfil/:id"
+              },
+              {
+                "name": "react:update",
+                "at": 11406,
+                "duration": 3.2000000001862645
+              },
+              {
+                "name": "feed:memory-hit",
+                "at": 11412.599999999627
+              },
+              {
+                "name": "mount:feed",
+                "at": 11413.099999999627
+              },
+              {
+                "name": "mount:profile",
+                "at": 11413.099999999627
+              },
+              {
+                "name": "query:fresh",
+                "at": 11413.099999999627,
+                "route": "/members/:id"
+              },
+              {
+                "name": "query:fresh",
+                "at": 11413.099999999627,
+                "route": "/members/:id/progress-summary"
+              },
+              {
+                "name": "react:nested-update",
+                "at": 11417.299999999814,
+                "duration": 1.400000000372529
+              },
+              {
+                "name": "scroll:restore",
+                "at": 11426.200000000186,
+                "route": "/perfil/:id",
+                "value": 0
+              }
+            ],
+            "dropped": 0
+          },
+          "resources": {
+            "requests": 0,
+            "transferBytes": 0,
+            "cachedEncodedBytes": 0
+          },
+          "images": {
+            "visibleImages": 8,
+            "failed": 0,
+            "decodeWaitMs": 0.599999999627471,
+            "visualCompleteMs": 58.39999999944121,
+            "estimatedDecodedBytes": 5856896
+          },
+          "network": []
+        }
+      ],
+      "cold": [
+        {
+          "firstPostMs": 2118,
+          "monthCardMs": 2260.0999999996275,
+          "image": {
+            "readyMs": 8200.200000000186,
+            "decodeWaitMs": 5838.200000000186,
+            "width": 1920,
+            "height": 1280,
+            "renderedWidth": 316.03125
+          },
+          "web": {
+            "ttfbMs": 80.09999999962747,
+            "fcpMs": 836,
+            "lcpMs": 836,
+            "cls": 0.023193104114940858,
+            "waterfall": [
+              {
+                "route": "/api/me",
+                "startMs": 1448.0999999996275,
+                "durationMs": 92.20000000018626,
+                "transferBytes": 565
+              },
+              {
+                "route": "/api/posts",
+                "startMs": 1597.9000000003725,
+                "durationMs": 246.29999999981374,
+                "transferBytes": 746
+              },
+              {
+                "route": "/api/cycles/current",
+                "startMs": 1650.2000000001863,
+                "durationMs": 310.8999999994412,
+                "transferBytes": 540
+              }
+            ],
+            "longTasks": 4
+          }
+        },
+        {
+          "firstPostMs": 2255.0999999996275,
+          "monthCardMs": 2370.5,
+          "image": {
+            "readyMs": 8340.399999999441,
+            "decodeWaitMs": 5869.899999999441,
+            "width": 1920,
+            "height": 1280,
+            "renderedWidth": 316.03125
+          },
+          "web": {
+            "ttfbMs": 80.1000000005588,
+            "fcpMs": 808,
+            "lcpMs": 808,
+            "cls": 0.023193104114940858,
+            "waterfall": [
+              {
+                "route": "/api/me",
+                "startMs": 1442.199999999255,
+                "durationMs": 102.1000000005588,
+                "transferBytes": 565
+              },
+              {
+                "route": "/api/posts",
+                "startMs": 1604.7999999998137,
+                "durationMs": 359,
+                "transferBytes": 746
+              },
+              {
+                "route": "/api/cycles/current",
+                "startMs": 1663.0999999996275,
+                "durationMs": 392.70000000018626,
+                "transferBytes": 540
+              }
+            ],
+            "longTasks": 4
+          }
+        },
+        {
+          "firstPostMs": 2190.7000000001863,
+          "monthCardMs": 2312.7000000001863,
+          "image": {
+            "readyMs": 8223.899999999441,
+            "decodeWaitMs": 5795.799999999814,
+            "width": 1920,
+            "height": 1280,
+            "renderedWidth": 316.03125
+          },
+          "web": {
+            "ttfbMs": 80.1000000005588,
+            "fcpMs": 836,
+            "lcpMs": 836,
+            "cls": 0.023193104114940858,
+            "waterfall": [
+              {
+                "route": "/api/me",
+                "startMs": 1483.7000000001863,
+                "durationMs": 108.69999999925494,
+                "transferBytes": 565
+              },
+              {
+                "route": "/api/posts",
+                "startMs": 1660.2000000001863,
+                "durationMs": 194,
+                "transferBytes": 746
+              },
+              {
+                "route": "/api/cycles/current",
+                "startMs": 1703.2000000001863,
+                "durationMs": 224.29999999981374,
+                "transferBytes": 540
+              }
+            ],
+            "longTasks": 4
+          }
+        }
+      ],
+      "firstProfileSamples": [
+        {
+          "usefulMs": 436,
+          "mainMs": 824,
+          "gridMs": 878.4000000003725
+        },
+        {
+          "usefulMs": 405.20000000018626,
+          "mainMs": 799.1000000005588,
+          "gridMs": 861.2999999998137
+        },
+        {
+          "usefulMs": 402,
+          "mainMs": 773.9000000003725,
+          "gridMs": 829.7999999998137
+        }
+      ],
+      "transitions": [
+        {
+          "route": "/",
+          "usefulMs": 14,
+          "mainMs": 14,
+          "firstFrameWithMainElementMs": 14,
+          "loadingFrames": 0,
+          "frameGapMs": 12.599999999627471,
+          "scrollY": 0,
+          "diagnostic": {
+            "events": [
+              {
+                "name": "navigation:start",
+                "at": 11441,
+                "route": "/"
+              },
+              {
+                "name": "react:update",
+                "at": 11445.5,
+                "duration": 1.3999999994412065
+              },
+              {
+                "name": "unmount:profile",
+                "at": 11446.200000000186
+              },
+              {
+                "name": "unmount:feed",
+                "at": 11446.200000000186
+              },
+              {
+                "name": "react:nested-update",
+                "at": 11450.700000000186,
+                "duration": 0
+              },
+              {
+                "name": "scroll:restore",
+                "at": 11461.399999999441,
+                "route": "/",
+                "value": 0
+              },
+              {
+                "name": "react:update",
+                "at": 11487.399999999441,
+                "duration": 1.6000000005587935
+              }
+            ],
+            "dropped": 0
+          },
+          "resources": {
+            "requests": 0,
+            "transferBytes": 0,
+            "cachedEncodedBytes": 0
+          },
+          "network": []
+        },
+        {
+          "route": "/jogos",
+          "usefulMs": 327.79999999981374,
+          "mainMs": 327.79999999981374,
+          "firstFrameWithMainElementMs": 23.700000000186265,
+          "loadingFrames": 0,
+          "frameGapMs": 22.40000000037253,
+          "scrollY": 0,
+          "diagnostic": {
+            "events": [
+              {
+                "name": "navigation:start",
+                "at": 11500.5,
+                "route": "/jogos"
+              },
+              {
+                "name": "react:update",
+                "at": 11512.399999999441,
+                "duration": 2.7999999998137355
+              },
+              {
+                "name": "react:update",
+                "at": 11521.5,
+                "duration": 0
+              },
+              {
+                "name": "scroll:restore",
+                "at": 11524.099999999627,
+                "route": "/jogos",
+                "value": 0
+              },
+              {
+                "name": "react:update",
+                "at": 11813.099999999627,
+                "duration": 8.399999999441206
+              },
+              {
+                "name": "query:miss",
+                "at": 11821.599999999627,
+                "route": "/:id/:id"
+              },
+              {
+                "name": "query:blocking",
+                "at": 11821.599999999627,
+                "route": "/:id/:id"
+              },
+              {
+                "name": "request:start:GET",
+                "at": 11821.799999999814,
+                "route": "/:id/:id"
+              },
+              {
+                "name": "react:update",
+                "at": 11852.200000000186,
+                "duration": 2.6000000005587935
+              }
+            ],
+            "dropped": 0
+          },
+          "resources": {
+            "requests": 0,
+            "transferBytes": 0,
+            "cachedEncodedBytes": 0
+          },
+          "network": [
+            {
+              "method": "GET",
+              "route": "/api/polls/monthly",
+              "duplicateConcurrent": false,
+              "status": null,
+              "cancelled": false
+            }
+          ]
+        },
+        {
+          "route": "/clube",
+          "usefulMs": 159.8999999994412,
+          "mainMs": 159.8999999994412,
+          "firstFrameWithMainElementMs": 30,
+          "loadingFrames": 0,
+          "frameGapMs": 27.300000000745058,
+          "scrollY": 0,
+          "diagnostic": {
+            "events": [
+              {
+                "name": "navigation:start",
+                "at": 11876.099999999627,
+                "route": "/clube"
+              },
+              {
+                "name": "react:update",
+                "at": 11882.399999999441,
+                "duration": 2.5
+              },
+              {
+                "name": "query:miss",
+                "at": 11887,
+                "route": "/members"
+              },
+              {
+                "name": "query:blocking",
+                "at": 11887.099999999627,
+                "route": "/members"
+              },
+              {
+                "name": "request:start:GET",
+                "at": 11887.299999999814,
+                "route": "/members"
+              },
+              {
+                "name": "request:cancel",
+                "at": 11890.299999999814,
+                "route": "/:id/:id",
+                "duration": 68.5
+              },
+              {
+                "name": "scroll:restore",
+                "at": 11903.399999999441,
+                "route": "/clube",
+                "value": 0
+              },
+              {
+                "name": "catalog:miss",
+                "at": 11906,
+                "route": "/catalog"
+              },
+              {
+                "name": "react:update",
+                "at": 11909.799999999814,
+                "duration": 1.699999999254942
+              },
+              {
+                "name": "resource",
+                "at": 11922.200000000186,
+                "route": "/api/:id/:id",
+                "value": 0,
+                "duration": 87.79999999981374
+              },
+              {
+                "name": "request:end:GET",
+                "at": 12010.200000000186,
+                "route": "/members",
+                "value": 200,
+                "duration": 122.90000000037253
+              },
+              {
+                "name": "resource",
+                "at": 12013.799999999814,
+                "route": "/api/members",
+                "value": 526,
+                "duration": 118.29999999981374
+              },
+              {
+                "name": "react:update",
+                "at": 12025.099999999627,
+                "duration": 5.900000001303852
+              },
+              {
+                "name": "query:miss",
+                "at": 12051.899999999441,
+                "route": "/club/month"
+              },
+              {
+                "name": "query:blocking",
+                "at": 12051.899999999441,
+                "route": "/club/month"
+              },
+              {
+                "name": "request:start:GET",
+                "at": 12051.899999999441,
+                "route": "/club/month"
+              },
+              {
+                "name": "query:miss",
+                "at": 12053.700000000186,
+                "route": "/settings"
+              },
+              {
+                "name": "query:blocking",
+                "at": 12053.700000000186,
+                "route": "/settings"
+              },
+              {
+                "name": "request:start:GET",
+                "at": 12053.700000000186,
+                "route": "/settings"
+              }
+            ],
+            "dropped": 0
+          },
+          "resources": {
+            "requests": 3,
+            "transferBytes": 826,
+            "cachedEncodedBytes": 0
+          },
+          "network": [
+            {
+              "method": "GET",
+              "route": "/api/members",
+              "duplicateConcurrent": false,
+              "status": 200,
+              "cancelled": false,
+              "durationMs": 120.79369999999471
+            },
+            {
+              "method": "GET",
+              "route": "/api/club/month",
+              "duplicateConcurrent": false,
+              "status": null,
+              "cancelled": false
+            },
+            {
+              "method": "GET",
+              "route": "/api/settings",
+              "duplicateConcurrent": false,
+              "status": null,
+              "cancelled": false
+            }
+          ]
+        },
+        {
+          "route": "/perfil/:id",
+          "usefulMs": 36.69999999925494,
+          "mainMs": 36.69999999925494,
+          "firstFrameWithMainElementMs": 2.699999999254942,
+          "loadingFrames": 0,
+          "frameGapMs": 34,
+          "scrollY": 0,
+          "diagnostic": {
+            "events": [
+              {
+                "name": "navigation:start",
+                "at": 12081.299999999814,
+                "route": "/perfil/:id"
+              },
+              {
+                "name": "react:update",
+                "at": 12087.599999999627,
+                "duration": 2.5
+              },
+              {
+                "name": "feed:memory-hit",
+                "at": 12092
+              },
+              {
+                "name": "mount:feed",
+                "at": 12092.299999999814
+              },
+              {
+                "name": "mount:profile",
+                "at": 12092.299999999814
+              },
+              {
+                "name": "query:fresh",
+                "at": 12092.299999999814,
+                "route": "/members/:id"
+              },
+              {
+                "name": "query:fresh",
+                "at": 12092.299999999814,
+                "route": "/members/:id/progress-summary"
+              },
+              {
+                "name": "request:cancel",
+                "at": 12093.5,
+                "route": "/club/month",
+                "duration": 41.60000000055879
+              },
+              {
+                "name": "request:cancel",
+                "at": 12093.5,
+                "route": "/settings",
+                "duration": 39.799999999813735
+              },
+              {
+                "name": "react:nested-update",
+                "at": 12099.299999999814,
+                "duration": 2.6000000005587935
+              },
+              {
+                "name": "scroll:restore",
+                "at": 12125.399999999441,
+                "route": "/perfil/:id",
+                "value": 0
+              },
+              {
+                "name": "react:update",
+                "at": 12137.5,
+                "duration": 3
+              },
+              {
+                "name": "resource",
+                "at": 12145.700000000186,
+                "route": "/api/club/month",
+                "value": 0,
+                "duration": 85
+              },
+              {
+                "name": "resource",
+                "at": 12145.700000000186,
+                "route": "/api/settings",
+                "value": 0,
+                "duration": 84.09999999962747
+              }
+            ],
+            "dropped": 0
+          },
+          "resources": {
+            "requests": 2,
+            "transferBytes": 0,
+            "cachedEncodedBytes": 0
+          },
+          "images": {
+            "visibleImages": 8,
+            "failed": 0,
+            "decodeWaitMs": 0.7999999998137355,
+            "visualCompleteMs": 82.19999999925494,
+            "estimatedDecodedBytes": 5856896
+          },
+          "network": []
+        },
+        {
+          "route": "/",
+          "usefulMs": 24.700000000186265,
+          "mainMs": 24.700000000186265,
+          "firstFrameWithMainElementMs": 24.700000000186265,
+          "loadingFrames": 0,
+          "frameGapMs": 22.700000000186265,
+          "scrollY": 0,
+          "diagnostic": {
+            "events": [
+              {
+                "name": "navigation:start",
+                "at": 12157.700000000186,
+                "route": "/"
+              },
+              {
+                "name": "react:update",
+                "at": 12164.799999999814,
+                "duration": 1.5
+              },
+              {
+                "name": "unmount:profile",
+                "at": 12165.599999999627
+              },
+              {
+                "name": "unmount:feed",
+                "at": 12166.200000000186
+              },
+              {
+                "name": "react:nested-update",
+                "at": 12176,
+                "duration": 0.2999999998137355
+              },
+              {
+                "name": "scroll:restore",
+                "at": 12189.700000000186,
+                "route": "/",
+                "value": 0
+              },
+              {
+                "name": "react:update",
+                "at": 12226.099999999627,
+                "duration": 3.2000000001862645
+              }
+            ],
+            "dropped": 0
+          },
+          "resources": {
+            "requests": 0,
+            "transferBytes": 0,
+            "cachedEncodedBytes": 0
+          },
+          "network": []
+        },
+        {
+          "route": "/",
+          "usefulMs": 4.099999999627471,
+          "mainMs": 4.099999999627471,
+          "firstFrameWithMainElementMs": 4.099999999627471,
+          "loadingFrames": 0,
+          "frameGapMs": 3.7999999998137355,
+          "scrollY": 0,
+          "diagnostic": {
+            "events": [],
+            "dropped": 0
+          },
+          "resources": {
+            "requests": 0,
+            "transferBytes": 0,
+            "cachedEncodedBytes": 0
+          },
+          "network": []
+        },
+        {
+          "route": "/jogos",
+          "usefulMs": 36.5,
+          "mainMs": 36.5,
+          "firstFrameWithMainElementMs": 36.5,
+          "loadingFrames": 0,
+          "frameGapMs": 35,
+          "scrollY": 0,
+          "diagnostic": {
+            "events": [
+              {
+                "name": "navigation:start",
+                "at": 12245.700000000186,
+                "route": "/jogos"
+              },
+              {
+                "name": "react:update",
+                "at": 12259.200000000186,
+                "duration": 1.6000000005587935
+              },
+              {
+                "name": "query:miss",
+                "at": 12267,
+                "route": "/:id/:id"
+              },
+              {
+                "name": "query:blocking",
+                "at": 12267,
+                "route": "/:id/:id"
+              },
+              {
+                "name": "request:start:GET",
+                "at": 12267.099999999627,
+                "route": "/:id/:id"
+              },
+              {
+                "name": "react:update",
+                "at": 12279.399999999441,
+                "duration": 0.599999999627471
+              },
+              {
+                "name": "scroll:restore",
+                "at": 12282.299999999814,
+                "route": "/jogos",
+                "value": 0
+              },
+              {
+                "name": "catalog:miss",
+                "at": 12286.099999999627,
+                "route": "/catalog"
+              },
+              {
+                "name": "request:start:GET",
+                "at": 12286.899999999441,
+                "route": "/catalog"
+              },
+              {
+                "name": "react:update",
+                "at": 12296.399999999441,
+                "duration": 2.3999999994412065
+              }
+            ],
+            "dropped": 0
+          },
+          "resources": {
+            "requests": 0,
+            "transferBytes": 0,
+            "cachedEncodedBytes": 0
+          },
+          "network": [
+            {
+              "method": "GET",
+              "route": "/api/polls/monthly",
+              "duplicateConcurrent": false,
+              "status": null,
+              "cancelled": false
+            },
+            {
+              "method": "GET",
+              "route": "/api/catalog",
+              "duplicateConcurrent": false,
+              "status": null,
+              "cancelled": false
+            }
+          ]
+        },
+        {
+          "route": "/clube",
+          "usefulMs": 38.40000000037253,
+          "mainMs": 38.40000000037253,
+          "firstFrameWithMainElementMs": 3.2000000001862645,
+          "loadingFrames": 0,
+          "frameGapMs": 35.200000000186265,
+          "scrollY": 0,
+          "diagnostic": {
+            "events": [
+              {
+                "name": "navigation:start",
+                "at": 12315,
+                "route": "/clube"
+              },
+              {
+                "name": "react:update",
+                "at": 12329.099999999627,
+                "duration": 8.099999999627471
+              },
+              {
+                "name": "query:miss",
+                "at": 12335.299999999814,
+                "route": "/club/month"
+              },
+              {
+                "name": "query:blocking",
+                "at": 12335.399999999441,
+                "route": "/club/month"
+              },
+              {
+                "name": "request:start:GET",
+                "at": 12335.399999999441,
+                "route": "/club/month"
+              },
+              {
+                "name": "query:miss",
+                "at": 12337.399999999441,
+                "route": "/settings"
+              },
+              {
+                "name": "query:blocking",
+                "at": 12337.399999999441,
+                "route": "/settings"
+              },
+              {
+                "name": "request:start:GET",
+                "at": 12337.399999999441,
+                "route": "/settings"
+              },
+              {
+                "name": "query:fresh",
+                "at": 12339.599999999627,
+                "route": "/members"
+              },
+              {
+                "name": "request:cancel",
+                "at": 12340.399999999441,
+                "route": "/:id/:id",
+                "duration": 73.29999999981374
+              },
+              {
+                "name": "react:nested-update",
+                "at": 12346,
+                "duration": 2.7999999998137355
+              },
+              {
+                "name": "scroll:restore",
+                "at": 12350.399999999441,
+                "route": "/clube",
+                "value": 0
+              },
+              {
+                "name": "react:update",
+                "at": 12354.399999999441,
+                "duration": 0.5
+              },
+              {
+                "name": "resource",
+                "at": 12362.799999999814,
+                "route": "/api/:id/:id",
+                "value": 0,
+                "duration": 84.29999999981374
+              }
+            ],
+            "dropped": 0
+          },
+          "resources": {
+            "requests": 1,
+            "transferBytes": 0,
+            "cachedEncodedBytes": 0
+          },
+          "network": [
+            {
+              "method": "GET",
+              "route": "/api/club/month",
+              "duplicateConcurrent": false,
+              "status": null,
+              "cancelled": false
+            },
+            {
+              "method": "GET",
+              "route": "/api/settings",
+              "duplicateConcurrent": false,
+              "status": null,
+              "cancelled": false
+            }
+          ]
+        },
+        {
+          "route": "/perfil/:id",
+          "usefulMs": 34.200000000186265,
+          "mainMs": 34.200000000186265,
+          "firstFrameWithMainElementMs": 34.200000000186265,
+          "loadingFrames": 0,
+          "frameGapMs": 32.700000000186265,
+          "scrollY": 0,
+          "diagnostic": {
+            "events": [
+              {
+                "name": "navigation:start",
+                "at": 12369.099999999627,
+                "route": "/perfil/:id"
+              },
+              {
+                "name": "react:update",
+                "at": 12375.899999999441,
+                "duration": 3
+              },
+              {
+                "name": "feed:memory-hit",
+                "at": 12381.5
+              },
+              {
+                "name": "mount:feed",
+                "at": 12382
+              },
+              {
+                "name": "mount:profile",
+                "at": 12382
+              },
+              {
+                "name": "query:fresh",
+                "at": 12382,
+                "route": "/members/:id"
+              },
+              {
+                "name": "query:fresh",
+                "at": 12382,
+                "route": "/members/:id/progress-summary"
+              },
+              {
+                "name": "request:cancel",
+                "at": 12383,
+                "route": "/club/month",
+                "duration": 47.60000000055879
+              },
+              {
+                "name": "request:cancel",
+                "at": 12383,
+                "route": "/settings",
+                "duration": 45.60000000055879
+              },
+              {
+                "name": "react:nested-update",
+                "at": 12389,
+                "duration": 3.2999999998137355
+              },
+              {
+                "name": "scroll:restore",
+                "at": 12419.799999999814,
+                "route": "/perfil/:id",
+                "value": 0
+              },
+              {
+                "name": "react:update",
+                "at": 12429.700000000186,
+                "duration": 1.900000000372529
+              },
+              {
+                "name": "request:end:GET",
+                "at": 12431.899999999441,
+                "route": "/catalog",
+                "value": 200,
+                "duration": 145
+              },
+              {
+                "name": "resource",
+                "at": 12436.700000000186,
+                "route": "/api/club/month",
+                "value": 0,
+                "duration": 93.5
+              },
+              {
+                "name": "resource",
+                "at": 12436.700000000186,
+                "route": "/api/settings",
+                "value": 0,
+                "duration": 91.90000000037253
+              }
+            ],
+            "dropped": 0
+          },
+          "resources": {
+            "requests": 2,
+            "transferBytes": 0,
+            "cachedEncodedBytes": 0
+          },
+          "images": {
+            "visibleImages": 8,
+            "failed": 0,
+            "decodeWaitMs": 0.5,
+            "visualCompleteMs": 77.40000000037253,
+            "estimatedDecodedBytes": 5856896
+          },
+          "network": []
+        },
+        {
+          "route": "/",
+          "usefulMs": 22.200000000186265,
+          "mainMs": 22.200000000186265,
+          "firstFrameWithMainElementMs": 22.200000000186265,
+          "loadingFrames": 0,
+          "frameGapMs": 21,
+          "scrollY": 0,
+          "diagnostic": {
+            "events": [
+              {
+                "name": "navigation:start",
+                "at": 12447.200000000186,
+                "route": "/"
+              },
+              {
+                "name": "react:update",
+                "at": 12451.599999999627,
+                "duration": 1.300000000745058
+              },
+              {
+                "name": "unmount:profile",
+                "at": 12452
+              },
+              {
+                "name": "unmount:feed",
+                "at": 12452
+              },
+              {
+                "name": "react:nested-update",
+                "at": 12457.299999999814,
+                "duration": 0
+              },
+              {
+                "name": "scroll:restore",
+                "at": 12478.5,
+                "route": "/",
+                "value": 0
+              },
+              {
+                "name": "react:update",
+                "at": 12506,
+                "duration": 4.300000000745058
+              }
+            ],
+            "dropped": 0
+          },
+          "resources": {
+            "requests": 0,
+            "transferBytes": 0,
+            "cachedEncodedBytes": 0
+          },
+          "network": []
+        },
+        {
+          "route": "/",
+          "usefulMs": 5.400000000372529,
+          "mainMs": 5.400000000372529,
+          "firstFrameWithMainElementMs": 5.400000000372529,
+          "loadingFrames": 0,
+          "frameGapMs": 5.300000000745058,
+          "scrollY": 0,
+          "diagnostic": {
+            "events": [],
+            "dropped": 0
+          },
+          "resources": {
+            "requests": 0,
+            "transferBytes": 0,
+            "cachedEncodedBytes": 0
+          },
+          "network": []
+        },
+        {
+          "route": "/jogos",
+          "usefulMs": 31.299999999813735,
+          "mainMs": 31.299999999813735,
+          "firstFrameWithMainElementMs": 31.299999999813735,
+          "loadingFrames": 0,
+          "frameGapMs": 30.09999999962747,
+          "scrollY": 0,
+          "diagnostic": {
+            "events": [
+              {
+                "name": "navigation:start",
+                "at": 12528.899999999441,
+                "route": "/jogos"
+              },
+              {
+                "name": "react:update",
+                "at": 12542.599999999627,
+                "duration": 3.099999999627471
+              },
+              {
+                "name": "query:miss",
+                "at": 12547.700000000186,
+                "route": "/:id/:id"
+              },
+              {
+                "name": "query:blocking",
+                "at": 12547.700000000186,
+                "route": "/:id/:id"
+              },
+              {
+                "name": "request:start:GET",
+                "at": 12547.700000000186,
+                "route": "/:id/:id"
+              },
+              {
+                "name": "react:update",
+                "at": 12557.599999999627,
+                "duration": 0.40000000037252903
+              },
+              {
+                "name": "scroll:restore",
+                "at": 12560.299999999814,
+                "route": "/jogos",
+                "value": 0
+              },
+              {
+                "name": "catalog:miss",
+                "at": 12563.299999999814,
+                "route": "/catalog"
+              },
+              {
+                "name": "catalog:reuse",
+                "at": 12563.399999999441,
+                "route": "/catalog"
+              },
+              {
+                "name": "resource",
+                "at": 12566.599999999627,
+                "route": "/api/catalog",
+                "value": 352,
+                "duration": 241
+              },
+              {
+                "name": "react:update",
+                "at": 12570.200000000186,
+                "duration": 0.39999999944120646
+              }
+            ],
+            "dropped": 0
+          },
+          "resources": {
+            "requests": 1,
+            "transferBytes": 352,
+            "cachedEncodedBytes": 0
+          },
+          "network": [
+            {
+              "method": "GET",
+              "route": "/api/polls/monthly",
+              "duplicateConcurrent": false,
+              "status": null,
+              "cancelled": false
+            }
+          ]
+        },
+        {
+          "route": "/clube",
+          "usefulMs": 61.299999999813735,
+          "mainMs": 61.299999999813735,
+          "firstFrameWithMainElementMs": 61.299999999813735,
+          "loadingFrames": 0,
+          "frameGapMs": 59.89999999944121,
+          "scrollY": 0,
+          "diagnostic": {
+            "events": [
+              {
+                "name": "react:update",
+                "at": 12587.899999999441,
+                "duration": 0
+              },
+              {
+                "name": "navigation:start",
+                "at": 12589.5,
+                "route": "/clube"
+              },
+              {
+                "name": "react:update",
+                "at": 12598,
+                "duration": 3.400000000372529
+              },
+              {
+                "name": "query:miss",
+                "at": 12605,
+                "route": "/club/month"
+              },
+              {
+                "name": "query:blocking",
+                "at": 12605,
+                "route": "/club/month"
+              },
+              {
+                "name": "request:start:GET",
+                "at": 12605.200000000186,
+                "route": "/club/month"
+              },
+              {
+                "name": "query:miss",
+                "at": 12607.799999999814,
+                "route": "/settings"
+              },
+              {
+                "name": "query:blocking",
+                "at": 12608,
+                "route": "/settings"
+              },
+              {
+                "name": "request:start:GET",
+                "at": 12608,
+                "route": "/settings"
+              },
+              {
+                "name": "query:fresh",
+                "at": 12612.299999999814,
+                "route": "/members"
+              },
+              {
+                "name": "request:cancel",
+                "at": 12613.5,
+                "route": "/:id/:id",
+                "duration": 65.79999999981374
+              },
+              {
+                "name": "react:nested-update",
+                "at": 12622.299999999814,
+                "duration": 4.499999999068677
+              },
+              {
+                "name": "react:update",
+                "at": 12643.099999999627,
+                "duration": 2
+              },
+              {
+                "name": "scroll:restore",
+                "at": 12645.299999999814,
+                "route": "/clube",
+                "value": 0
+              },
+              {
+                "name": "catalog:miss",
+                "at": 12649.5,
+                "route": "/catalog/explore"
+              },
+              {
+                "name": "resource",
+                "at": 12656.200000000186,
+                "route": "/api/:id/:id",
+                "value": 0,
+                "duration": 101.79999999981374
+              }
+            ],
+            "dropped": 0
+          },
+          "resources": {
+            "requests": 1,
+            "transferBytes": 0,
+            "cachedEncodedBytes": 0
+          },
+          "network": [
+            {
+              "method": "GET",
+              "route": "/api/club/month",
+              "duplicateConcurrent": false,
+              "status": null,
+              "cancelled": false
+            },
+            {
+              "method": "GET",
+              "route": "/api/settings",
+              "duplicateConcurrent": false,
+              "status": null,
+              "cancelled": false
+            }
+          ]
+        },
+        {
+          "route": "/perfil/:id",
+          "usefulMs": 49.10000000055879,
+          "mainMs": 49.10000000055879,
+          "firstFrameWithMainElementMs": 49.10000000055879,
+          "loadingFrames": 0,
+          "frameGapMs": 48,
+          "scrollY": 0,
+          "diagnostic": {
+            "events": [
+              {
+                "name": "navigation:start",
+                "at": 12661.899999999441,
+                "route": "/perfil/:id"
+              },
+              {
+                "name": "react:update",
+                "at": 12668.700000000186,
+                "duration": 2.3999999994412065
+              },
+              {
+                "name": "feed:memory-hit",
+                "at": 12673.299999999814
+              },
+              {
+                "name": "mount:feed",
+                "at": 12673.700000000186
+              },
+              {
+                "name": "mount:profile",
+                "at": 12673.700000000186
+              },
+              {
+                "name": "query:fresh",
+                "at": 12673.700000000186,
+                "route": "/members/:id"
+              },
+              {
+                "name": "query:fresh",
+                "at": 12673.700000000186,
+                "route": "/members/:id/progress-summary"
+              },
+              {
+                "name": "request:cancel",
+                "at": 12674.5,
+                "route": "/club/month",
+                "duration": 69.29999999981374
+              },
+              {
+                "name": "request:cancel",
+                "at": 12674.5,
+                "route": "/settings",
+                "duration": 66.5
+              },
+              {
+                "name": "react:nested-update",
+                "at": 12679,
+                "duration": 2.2999999998137355
+              },
+              {
+                "name": "react:update",
+                "at": 12707.399999999441,
+                "duration": 1.699999999254942
+              },
+              {
+                "name": "scroll:restore",
+                "at": 12711,
+                "route": "/perfil/:id",
+                "value": 0
+              },
+              {
+                "name": "resource",
+                "at": 12723.799999999814,
+                "route": "/api/club/month",
+                "value": 0,
+                "duration": 110.90000000037253
+              },
+              {
+                "name": "resource",
+                "at": 12723.799999999814,
+                "route": "/api/settings",
+                "value": 0,
+                "duration": 107.79999999981374
+              }
+            ],
+            "dropped": 0
+          },
+          "resources": {
+            "requests": 2,
+            "transferBytes": 0,
+            "cachedEncodedBytes": 0
+          },
+          "images": {
+            "visibleImages": 8,
+            "failed": 0,
+            "decodeWaitMs": 0.5,
+            "visualCompleteMs": 71.30000000074506,
+            "estimatedDecodedBytes": 5856896
+          },
+          "network": []
+        },
+        {
+          "route": "/",
+          "usefulMs": 29.299999999813735,
+          "mainMs": 29.299999999813735,
+          "firstFrameWithMainElementMs": 29.299999999813735,
+          "loadingFrames": 0,
+          "frameGapMs": 27.799999999813735,
+          "scrollY": 0,
+          "diagnostic": {
+            "events": [
+              {
+                "name": "navigation:start",
+                "at": 12735.5,
+                "route": "/"
+              },
+              {
+                "name": "react:update",
+                "at": 12740.399999999441,
+                "duration": 1.199999999254942
+              },
+              {
+                "name": "unmount:profile",
+                "at": 12740.799999999814
+              },
+              {
+                "name": "unmount:feed",
+                "at": 12740.799999999814
+              },
+              {
+                "name": "react:nested-update",
+                "at": 12746.599999999627,
+                "duration": 0
+              },
+              {
+                "name": "react:update",
+                "at": 12762,
+                "duration": 2.5000000009313226
+              },
+              {
+                "name": "scroll:restore",
+                "at": 12764,
+                "route": "/",
+                "value": 0
+              }
+            ],
+            "dropped": 0
+          },
+          "resources": {
+            "requests": 0,
+            "transferBytes": 0,
+            "cachedEncodedBytes": 0
+          },
+          "network": []
+        }
+      ],
+      "deep": [],
+      "interactions": [],
+      "instability": [],
+      "security": [],
+      "soak": [],
+      "limitations": [],
+      "browserVersion": "159.0.8154.6",
+      "firstProfile": {
+        "usefulMs": 985.6000000005588,
+        "mainMs": 1258,
+        "firstFrameWithMainElementMs": 80.5,
+        "loadingFrames": 11,
+        "frameGapMs": 157,
+        "scrollY": 0,
+        "diagnostic": {
+          "events": [
+            {
+              "name": "navigation:start",
+              "at": 2245,
+              "route": "/perfil/:id"
+            },
+            {
+              "name": "react:update",
+              "at": 2291.7999999998137,
+              "duration": 22.09999999962747
+            },
+            {
+              "name": "resource",
+              "at": 2305.7000000001863,
+              "route": "/:id/:id",
+              "value": 22588,
+              "duration": 555.5
+            },
+            {
+              "name": "layout-shift",
+              "at": 2306.0999999996275,
+              "value": 0.023126553933925733,
+              "duration": 0
+            },
+            {
+              "name": "longtask",
+              "at": 2306.0999999996275,
+              "value": 2244.7000000001863,
+              "duration": 54
+            },
+            {
+              "name": "scroll:restore",
+              "at": 2353.5,
+              "route": "/perfil/:id",
+              "value": 0
+            },
+            {
+              "name": "resource",
+              "at": 2367.899999999441,
+              "route": "/:id/:id",
+              "value": 300,
+              "duration": 227
+            },
+            {
+              "name": "react:update",
+              "at": 2383.2999999998137,
+              "duration": 4.900000000372529
+            },
+            {
+              "name": "query:miss",
+              "at": 2389.2999999998137,
+              "route": "/notifications"
+            },
+            {
+              "name": "query:blocking",
+              "at": 2389.399999999441,
+              "route": "/notifications"
+            },
+            {
+              "name": "request:start:GET",
+              "at": 2389.5999999996275,
+              "route": "/notifications"
+            },
+            {
+              "name": "react:update",
+              "at": 2401.7999999998137,
+              "duration": 3.2999999998137355
+            },
+            {
+              "name": "resource",
+              "at": 2511.5999999996275,
+              "route": "/:id/:id",
+              "value": 2433,
+              "duration": 240.29999999981374
+            },
+            {
+              "name": "react:update",
+              "at": 2694.0999999996275,
+              "duration": 0.6000000005587935
+            },
+            {
+              "name": "resource",
+              "at": 2729,
+              "route": "/:id/:id",
+              "value": 14948,
+              "duration": 740.9000000003725
+            },
+            {
+              "name": "resource",
+              "at": 2763.0999999996275,
+              "route": "/:id/:id",
+              "value": 5564,
+              "duration": 490.5
+            },
+            {
+              "name": "resource",
+              "at": 2831.899999999441,
+              "route": "/:id/:id",
+              "value": 1081,
+              "duration": 562
+            },
+            {
+              "name": "resource",
+              "at": 2911.7999999998137,
+              "route": "/:id/:id",
+              "value": 2217,
+              "duration": 642.5999999996275
+            },
+            {
+              "name": "resource",
+              "at": 2996.2000000001863,
+              "route": "/:id/:id",
+              "value": 1635,
+              "duration": 725.2000000001863
+            },
+            {
+              "name": "resource",
+              "at": 3028.899999999441,
+              "route": "/:id/:id",
+              "value": 711,
+              "duration": 755.2999999998137
+            },
+            {
+              "name": "react:update",
+              "at": 3083.2999999998137,
+              "duration": 14.599999999627471
+            },
+            {
+              "name": "request:start:GET",
+              "at": 3088.7999999998137,
+              "route": "/posts"
+            },
+            {
+              "name": "mount:feed",
+              "at": 3091.5999999996275
+            },
+            {
+              "name": "mount:profile",
+              "at": 3092
+            },
+            {
+              "name": "query:fresh",
+              "at": 3092,
+              "route": "/members/:id"
+            },
+            {
+              "name": "query:miss",
+              "at": 3092.0999999996275,
+              "route": "/members/:id/progress-summary"
+            },
+            {
+              "name": "query:blocking",
+              "at": 3092.0999999996275,
+              "route": "/members/:id/progress-summary"
+            },
+            {
+              "name": "request:start:GET",
+              "at": 3092.0999999996275,
+              "route": "/members/:id/progress-summary"
+            },
+            {
+              "name": "react:update",
+              "at": 3148.7999999998137,
+              "duration": 1.7999999998137355
+            },
+            {
+              "name": "feed:miss",
+              "at": 3158.2000000001863
+            },
+            {
+              "name": "resource",
+              "at": 3158.2999999998137,
+              "route": "/:id/:id",
+              "value": 2416,
+              "duration": 756.7000000001863
+            },
+            {
+              "name": "request:end:GET",
+              "at": 3159.0999999996275,
+              "route": "/notifications",
+              "value": 200,
+              "duration": 769.5
+            },
+            {
+              "name": "resource",
+              "at": 3168.399999999441,
+              "route": "/api/notifications",
+              "value": 537,
+              "duration": 760.0999999996275
+            },
+            {
+              "name": "react:update",
+              "at": 3176,
+              "duration": 4.400000000372529
+            },
+            {
+              "name": "query:miss",
+              "at": 3185.899999999441,
+              "route": "/celebrations"
+            },
+            {
+              "name": "query:blocking",
+              "at": 3185.899999999441,
+              "route": "/celebrations"
+            },
+            {
+              "name": "request:start:GET",
+              "at": 3186,
+              "route": "/celebrations"
+            },
+            {
+              "name": "react:update",
+              "at": 3199.5,
+              "duration": 0.40000000037252903
+            },
+            {
+              "name": "request:end:GET",
+              "at": 3261.899999999441,
+              "route": "/posts",
+              "value": 200,
+              "duration": 173.09999999962747
+            },
+            {
+              "name": "resource",
+              "at": 3304.0999999996275,
+              "route": "/api/posts",
+              "value": 746,
+              "duration": 210.3999999994412
+            },
+            {
+              "name": "react:update",
+              "at": 3315.0999999996275,
+              "duration": 7.400000001303852
+            },
+            {
+              "name": "react:update",
+              "at": 3348.899999999441,
+              "duration": 0.09999999962747097
+            },
+            {
+              "name": "request:end:GET",
+              "at": 3350.2000000001863,
+              "route": "/members/:id/progress-summary",
+              "value": 200,
+              "duration": 258.1000000005588
+            },
+            {
+              "name": "resource",
+              "at": 3354.2000000001863,
+              "route": "/api/members/:id/progress-summary",
+              "value": 453,
+              "duration": 246.90000000037253
+            },
+            {
+              "name": "react:update",
+              "at": 3364.899999999441,
+              "duration": 7.000000000931323
+            }
+          ],
+          "dropped": 0
+        },
+        "resources": {
+          "requests": 13,
+          "transferBytes": 55629,
+          "cachedEncodedBytes": 0
+        },
+        "images": {
+          "visibleImages": 8,
+          "failed": 0,
+          "decodeWaitMs": 7412.299999999814,
+          "visualCompleteMs": 8723.400000000373,
+          "estimatedDecodedBytes": 5856896
+        },
+        "network": [
+          {
+            "method": "GET",
+            "route": "/api/notifications",
+            "duplicateConcurrent": false,
+            "status": 200,
+            "cancelled": false,
+            "durationMs": 771.9483999999939
+          },
+          {
+            "method": "GET",
+            "route": "/api/posts",
+            "duplicateConcurrent": false,
+            "status": 200,
+            "cancelled": false,
+            "durationMs": 207.49559999999474
+          },
+          {
+            "method": "GET",
+            "route": "/api/members/:id/progress-summary",
+            "duplicateConcurrent": false,
+            "status": 200,
+            "cancelled": false,
+            "durationMs": 257.0423999999912
+          },
+          {
+            "method": "GET",
+            "route": "/api/images/:id",
+            "duplicateConcurrent": false,
+            "status": 200,
+            "cancelled": false,
+            "durationMs": 7689.884699999995
+          },
+          {
+            "method": "GET",
+            "route": "/api/celebrations",
+            "duplicateConcurrent": false,
+            "status": 200,
+            "cancelled": false,
+            "durationMs": 354.61269999999786
+          },
+          {
+            "method": "PUT",
+            "route": "/api/celebrations/:id/claim",
+            "duplicateConcurrent": false,
+            "status": 200,
+            "cancelled": false,
+            "durationMs": 691.0725000000093
+          }
+        ],
+        "completeGridMs": 8735.799999999814
+      },
+      "networkSummary": {
+        "requests": 17,
+        "cancelled": 9,
+        "concurrentDuplicates": 0,
+        "statuses": {
+          "200": 8,
+          "null": 9
+        }
+      },
+      "summary": {
+        "revisitUsefulMs": {
+          "n": 3,
+          "min": 44.700000000186265,
+          "median": 54.700000000186265,
+          "p75": 62.60000000055879,
+          "p95": 62.60000000055879,
+          "max": 62.60000000055879
+        },
+        "revisitMainMs": {
+          "n": 3,
+          "min": 44.700000000186265,
+          "median": 54.700000000186265,
+          "p75": 62.60000000055879,
+          "p95": 62.60000000055879,
+          "max": 62.60000000055879
+        },
+        "profileRequests": {
+          "n": 3,
+          "min": 0,
+          "median": 0,
+          "p75": 0,
+          "p95": 0,
+          "max": 0
+        },
+        "loadingFrames": {
+          "n": 3,
+          "min": 0,
+          "median": 0,
+          "p75": 0,
+          "p95": 0,
+          "max": 0
+        },
+        "coldFirstPostMs": {
+          "n": 3,
+          "min": 2118,
+          "median": 2190.7000000001863,
+          "p75": 2255.0999999996275,
+          "p95": 2255.0999999996275,
+          "max": 2255.0999999996275
+        },
+        "firstProfileUsefulMs": {
+          "n": 3,
+          "min": 402,
+          "median": 405.20000000018626,
+          "p75": 436,
+          "p95": 436,
+          "max": 436
+        },
+        "firstProfileMainMs": {
+          "n": 3,
+          "min": 773.9000000003725,
+          "median": 799.1000000005588,
+          "p75": 824,
+          "p95": 824,
+          "max": 824
+        },
+        "queryCache": {
+          "fresh": 6,
+          "stale": 0,
+          "miss": 0,
+          "reuse": 0,
+          "observations": 6,
+          "freshHitRate": 1,
+          "note": "hook observations, not all app fetches; reuse is separate from cached hits"
+        },
+        "reactRenderMsPerRevisit": {
+          "n": 3,
+          "min": 4.6000000005587935,
+          "median": 7.399999998509884,
+          "p75": 10.299999998882413,
+          "p95": 10.299999998882413,
+          "max": 10.299999998882413
+        },
+        "revisitVisualCompleteMs": {
+          "n": 3,
+          "min": 58.39999999944121,
+          "median": 68.8999999994412,
+          "p75": 82.20000000018626,
+          "p95": 82.20000000018626,
+          "max": 82.20000000018626
+        },
+        "revisitImageDecodeWaitMs": {
+          "n": 3,
+          "min": 0.39999999944120646,
+          "median": 0.39999999944120646,
+          "p75": 0.599999999627471,
+          "p95": 0.599999999627471,
+          "max": 0.599999999627471
+        },
+        "commitRenderMs": {
+          "n": 6,
+          "min": 1.400000000372529,
+          "median": 2.8999999999068677,
+          "p75": 5.599999998696148,
+          "p95": 7.699999999254942,
+          "max": 7.699999999254942
+        },
+        "effectActivations": {
+          "profile": 3,
+          "feed": 3,
+          "home": 0
+        }
+      }
+    }
+  ],
+  "failures": [],
+  "sourceHashes": {
+    "src/performance.ts": "bf63bda31837e599ef4d6fd448fab866db36382906fba0c75bb888d2809758a2",
+    "src/api.ts": "560f9e7abe181ba69f71615df3b1b965a474ad2426cd522760641f7a1b85b806",
+    "src/main.tsx": "64662914db3c4c6c8d9a74150caf2542f33d29e9daf84a348cf4b9b2fcbf3123",
+    "src/feed.tsx": "e33315a50110caedd4980b9bcf098245a2c63855e23f6f5588d523b093e965ea",
+    "src/profile.tsx": "7d208567602e5fe05728f9c83d106430ecc47f98c773f31f7727aeebb511ead0",
+    "src/catalog-cache.ts": "8a1232f883aa477e8534ecb474636737f38e9c668ce5fca17e5f67ba914b47dd",
+    "src/home-widgets.tsx": "027c77aba655bc5425a3347f71baa51e2e49cb8eb66472c613708a526d7a8b19",
+    "scripts/performance/run.mjs": "dc870c3a7edfd45663a52c83e220e28ed9a35ba3b62ab304c1d09701b483f214",
+    "scripts/performance/build.mjs": "1bc19c86746e6e66d4cd4b92868f52b71ffd4159eeb0301dae99302a2dfad9a7",
+    "scripts/performance/statistics.mjs": "a05f1bf2f075e2f36c79e87f41008d3bf8dc67c68bf840b0269387792370e199",
+    "scripts/performance/fixture-image.mjs": "90d361cf92f48d6e1dfe3b31e6467190491fb66bb200a3f296b6434d7a4fc62d",
+    "pnpm-lock.yaml": "0982884e3d5b927fec7344db31b68711c4fcaf1dbe399a7e3974544af04a43bf"
+  },
+  "versions": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "vite": "8.4.0",
+    "wrangler": "4.169.0",
+    "@playwright/test": "1.65.1"
+  },
+  "parameters": {
+    "samples": 3,
+    "soakMinutes": 0,
+    "matrix": "historical",
+    "essential": true
+  },
+  "finishedAt": "2026-12-13T11:34:17.183Z",
+  "phase": "01",
+  "implementation": {
+    "sessionBoundary": "generation, AbortController, explicit membership-loss codes; all private trees, requests, overlays, navigation and thumbnail URLs cleared",
+    "navigation": "Home retained as before; Activity lazily retains Games, Club and own Profile, maximum 3 secondary slots",
+    "state": "64 bounded in-memory navigation snapshots per session; collection filters/pages and usePaged extras; per-destination scroll; catalog reuses its existing restoration",
+    "diagnosis": "mount:* counts Effect activation, not physical DOM creation under Activity; same DOM nodes and thumbnail URL retention verified in directed browser test",
+    "productionDeployed": false
+  },
+  "phase01SourceHashes": {
+    "src/private-session.ts": "dcdff678d036fea558a527ef00e3f172c03ec50b62f306bfa3175321d00f8dbf",
+    "src/navigation-state.ts": "04bed0ead221403f495b6054e858b2769c467f47881f5c0365aa5900493206b3",
+    "src/persistent-navigation.tsx": "f36f55b19c52782a3185def24ebbefc2cc4110b679e57642f6089b35be920ede",
+    "src/main.tsx": "64662914db3c4c6c8d9a74150caf2542f33d29e9daf84a348cf4b9b2fcbf3123",
+    "src/api.ts": "560f9e7abe181ba69f71615df3b1b965a474ad2426cd522760641f7a1b85b806",
+    "src/feed.tsx": "e33315a50110caedd4980b9bcf098245a2c63855e23f6f5588d523b093e965ea",
+    "src/feed-cache.ts": "a5f3e3fb606d6244c0c8c631b93798b206edb08cca5f9dde0f18e4cb7df9c002",
+    "src/catalog-cache.ts": "8a1232f883aa477e8534ecb474636737f38e9c668ce5fca17e5f67ba914b47dd",
+    "src/catalog.tsx": "7d46c102f53ee984ecd686d6a590e207e4d0d136c9facbf2668f2e13b845c9d0",
+    "src/collection.tsx": "7add116a5ec784caf719357846efa6fed759216434b6d499dadb90cc1b80b36f",
+    "src/paged.ts": "41e4a7ef6d4f7a861157d026bcb529f138a6cb60d2fb9dab673d577dd6bdca7f",
+    "src/images.ts": "a89adb82fec20e98574a1844c2097f6bfe1cf5ec8b89a1bc36c681debd22c0a6",
+    "src/meeting-sync.ts": "68aa6928ffe1baf32109c51ade347f0f28e6ecebc29d9d8a93e4d4dcba3e4564",
+    "server/index.ts": "d32feaccfac3e09f63e75bea38fe788c71293e138f30985e69de8944732bed54",
+    "tests/private-session.test.mjs": "18bc476140993b3587bbe134deaf43081c1597a439eb01dabf68fafa05aadaf2",
+    "tests/browser/persistent-navigation.spec.ts": "066ee68dc3b936655f7f824121b7fc3570b7d2cfebb3b3fccd52a9607e2ba074"
+  },
+  "validation": {
+    "typecheck": "passed: pnpm typecheck",
+    "diagnosticBuild": "passed: pnpm benchmark:fluid:build",
+    "pureSessionTest": {
+      "passed": 1,
+      "command": "node --test tests/private-session.test.mjs"
+    },
+    "directedChromium": {
+      "distinctPassed": 8,
+      "remainingFailures": 0,
+      "suite": "tests/browser/persistent-navigation.spec.ts",
+      "scenarios": [
+        "retained DOM/images, no recent queries, hidden timers, max slots and logout disposal",
+        "collection filter/page/scroll and tab return",
+        "usePaged/selected tab, external-profile identity/back",
+        "ordinary 403 versus membership loss",
+        "ordinary 404 versus membership loss",
+        "late old 200 after account change, ignoring AbortSignal",
+        "late old 401 must not end new session",
+        "real local server membership error code"
+      ],
+      "execution": "Only failed/affected tests repeated; full suite, contrast tests and browser matrix not executed"
+    },
+    "benchmark": "single reduced mobile execution, 3 samples plus separate warm-up, identical fixture/configuration"
+  },
+  "comparison": {
+    "coldFirstPostMs": {
+      "baseline": {
+        "n": 3,
+        "min": 2103,
+        "median": 2155.9000000003725,
+        "p75": 2479.2999999998137,
+        "p95": 2479.2999999998137,
+        "max": 2479.2999999998137
+      },
+      "phase01": {
+        "n": 3,
+        "min": 2118,
+        "median": 2190.7000000001863,
+        "p75": 2255.0999999996275,
+        "p95": 2255.0999999996275,
+        "max": 2255.0999999996275
+      }
+    },
+    "firstProfileUsefulMs": {
+      "baseline": {
+        "n": 3,
+        "min": 409.20000000018626,
+        "median": 411,
+        "p75": 416.79999999981374,
+        "p95": 416.79999999981374,
+        "max": 416.79999999981374
+      },
+      "phase01": {
+        "n": 3,
+        "min": 402,
+        "median": 405.20000000018626,
+        "p75": 436,
+        "p95": 436,
+        "max": 436
+      }
+    },
+    "firstProfileMainMs": {
+      "baseline": {
+        "n": 3,
+        "min": 749.3999999999069,
+        "median": 799.8000000002794,
+        "p75": 803.1000000000931,
+        "p95": 803.1000000000931,
+        "max": 803.1000000000931
+      },
+      "phase01": {
+        "n": 3,
+        "min": 773.9000000003725,
+        "median": 799.1000000005588,
+        "p75": 824,
+        "p95": 824,
+        "max": 824
+      }
+    },
+    "revisitUsefulMs": {
+      "baseline": {
+        "n": 3,
+        "min": 37,
+        "median": 42.200000000186265,
+        "p75": 43.200000000186265,
+        "p95": 43.200000000186265,
+        "max": 43.200000000186265
+      },
+      "phase01": {
+        "n": 3,
+        "min": 44.700000000186265,
+        "median": 54.700000000186265,
+        "p75": 62.60000000055879,
+        "p95": 62.60000000055879,
+        "max": 62.60000000055879
+      }
+    },
+    "revisitMainMs": {
+      "baseline": {
+        "n": 3,
+        "min": 37,
+        "median": 42.200000000186265,
+        "p75": 43.200000000186265,
+        "p95": 43.200000000186265,
+        "max": 43.200000000186265
+      },
+      "phase01": {
+        "n": 3,
+        "min": 44.700000000186265,
+        "median": 54.700000000186265,
+        "p75": 62.60000000055879,
+        "p95": 62.60000000055879,
+        "max": 62.60000000055879
+      }
+    },
+    "revisitVisualCompleteMs": {
+      "baseline": {
+        "n": 3,
+        "min": 70.90000000037253,
+        "median": 76.3000000002794,
+        "p75": 82.5,
+        "p95": 82.5,
+        "max": 82.5
+      },
+      "phase01": {
+        "n": 3,
+        "min": 58.39999999944121,
+        "median": 68.8999999994412,
+        "p75": 82.20000000018626,
+        "p95": 82.20000000018626,
+        "max": 82.20000000018626
+      }
+    },
+    "profileRequests": {
+      "baseline": {
+        "n": 3,
+        "min": 0,
+        "median": 0,
+        "p75": 0,
+        "p95": 0,
+        "max": 0
+      },
+      "phase01": {
+        "n": 3,
+        "min": 0,
+        "median": 0,
+        "p75": 0,
+        "p95": 0,
+        "max": 0
+      }
+    },
+    "loadingFrames": {
+      "baseline": {
+        "n": 3,
+        "min": 0,
+        "median": 0,
+        "p75": 0,
+        "p95": 0,
+        "max": 0
+      },
+      "phase01": {
+        "n": 3,
+        "min": 0,
+        "median": 0,
+        "p75": 0,
+        "p95": 0,
+        "max": 0
+      }
+    },
+    "reactRenderMsPerRevisit": {
+      "baseline": {
+        "n": 3,
+        "min": 9.900000000372529,
+        "median": 11.100000000093132,
+        "p75": 11.600000000558794,
+        "p95": 11.600000000558794,
+        "max": 11.600000000558794
+      },
+      "phase01": {
+        "n": 3,
+        "min": 4.6000000005587935,
+        "median": 7.399999998509884,
+        "p75": 10.299999998882413,
+        "p95": 10.299999998882413,
+        "max": 10.299999998882413
+      }
+    }
+  },
+  "operationalImpact": {
+    "newRuntimeDependencies": 0,
+    "additionalRemoteResources": 0,
+    "newPolling": false,
+    "additionalPrefetch": false,
+    "additionalOperationalCostBRL": 0,
+    "quotaGuardsChanged": false,
+    "currentAggregateCloudflareUsage": "not verified; no deployment or optional remote operation"
+  }
+}
