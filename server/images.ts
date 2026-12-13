@@ -1,4 +1,5 @@
 import { admin, digest, fail, me, router, stmt } from "./core";
+import { splitWebpVariants } from "../shared/image-variants";
 export const media = router();
 // Aceita JPEG de canvas com um quadro baseline ou progressivo e dimensões limitadas.
 function validJpeg(b: Uint8Array) {
@@ -23,7 +24,7 @@ function validJpeg(b: Uint8Array) {
   return false;
 }
 export const imageLimit = 512 * 1024;
-function validWebp(b: Uint8Array) {
+function validWebp(b: Uint8Array, maxSide = 1920) {
   if (b.length < 25) return false;
   const view = new DataView(b.buffer, b.byteOffset, b.byteLength);
   const code = (i: number) => String.fromCharCode(...b.subarray(i, i + 4));
@@ -57,7 +58,7 @@ function validWebp(b: Uint8Array) {
       frame = true;
     } else return false;
   }
-  return frame && width > 0 && height > 0 && width <= 1920 && height <= 1920;
+  return frame && width > 0 && height > 0 && width <= maxSide && height <= maxSide;
 }
 export const purge =
   "DELETE FROM images WHERE post IS NULL AND created<unixepoch()-86400 AND NOT EXISTS(SELECT 1 FROM journal_images WHERE image=images.id) AND NOT EXISTS(SELECT 1 FROM members WHERE avatar=images.id OR cover=images.id)";
@@ -67,11 +68,13 @@ media.post("/images", async (c) => {
   const data = await c.req.arrayBuffer();
   if (data.byteLength > imageLimit) fail(413, "Máximo de 512 KiB");
   const bytes = new Uint8Array(data);
-  if (!(mime === "image/jpeg" ? validJpeg(bytes) : validWebp(bytes)))
+  const variants = mime === "image/webp" ? splitWebpVariants(bytes) : { main: bytes };
+  if (!variants || !(mime === "image/jpeg" ? validJpeg(variants.main) : validWebp(variants.main)) ||
+      variants.thumbnail && (!validWebp(variants.thumbnail, 256) || variants.thumbnail.length > 32768))
     fail(415, "Imagem inválida ou com metadados");
   const extended = mime !== "image/jpeg" || bytes.length > 98304;
   const base = extended ? new Uint8Array(1).buffer : data;
-  const fingerprint = await digest(data);
+  const fingerprint = await digest(variants.main.buffer.slice(variants.main.byteOffset, variants.main.byteOffset + variants.main.byteLength) as ArrayBuffer);
   const result = await c.env.DB.batch([
     stmt(c, purge),
     stmt(c, "INSERT INTO images(owner,bytes,data,cache_token,xp_fingerprint) VALUES(?,?,?,?,?) RETURNING id",
@@ -93,6 +96,7 @@ media.get("/admin/image-usage", async (c) => {
 });
 media.get("/images/:id", async (c) => {
   const id = c.req.param("id");
+  const thumbnail = c.req.query("variant") === "thumb";
   const row = await stmt(
     c,
     `SELECT images.id,images.created,coalesce(p.bytes,images.bytes) bytes,coalesce(p.mime,'image/jpeg') mime,images.cache_token
@@ -104,7 +108,7 @@ media.get("/images/:id", async (c) => {
     me(c),
   ).first<{ id: number; created: number; bytes: number; mime: string; cache_token: string }>();
   if (!row) fail(404, "Imagem ausente");
-  const etag = `"${row.id}-${row.created}-${row.bytes}-${row.cache_token || "legacy"}"`;
+  const etag = `"${row.id}-${row.created}-${row.bytes}-${row.cache_token || "legacy"}${thumbnail ? "-thumb" : ""}"`;
   const headers = {
     "Cache-Control": "private, max-age=0, must-revalidate",
     "ETag": etag,
@@ -116,5 +120,7 @@ media.get("/images/:id", async (c) => {
   const payload = await stmt(c, "SELECT coalesce(p.data,images.data) data FROM images LEFT JOIN image_payloads p ON p.image=images.id WHERE images.id=?", id)
     .first<{ data: number[] | ArrayBuffer }>();
   if (!payload) fail(404, "Imagem ausente");
-  return c.body(new Uint8Array(payload.data as number[]), 200, headers);
+  const bytes = new Uint8Array(payload.data as number[]);
+  const variants = row.mime === "image/webp" ? splitWebpVariants(bytes) : undefined;
+  return c.body(new Uint8Array(thumbnail && variants?.thumbnail ? variants.thumbnail : variants?.main ?? bytes), 200, headers);
 });

@@ -217,7 +217,7 @@ export function ProfilePage({ id, section = "" }: { id: string; section?: string
                   .map((s) => s.trim())
                   .filter(Boolean);
               const [avatar, cover] = await Promise.all([
-                upload(d.get("avatar"), undefined, 512),
+                upload(d.get("avatar"), undefined, 192),
                 upload(d.get("cover"), undefined, 1280),
               ]);
               value.avatar = avatar ?? value.avatar;

@@ -37,13 +37,13 @@ test("grade preserva imagem privada original/DOM, elimina canvas e descarta míd
   });
   await page.goto("/#/perfil/navigation-a");
   const image = page.locator(".profile-post-tile img").first(); await image.scrollIntoViewIfNeeded();
-  await expect(image).toHaveAttribute("src", "/api/images/1");
+  await expect(image).toHaveAttribute("src", "/api/images/1?variant=thumb");
   await expect.poll(() => image.evaluate(node => node.complete && node.naturalWidth > 0)).toBe(true);
-  const node = await image.elementHandle(), reads = calls.filter(call => call === "GET /api/images/1").length;
+  const node = await image.elementHandle(), reads = calls.filter(call => call === "GET /api/images/1?variant=thumb").length;
   await page.evaluate(() => { location.hash = "/"; }); await expect(page.locator("article.post:visible").first()).toBeVisible();
   await page.evaluate(() => { location.hash = "/perfil/navigation-a"; }); await expect(image).toBeVisible();
   expect(await page.evaluate(node => document.querySelector(".profile-post-tile img") === node, node)).toBe(true);
-  expect(calls.filter(call => call === "GET /api/images/1")).toHaveLength(reads);
+  expect(calls.filter(call => call === "GET /api/images/1?variant=thumb")).toHaveLength(reads);
   expect(await page.evaluate(() => (window as any).thumbnailConversions)).toBe(0);
   expect(await page.evaluate(() => [...(window as any).navigationURLs.created].length)).toBe(0);
   await page.evaluate(() => window.dispatchEvent(new Event("clube-auth-invalid")));

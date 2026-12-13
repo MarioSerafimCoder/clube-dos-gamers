@@ -94,6 +94,7 @@ export function CatalogExplorer() {
   }, [navigationKey, search, platforms, genres, themes, decade, year, from, to, sort]);
   useEffect(() => {
     const retained = hydrated.current === path;
+    setLoadingMore(false);
     if (!retained) {
       setOlder([]); setNext(null); setLoadingMore(false); setPageError("");
       setRestoring(true); loadedOffsets.current = [];
@@ -116,7 +117,7 @@ export function CatalogExplorer() {
       finally { if (active) { hydrated.current = key; setRestoring(false); } }
     }
     void restore(path);
-    return () => { active = false; request.current?.abort(); request.current = null; };
+    return () => { active = false; request.current?.abort(); request.current = null; setLoadingMore(false); };
   }, [path, pageKey]);
   useEffect(() => {
     if (!restoring && !loadedOffsets.current.length) setNext(results.data?.next ?? null);

@@ -18,11 +18,10 @@ import {
 import type { Person } from "./api";
 import { ReactionPicker } from "./reaction-picker";
 import { AchievementSprite } from "./achievement-icon";
-import { patchFeedViews, availableFeedPosts, clearFeedCache, currentFeed, readFeedCache, subscribePostState, rememberFeed, subscribeFeedCache, writeFeedCache, type CachedFeed } from "./feed-cache";
+import { acceptFeedPage, feedFence, mergeFeedPosts, patchFeedViews, availableFeedPosts, clearFeedCache, currentFeed, readFeedCache, subscribePostState, rememberFeed, subscribeFeedCache, writeFeedCache, type CachedFeed } from "./feed-cache";
 import { watchForeground } from "./foreground-refresh";
 import { ViewportImage } from "./viewport-image";
 import { prefetch, usefulFeedReady } from "./prefetch";
-import { announceFeedPost } from "./feed-events";
 type Page = { items: FeedPost[]; next: string | null; revision: number };
 interface Comment {
   id: number;
@@ -38,7 +37,7 @@ interface Comment {
   reactionMembers: { kind: string; name: string; member: string }[];
 }
 function ProfileThumbnail({ id }: { id: number }) {
-  return <ViewportImage src={imageUrl(id)} alt="Fotografia da publicação" />;
+  return <ViewportImage src={imageUrl(id, "thumb")} alt="Fotografia da publicação" />;
 }
 function Gallery({ images, priority = false, onLike }: { images: number[]; priority?: boolean; onLike?: () => void }) {
   const lastTap = useRef<{ image: number; timer: number } | null>(null);
@@ -515,7 +514,7 @@ const PostCard = memo(function PostCard({ priority = false, post: p, focusCommen
 });
 type FeedUpdate = { reset: boolean; revision: number; posts: FeedPost[]; deleted: number[]; hasMore?: boolean; next?: string | null };
 const sortPosts = (posts: FeedPost[]) => [...new Map(availableFeedPosts(posts).map((post) => [post.id, post])).values()]
-  .sort((a, b) => b.created - a.created || b.id - a.id);
+  .sort((a, b) => (b.pinned ?? 0)-(a.pinned ?? 0) || b.created - a.created || b.id - a.id);
 const newerThan = (a: FeedPost, b?: FeedPost) => !b || a.created > b.created || a.created === b.created && a.id > b.id;
 const feedPageUrl = (filter: string, cursor?: string) => {
   const params = new URLSearchParams(filter);
@@ -562,6 +561,7 @@ function FeedView({ emptyMessage, grid = false, active = true, filter: normalize
     if (!readyRef.current) { readyRef.current = true; callbackRef.current?.(); }
   }, []);
   useLayoutEffect(() => {
+    pendingRef.current = false; setLoadingMore(false);
     const prune = (rows: FeedPost[]) => { const next = availableFeedPosts(rows); return next.length === rows.length ? rows : next; };
     setItems(prune); setNewPosts(prune);
     setTarget(post => post && !availableFeedPosts([post]).length ? undefined : post);
@@ -599,11 +599,14 @@ function FeedView({ emptyMessage, grid = false, active = true, filter: normalize
     setNewPosts((current) => current.filter((post) => post.id !== id));
     setTarget((post) => post?.id === id ? undefined : post);
   }, []);
-  const applyUpdate = useCallback((update: FeedUpdate) => {
+  const applyUpdate = useCallback((incoming: FeedUpdate, fence: number) => {
+    const update = { ...incoming, posts: mergeFeedPosts(incoming.posts, fence) };
     for (const id of update.deleted) patchFeedViews(memberId, id, { deleted: true });
     if (update.reset) {
       revisionRef.current = update.revision;
-      setItems(sortPosts(update.posts)); setNewPosts([]); setNext(update.next ?? null);
+      const accepted = acceptFeedPage(memberId, normalizedFilter, { items: update.posts, next: update.next ?? null, revision: update.revision }, fence);
+      itemsRef.current = accepted.items; nextRef.current = accepted.next;
+      setItems(accepted.items); setNewPosts([]); setNext(accepted.next);
       setRevision(update.revision); return;
     }
     if (!update.posts.length && !update.deleted.length) {
@@ -625,7 +628,7 @@ function FeedView({ emptyMessage, grid = false, active = true, filter: normalize
     });
     revisionRef.current = update.revision;
     setRevision(update.revision);
-  }, [memberId]);
+  }, [memberId, normalizedFilter]);
 
   useEffect(() => {
     activeController.current?.abort();
@@ -638,9 +641,10 @@ function FeedView({ emptyMessage, grid = false, active = true, filter: normalize
         setItems(sortPosts(remembered.items)); setNext(remembered.next); setRevision(remembered.revision);
       }
       signalReady();
-      if (!attempt && (globalFeed || Date.now() - (remembered.syncedAt ?? 0) < 60000)) return () => controller.abort();
+      if (!attempt && Date.now() - (remembered.syncedAt ?? 0) < 60000) return () => controller.abort();
     }
     let receivedPage = false;
+    const fence = feedFence();
     let timedOut = false;
     const timeout = window.setTimeout(() => { timedOut = true; controller.abort(); }, 15000);
     void readFeedCache(memberId, normalizedFilter).then((cached) => {
@@ -655,7 +659,8 @@ function FeedView({ emptyMessage, grid = false, active = true, filter: normalize
         if (!active) return;
         if (!Array.isArray(page?.items) || !Number.isFinite(page.revision)) throw Error();
         receivedPage = true;
-        setItems(availableFeedPosts(page.items)); setNext(page.next); setRevision(page.revision); setError(""); signalReady();
+        const accepted = acceptFeedPage(memberId, normalizedFilter, page, fence);
+        setItems(accepted.items); setNext(accepted.next); setRevision(accepted.revision); setError(""); signalReady();
       } catch (failure) {
         if (!active || (!timedOut && (failure as Error).name === "AbortError")) return;
         if (authorizationFailed(failure)) { receivedPage = true; await clearForUnauthorized(); return; }
@@ -670,8 +675,7 @@ function FeedView({ emptyMessage, grid = false, active = true, filter: normalize
     if (!ready) return;
     if (items === snapshot?.items && next === snapshot.next && revision === snapshot.revision && !newPosts.length) return;
     const value: CachedFeed = { items: newPosts.length ? sortPosts([...items, ...newPosts]) : items, next, revision };
-    rememberFeed(memberId, normalizedFilter, value);
-    const timer = window.setTimeout(() => { void writeFeedCache(memberId, normalizedFilter, value); }, 200);
+    const timer = window.setTimeout(() => { void writeFeedCache(memberId, normalizedFilter, currentFeed(memberId, normalizedFilter) ?? value); }, 200);
     return () => clearTimeout(timer);
   }, [memberId, normalizedFilter, items, newPosts, next, revision, ready, snapshot]);
 
@@ -681,11 +685,16 @@ function FeedView({ emptyMessage, grid = false, active = true, filter: normalize
     let more = true;
     while (more && !signal.aborted && !document.hidden) {
       if (!navigator.onLine) throw Error();
+      const fence = feedFence();
       const response = await api<FeedUpdate>("/posts/updates?since=" + revisionRef.current, "GET", undefined, signal);
       if (signal.aborted) return;
-      applyUpdate(response); more = Boolean(response.hasMore);
+      applyUpdate(response, fence); more = Boolean(response.hasMore);
+      const remembered = currentFeed(memberId, normalizedFilter);
+      if (remembered) rememberFeed(memberId, normalizedFilter, { ...remembered,
+        items: sortPosts([...itemsRef.current, ...mergeFeedPosts(response.posts, fence).filter(post => newerThan(post, remembered.items[0]))]),
+        next: nextRef.current, revision: response.revision }, response.hasMore ? undefined : Date.now());
     }
-  }, [applyUpdate, globalFeed]);
+  }, [applyUpdate, globalFeed, memberId, normalizedFilter]);
   useEffect(() => {
     if (!ready || !globalFeed || !active) return;
     const controller = new AbortController();
@@ -774,37 +783,13 @@ function FeedView({ emptyMessage, grid = false, active = true, filter: normalize
     if (account !== memberId) return;
     if (view === "__cleared__") return;
     if (view !== normalizedFilter) return;
+    const live = currentFeed(memberId, normalizedFilter);
+    if (live) { setItems(sortPosts(live.items)); setNext(live.next); setRevision(live.revision); return; }
     void readFeedCache(memberId, normalizedFilter).then((cached) => {
-      if (!cached || cached.revision <= revisionRef.current) return;
+      if (!cached) return;
       setItems(sortPosts(cached.items)); setNext(cached.next); setRevision(cached.revision);
     });
   }), [memberId, normalizedFilter]);
-
-  useEffect(() => {
-    const announce = async (event: Event) => {
-      const id = (event as CustomEvent<{ id?: number }>).detail?.id;
-      if (!Number.isSafeInteger(id) || !id) return;
-      const filters = new URLSearchParams(normalizedFilter);
-      if (filters.has("saved")) return;
-      try {
-        const post = await api<FeedPost>("/posts/" + id);
-        const existing = itemsRef.current.some((item) => item.id === post.id);
-        if (existing) updatePost(post.id, post);
-        else if (filters.has("author") && filters.get("author") !== post.author) return;
-        else if (filters.has("game") && Number(filters.get("game")) !== post.game) return;
-        else if (filters.has("meeting") && Number(filters.get("meeting")) !== post.meeting) return;
-        else if (filters.has("externalGame") && (post.gameProvider !== "igdb" || Number(filters.get("externalGame")) !== post.externalGameId)) return;
-        else if (filters.get("reviewsOnly") === "1" && !post.isReview) return;
-        else if (!globalFeed || window.scrollY < 120) setItems((current) => sortPosts([post, ...current]));
-        else setNewPosts((current) => sortPosts([post, ...current]));
-      } catch (failure) {
-        if (authorizationFailed(failure)) await clearForUnauthorized();
-        else setError((failure as Error).message);
-      }
-    };
-    window.addEventListener("clube-feed-post", announce);
-    return () => window.removeEventListener("clube-feed-post", announce);
-  }, [updatePost, clearForUnauthorized, globalFeed, normalizedFilter]);
 
   useEffect(() => {
     if (pullStatus === "Feed em dia" && newPosts.length) {
@@ -833,20 +818,23 @@ function FeedView({ emptyMessage, grid = false, active = true, filter: normalize
   }, [focus, ready, focusInTimeline, clearForUnauthorized]);
 
   const loadMore = useCallback(async () => {
-    const cursor = nextRef.current, signal = activeController.current?.signal;
-    if (!cursor || signal?.aborted || pendingRef.current) return;
+    const cursor = nextRef.current, owner = activeController.current, signal = owner?.signal;
+    if (!cursor || !owner || signal?.aborted || pendingRef.current) return;
     pendingRef.current = true; setLoadingMore(true); setError("");
     try {
+      const fence = feedFence();
       const page = await api<Page>(feedPageUrl(normalizedFilter, cursor), "GET", undefined, signal);
       if (signal?.aborted || nextRef.current !== cursor) return;
-      setItems((current) => sortPosts([...page.items, ...current]));
+      const accepted = sortPosts([...mergeFeedPosts(page.items, fence), ...itemsRef.current]);
+      rememberFeed(memberId, normalizedFilter, { items: accepted, next: page.next, revision: revisionRef.current });
+      setItems(accepted);
       setNext(page.next);
       return page.items.find((post) => !itemsRef.current.some((loaded) => loaded.id === post.id))?.id;
     } catch (failure) {
       if (signal?.aborted) return;
       if (authorizationFailed(failure)) await clearForUnauthorized(); else setError((failure as Error).message);
-    } finally { pendingRef.current = false; setLoadingMore(false); }
-  }, [normalizedFilter, clearForUnauthorized]);
+    } finally { if (activeController.current === owner) { pendingRef.current = false; setLoadingMore(false); } }
+  }, [memberId, normalizedFilter, clearForUnauthorized]);
   loadMoreRef.current = () => { void loadMore(); };
   useEffect(() => {
     const node = sentinel.current;

@@ -25,6 +25,6 @@ test("service worker ativo não guarda HTML como JavaScript nem API privada", as
   expect(result).not.toContain("/assets/missing-bundle.js");
   expect(result).not.toContain("/api/me");
   const keys = await page.evaluate(() => caches.keys());
-  expect(keys).toContain("clube-dos-gamers-static-v6");
+  expect(keys).toContain("clube-dos-gamers-static-v7");
   expect(keys).not.toContain("clube-dos-gamers-static-v5");
 });

@@ -93,7 +93,8 @@ function confirmedMutation(path: string, method: string, input: unknown, output:
     const id = Number(post[1]), action = post[2];
     if (method === "DELETE" && !action) {
       patchFeedViews(member, id, { deleted: true }); removeQueries("/posts/" + id, "/posts/" + id + "/comments");
-    } else if (action === "like") patchFeedViews(member, id, { likes: Number(result.likes), likedByMe: Boolean(result.likedByMe) });
+    } else if (method === "PATCH" && !action) patchFeedViews(member, id, input as Partial<FeedPost>);
+    else if (action === "like") patchFeedViews(member, id, { likes: Number(result.likes), likedByMe: Boolean(result.likedByMe) });
     else if (action === "save") patchFeedViews(member, id, { savedByMe: Boolean(result.saved) });
     else if (action === "comments" && typeof result.comments === "number") patchFeedViews(member, id, { comments: result.comments });
   }
@@ -287,7 +288,7 @@ export const relativeDate = (seconds: number) => {
   const value = delta / factor;
   return relativeFormatter.format(Math.round(value), unit);
 };
-export const imageUrl = (id: number) => "/api/images/" + id;
+export const imageUrl = (id: number, variant?: "thumb") => "/api/images/" + id + (variant ? "?variant=" + variant : "");
 export const progressNames = {
   new: "Ainda não comecei",
   playing: "Jogando",

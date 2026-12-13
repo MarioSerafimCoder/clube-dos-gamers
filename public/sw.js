@@ -1,4 +1,4 @@
-const CACHE = "clube-dos-gamers-static-v6";
+const CACHE = "clube-dos-gamers-static-v7";
 const CATALOG_IMAGES = "clube-dos-gamers-igdb-images-v1";
 const imageValidity = 30 * 86400000;
 const maxCatalogImages = 120;

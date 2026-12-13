@@ -1,3 +1,4 @@
+import { packWebpVariants } from "../shared/image-variants";
 const maxBytes = 512 * 1024;
 function encode(canvas: HTMLCanvasElement, mime: string, quality: number) {
   return new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, mime, quality));
@@ -35,16 +36,17 @@ async function removeEncoderMetadata(blob: Blob) {
   }
   throw Error("Não foi possível preparar o JPEG");
 }
-export async function compressImage(file: File, maxSide = 1920): Promise<Blob> {
+async function openImage(file: File) {
   if (file.size > 12 * 1024 * 1024)
     throw Error("Escolha uma foto menor que 12 MiB");
-  const image = await createImageBitmap(file).catch(() => {
+  return createImageBitmap(file).catch(() => {
     throw Error("Não foi possível abrir a imagem selecionada");
   });
-  try {
+}
+async function compressBitmap(image: ImageBitmap, mime: string, maxSide: number, budget: number): Promise<Blob> {
     const canvas = document.createElement("canvas");
-    const screenshot = ["image/png", "image/webp"].includes(file.type);
-    for (let side = maxSide; side >= 320; side = Math.floor(side * 0.78)) {
+    const screenshot = ["image/png", "image/webp"].includes(mime);
+    for (let side = maxSide; side >= Math.min(320, maxSide); side = Math.floor(side * 0.78)) {
       const scale = Math.min(1, side / Math.max(image.width, image.height));
       canvas.width = Math.max(1, Math.round(image.width * scale));
       canvas.height = Math.max(1, Math.round(image.height * scale));
@@ -56,13 +58,29 @@ export async function compressImage(file: File, maxSide = 1920): Promise<Blob> {
       for (const quality of screenshot ? [1, 0.94, 0.86, 0.78] : [0.88, 0.78, 0.67]) {
         const encoded = await encode(canvas, "image/webp", quality);
         const blob = encoded?.type === "image/png" ? await encode(canvas, "image/jpeg", quality) : encoded;
-        if (blob && blob.size <= maxBytes) return removeEncoderMetadata(blob);
+        if (blob && blob.size <= budget) return removeEncoderMetadata(blob);
       }
     }
     throw Error("Não foi possível comprimir a imagem");
-  } finally {
-    image.close();
-  }
+}
+export async function compressImage(file: File, maxSide = 1920): Promise<Blob> {
+  const image = await openImage(file);
+  try { return await compressBitmap(image, file.type, maxSide, maxBytes); } finally { image.close(); }
+}
+export async function compressPublication(file: File): Promise<Blob> {
+  const image = await openImage(file);
+  try {
+    const thumbnail = await compressBitmap(image, file.type, 192, 32768).catch(() => undefined);
+    const main = await compressBitmap(image, file.type, file.type === "image/jpeg" ? 1280 : 1920, maxBytes-(thumbnail?.size ?? 0)-9);
+    if (!thumbnail || main.type !== "image/webp" || thumbnail.type !== "image/webp") return main;
+    const packed = packWebpVariants(new Uint8Array(await main.arrayBuffer()), new Uint8Array(await thumbnail.arrayBuffer()));
+    return new Blob([packed], { type: "image/webp" });
+  } finally { image.close(); }
+}
+export async function uploadPublication(file: File, progress?: (amount: number) => void) {
+  const generation = privateGeneration();
+  const blob = await compressPublication(file); assertPrivateGeneration(generation);
+  return sendImage(blob, progress);
 }
 export function sendImage(blob: Blob, onProgress?: (amount: number) => void) {
   return new Promise<number>((resolve, reject) => {

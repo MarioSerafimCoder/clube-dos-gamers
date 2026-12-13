@@ -3,7 +3,7 @@ import { post as postSchema } from "../shared/contracts";
 import { api, type Game } from "./api";
 import { useClub, type SharedGame } from "./context";
 import { ActionForm, Field, Icon, Modal, TextArea } from "./ui";
-import { upload } from "./images";
+import { uploadPublication } from "./images";
 import { announceFeedPost } from "./feed-events";
 const CatalogSearch = lazy(() => import("./catalog").then((module) => ({ default: module.CatalogSearch })));
 export function Composer({
@@ -59,11 +59,11 @@ export function Composer({
           try {
             if (files.length) setUploadProgress(0);
             for (const [index, file] of files.entries()) {
-              const id = await upload(file, (amount) => setUploadProgress((index + amount) / files.length));
+              const id = await uploadPublication(file, (amount) => setUploadProgress((index + amount) / files.length));
               if (id) input.images.push(id);
             }
             const created = await api<{ id: number }>("/posts", "POST", postSchema.parse(input));
-            announceFeedPost(created.id);
+            await announceFeedPost(created.id);
             try { localStorage.removeItem(draftKey); } catch { /* Optional storage. */ }
             setDraft("");
           } finally {

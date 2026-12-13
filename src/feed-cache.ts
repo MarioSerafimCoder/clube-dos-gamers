@@ -7,6 +7,10 @@ export interface CachedFeed {
   next: string | null;
   revision: number;
   syncedAt?: number;
+  validationVersion?: 1;
+  localChangedAt?: number;
+  accessedAt?: number;
+  persistedAt?: number;
 }
 interface FeedRecord extends CachedFeed {
   key: string;
@@ -21,10 +25,38 @@ const maxCachedViews = 8;
 const expiry = 7 * 86400000;
 const memoryViews = new Map<string, { member: string; filter: string; feed: CachedFeed }>();
 const deletedPosts = new Set<number>();
-onPrivateReset(previous => { deletedPosts.clear(); memoryViews.clear(); if (previous) void clearFeedCache(previous); });
+let mutationVersion = 0;
+const entityChanges = new Map<number, { version: number; createdVersion?: number; patch: Partial<FeedPost> }>();
+export const feedFence = () => mutationVersion;
+function rememberChange(id: number, patch: Partial<FeedPost>, created = false) {
+  const previous = entityChanges.get(id);
+  const version = ++mutationVersion;
+  entityChanges.delete(id); entityChanges.set(id, { version, createdVersion: created ? version : previous?.createdVersion, patch: { ...previous?.patch, ...patch } });
+  if (entityChanges.size > 1000) entityChanges.delete(entityChanges.keys().next().value!);
+}
+export function mergeFeedPosts(posts: FeedPost[], fence: number) {
+  return availableFeedPosts(posts).map(post => {
+    const change = entityChanges.get(post.id);
+    return change && change.version > fence ? { ...post, ...change.patch } : post;
+  });
+}
+export function acceptFeedPage(member: string, filter: string, value: CachedFeed, fence: number) {
+  const live = currentFeed(member, filter);
+  const confirmedSince = live?.items.filter(post => (entityChanges.get(post.id)?.version ?? 0) > fence) ?? [];
+  const incoming = mergeFeedPosts(value.items, fence), ids = new Set(incoming.map(post => post.id));
+  // Keep the server's ordering (including pinned rows), only prepend creations
+  // confirmed after this request began and absent from its older response.
+  const additions = confirmedSince.filter(post => !ids.has(post.id) && (entityChanges.get(post.id)?.createdVersion ?? 0) > fence)
+    .sort((a,b) => b.created-a.created || b.id-a.id);
+  const items = [...new Map([...additions, ...incoming, ...confirmedSince.filter(post => ids.has(post.id))]
+    .filter(post => feedMatches(post, filter)).map(post => [post.id, post])).values()].sort((a,b) => (b.pinned ?? 0)-(a.pinned ?? 0));
+  rememberFeed(member, filter, { ...value, items }, Date.now());
+  return currentFeed(member, filter)!;
+}
+onPrivateReset(previous => { deletedPosts.clear(); entityChanges.clear(); mutationVersion = 0; memoryViews.clear(); if (previous) void clearFeedCache(previous); });
 export function currentFeed(member: string, filter = "") {
   const key = keyFor(member, filter), hit = memoryViews.get(key);
-  if (hit) { memoryViews.delete(key); memoryViews.set(key, hit); }
+  if (hit) { memoryViews.delete(key); memoryViews.set(key, hit); hit.feed.accessedAt = Date.now(); }
   return hit?.feed;
 }
 export function invalidateHomeFeed(member: string) {
@@ -55,14 +87,16 @@ function persist(member: string, action: (store: IDBObjectStore) => void) {
   return work;
 }
 function changeFeeds(member: string, change: (feed: CachedFeed, filter: string) => CachedFeed) {
-  for (const view of memoryViews.values()) if (view.member === member) view.feed = change(view.feed, view.filter);
+  const changedAt = Date.now();
+  for (const view of memoryViews.values()) if (view.member === member) view.feed = { ...change(view.feed, view.filter), localChangedAt: changedAt };
   void persist(member, store => {
     const request = store.index("member").getAll(member);
-    request.onsuccess = () => { for (const record of request.result as FeedRecord[]) store.put({ ...record, ...change(record, record.filter) }); };
+    request.onsuccess = () => { for (const record of request.result as FeedRecord[]) store.put({ ...record, ...change(record, record.filter), localChangedAt: changedAt, persistedAt: Date.now() }); };
   });
 }
 export function patchFeedViews(member: string, id: number, patch: FeedPatch, broadcast = true) {
   if (member !== privateMember()) return;
+  rememberChange(id, patch);
   if (patch.deleted) { deletedPosts.add(id); if (deletedPosts.size > 1000) deletedPosts.delete(deletedPosts.values().next().value!); }
   const known = [...memoryViews.values()].flatMap(view => view.member === member ? view.feed.items : []).find(post => post.id === id);
   changeFeeds(member, (feed, filter) => {
@@ -77,6 +111,8 @@ export function patchFeedViews(member: string, id: number, patch: FeedPatch, bro
 }
 export function patchFeedAuthor(member: string, author: string, patch: Partial<FeedPost>, broadcast = true) {
   if (member !== privateMember()) return;
+  for (const view of memoryViews.values()) if (view.member === member)
+    for (const post of view.feed.items) if (post.author === author) rememberChange(post.id, patch);
   changeFeeds(member, feed => ({ ...feed, items: feed.items.map(post => {
     if (post.author !== author) return post;
     return { ...post, ...patch };
@@ -85,6 +121,32 @@ export function patchFeedAuthor(member: string, author: string, patch: Partial<F
   if (broadcast) channel?.postMessage({ type: "author-state", member, author, patch });
 }
 const listeners = new Set<(member: string, filter: string) => void>();
+export function feedMatches(post: FeedPost, filter: string) {
+  for (const [key, value] of new URLSearchParams(filter)) {
+    if (key === "author" && value === post.author || key === "game" && Number(value) === post.game ||
+      key === "meeting" && Number(value) === post.meeting || key === "externalGame" && post.gameProvider === "igdb" && Number(value) === post.externalGameId ||
+      key === "reviewsOnly" && value === "1" && post.isReview || key === "saved" && post.savedByMe) continue;
+    return false;
+  }
+  return true;
+}
+export function confirmFeedPost(member: string, post: FeedPost, fence: number) {
+  if (member !== privateMember() || deletedPosts.has(post.id)) return;
+  const known = [...memoryViews.values()].some(view => view.member === member && view.feed.items.some(item => item.id === post.id));
+  post = mergeFeedPosts([post], fence)[0]; rememberChange(post.id, post, !known);
+  for (const filter of ["", ...(post.author === member ? [new URLSearchParams({ author: member }).toString()] : [])])
+    if (!currentFeed(member, filter)) rememberFeed(member, filter, { items: [], next: null, revision: 0 });
+  const affected: string[] = [];
+  changeFeeds(member, (feed, filter) => {
+    if (!feedMatches(post, filter)) return feed;
+    affected.push(filter);
+    const rows = [...feed.items.filter(item => item.id !== post.id), post]
+      .sort((a,b) => (b.pinned ?? 0)-(a.pinned ?? 0) || b.created-a.created || b.id-a.id);
+    const items = rows.slice(0,maxCachedPosts), last = items.at(-1)!;
+    return { ...feed, items, next: rows.length > maxCachedPosts ? last.created + "." + last.id : feed.next };
+  });
+  for (const filter of affected) { listeners.forEach(listener => listener(member, filter)); void writeFeedCache(member, filter, currentFeed(member, filter)!); }
+}
 let channel: BroadcastChannel | undefined;
 if (typeof BroadcastChannel !== "undefined") {
   channel = new BroadcastChannel(databaseName);
@@ -146,23 +208,31 @@ export async function readFeedCache(member: string, filter = ""): Promise<Cached
     });
     db.close();
     if (generation !== privateGeneration() || !record) return;
-    return { items: availableFeedPosts(record.items).slice(0, maxCachedPosts), next: record.next, revision: record.revision };
+    const live = currentFeed(member, filter);
+    if (live && (live.localChangedAt ?? 0) > (record.localChangedAt ?? 0)) return live;
+    return { items: availableFeedPosts(record.items).slice(0, maxCachedPosts), next: record.next, revision: record.revision,
+      syncedAt: record.validationVersion === 1 ? record.syncedAt ?? 0 : 0, validationVersion: 1,
+      localChangedAt: record.localChangedAt ?? record.updated, accessedAt: Date.now(), persistedAt: record.persistedAt ?? record.updated };
   } catch { return undefined; }
 }
-export function rememberFeed(member: string, filter: string, value: CachedFeed, validatedAt = Date.now()) {
+export function rememberFeed(member: string, filter: string, value: CachedFeed, validatedAt?: number) {
   const key = keyFor(member, filter);
+  const previous = memoryViews.get(key)?.feed;
+  const syncedAt = validatedAt ?? (value.validationVersion === 1 ? value.syncedAt : previous?.syncedAt) ?? 0;
   memoryViews.delete(key);
-  memoryViews.set(key, { member, filter, feed: { ...value, items: availableFeedPosts(value.items).slice(0, maxCachedPosts), next: value.items.length > maxCachedPosts ? value.items[maxCachedPosts - 1].created + "." + value.items[maxCachedPosts - 1].id : value.next, syncedAt: validatedAt } });
+  memoryViews.set(key, { member, filter, feed: { ...value, items: availableFeedPosts(value.items).slice(0, maxCachedPosts), next: value.items.length > maxCachedPosts ? value.items[maxCachedPosts - 1].created + "." + value.items[maxCachedPosts - 1].id : value.next,
+    syncedAt, validationVersion: 1, localChangedAt: validatedAt === undefined ? Date.now() : previous?.localChangedAt ?? 0, accessedAt: Date.now() } });
   if (memoryViews.size > maxCachedViews) memoryViews.delete(memoryViews.keys().next().value!);
 }
 export async function writeFeedCache(member: string, filter: string, value: CachedFeed) {
   const generation = privateGeneration();
   const items = availableFeedPosts(value.items).slice(0, maxCachedPosts), last = items.at(-1);
   const next = items.length < value.items.length && last ? last.created + "." + last.id : value.next;
-  rememberFeed(member, filter, { items, next, revision: value.revision });
+  if (!currentFeed(member, filter)) rememberFeed(member, filter, { ...value, items, next });
   await persist(member, store => {
     const live = currentFeed(member, filter) ?? { items, next, revision: value.revision };
-    store.put({ key: keyFor(member, filter), member, filter, updated: Date.now(), accessed: Date.now(), ...live } satisfies FeedRecord);
+    live.persistedAt = Date.now();
+    store.put({ key: keyFor(member, filter), member, filter, updated: Date.now(), accessed: Date.now(), ...live, persistedAt: Date.now() } satisfies FeedRecord);
     const request = store.index("member").getAll(member);
     request.onsuccess = () => {
       const rows = (request.result as FeedRecord[]).sort((a,b) => (b.accessed ?? b.updated) - (a.accessed ?? a.updated));
