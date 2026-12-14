@@ -118,7 +118,6 @@ export default function ConsoleThemeSettings({ appearance, update }: { appearanc
 
   return <section className="theme-picker" aria-labelledby="theme-picker-title">
     <header className="theme-picker-heading">
-      <a href={"#/perfil/" + encodeURIComponent(member.id)} className="theme-picker-back"><Icon name="arrow" /> Voltar ao perfil</a>
       <h1 id="theme-picker-title"><Icon name="game" /> Escolha seu tema</h1>
       <p>Escolha a identidade oficial ou um dos cinco consoles clássicos.</p>
     </header>

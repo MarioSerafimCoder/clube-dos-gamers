@@ -23,12 +23,11 @@ test("gesto no Início compartilha a sincronização, preserva a lista e permite
     const path = new URL(route.request().url()).pathname;
     if (path === "/api/me") return route.fulfill({ json: member });
     if (path === "/api/posts") return route.fulfill({ json: { items: [post(1)], revision: 1, next: null } });
-    if (path === "/api/posts/3") return route.fulfill({json: post(3)});
     if (path === "/api/posts/updates") {
       reads++;
       if (reads === 1) await new Promise<void>(resolve => { release = resolve; });
       return route.fulfill({ status: fail ? 503 : 200, json: fail ? {} :
-        { revision: newest ? 2 : 1, posts: newest ? [post(4)] : [], deleted: [], reset: false } });
+        { revision: newest ? 3 : 2, posts: [post(newest ? 4 : 3)], deleted: [], reset: false } });
     }
     return route.fulfill({ json: null });
   });
@@ -43,35 +42,36 @@ test("gesto no Início compartilha a sincronização, preserva a lista e permite
     await touch(page, "touchmove", x, y, fingers);
     await touch(page, finish, x, y, 0);
   }
-  await page.evaluate(() => { document.body.style.minHeight = "220vh"; window.scrollTo(0, 200); });
-  await page.evaluate(() => window.dispatchEvent(new CustomEvent("clube-feed-post", {detail: {id: 3}})));
-  await expect(page.getByRole("button", {name: "1 nova publicação"})).toBeVisible();
+  await page.evaluate(() => { document.body.style.minHeight = "220vh"; window.scrollTo({ top: 200, behavior: "instant" }); });
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(200);
   await touch(page, "touchstart", 0, 0);
-  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
   await touch(page, "touchmove", 0, 90);
   await touch(page, "touchend", 0, 90, 0);
   expect(reads).toBe(0);
   await touch(page, "touchstart", 0, 0);
   await touch(page, "touchmove", 0, 90);
-  await expect(page.getByText("Solte para atualizar")).toBeVisible();
+  await expect(page.locator(".feed-refresh [role='status']")).toHaveCount(0);
   await touch(page, "touchend", 0, 90, 0);
   await expect.poll(() => reads).toBe(1);
   await touch(page, "touchstart", 0, 0);
   await touch(page, "touchmove", 0, 90);
   await touch(page, "touchend", 0, 90, 0);
-  await page.waitForTimeout(800);
-  await expect(page.getByText("Atualizando…", { exact: true })).toBeVisible();
+  await expect(button).toBeDisabled();
+  await expect(page.locator(".feed-refresh")).toHaveText("Atualizar feed");
   expect(reads).toBe(1);
   release!();
-  await expect(page.getByText("Feed em dia")).toBeVisible();
   await expect(page.locator("article.post").first()).toContainText("Conversa 3");
+  await expect(page.locator(".feed-refresh")).toHaveText("Atualizar feed");
   fail = true;
   await button.focus();
-  await page.keyboard.press("Enter");
-  await expect(page.getByText("Não foi possível carregar as publicações")).toBeVisible();
+  await button.press("Enter");
+  await expect.poll(() => reads).toBe(2);
+  await expect(button).toBeEnabled();
+  await expect(page.locator(".feed-refresh")).toHaveText("Atualizar feed");
   await expect(page.getByText("Conversa 1")).toBeVisible();
   fail = false; newest = true;
-  await page.getByRole("button", { name: "Tentar novamente" }).click();
+  await button.press("Enter");
   await expect(page.locator("article.post").first()).toContainText("Conversa 4");
   await expect(page.locator("article.post")).toHaveCount(3);
 });

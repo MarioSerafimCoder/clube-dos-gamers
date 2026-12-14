@@ -921,7 +921,8 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
 
   await page.getByRole("button", { name: /Mega Drive/ }).click();
   await expect(page.locator("html")).toHaveAttribute("data-console-theme", "megadrive");
-  await page.getByRole("link", { name: "Voltar ao perfil" }).click();
+  await expect(page.getByRole("link", { name: "Voltar ao perfil" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Cancelar", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("data-console-theme", "playstation");
 
   await page.goto("/#/perfil/" + currentMemberId + "/temas");

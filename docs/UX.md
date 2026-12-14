@@ -42,7 +42,7 @@ No próprio perfil, em iPhone ou iPad, o botão **Salvar app** explica como adic
 
 ## Evolução 06 · UX/UI Experience
 
-A página inicial mostra o jogo do mês seguido do feed. O retorno restaura a posição de rolagem. Puxar para baixo no topo consulta as revisões do feed. O atalho Atualizar feed aparece ao receber foco pelo teclado. O indicador acompanha o término da sincronização e oferece nova tentativa após falha. O feed e o catálogo mantêm carregamento paginado.
+A página inicial mostra o jogo do mês seguido do feed. O retorno restaura a posição de rolagem. Puxar para baixo no topo sincroniza o feed em segundo plano. O atalho Atualizar feed aparece ao receber foco pelo teclado. O feed e o catálogo mantêm carregamento paginado.
 
 A navegação principal usa Início, Jogos, Criar, Clube e Perfil. Criar abre uma folha compacta para publicação, foto, avaliação e desafio. É possível fechar pelo botão, deslizando o cabeçalho para baixo ou tocando fora. O Clube reúne encontros, calendário, galeria, votações, desafios e integrantes.
 

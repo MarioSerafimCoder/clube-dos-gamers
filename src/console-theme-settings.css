@@ -34,18 +34,6 @@
     9px 18px #291c39, 33px -6px #291c39, -11px 18px #291c39, -30px 8px #291c39;
 }
 
-.theme-picker-back {
-  display: inline-flex;
-  gap: 7px;
-  align-items: center;
-  min-height: 44px;
-  color: var(--picker-muted);
-  font-size: clamp(13px, 2vw, 15px);
-}
-
-.theme-picker-back:hover { color: var(--picker-text); }
-.theme-picker-back svg { flex: none; width: 16px; height: 16px; transform: scaleX(-1); }
-
 .theme-picker-heading h1 {
   display: flex;
   gap: 9px;

@@ -2,7 +2,7 @@
 
 O seletor fica no perfil da própria conta em `#/perfil/:id/temas`, com atalho também em Configurações. A grade escura de duas colunas reúne o Arcade Moderno e cinco identidades de console com ilustrações em pixel art, amostras de cores e ano de lançamento. O contorno e o selo identificam a seleção. O tema e a luminosidade são pré-visualizados na interface do clube e gravados somente depois de “Aplicar tema”. Cancelar restaura a preferência aplicada.
 
-Voltar ao perfil também restaura a última escolha confirmada. A prévia em modo automático acompanha a luminosidade do sistema enquanto o seletor está aberto. Uma escolha salva com conexão descarta a pendência offline anterior do mesmo dispositivo.
+A prévia em modo automático acompanha a luminosidade do sistema enquanto o seletor está aberto. Sair da página restaura a última escolha confirmada. Uma escolha salva com conexão descarta a pendência offline anterior do mesmo dispositivo.
 
 As cinco ilustrações fornecidas pelo clube foram recortadas em WebP transparente e somam 57.494 bytes. Elas carregam ao abrir o seletor pelos Static Assets existentes. O mascote usa a marca do Arcade Moderno. A atualização visual não acrescenta consumo das franquias do Worker e do D1 ou chamadas a serviços externos. [Política de custo zero](../ZERO_COST_POLICY.md)
 

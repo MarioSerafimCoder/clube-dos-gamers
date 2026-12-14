@@ -539,11 +539,10 @@ export function Feed(props: FeedProps) {
 function FeedView({ emptyMessage, grid = false, active = true, filter: normalizedFilter = "", focus, focusComment, onReady, memberId }: FeedProps & { memberId: string }) {
   const [opened, setOpened] = useState<number | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const [pullStatus, setPullStatus] = useState("");
+  const [refreshState, setRefreshState] = useState<"idle" | "refreshing" | "complete">("idle");
   const manual = useRef(false);
   const refreshRegion = useRef<HTMLDivElement>(null);
   const refreshAction = useRef<() => void>(() => {});
-  const [pullFailed, setPullFailed] = useState(false);
   const globalFeed = !normalizedFilter;
   const [snapshot] = useState(() => currentFeed(memberId, normalizedFilter));
   const [items, setItems] = useState<FeedPost[]>(snapshot?.items ?? []), [newPosts, setNewPosts] = useState<FeedPost[]>([]),
@@ -707,34 +706,24 @@ function FeedView({ emptyMessage, grid = false, active = true, filter: normalize
         }).finally(() => { running = undefined; });
       return running;
     };
-    let timer: number | undefined;
     const refresh = async () => {
-      if (manual.current) return;
+      if (manual.current || !navigator.onLine) return;
       manual.current = true;
-      clearTimeout(timer);
-      setPullFailed(false);
-      setPullStatus("Atualizando…");
+      setRefreshState("refreshing");
       try {
-        if (!navigator.onLine) throw Error();
         await run();
         if (controller.signal.aborted) return;
-        setPullStatus("Feed em dia");
+        setRefreshState("complete");
         setError("");
-        timer = window.setTimeout(() => setPullStatus(""), 2000);
-      } catch (failure) {
-        if (!controller.signal.aborted && !authorizationFailed(failure)) {
-          setPullFailed(true);
-          setPullStatus(navigator.onLine ? feedFailure(failure) : "Sem conexão");
-        }
+      } catch {
+        if (!controller.signal.aborted) setRefreshState("idle");
       } finally { manual.current = false; }
     };
     refreshAction.current = refresh;
     const main = refreshRegion.current?.closest("main");
     let start: {x: number; y: number} | undefined;
-    let armed = false, pulling = false;
+    let armed = false;
     const cancel = () => {
-      if (pulling && !manual.current) setPullStatus("");
-      pulling = false;
       start = undefined; armed = false;
     };
     const begin = (e: TouchEvent) => {
@@ -749,12 +738,8 @@ function FeedView({ emptyMessage, grid = false, active = true, filter: normalize
       const dx = e.touches[0].clientX - start.x, dy = e.touches[0].clientY - start.y;
       if (dy < 0 || (Math.abs(dx) > 6 && Math.abs(dx) >= dy)) return cancel();
       if (dy < 6) { armed = false; return; }
-      pulling = true;
-      clearTimeout(timer);
-      setPullFailed(false);
       if (e.cancelable) e.preventDefault();
       armed = dy >= 72;
-      setPullStatus(armed ? "Solte para atualizar" : "Puxe para atualizar");
     };
     const end = (event: TouchEvent) => {
       const point = event.changedTouches[0];
@@ -770,8 +755,7 @@ function FeedView({ emptyMessage, grid = false, active = true, filter: normalize
     const stop = watchForeground(run, 45000);
     if (Date.now() - lastSync.current > 45000) void run().catch(() => {});
     return () => {
-      stop(); controller.abort(); clearTimeout(timer); setPullStatus("");
-      setPullFailed(false);
+      stop(); controller.abort(); setRefreshState("idle");
       main?.removeEventListener("touchstart", begin);
       main?.removeEventListener("touchmove", move);
       main?.removeEventListener("touchend", end);
@@ -792,11 +776,13 @@ function FeedView({ emptyMessage, grid = false, active = true, filter: normalize
   }), [memberId, normalizedFilter]);
 
   useEffect(() => {
-    if (pullStatus === "Feed em dia" && newPosts.length) {
+    if (refreshState !== "complete") return;
+    if (newPosts.length) {
       setItems(current => sortPosts([...newPosts, ...current]));
       setNewPosts([]);
     }
-  }, [pullStatus, newPosts]);
+    setRefreshState("idle");
+  }, [refreshState, newPosts]);
 
   const focusInTimeline = !!focus && items.some((post) => post.id === focus);
   useEffect(() => {
@@ -847,9 +833,8 @@ function FeedView({ emptyMessage, grid = false, active = true, filter: normalize
   const firstPhoto = posts.find(post => !post.spoiler && post.images.length)?.id;
   return <>
     {globalFeed && ready && <div className="feed-refresh" ref={refreshRegion}>
-      <span role="status">{pullStatus}</span>
-      <button className={pullFailed ? "text-button" : "refresh-access"} onClick={() => refreshAction.current()}
-        disabled={pullStatus === "Atualizando…"}>{pullFailed ? "Tentar novamente" : "Atualizar feed"}</button>
+      <button className="refresh-access" onClick={() => refreshAction.current()}
+        disabled={refreshState === "refreshing"}>Atualizar feed</button>
     </div>}
     <ErrorBox error={error} retry={!ready ? () => { setError(""); setLoading(true); setAttempt((value) => value + 1); } : undefined} />
     {loading && !ready && <div className="feed-skeletons" role="status" aria-label="Carregando publicações">
