@@ -39,5 +39,5 @@ export function ViewportImage({ src, alt, priority = false, edge = 192 }: { src:
   }, [admitted, src]);
   const ready = () => { end.current?.(); end.current = undefined; };
   return <img ref={image} src={admitted ? src : undefined} alt={alt} width={edge} height={edge}
-    loading={admitted && typeof IntersectionObserver !== "undefined" ? "eager" : "lazy"} fetchPriority={priority && admitted ? "high" : "auto"} decoding="async" onLoad={ready} onError={ready} />;
+    loading={admitted && typeof IntersectionObserver !== "undefined" ? "eager" : "lazy"} fetchPriority={priority && admitted ? "high" : "auto"} decoding="async" onLoad={event => { ready(); event.currentTarget.classList.add("media-ready"); }} onError={ready} />;
 }

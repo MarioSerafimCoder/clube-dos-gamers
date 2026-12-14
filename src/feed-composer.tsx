@@ -19,6 +19,7 @@ export function Composer({
 }) {
   const { games, people, member, notify } = useClub();
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
+  const [busy, setBusy] = useState(false), [link, setLink] = useState("");
   const draftKey = "club-feed-draft:" + member.id;
   const [draft, setDraft] = useState(() => { try { return localStorage.getItem(draftKey) ?? ""; } catch { return ""; } });
   const [showLink, setShowLink] = useState(false), [showGame, setShowGame] = useState(false),
@@ -32,10 +33,12 @@ export function Composer({
     setPreviews(urls);
     return () => urls.forEach(URL.revokeObjectURL);
   }, [files]);
+  const disabled = !draft.trim() && !files.length && !(showLink && link.trim());
+  const sending = uploadProgress !== null && uploadProgress < 1 ? Math.floor(uploadProgress * 100) + "%" : "Enviando…";
   return (
-    <Modal title="Nova publicação" close={close} className="composer-dialog" headerAction={<button type="submit" form="composer-post-form" className="primary composer-publish">Publicar</button>}>
+    <Modal title="Nova publicação" close={close} locked={busy} className="composer-dialog" headerAction={<button type="submit" form="composer-post-form" className="primary composer-publish" disabled={busy || disabled} aria-busy={busy}>{busy ? sending : "Publicar"}</button>}>
       <ActionForm
-        id="composer-post-form"
+        id="composer-post-form" closeOnSuccess onBusy={setBusy} disabled={disabled}
         className="composer-form"
         label="Publicar"
         done={() => {
@@ -63,7 +66,7 @@ export function Composer({
               if (id) input.images.push(id);
             }
             const created = await api<{ id: number }>("/posts", "POST", postSchema.parse(input));
-            await announceFeedPost(created.id);
+            void announceFeedPost(created.id);
             try { localStorage.removeItem(draftKey); } catch { /* Optional storage. */ }
             setDraft("");
           } finally {
@@ -71,6 +74,7 @@ export function Composer({
           }
         }}
       >
+        <fieldset className="composer-fields" disabled={busy}>
         <TextArea
           autoFocus={window.matchMedia("(pointer: fine)").matches}
           label="O que você anda jogando?"
@@ -119,7 +123,7 @@ export function Composer({
         {showLink && <Field
           label="Link (opcional)"
           name="link"
-          type="url"
+          type="url" value={link} onChange={event => setLink(event.currentTarget.value)}
           placeholder="https://"
         />}
         {showGame && <><label>
@@ -151,6 +155,7 @@ export function Composer({
           <input type="checkbox" name="spoiler" /> Contém spoilers — ocultar até
           a pessoa revelar
         </label>}
+        </fieldset>
       </ActionForm>
       {draft && <button type="button" className="text-button composer-discard" onClick={() => setDiscardOpen(true)}>Descartar rascunho</button>}
       {discardOpen && <Modal title="Descartar rascunho?" close={() => setDiscardOpen(false)}><p>O texto salvo neste dispositivo será removido.</p><div className="row between"><button type="button" className="secondary" onClick={() => setDiscardOpen(false)}>Continuar editando</button><button type="button" className="danger" onClick={() => { try { localStorage.removeItem(draftKey); } catch { /* Optional storage. */ } setDraft(""); setDiscardOpen(false); close(); }}>Descartar</button></div></Modal>}

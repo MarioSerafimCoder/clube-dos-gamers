@@ -134,3 +134,21 @@ test("o servidor distingue aprovação de filiação e recusa acesso sem sessão
   expect(response.status()).toBe(403);
   expect((await response.json()).code).toBe("member_inactive");
 });
+
+test("dispensar o diálogo durante troca de aba não reabre o painel ao retornar", async ({ page }) => {
+  await fixture(page);
+  await page.goto("/#/perfil/navigation-a");
+  const settings = page.getByRole("button", { name: "Configurações do perfil" });
+  await settings.click();
+  const dialog = page.getByRole("dialog", { name: "Configurações do perfil" });
+  await dialog.getByRole("button", { name: "Fechar", exact: true }).evaluate((button: HTMLButtonElement) => {
+    button.click();
+    location.hash = "/";
+  });
+  await expect(page.locator(".home-route")).toBeVisible();
+  await go(page, "/perfil/navigation-a");
+  await expect(own(page)).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+  await settings.click({ timeout: 3000 });
+  await expect(dialog).toBeVisible();
+});

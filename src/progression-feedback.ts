@@ -28,7 +28,7 @@ export function useProgressionFeedback(member: Member | null, notify: ClubContex
             const message = leveled && next.level === 100
               ? `Nível máximo alcançado · ${next.title} · +${increase} XP`
               : leveled ? `Nível ${next.level} · +${increase} XP` : `+${increase} XP`;
-            announce(message, leveled ? "celebrate" : undefined, leveled ? next.level === 100 ? "max-level" : "level" : "confirm");
+            announce(message, leveled ? next.level === 100 ? "max-level" : "level" : "confirm");
           }
           xp = result.xp;
           invalidateQueries("/members/" + id + "/progress-summary", "/progression", "/progression/xp", "/progression/cosmetics");

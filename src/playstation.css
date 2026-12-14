@@ -76,14 +76,14 @@
 }
 
 :root[data-console-theme="playstation"] :is(.secondary, .bottom-nav .nav-publish, .tabs > :is(a, button)):not(.danger) {
-  background: var(--ps-metal);
+  background: var(--ps-metal) #a6a8bc;
   border-color: var(--ps-metal-rim);
   color: var(--ps-metal-ink);
 }
 
 :root[data-console-theme="playstation"] :is(.primary, .cream, .side-nav .nav-publish):not(.danger),
 :root[data-console-theme="playstation"] :is(.side-nav, .bottom-nav, .tabs) :is([aria-current="page"], [aria-pressed="true"], .nav-publish[aria-expanded="true"]):not(.danger) {
-  background: var(--ps-selection);
+  background: var(--ps-selection) #36599f;
   color: var(--ps-selection-ink);
   border-color: var(--ps-selection-rim);
   box-shadow: var(--ps-glow);

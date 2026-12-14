@@ -16,7 +16,7 @@
   background: var(--surface);
   box-shadow: 0 12px 40px color-mix(in srgb, var(--color-shadow) 56%, transparent), inset 0 0 20px color-mix(in srgb, var(--celebration-accent) 12%, transparent);
   cursor: pointer;
-  animation: celebration-enter .24s ease-out both;
+  animation: celebration-enter var(--motion-reward) ease-out both;
 }
 .celebration-rarity-uncommon,
 .celebration-rarity-rare,
@@ -74,18 +74,13 @@
 .mention-suggestions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
 .mention-suggestions button { min-height: 36px; padding: 5px 10px; border: 1px solid var(--border); border-radius: 5px; color: var(--light-green); background: var(--surface); }
 
-.post-footer > button, .social-preference input, .mention-suggestions button,
-.reaction-options button { transition: transform .14s ease, border-color .14s ease, background-color .14s ease; }
-.post-footer > button:active, .reaction-options button:active, .mention-suggestions button:active { transform: scale(.96); }
 
 @media (max-width: 640px) {
   .celebration-toast { right: 10px; bottom: calc(78px + env(safe-area-inset-bottom)); width: min(420px, calc(100vw - 20px)); }
-  :root:has(.celebration-toast) .toast { bottom: calc(220px + env(safe-area-inset-bottom)); }
   .post-footer { flex-wrap: wrap; }
   .post-save { margin-left: 0; }
   .comments-backdrop { display: block; position: fixed; z-index: 1001; inset: 0; width: 100%; height: 100%; border: 0; border-radius: 0; background: color-mix(in srgb,var(--color-shadow) 58%,transparent); }
-  .comments { position: fixed; z-index: 1011; inset: auto 0 0; max-height: min(84dvh, 740px); overflow-y: auto; overscroll-behavior: contain; padding: 12px max(16px, env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); border: 1px solid var(--border); border-bottom: 0; border-radius: 14px 14px 0 0; background: var(--surface); box-shadow: 0 -12px 40px color-mix(in srgb,var(--color-shadow) 50%,transparent); animation: comments-up .2s ease-out both; }
-  @keyframes comments-up { from { transform: translateY(18px); opacity: .7; } to { transform: translateY(0); opacity: 1; } }
+  .comments { position: fixed; z-index: 1011; inset: auto 0 0; max-height: min(84dvh, 740px); overflow-y: auto; overscroll-behavior: contain; padding: 12px max(16px, env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); border: 1px solid var(--border); border-bottom: 0; border-radius: 14px 14px 0 0; background: var(--surface); box-shadow: 0 -12px 40px color-mix(in srgb,var(--color-shadow) 50%,transparent); }
 }
 @media (prefers-reduced-motion: reduce) {
   .celebration-toast, .celebration-duration, .post-footer > button, .reaction-options button, .mention-suggestions button { animation: none !important; transition: none !important; }

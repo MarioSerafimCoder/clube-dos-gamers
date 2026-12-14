@@ -18,14 +18,12 @@ function LevelShield({ level, title }: { level: number; title: string }) {
   useEffect(() => {
     const leveledUp = level > previousLevel.current;
     previousLevel.current = level;
-    if (!leveledUp || matchMedia("(prefers-reduced-motion: reduce)").matches ||
-        document.documentElement.dataset.reducedMotion === "true") return;
-    const animation = shield.current?.animate([
-      { transform: "translateY(0)", filter: "brightness(1)" },
-      { transform: "translateY(-3px)", filter: "brightness(1.24)" },
-      { transform: "translateY(0)", filter: "brightness(1)" },
-    ], { duration: 500, easing: "ease-out" });
-    return () => animation?.cancel();
+    const node = shield.current;
+    if (!leveledUp || !node) return;
+    node.dataset.levelUp = "true";
+    const clear = () => { delete node.dataset.levelUp; };
+    node.addEventListener("animationend", clear, { once: true });
+    return () => { node.removeEventListener("animationend", clear); clear(); };
   }, [level]);
 
   return <div className="credential-level" ref={shield} title={title}>

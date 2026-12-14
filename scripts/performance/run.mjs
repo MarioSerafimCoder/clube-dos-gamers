@@ -136,7 +136,7 @@ try {
       const firstProfile = { usefulMs: await page.evaluate(() => performance.now() - window.__CDG_FIRST_PROFILE__) };
       await page.locator(".credential-progress").waitFor();
       firstProfile.mainMs = await page.evaluate(() => performance.now() - window.__CDG_FIRST_PROFILE__);
-      await page.locator(".profile-post-tile").first().waitFor();
+      await page.locator(".profile-post-tile:visible").first().waitFor();
       firstProfile.gridMs = await page.evaluate(() => performance.now() - window.__CDG_FIRST_PROFILE__);
       if (i >= 0) env.firstProfileSamples.push(firstProfile);
       if (i >= 0) env.cold.push(cold);
@@ -197,7 +197,7 @@ try {
     // B first visit, then a separate warm-up, then C >=30 revisits.
     env.firstProfile = await navigate(profileRoute, ".profile-credential h1", ".credential-progress");
     await page.locator(".credential-progress").waitFor();
-    await page.locator(".profile-post-tile").first().waitFor();
+    await page.locator(".profile-post-tile:visible").first().waitFor();
     env.firstProfile.completeGridMs = await page.evaluate(() => performance.now() - window.__CDG_NAV__.start);
     for (let i = -1; i < samples; i++) {
       await navigate("/", "article.post");
@@ -217,10 +217,11 @@ try {
       catch { env.deep.push({ label, error: "Main content unavailable" }); }
     }
     await navigate("/perfil/" + others[0].id, ".profile-credential h1");
-    await page.locator(".profile-post-tile").first().click();
+    await page.locator(".profile-post-tile:visible").first().click();
     await page.locator(".profile-post-dialog article.post").waitFor();
     await page.getByRole("button", { name: "Fechar", exact: true }).last().click();
-    env.deep.push({ label: "other-profile-publication-close", profilePreserved: await page.locator(".profile-credential").isVisible() });
+    await page.locator(".profile-post-dialog").waitFor({ state: "hidden" });
+    env.deep.push({ label: "other-profile-publication-close", profilePreserved: await page.locator(".profile-credential:visible").isVisible() });
     await navigate(profileRoute + "/acervo", ".collection-filters");
     await page.getByRole("button", { name: /^Favoritos/ }).click();
     await page.locator(".collection-game").first().waitFor();
@@ -315,12 +316,17 @@ try {
     await privatePage.locator("article.post:visible").first().waitFor();
     const nonAdmin = await privatePage.request.get("/api/admin/members");
     env.security.push({ kind: "admin-authorization", nonAdminStatus: nonAdmin.status() });
-    await privatePage.getByRole("button", { name: "Sair do clube", exact: true }).first().click();
+    // The UI clears private DOM before the sign-out response clears cookies.
+    await Promise.all([
+      privatePage.waitForResponse(res => new URL(res.url()).pathname === "/api/auth/sign-out" && res.ok()),
+      privatePage.getByRole("button", { name: "Sair do clube", exact: true }).first().click(),
+    ]);
     await privatePage.waitForFunction(() => document.querySelectorAll("article.post").length === 0);
     env.security.push({ kind: "ui-logout", privateArticlesVisible: await privatePage.locator("article.post:visible").count(), feedDiskEntries: await privatePage.evaluate(async () => { const db = await new Promise(resolve => { const r = indexedDB.open("clube-feed-v1", 1); r.onsuccess = () => resolve(r.result); }); const count = await new Promise(resolve => { const r = db.transaction("views").objectStore("views").count(); r.onsuccess = () => resolve(r.result); }); db.close(); return count; }) });
     await isolated.clearCookies();
     await isolated.addCookies(otherStates[0].cookies);
-    await privatePage.goto("/#/perfil/" + others[0].id);
+    // A hash-only navigation would reuse the signed-out React tree.
+    await privatePage.goto("/?switch=1#/perfil/" + others[0].id);
     await privatePage.locator(".profile-credential h1").waitFor();
     env.security.push({ kind: "account-switch", correctIdentity: (await privatePage.locator(".profile-credential h1").textContent()) === "Benchmark 2" });
     const blocked = await admin.put("/api/admin/members/" + others[0].id, { data: { status: "blocked" } });
@@ -332,7 +338,7 @@ try {
     const removedRead = await admin.get("/api/posts/" + postIds.at(-1));
     await navigate("/", "article.post");
     await navigate(profileRoute, ".credential-progress");
-    await page.locator(".profile-post-tile").first().click();
+    await page.locator(".profile-post-tile:visible").first().click();
     const staleDeletedContentVisible = await page.locator(".profile-post-dialog .post-body").textContent().then(text => text === "Local performance publication 35").catch(() => null);
     env.security.push({ kind: "deleted-post", deleteStatus: removed.status(), readStatus: removedRead.status(), staleDeletedContentVisible });
     const signout = await page.request.post("/api/auth/sign-out", { headers: { Origin: baseURL }, data: {} });

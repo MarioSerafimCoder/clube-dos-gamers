@@ -86,7 +86,7 @@
   color: var(--catalog-artwork-text);
   backdrop-filter: blur(8px);
   box-shadow: none;
-  transition: background-color 180ms ease, color 180ms ease, transform 180ms ease, opacity 180ms ease;
+  transition-property: transform, opacity;
 }
 .catalog-game .game-icon-actions svg { width: 19px; height: 19px; }
 :root .catalog-game .game-icon-actions button[aria-pressed="true"] {
@@ -160,7 +160,7 @@
   font: 600 12px/1.35 var(--font);
   text-align: start;
   white-space: normal;
-  transition: background-color 180ms ease, opacity 180ms ease, transform 180ms ease;
+  transition-property: transform, opacity;
 }
 .catalog-game .nominate-action > button > svg { flex: 0 0 16px; }
 .catalog-game .nominate-action > button > span { min-width: 0; overflow-wrap: anywhere; }

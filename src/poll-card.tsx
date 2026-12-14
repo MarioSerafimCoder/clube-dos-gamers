@@ -103,7 +103,7 @@ export function PollCard({ poll: p }: { poll: Poll }) {
           {open && (
             <div className="row poll-actions">{!p.month && <button
               className={selected === n.id ? "confirmed" : "secondary"}
-              disabled={busy}
+              aria-busy={busy && optimisticVote === n.id} disabled={busy}
               aria-pressed={selected === n.id}
               onClick={() => vote(n.id)}
             >

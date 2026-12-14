@@ -1,3 +1,4 @@
+import { dismissPanel, usePanel } from "./motion";
 import {
   useContext,
   useEffect,
@@ -151,7 +152,8 @@ export function Modal({
   className,
   headerAction,
   footer,
-  swipeToClose = false,
+  swipeToClose = true,
+  locked = false,
 }: {
   title: string;
   children: ReactNode;
@@ -160,48 +162,28 @@ export function Modal({
   headerAction?: ReactNode;
   footer?: ReactNode;
   swipeToClose?: boolean;
+  locked?: boolean;
 }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  const swipe = useRef<{ id: number; x: number; y: number } | null>(null);
-  useEffect(() => {
-    const dialog = ref.current!,
-      previous = document.activeElement as HTMLElement;
-    dialog.showModal();
-    return () => {
-      dialog.close();
-      previous?.focus({ preventScroll: true });
-    };
-  }, []);
+  const { ref, dismiss, drag } = usePanel<HTMLDialogElement>(close);
   return (
     <dialog
       ref={ref}
       className={[className, footer && "dialog-with-footer"].filter(Boolean).join(" ")}
       aria-label={title}
-      onCancel={event => { if (event.target === event.currentTarget) close(); }}
+      onCancel={event => { if (event.target === event.currentTarget) { event.preventDefault(); if (!locked) dismiss(); } }}
       onClick={(e) => {
-        if (e.target === e.currentTarget) close();
+        if (!locked && e.target === e.currentTarget) dismiss();
       }}
     >
       <div className="modal-inner">
         <header className={"row between" + (swipeToClose ? " modal-swipe-header" : "")}
-          onPointerDown={swipeToClose ? (event) => {
-            if (!event.isPrimary || event.button !== 0 || (event.target as Element).closest("button, a")) return;
-            swipe.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
-            event.currentTarget.setPointerCapture(event.pointerId);
-          } : undefined}
-          onPointerCancel={() => { swipe.current = null; }}
-          onPointerUp={(event) => {
-            const start = swipe.current;
-            swipe.current = null;
-            if (start?.id === event.pointerId && event.clientY - start.y >= 48 &&
-                event.clientY - start.y > Math.abs(event.clientX - start.x)) close();
-          }}>
+          {...(swipeToClose && !locked ? drag : {})}>
           <div className="row composer-modal-heading"><h2>{title}</h2>{headerAction}</div>
           <button
             type="button"
             className="icon-button"
-            aria-label="Fechar"
-            onClick={close}
+            aria-label="Fechar" disabled={locked}
+            onClick={dismiss}
           >
             <Icon name="close" />
           </button>
@@ -218,7 +200,13 @@ export function ActionForm({
   done,
   className,
   id,
+  closeOnSuccess = false,
+  onBusy,
+  disabled,
 }: {
+  closeOnSuccess?: boolean;
+  onBusy?: (busy: boolean) => void;
+  disabled?: boolean;
   children?: ReactNode;
   submit: (data: FormData) => Promise<unknown>;
   label?: string;
@@ -229,30 +217,39 @@ export function ActionForm({
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const club = useContext(Club);
+  const locked = useRef(false);
   async function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (busy) return;
+    if (locked.current || disabled) return;
     const form = e.currentTarget,
       data = new FormData(form, (e.nativeEvent as SubmitEvent).submitter);
+    locked.current = true; onBusy?.(true);
     setBusy(true);
     setError("");
+    let closing = false;
     try {
       await submit(data);
       form.reset();
-      done?.();
+      if (done && closeOnSuccess) {
+        closing = true;
+        dismissPanel(form.closest("dialog"), done);
+      } else done?.();
       club?.playFeedback("confirm");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Falha ao salvar");
       club?.playFeedback("error");
     } finally {
-      setBusy(false);
+      if (!closing) {
+        locked.current = false; onBusy?.(false);
+        setBusy(false);
+      }
     }
   }
   return (
-    <form id={id} className={className} onSubmit={save}>
+    <form aria-busy={busy} id={id} className={className} onSubmit={save}>
       {children}
       <ErrorBox error={error} />
-      <button className="primary" disabled={busy}>
+      <button className="primary" disabled={busy || disabled}>
         {busy ? "Salvando…" : label}
       </button>
     </form>
@@ -300,6 +297,7 @@ function GameCoverContent({ cover, fallbackCover, title, priority = false }: Gam
   return cover && attempt < maxAttempts ? (
     <img
       key={attempt}
+      onLoad={event => event.currentTarget.classList.add("media-ready")}
       crossOrigin={igdb && !direct ? "anonymous" : undefined}
       referrerPolicy="no-referrer"
       loading={priority ? "eager" : "lazy"}

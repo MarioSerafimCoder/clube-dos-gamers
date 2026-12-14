@@ -199,7 +199,10 @@ test("grade preserva spoilers, abre uma publicação e reverte curtida recusada"
     if (path === "/api/posts") return route.fulfill({ json: { items: posts, next: null, revision: 1 } });
     if (path.endsWith("/comments")) { commentsReads++; return route.fulfill({ json: [] }); }
     if (path.endsWith("/like")) { await new Promise((resolve) => setTimeout(resolve, 250)); return route.fulfill({ status: fail ? 503 : 200, json: fail ? { error: "Falha simulada" } : { likes: 1, likedByMe: true } }); }
-    if (path.startsWith("/api/images/")) return route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect width="200" height="200" fill="purple"/></svg>' });
+    if (path.startsWith("/api/images/")) {
+      const edge = url.searchParams.get("variant") === "thumb" ? 192 : 200;
+      return route.fulfill({ contentType: "image/svg+xml", body: `<svg xmlns="http://www.w3.org/2000/svg" width="${edge}" height="${edge}"><rect width="100%" height="100%" fill="purple"/></svg>` });
+    }
     return route.fulfill({ json: [] });
   });
   await page.goto("/#/perfil/" + author.id);

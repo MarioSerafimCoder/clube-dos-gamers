@@ -101,7 +101,7 @@ export function NominateGame({ game, compact = false, catalogCard = false, detai
     {match && !isMine ? <small className="nomination-status">{poll.month ? "Este jogo já foi indicado por outro membro e está participando do próximo sorteio." : "Já indicado por " + (match.memberNickname ? "@" + match.memberNickname : match.memberName)}</small> :
       <button type="button" aria-pressed={optimisticSelected ?? isMine} className={(optimisticSelected ?? isMine) ? "text-button selected" : compact ? "secondary" : "primary"}
         aria-haspopup={maxed && !isMine ? "dialog" : undefined}
-        disabled={busy || preview.loading || (!details && query?.loading)}
+        aria-busy={busy} disabled={busy || preview.loading || (!details && query?.loading)}
         onClick={() => maxed && !isMine ? setReplace(true) : void submit()}>
         {catalogCard ? <><Icon name={(optimisticSelected ?? isMine) ? "check" : maxed ? "reload" : "plus"} width="16" height="16" /><span>{busy ? optimisticSelected ? "Indicado · salvando…" : "Removendo…" : label}</span></> : busy ? optimisticSelected ? "✓ Indicado · salvando…" : "Removendo…" : label}
       </button>}

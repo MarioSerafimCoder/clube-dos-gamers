@@ -112,7 +112,11 @@ function confirmedMutation(path: string, method: string, input: unknown, output:
   const game = path.match(/^\/(games|catalog\/games)\/(\d+)\/(preferences|state)$/);
   if (game) {
     const id = Number(game[2]), provider = game[1] === "games" ? "club" : "igdb";
-    const patch = method === "DELETE" ? { status: null, wishlist: false, favorite: false } : result;
+    // PATCH responses include unrelated columns that may already be stale.
+    const fields = input as Record<string, unknown>;
+    const patch = method === "DELETE" ? { status: null, wishlist: false, favorite: false }
+      : method !== "PATCH" ? result : Object.fromEntries(Object.entries({ ...fields, ...result }).filter(([key]) =>
+        key === "updated" || (["favorite", "wishlist", "status"].includes(key) && key in fields) || (key === "status" && "wishlist" in fields)));
     for (const [key, entry] of [...cached.entries]) {
       if (!entry.data || entry.removed) continue;
       if (key.split("?")[0] === "/collection") {

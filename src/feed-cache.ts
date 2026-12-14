@@ -125,6 +125,7 @@ export function feedMatches(post: FeedPost, filter: string) {
   for (const [key, value] of new URLSearchParams(filter)) {
     if (key === "author" && value === post.author || key === "game" && Number(value) === post.game ||
       key === "meeting" && Number(value) === post.meeting || key === "externalGame" && post.gameProvider === "igdb" && Number(value) === post.externalGameId ||
+      key === "provider" && value === "igdb" && post.gameProvider === value ||
       key === "reviewsOnly" && value === "1" && post.isReview || key === "saved" && post.savedByMe) continue;
     return false;
   }

@@ -143,9 +143,10 @@ test("ações sobre a capa respondem imediatamente, persistem e revertem falhas 
   await favorite.click();
   await expect(favorite).toHaveAttribute("aria-pressed", "true");
   await expect(card.locator(".game-icon-actions")).toHaveAttribute("aria-busy", "true");
-  await expect(save).toBeDisabled();
-  await expect(favorite).toBeEnabled();
+  await expect(favorite).toBeDisabled();
+  await expect(save).toBeEnabled();
   await save.click();
+  await expect(favorite).toBeEnabled();
   await expect(save).toHaveAttribute("aria-pressed", "true");
   await expect(save).toBeEnabled();
   await expect(page).toHaveURL(/#\/jogos$/);

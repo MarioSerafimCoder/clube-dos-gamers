@@ -138,7 +138,7 @@ export default function ConsoleThemeSettings({ appearance, update }: { appearanc
     </section>
     <div className="theme-actions">
       <button type="button" disabled={busy} onClick={cancel}>Cancelar</button>
-      <button className={"theme-apply" + (confirmation ? " theme-confirmation" : "")} type="button" disabled={busy || !changed} onClick={() => void save()}>
+      <button className={"theme-apply" + (confirmation ? " theme-confirmation" : "")} type="button" aria-busy={busy} disabled={busy || !changed} onClick={() => void save()}>
         {busy ? "Aplicando…" : confirmation ? "✓ Tema aplicado" : "Aplicar tema"}
       </button>
     </div>

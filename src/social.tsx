@@ -15,11 +15,18 @@ const celebrationCue = (event: Celebration): FeedbackCue => event.kind === "achi
   : event.kind === "cosmetic" ? "item"
   : event.kind === "level" ? "level" : "celebrate";
 
-export function CelebrationCenter() {
+export function CelebrationCenter({ onActive }: { onActive: (value: boolean) => void }) {
   const { member, people, playFeedback } = useClub();
   const query = useQuery<Celebration[]>(member.status === "active" ? "/celebrations" : null);
   const [queue, setQueue] = useState<Celebration[]>([]), [active, setActive] = useState<Celebration | null>(null), [retry, setRetry] = useState(0);
   const seen = useRef(new Set<number>()), feedbackRef = useRef(playFeedback);
+  const displayed = useRef(new Set<number>());
+  const finishing = useRef(false);
+  const storageKey = "club-celebration-shown:" + member.id;
+  useEffect(() => {
+    try { displayed.current = new Set(JSON.parse(sessionStorage.getItem(storageKey) ?? "[]")); } catch { /* optional */ }
+    return () => onActive(false);
+  }, [storageKey, onActive]);
   const client = useRef<string | null>(null);
   if (!client.current) {
     try { client.current = sessionStorage.getItem("club-celebration-client") ?? crypto.randomUUID(); sessionStorage.setItem("club-celebration-client", client.current); }
@@ -43,7 +50,7 @@ export function CelebrationCenter() {
   }, [member.id, member.status]);
   useEffect(() => {
     const event = queue[0];
-    if (!event || active) return;
+    if (!event || active || finishing.current) return;
     let current = true;
     api<{ claimed: boolean }>("/celebrations/" + event.id + "/claim", "PUT", { client: client.current }).then(({ claimed }) => {
       if (!current) return;
@@ -51,8 +58,15 @@ export function CelebrationCenter() {
         window.setTimeout(() => { if (current) setRetry((value) => value + 1); }, 65000);
         return;
       }
-      setActive(event);
       setQueue((items) => items.filter((item) => item.id !== event.id));
+      if (displayed.current.has(event.id)) {
+        finish(event);
+        return;
+      }
+      displayed.current.add(event.id);
+      try { sessionStorage.setItem(storageKey, JSON.stringify([...displayed.current].slice(-64))); } catch { /* optional */ }
+      onActive(true);
+      setActive(event);
       feedbackRef.current(celebrationCue(event));
     }).catch(() => {
       window.setTimeout(() => { if (current) { setRetry((value) => value + 1); invalidateQueries("/celebrations"); } }, 5000);
@@ -64,16 +78,23 @@ export function CelebrationCenter() {
     const timer = window.setTimeout(() => finish(active), 4500);
     return () => window.clearTimeout(timer);
   }, [active?.id]);
-  if (!active) return null;
-  const badge = active.kind === "achievement";
+
+
   function finish(event: Celebration) {
-    api("/celebrations/" + event.id + "/ack", "PUT", { client: client.current }).then(() => setActive((current) => current?.id === event.id ? null : current)).catch(() => {
-      setActive((current) => current?.id === event.id ? null : current);
+    if (finishing.current) return;
+    finishing.current = true;
+    void api("/celebrations/" + event.id + "/ack", "PUT", { client: client.current }).catch(() => {
+      // Let the existing foreground poll retry. Never replay the reward.
       seen.current.delete(event.id);
-      setQueue((items) => [event, ...items.filter((item) => item.id !== event.id)]);
-      window.setTimeout(() => { setRetry((value) => value + 1); invalidateQueries("/celebrations"); }, 5000);
+    }).finally(() => {
+      finishing.current = false;
+      onActive(false);
+      setActive(null);
+      setRetry(value => value + 1);
     });
   }
+  if (!active) return null;
+  const badge = active.kind === "achievement";
   return <aside className={"celebration-toast celebration-rarity-" + (active.rarity ?? "common")} role="status" aria-live="polite" onClick={() => { location.hash = active.destination; finish(active); }}>
     <div className="celebration-art" aria-hidden="true">{badge ? <AchievementSprite code={active.ref} size={64} recent /> : <Avatar person={people.find((person) => person.id === member.id)} size="large" />}</div>
     <div className="celebration-copy">

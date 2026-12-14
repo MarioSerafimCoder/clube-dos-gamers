@@ -1,3 +1,4 @@
+import { useGameFeedback } from "./game-feedback";
 import { GameResult } from "./verdict";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { api, invalidateQueries, useQuery, type CatalogGame, type Cycle } from "./api";
@@ -35,9 +36,6 @@ export function ExternalGamePage({ id }: { id: string }) {
   const path = Number.isSafeInteger(externalId) && externalId > 0 ? "/catalog/games/" + externalId : null;
   const query = useCatalogQuery<Pick<CatalogGame, "id" | "title"> & Partial<CatalogGame>>(path);
   const privateQuery = useQuery<Pick<CatalogGame, "personal" | "ratingAverage" | "ratingCount" | "reviewCount" | "myReview" | "experiences" | "clubCycles">>(path && online ? path + "?personal=1" : null, version);
-  const [personal, setPersonal] = useState<CatalogGame["personal"] | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
   const [reviewOpen, setReviewOpen] = useState(false);
   const [reviewScore, setReviewScore] = useState<number | null>(null);
   const currentCycle = useQuery<Cycle>(online ? "/cycles/current" : null);
@@ -50,7 +48,7 @@ export function ExternalGamePage({ id }: { id: string }) {
     externalRatingCount: 0, criticRatingCount: 0,
     ...query.data, ...privateData,
   };
-  useEffect(() => setPersonal(privateData?.personal ?? null), [path, privateData]);
+  const { state: personal, error, busy, run } = useGameFeedback(externalId, privateData?.personal);
   const activePersonal = personal ?? privateData?.personal ?? { status: null, wishlist: false, favorite: false, rating: null };
   const review = game?.myReview ?? null;
   const gallery = game?.screenshots ?? [];
@@ -85,36 +83,21 @@ export function ExternalGamePage({ id }: { id: string }) {
 
   const refreshGame = () => invalidateQueries("/catalog/games/" + externalId, "/catalog/personal", "/collection", "/game-lists/", "/recommendations");
   const savePersonal = async (patch: Partial<CatalogGame["personal"]>, experience?: "played" | "finished") => {
-    if (busy) return;
-    const next = { ...activePersonal, ...patch };
-    setPersonal(next);
-    setBusy(true); setError("");
-    try {
+    return run("favorite" in patch ? "favorite" : "library", patch, async () => {
       await api("/catalog/games/" + externalId + "/state", "PATCH", {
         ...patch,
         ...(experience ? { experience } : {}),
       });
       if (experience === "finished") notify("Jogo finalizado!", "celebrate");
-    } catch (exception) {
-      setPersonal(activePersonal);
-      setError((exception as Error).message);
-    } finally {
-      setBusy(false);
-    }
+      if (experience === "played") notify("Jogo marcado como jogado");
+    });
   };
-  const rate = async (score: number) => {
-    setBusy(true); setError("");
+  const rate = (score: number) => {
     const previous = activePersonal.rating;
-    setPersonal({ ...activePersonal, rating: previous === score ? null : score });
-    try {
+    return run("rating", { rating: previous === score ? null : score }, async () => {
       await api("/catalog/games/" + externalId + "/rating", previous === score ? "DELETE" : "PUT", previous === score ? undefined : { score });
       refreshGame();
-    } catch (exception) {
-      setPersonal(activePersonal);
-      setError((exception as Error).message);
-    } finally {
-      setBusy(false);
-    }
+    });
   };
 
   return (
@@ -146,10 +129,10 @@ export function ExternalGamePage({ id }: { id: string }) {
 
           <div className="game-icon-actions" aria-label="Ações do jogo">
             <button type="button" className="icon-button secondary game-favorite-action" aria-label="Favoritar jogo" title="Favoritar jogo"
-              aria-pressed={activePersonal.favorite} disabled={busy || !privateData}
+              aria-pressed={activePersonal.favorite} aria-busy={busy("favorite")} disabled={busy("favorite") || !privateData}
               onClick={() => void savePersonal({ favorite: !activePersonal.favorite })}><Icon name="heart" /><span>{activePersonal.favorite ? "Favorito" : "Favoritar"}</span></button>
             <button type="button" className="icon-button secondary game-save-action" aria-label="Salvar em Quero jogar" title="Salvar em Quero jogar"
-              aria-pressed={(activePersonal.wishlist || activePersonal.status === "want")} disabled={busy || !privateData}
+              aria-pressed={(activePersonal.wishlist || activePersonal.status === "want")} aria-busy={busy("library")} disabled={busy("library") || !privateData}
               onClick={() => void savePersonal({ wishlist: !(activePersonal.wishlist || activePersonal.status === "want"), ...(activePersonal.status === "want" ? { status: null } : {}) })}><Icon name="bookmark" /><span>Quero jogar</span></button>
             <GameShare game={{ provider: "igdb", id: externalId, title: game.title }} showLabel />
             <Suspense fallback={null}><AddToGameList game={{ provider: "igdb", game: externalId, title: game.title, cover: game.cover ?? null }} /></Suspense>
@@ -160,15 +143,15 @@ export function ExternalGamePage({ id }: { id: string }) {
           {privateQuery.loading && !privateData && <p role="status">Carregando seus registros pessoais…</p>}
           <ErrorBox error={privateQuery.error} retry={privateQuery.retry} />
           <label className="game-progress-select"><span><Icon name="game" />Seu progresso</span>
-            <select aria-label="Seu progresso pessoal" value={activePersonal.status ?? ""} disabled={busy || !privateData} onChange={event => { const status = event.target.value || null; void savePersonal({ status }, status === "played" || status === "finished" ? status : undefined); }}>
+            <select aria-label="Seu progresso pessoal" value={activePersonal.status ?? ""} aria-busy={busy("library")} disabled={busy("library") || !privateData} onChange={event => { const status = event.target.value || null; void savePersonal({ status }, status === "played" || status === "finished" ? status : undefined); }}>
               <option value="">Sem registro pessoal</option>{personalStatuses.map(status => <option key={status} value={status}>{personalStatusNames[status]}</option>)}
             </select>
           </label>
           <div className="personal-rating">
             <div><span className="game-rating-symbol" aria-hidden="true">★</span><div><strong>Sua avaliação</strong><small className="muted">Nota pessoal, independente da nota do jogo do mês</small></div></div>
             <div className="star-picker" role="group" aria-label="Sua avaliação pessoal de uma a cinco estrelas">
-              {[1,2,3,4,5].map((score) => <button key={score} type="button" aria-label={"Avaliar com " + score + (score === 1 ? " estrela" : " estrelas")} aria-pressed={activePersonal.rating === score} className={activePersonal.rating !== null && score <= activePersonal.rating ? "star active" : "star"} disabled={busy || !privateData} onClick={() => void rate(score)}>★</button>)}
-              {activePersonal.rating !== null && <button className="text-button" type="button" disabled={busy || !privateData} onClick={() => void rate(activePersonal.rating!)}>Remover nota</button>}
+              {[1,2,3,4,5].map((score) => <button key={score} type="button" aria-label={"Avaliar com " + score + (score === 1 ? " estrela" : " estrelas")} aria-pressed={activePersonal.rating === score} className={activePersonal.rating !== null && score <= activePersonal.rating ? "star active" : "star"} aria-busy={busy("rating")} disabled={busy("rating") || !privateData} onClick={() => void rate(score)}>★</button>)}
+              {activePersonal.rating !== null && <button className="text-button" type="button" aria-busy={busy("rating")} disabled={busy("rating") || !privateData} onClick={() => void rate(activePersonal.rating!)}>Remover nota</button>}
             </div>
           </div>
         </section>

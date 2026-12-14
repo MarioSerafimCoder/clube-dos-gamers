@@ -7,7 +7,7 @@ const cues: Record<FeedbackCue, number[]> = {
   "max-level": [330, 440, 554, 660, 880, 1109, 1320],
 };
 let audio: AudioContext | undefined;
-let last = 0;
+let last = -Infinity;
 
 export function prepareFeedback(appearance: Appearance) {
   if (appearance.sound && "AudioContext" in window) {
@@ -19,7 +19,8 @@ export function prepareFeedback(appearance: Appearance) {
 }
 
 export function feedback(cue: FeedbackCue, preferences: Appearance) {
-  if (performance.now() - last < 120) return;
+  if (document.hidden || (!preferences.sound && !preferences.haptic)) return;
+  if (cue !== "error" && performance.now() - last < 120) return;
   last = performance.now();
   if (preferences.haptic && navigator.userActivation?.hasBeenActive && typeof navigator.vibrate === "function") {
     try { navigator.vibrate(cue === "select" ? 8 : cues[cue].length > 2 ? [14, 30, 18] : 14); } catch {}

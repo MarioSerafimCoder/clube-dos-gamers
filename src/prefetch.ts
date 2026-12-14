@@ -43,5 +43,5 @@ if (typeof window !== "undefined") {
   const changed = () => { if (!available(1)) prefetch.suspend(); else prefetch.wake(); };
   document.addEventListener("visibilitychange", changed);
   window.addEventListener("online", changed); window.addEventListener("offline", changed);
-  connection()?.addEventListener("change", changed);
+  connection()?.addEventListener?.("change", changed);
 }

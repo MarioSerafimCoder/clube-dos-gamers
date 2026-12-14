@@ -51,6 +51,7 @@ test("gesto no Início compartilha a sincronização, preserva a lista e permite
   expect(reads).toBe(0);
   await touch(page, "touchstart", 0, 0);
   await touch(page, "touchmove", 0, 90);
+  await expect(page.locator(".pull-indicator")).toHaveCSS("opacity", "1");
   await expect(page.locator(".feed-refresh [role='status']")).toHaveCount(0);
   await touch(page, "touchend", 0, 90, 0);
   await expect.poll(() => reads).toBe(1);
@@ -63,12 +64,14 @@ test("gesto no Início compartilha a sincronização, preserva a lista e permite
   release!();
   await expect(page.locator("article.post").first()).toContainText("Conversa 3");
   await expect(page.locator(".feed-refresh")).toHaveText("Atualizar feed");
+  await expect(page.locator(".pull-indicator")).toHaveAttribute("data-state", "complete");
   fail = true;
   await button.focus();
   await button.press("Enter");
   await expect.poll(() => reads).toBe(2);
   await expect(button).toBeEnabled();
   await expect(page.locator(".feed-refresh")).toHaveText("Atualizar feed");
+  await expect(page.locator(".pull-indicator")).toHaveAttribute("data-state", "failed");
   await expect(page.getByText("Conversa 1")).toBeVisible();
   fail = false; newest = true;
   await button.press("Enter");

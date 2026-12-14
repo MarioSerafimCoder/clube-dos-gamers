@@ -1,0 +1,84 @@
+:root {
+  --motion-press: 100ms;
+  --motion-quick: 160ms;
+  --motion-normal: 180ms;
+  --motion-navigation: 210ms;
+  --motion-panel: 240ms;
+  --motion-exit: 200ms;
+  --motion-pulse: 260ms;
+  --motion-reward: 560ms;
+  --motion-ease: cubic-bezier(.2,.7,.2,1);
+}
+
+button, .button, summary, .tabs a, .bottom-nav a, .side-nav a {
+  transition: transform var(--motion-press) var(--motion-ease), opacity var(--motion-quick), border-color var(--motion-quick);
+}
+:where(button:enabled, .button, summary, .tabs a, .bottom-nav a, .side-nav a):active {
+  transform: scale(.97);
+}
+button:disabled { cursor: not-allowed; opacity: .55; }
+button[aria-busy="true"], form[aria-busy="true"] > .primary { cursor: progress; opacity: .78; }
+:where(button, summary, a, select, textarea, input):focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+.composer-fields { display: contents; }
+.error[role="alert"], .media-ready { animation: appear var(--motion-normal) ease-out; }
+@keyframes appear { from { opacity: .45; } }
+@keyframes rise { from { opacity: .6; translate: 0 6px; } }
+@keyframes unlock { from { opacity: .45; scale: .94; } 45% { scale: 1.03; } }
+.journey-level, .toast, .comment[aria-busy="true"], .post[data-inserted] { animation: rise var(--motion-normal) var(--motion-ease); }
+.credential-level[data-level-up], .journey-frame, .toast[data-reward="true"] { animation: unlock var(--motion-reward) var(--motion-ease); }
+progress::-webkit-progress-value { transition: width var(--motion-normal) var(--motion-ease); }
+
+@keyframes route-tab { from { opacity: .68; } }
+@keyframes route-detail { from { opacity: .65; translate: 14px 0; } }
+@keyframes route-back { from { opacity: .72; translate: -10px 0; } }
+main[data-entry] { animation: route-tab var(--motion-navigation) var(--motion-ease); }
+main[data-entry="detail"] { animation-name: route-detail; }
+main[data-entry="back"] { animation-name: route-back; }
+:is(.side-nav,.bottom-nav) a[aria-current="page"] svg { animation: unlock var(--motion-pulse) var(--motion-ease); }
+:is(.side-nav,.bottom-nav) a[aria-current="page"] span,
+.tabs :is([aria-current="page"],[aria-pressed="true"],[aria-selected="true"]) {
+  text-decoration: underline 2px;
+  text-underline-offset: 3px;
+  animation: appear var(--motion-navigation) ease-out;
+}
+details[open] > :not(summary) { animation: rise var(--motion-quick) var(--motion-ease); }
+@keyframes panel-in { from { opacity: .5; transform: translateY(16px); } }
+@keyframes panel-out { to { opacity: 0; transform: translateY(20px); } }
+dialog[open], .comments { transition: translate var(--motion-normal) var(--motion-ease); animation: panel-in var(--motion-panel) var(--motion-ease); }
+dialog[data-dragging], .comments[data-dragging] { transition: none; }
+dialog[open][data-leaving], .comments[data-leaving] {
+  animation: panel-out var(--motion-exit) ease-in forwards;
+  pointer-events: none;
+}
+dialog[open]::backdrop, .comments-backdrop { animation: appear var(--motion-panel) ease-out; }
+@keyframes dim-out { to { opacity: 0; } }
+dialog[data-leaving]::backdrop, .comments-backdrop:has(+ .comments[data-leaving]) { animation: dim-out var(--motion-exit) ease-in forwards; }
+.modal-swipe-header, .comments-heading { touch-action: pan-x; user-select: none; }
+
+.post-footer button[aria-expanded="true"] svg, .reaction-picker[aria-busy="true"] .selected svg,
+.game-icon-actions button[aria-busy="true"] svg, .star[aria-busy="true"][aria-pressed="true"],
+.post-footer button[aria-busy="true"].share-action svg { animation: post-action-pulse var(--motion-pulse) ease-out; }
+
+.pull-indicator {
+  position: fixed; top: calc(12px + env(safe-area-inset-top)); left: calc(50% - 17px);
+  z-index: 1000; display: grid; place-items: center; width: 34px; height: 34px;
+  border-radius: 50%; background: var(--surface); color: var(--text); border: 1px solid var(--border);
+  pointer-events: none; opacity: var(--pull, 0); transform: translateY(calc(var(--pull, 0) * 44px));
+}
+.pull-indicator::after { content: "↻"; font-size: 21px; }
+.pull-indicator:not([data-state="idle"]) { opacity: 1; transform: translateY(44px); }
+.pull-indicator[data-state="refreshing"]::after { animation: spin .8s linear infinite; }
+.pull-indicator[data-state="complete"]::after { content: "✓"; }
+.pull-indicator[data-state="failed"]::after { content: "!"; }
+@keyframes spin { to { rotate: 1turn; } }
+.skeleton span:nth-child(2) { animation-delay: 100ms; }
+.skeleton span:nth-child(3) { animation-delay: 200ms; }
+:root[data-reduced-motion="true"] .pull-indicator { transform: translateY(44px); }
+@media (prefers-reduced-motion: reduce) {
+  .pull-indicator { transform: translateY(44px); }
+  dialog::backdrop { animation: none !important; }
+}
+:root[data-reduced-motion="true"] *, :root[data-reduced-motion="true"] *::before,
+:root[data-reduced-motion="true"] *::after, :root[data-reduced-motion="true"] dialog::backdrop {
+  animation: none !important; transition: none !important; scroll-behavior: auto !important;
+}

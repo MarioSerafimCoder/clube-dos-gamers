@@ -1,3 +1,4 @@
+import { enterRoute } from "./motion";
 import { useProgressionFeedback } from "./progression-feedback";
 import { lazy, Profiler, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { diagnostic, diagnosticCommit, performanceEnabled } from "./performance";
@@ -58,6 +59,7 @@ import "./evolution10.css";
 import "./experience-v2.css";
 import "./playstation.css";
 import "./game-boy.css";
+import "./motion.css";
 const Admin = lazy(() => import("./admin"));
 const Onboarding = lazy(() => import("./onboarding"));
 const GameLists = lazy(() => import("./game-lists"));
@@ -73,7 +75,25 @@ const MeetingPage = lazy(() => import("./meetings").then((module) => ({ default:
 const MeetingsPage = lazy(() => import("./meetings").then((module) => ({ default: module.MeetingsPage })));
 const ProfilePage = lazy(() => loadScreen("profile").then((module) => ({ default: module.ProfilePage })));
 const ClubPage = lazy(() => loadScreen("club").then((module) => ({ default: module.ClubPage })));
-const CelebrationCenter = lazy(() => import("./social").then((module) => ({ default: module.CelebrationCenter })));
+// Optional UI must never tear down an already usable feed if the connection
+// disappears during the deferred chunk download.
+function DeferredCelebrations({ onActive }: { onActive: (value: boolean) => void }) {
+  const [Center, setCenter] = useState<typeof import("./social").CelebrationCenter>();
+  useEffect(() => {
+    let mounted = true;
+    const load = () => {
+      if (!navigator.onLine) return;
+      void import("./social").then(module => {
+        if (mounted) setCenter(() => module.CelebrationCenter);
+        window.removeEventListener("online", load);
+      }).catch(() => { /* Keep the existing feed available offline. */ });
+    };
+    window.addEventListener("online", load);
+    load();
+    return () => { mounted = false; window.removeEventListener("online", load); };
+  }, []);
+  return Center ? <Center onActive={onActive} /> : null;
+}
 const SocialPrivacySettings = lazy(() => import("./social").then((module) => ({ default: module.SocialPrivacySettings })));
 function oauthErrorMessage(code: string) {
   if (code === "access_denied") return "A entrada pelo Google foi cancelada. Você pode tentar novamente.";
@@ -84,6 +104,7 @@ function oauthErrorMessage(code: string) {
   return "Não foi possível concluir a entrada pelo Google. Tente novamente ou fale com a administração.";
 }
 function App() {
+  const [celebrating, setCelebrating] = useState(false);
   const [member, setMember] = useState<Member | null>(null),
     [checking, setChecking] = useState(true),
     [sessionError, setSessionError] = useState(""),
@@ -102,6 +123,12 @@ function App() {
     } | null>(null),
     [toast, setToast] = useState<{ message: string; achievement?: string; cue?: FeedbackCue } | null>(null),
     [loggingOut, setLoggingOut] = useState(false);
+  const displayedRoute = useRef(route);
+  useLayoutEffect(() => {
+    const cleanup = enterRoute(displayedRoute.current, route);
+    displayedRoute.current = route;
+    return cleanup;
+  }, [route]);
   const activeRoute = useRef(route),
     sessionCheckRef = useRef<() => Promise<void>>(async () => {});
   useEffect(() => onPrivateReset((previous) => {
@@ -273,10 +300,10 @@ function App() {
     return () => cancelAnimationFrame(frame);
   }, [route, homeFeedReady, checking, member?.id, member?.status]);
   useEffect(() => {
-    if (!toast) return;
+    if (!toast || celebrating) return;
     const timer = setTimeout(() => setToast(null), 4500);
     return () => clearTimeout(timer);
-  }, [toast]);
+  }, [toast, celebrating]);
   useEffect(() => {
     document.title = "Clube dos Gamers";
   }, [route]);
@@ -383,7 +410,7 @@ function App() {
   }
   const compose = useCallback((meeting?: number, game?: SharedGame) =>
     setComposer({ meeting, game }), []);
-  const sessionValue = useMemo(() => member ? { member, notify } : null, [member, notify]);
+  const sessionValue = useMemo(() => member ? { member, notify, playFeedback } : null, [member, notify, playFeedback]);
   const clubValue = useMemo(() => member ? ({
     member, people: directory.data ?? [], games: games.data ?? [], version, refresh, notify, playFeedback, compose, updateAppearance,
   }) : null, [member, directory.data, games.data, version, refresh, notify, playFeedback, compose, updateAppearance]);
@@ -444,6 +471,7 @@ function App() {
   const navigation = (mobile = false) => (
     <nav
       className={mobile ? "bottom-nav" : "side-nav"}
+      onClickCapture={() => playFeedback("select")}
       aria-label={mobile ? "Navegação principal móvel" : "Navegação principal"}
     >
       {nav.map(([href, label, icon]) =>
@@ -453,7 +481,7 @@ function App() {
             className="nav-publish"
             aria-haspopup="dialog"
             aria-expanded={quickActions}
-            onClick={() => setQuickActions(true)}
+            onClick={event => { event.currentTarget.focus({ preventScroll: true }); setQuickActions(true); }}
           >
             <Icon name={icon} />
             <span>{label}</span>
@@ -486,7 +514,7 @@ function App() {
   );
   return (
     <Club.Provider key={privateGeneration()} value={clubValue!}><Session.Provider value={sessionValue}>
-      {socialReady && <Suspense fallback={null}><CelebrationCenter /></Suspense>}
+      {socialReady && <DeferredCelebrations key={member.id} onActive={setCelebrating} />}
       <a
         className="skip-link"
         href="#main-content"
@@ -663,8 +691,8 @@ function App() {
       {composer && (
         <Suspense fallback={null}><Composer meeting={composer.meeting} game={composer.game} initialFiles={composer.files} close={() => setComposer(null)} /></Suspense>
       )}
-      {toast && (
-        <div className={toast.cue === "max-level" ? "toast max-level-toast" : "toast"} role="status">
+      {toast && !celebrating && (
+        <div key={toast.message} data-reward={toast.cue === "celebrate" || toast.cue === "level"} className={toast.cue === "max-level" ? "toast max-level-toast" : "toast"} role="status">
           {toast.achievement ? <AchievementIcon code={toast.achievement} size={40} recent /> : <Icon name="check" />}
           {toast.message}
           <button

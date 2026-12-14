@@ -387,7 +387,12 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
   await expect(page.getByRole("heading", { name: "Publicações salvas" })).toBeVisible();
   await expect(page.getByText("O melhor da partida é ter uma história para compartilhar.", { exact: true }).filter({ visible: true })).toBeVisible();
   await page.goto("/#/");
-  await expect(page.locator("article.post:visible").first().locator("img[src^='/api/images/']")).toHaveCount(2);
+  const postGallery = page.locator("article.post:visible").first().locator(".post-carousel");
+  await expect(postGallery.locator("img")).toHaveCount(2);
+  await postGallery.scrollIntoViewIfNeeded();
+  await expect(postGallery.locator("img").first()).toHaveAttribute("src", /^\/api\/images\//);
+  await postGallery.evaluate(node => { node.scrollLeft = node.clientWidth; });
+  await expect(postGallery.locator("img[src^='/api/images/']")).toHaveCount(2);
   await page
     .locator("article.post:visible")
     .first()

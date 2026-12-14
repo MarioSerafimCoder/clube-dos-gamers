@@ -1,11 +1,8 @@
 /* Theme colors inherit the five console palettes. */
-:root { --interaction-duration: 180ms; --action-selected: var(--focus); }
-button, .button { transition: transform var(--interaction-duration), opacity var(--interaction-duration), background-color var(--interaction-duration); }
-button:not(:disabled):active, .button:active { transform: scale(.96); }
+:root { --action-selected: var(--focus); }
 button:disabled { cursor: not-allowed; opacity: .55; }
 button[aria-pressed="true"] { color: var(--action-selected); }
 .game-icon-actions button[aria-pressed="true"] svg, .post-footer button[aria-pressed="true"] svg { fill: currentColor; }
-.game-icon-actions button[aria-pressed="true"], .star.active { animation: action-pulse 180ms ease-out; }
 /* Saved games and ratings keep their meaning across console themes. */
 :root .game-icon-actions button.game-favorite-action[aria-pressed="true"] {
   background: #9f2144;
@@ -38,7 +35,7 @@ button[aria-pressed="true"] { color: var(--action-selected); }
   border-color: #3d9061;
 }
 .post-footer .text-button .post-action-icon { display: inline-flex; flex: 0 0 auto; transform-origin: center; }
-.post-footer .post-action-pulse { animation: post-action-pulse 320ms ease-out; }
+.post-footer .post-action-pulse { animation: post-action-pulse var(--motion-pulse) ease-out; }
 @keyframes post-action-pulse {
   0%, 100% { transform: scale(1); }
   40% { transform: scale(1.35); }
@@ -74,7 +71,7 @@ button[aria-pressed="true"] { color: var(--action-selected); }
 .collection-game .game-icon-actions { position: absolute; top: 8px; right: 8px; z-index: 3; display: flex; flex-wrap: nowrap; gap: 4px; }
 .collection-game .game-icon-actions .icon-button { width: 44px; height: 44px; color: #fff; background: #151318e8; border: 1px solid #ffffff40; border-radius: 50%; box-shadow: 0 2px 8px #0003; }
 .collection-controls { padding: 0 10px; }
-.collection-rating { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 56px; padding: 8px 0; border: 0; border-radius: 0; background: transparent; color: var(--text); text-align: start; font-family: var(--font); }
+:root .collection-game .collection-rating { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 56px; padding: 8px 0; border: 0; border-radius: 0; background: transparent; color: var(--text); text-align: start; font-family: var(--font); }
 .collection-rating > span:nth-child(2) { display: grid; gap: 2px; flex: 1; min-width: 0; font-size: 12px; }
 .collection-rating strong { font-size: 16px; line-height: 1; }
 .collection-rating small { color: var(--muted); font-size: 10px; font-weight: 400; }
@@ -85,7 +82,7 @@ button[aria-pressed="true"] { color: var(--action-selected); }
 .collection-secondary:empty { display: none; }
 .collection-secondary > * { flex: 1; }
 .collection-secondary .nominate-action.compact { margin: 0; }
-.collection-game .collection-secondary .nominate-action button { min-height: 44px; background: transparent; border-color: transparent; color: var(--text); padding-inline: 0; font-size: 12px; text-align: start; justify-content: start; }
+:root .collection-game .collection-secondary .nominate-action button:not(.danger) { min-height: 44px; background: transparent; border-color: transparent; color: var(--text); padding-inline: 0; font-size: 12px; text-align: start; justify-content: start; }
 .collection-secondary > a { display: flex; align-items: center; min-height: 44px; font-size: 12px; }
 .collection-rating-dialog .star-picker { justify-content: center; }
 .collection-rating-dialog .star { min-width: 44px; }
@@ -101,14 +98,9 @@ button[aria-pressed="true"] { color: var(--action-selected); }
   .game-grid.explore-grid, .game-grid.collection-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 }
 .card summary { font-weight: 600; min-height: 44px; cursor: pointer; }
-dialog[open], .comments { animation: panel-enter 180ms ease-out; }
 .profile-card, .personal-game-card { border-color: transparent; }
-@keyframes action-pulse { 50% { transform: scale(1.12); } }
 @keyframes photo-heart { from { opacity: 0; transform: translate(-50%,-50%) scale(.6); } 40% { opacity: 1; } to { opacity: 0; transform: translate(-50%,-50%) scale(1.2); } }
-@keyframes panel-enter { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
 @media (max-width: 600px) { dialog.club-dialog, dialog.filter-dialog { margin: auto 0 0; width: 100%; max-width: none; border-radius: 16px 16px 0 0; } }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
-:root[data-reduced-motion="true"] *, :root[data-reduced-motion="true"] *::before, :root[data-reduced-motion="true"] *::after { animation: none !important; transition: none !important; }
 
 .tabs.profile-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
 .tabs.profile-tabs button { min-width: 0; padding-inline: 0; justify-content: center; }
