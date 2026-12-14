@@ -215,7 +215,7 @@ Todas as rotas abaixo usam o prefixo `/api` e exigem conta ativa. As mutações 
 | --- | --- |
 | GET /credential/qr | Titular ativo. Devolve o QR original da primeira aprovação. Apenas leitura. A rota PUT foi removida. |
 | POST /admin/credential | Administração. Recebe `{qr,meeting}` e devolve nome e número para conferência. Exige membro ativo e elegível no encontro em andamento, com presença ainda pendente. A confirmação usa PUT /meetings/:id/attended e revalida a elegibilidade. |
-| POST /admin/credentials/export | Administração. Recebe `{}` e retorna nome, número e QR dos integrantes ativos com papel de membro. Cada exportação é auditada no mesmo lote. |
+| POST /admin/credentials/export | Administração ativa. Recebe `{}` e retorna `cards` com `name`, `number`, `joined` (segundos Unix) e `qr` original de todos os integrantes ativos com QR emitido, inclusive administradores. Cada registro exportado é auditado no mesmo lote. |
 | PUT /admin/meetings/:id/revoke | Administração. `{member,reason}` remove check-in durante o encontro antes da publicação. Após o encerramento, usar a correção de ausências. |
 | PUT /admin/contributions/:id/validate | Administração. Confirma o item de um presente no encontro em curso. O item validado fica preservado. |
 | GET /meetings/:id/lobby | Presente ou administração. Retorna jogo, mês, estado, turno, revisão, participantes, marcas próprias em JSON e resultado publicado. |

@@ -4,7 +4,8 @@ import { QRCodeSVG } from "qrcode.react";
 import { api } from "./api";
 import { ErrorBox } from "./ui";
 
-type Card = {name:string;number:number;qr:string};
+type Card = { name: string; number: number; joined: number; qr: string };
+const joinedDate = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Fortaleza" });
 
 export function AdminCredentialExport() {
   const [cards,setCards] = useState<Card[]>([]);
@@ -25,7 +26,7 @@ export function AdminCredentialExport() {
   }
   return <section className="card">
     <h2>QRs permanentes das carteirinhas</h2>
-    <p>Baixe o QR original de cada integrante ativo para impressão.</p>
+    <p>Baixe o QR original de cada integrante ativo, incluindo fundadores e administradores.</p>
     <ErrorBox error={error} />
     <button className="secondary" onClick={generate} disabled={loading}>
       {loading ? "Preparando SVGs…" : "Gerar SVGs para impressão"}
@@ -33,7 +34,7 @@ export function AdminCredentialExport() {
     {!!cards.length && <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:16,marginTop:18}}>
       {cards.map(card => <article className="card" key={card.number} style={{textAlign:"center"}}>
         <h3>{card.name}</h3>
-        <p>Membro #{String(card.number).padStart(4,"0")}</p>
+        <p>Membro #{String(card.number).padStart(4,"0")} · Ingresso em {joinedDate.format(card.joined * 1000)}</p>
         <div id={"member-qr-" + card.number}>
           <QRCodeSVG value={card.qr} size={220} level="M" marginSize={4} title={"QR permanente de " + card.name} />
         </div>

@@ -37,11 +37,12 @@ scores.post("/admin/credentials/export", async (c) => {
   admin(c);
   await body(c, z.strictObject({}));
   const targets = `FROM members m JOIN user u ON u.id=m.id JOIN member_credentials mc ON mc.member=m.id
-    WHERE m.role='member' AND m.status='active' AND mc.qr IS NOT NULL`;
+    WHERE m.status='active' AND mc.qr IS NOT NULL
+      AND EXISTS (SELECT 1 FROM members actor WHERE actor.id=?1 AND actor.role='admin' AND actor.status='active')`;
   const [cards] = await c.env.DB.batch([
-    stmt(c, `SELECT u.name,mc.number,mc.qr ${targets} ORDER BY mc.number`),
+    stmt(c, `SELECT u.name,mc.number,mc.joined,mc.qr ${targets} ORDER BY mc.number`, me(c)),
     stmt(c, `INSERT INTO club_admin_audit(actor,action,subject,detail)
-      SELECT ?,'member.qr.export',m.id,json_object('number',mc.number) ${targets}`, me(c)),
+      SELECT ?1,'member.qr.export',m.id,json_object('number',mc.number) ${targets}`, me(c)),
   ]);
   if (!cards.results.length) fail(404, "Nenhum integrante ativo para exportar.");
   return c.json({ cards: cards.results });

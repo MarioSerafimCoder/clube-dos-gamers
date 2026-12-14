@@ -1485,6 +1485,14 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
       call(qrPath,"GET",undefined,member),
     ]);
     assert.deepEqual(secondExport.data,exported.data);
+    const originalAdmin = await db.prepare("SELECT number,joined,qr FROM member_credentials WHERE member=?")
+      .bind(adminId).first();
+    assert.ok(originalAdmin.qr);
+    assert.deepEqual(exported.data.cards.find(row => row.number === originalAdmin.number),
+      { ...originalAdmin, name: "Admin" });
+    assert.equal((await call(qrPath,"GET",undefined,admin)).data.qr, originalAdmin.qr);
+    assert.equal(await db.prepare("SELECT count(*) n FROM club_admin_audit WHERE action='member.qr.export' AND subject=? AND actor=?")
+      .bind(adminId,adminId).first("n"), 2);
     assert.deepEqual(presented.data,card);
     const exportedCredential = await db.prepare("SELECT number,qr FROM member_credentials WHERE member=?").bind(memberId).first();
     const exportedMember = exported.data.cards.find(row => row.number === exportedCredential.number);
