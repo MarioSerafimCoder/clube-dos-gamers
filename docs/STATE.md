@@ -1,5 +1,13 @@
 # Estado do Clube dos Gamers
 
+## Correções de prioridade alta da auditoria de 14/12/2026
+
+A leitura de fotos privadas autoriza e entrega a mesma versão em uma consulta D1. Web Push respeita a pausa no cron, na fila e nas entregas após ações. A pausa social interrompe novas publicações opcionais e permite retirar consentimento. A edição de jogos preserva metadados IGDB. Uma nova linha de comentário concede XP uma vez no mesmo lote. O logout descarta a sessão nas outras abas abertas independentemente do cache. O Git ignora `output/` e os exemplos usam contas fictícias.
+
+A migration `0044_private_governance.sql` vincula o proprietário ao ID do administrador ativo e verificado quando existe exatamente um. Antes de aplicar no D1 dedicado, confirme que há um único administrador nessas condições e registre um bookmark. Novas contas começam pendentes. O papel efetivo exige verificação e filiação ativa. Migrations anteriores preservam o histórico e permanecem no repositório.
+
+Impacto nas franquias. Reutiliza Worker, D1, cron e Static Assets existentes. Reduz consultas de mídia e elimina enfileiramentos durante a pausa. As verificações de Web Push usam o D1 atual e reaproveitam o lote. A migration acrescenta os controles de propriedade e governança, sem regravar comentários antigos. Nenhum recurso, serviço ou plano adicional. Validação local com 83 testes de unidade e integração e 11 cenários Chromium de sessão e navegação.
+
 ## CDG Fluid Architecture · Final Fix · 13/12/2026 · publicado
 
 Código `9641ccf` na main, CI aprovado antes do deploy; versão ativa `5a8aa66d-2637-4016-822c-909b445e42d6`, às 13:48 (America/Sao_Paulo). Corrigidos recorte horizontal do carrossel, publicação no perfil oculto, paginação suspensa e frescor indevido. Novos uploads embutem miniatura no mesmo WebP/payload, com cota combinada; grade entrega a variante privada e mantém fallback histórico. Maior amostra: principal 443.486 B, miniatura 13.008 B (−97,07%), pacote 456.502 B. Typecheck/build, dois testes de mídia e 11 cenários Chromium direcionados aprovados; suíte geral aprovada pelo CI. Sem migration ou recurso novo, cotas mantidas, prefetch remoto desligado. Static-v7 e assets conferidos em produção; APIs privadas com 401 sem sessão; rollback apenas de código disponível. [Relatório final das correções](performance/FINAL-FIX-REPORT.md).
@@ -238,7 +246,7 @@ Evolução 10 online para homologação no domínio oficial. Código em `c77eb66
 
 ## Administração do proprietário · 02/12/2026
 
-Somente uma sessão ativa com o email verificado `marioserafim.da@gmail.com` recebe acesso administrativo no servidor. A migration `0030_owner_admin.sql` ajusta os papéis persistidos e impede que o primeiro novo cadastro receba administração. O perfil do proprietário tem atalho para Administração. A lista permite remover e restaurar o acesso de outros integrantes; remover bloqueia a conta e revoga suas sessões. O convite abre o aplicativo de email do proprietário com o link oficial, sem serviço de envio adicional. O cadastro pelo Google permanece aberto. A alteração usa somente Worker e D1 existentes; não acrescenta integração, plano ou consumo faturável. Validação local: `pnpm typecheck` e `pnpm test`.
+Somente uma sessão ativa com o e-mail verificado do proprietário cadastrado recebe acesso administrativo no servidor. A migration `0030_owner_admin.sql` ajusta os papéis persistidos e impede que o primeiro novo cadastro receba administração. O perfil do proprietário tem atalho para Administração. A lista permite remover e restaurar o acesso de outros integrantes; remover bloqueia a conta e revoga suas sessões. O convite abre o aplicativo de email do proprietário com o link oficial, sem serviço de envio adicional. O cadastro pelo Google permanece aberto. A alteração usa somente Worker e D1 existentes; não acrescenta integração, plano ou consumo faturável. Validação local: `pnpm typecheck` e `pnpm test`.
 
 Publicado no domínio oficial após aplicar a migration 0030 ao D1 dedicado. Worker versão `2967583b-e8bc-46bf-9ca5-ddc28faf074e`; Wrangler confirmou zero migrations pendentes. A home, provedores e bundle administrativo responderam HTTP 200; `/api/me` e `/api/admin/members` responderam HTTP 401 sem sessão. O registro do proprietário permanece ativo, com email verificado e papel administrativo. Não foi realizado teste com sessão autenticada no domínio.
 

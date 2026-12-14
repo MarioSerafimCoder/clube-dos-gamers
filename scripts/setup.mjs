@@ -17,9 +17,16 @@ if (!existsSync(".dev.vars"))
 mkdirSync(".local", { recursive: true });
 local("migrations", "apply", "DB");
 const sql = `INSERT OR IGNORE INTO games(id,title,genre,platform,year,details) VALUES(1,'Aventura da Ilha','Aventura','16 bits',1994,'{"synopsis":"Jogo fictício de demonstração","developer":"Estúdio do Clube","legal":"Demonstração fictícia","trivia":""}');
-INSERT OR IGNORE INTO cycles(month,game) VALUES(strftime('%Y-%m','now','-3 hours'),1);`;
+INSERT OR IGNORE INTO cycles(month,game) VALUES(strftime('%Y-%m','now','-3 hours'),1);
+CREATE TRIGGER IF NOT EXISTS local_administrator AFTER INSERT ON members
+WHEN NOT EXISTS(SELECT 1 FROM club_owner)
+  AND (SELECT email FROM user WHERE id=NEW.id)='admin@example.test' BEGIN
+  UPDATE user SET emailVerified=1 WHERE id=NEW.id;
+  UPDATE members SET role='admin',status='active' WHERE id=NEW.id;
+  INSERT INTO club_owner(singleton,member) VALUES(1,NEW.id);
+END;`;
 writeFileSync(".local/seed.sql", sql);
 local("execute", "DB", "--file", ".local/seed.sql");
 console.log(
-  "Acesse http://127.0.0.1:8787 e crie uma conta. A primeira conta local será administradora.",
+  "Em um banco local sem proprietário, cadastre admin@example.test para preparar a administração de teste.",
 );

@@ -97,7 +97,7 @@ A página de notificações chama `PUT /notifications/read-through` com o maior 
 
 | Método e caminho | Comportamento |
 |---|---|
-| GET /admin/members | Lista e-mail, papel e status dos integrantes. A administração exige sessão ativa do email marioserafim.da@gmail.com. |
+| GET /admin/members | Lista e-mail, papel efetivo e status dos integrantes. A administração exige filiação ativa, papel administrativo gravado e e-mail verificado. A identidade do proprietário é vinculada ao ID interno e protegida contra bloqueio por esta API. Somente o proprietário pode mudar o status de outro administrador. |
 | PUT /admin/members/:id | `{status}` em active ou blocked. A primeira aprovação emite o QR no mesmo lote. Bloqueio revoga sessões e a reativação conserva a credencial. |
 | GET ou PUT /admin/games/:id/draw-review | Consulta ou verifica compatibilidade especial, registro equivalente e evidência. `{compatibility,equivalent?,evidence}`. |
 | PUT /admin/cycles/:id/phase | `{phase,reason}` para `awaiting_meeting` ou `closed`, respeitando a ordem das etapas. |
@@ -188,7 +188,7 @@ O filtro `all` do acervo inclui jogos das listas próprias, com deduplicação p
 
 ## Aparência e governança
 
-`GET|PUT /api/appearance` consulta ou atualiza preferências da própria conta. O aplicativo recebe o estado inicial em `GET /api/me`. `GET /api/admin/social` exibe indicadores agregados, disponibilidade dos serviços, catálogo de regras e histórico. `PUT /api/admin/feature-flags` atualiza os módulos pausados, com registro da conta administrativa. Um recurso pausado retorna 503 e mantém seus registros.
+`GET|PUT /api/appearance` consulta ou atualiza preferências da própria conta. O aplicativo recebe o estado inicial em `GET /api/me`. `GET /api/admin/social` exibe indicadores agregados, disponibilidade dos serviços, catálogo de regras e histórico. `PUT /api/admin/feature-flags` atualiza os módulos pausados, com registro da conta administrativa. Pausar Web Push descarta a fila de entregas do navegador e mantém os avisos internos. Pausar o compartilhamento interrompe novas publicações sociais automáticas e recomendações manuais. O integrante ainda pode retirar consentimento. Publicações históricas e comunicados oficiais permanecem disponíveis.
 # Evolução 05
 
 `GET /api/admin/diagnostics` exige administrador ativo e retorna contagens medidas de progressão, push e imagens, estado de configuração de IGDB/Push, última migration conhecida e métricas indisponíveis. `GET /api/admin/progression-queue` exige administrador ativo e retorna o total pendente e falhas persistentes limitadas a 20 registros. Nenhuma rota pública de concessão de XP foi criada.

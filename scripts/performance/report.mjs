@@ -60,7 +60,8 @@ try {
 } catch { /* Supplemental observations are optional; the main report remains explicit. */ }
 // Reports must never contain raw user data, credentials, QR or cookies.
 const serialized = JSON.stringify(report, null, 2) + "\n";
-for (const sensitive of ["@example.test", "marioserafim.da@", '"cookies":', '"password":', '"qr":', '"body":', '"email":']) if (serialized.includes(sensitive)) throw Error("Unsafe diagnostic export");
+if (/[\w.+-]+@[\w.-]+\.[a-z]{2,}/i.test(serialized)) throw Error("Unsafe diagnostic export");
+for (const sensitive of ['"cookies":', '"password":', '"qr":', '"body":', '"email":']) if (serialized.includes(sensitive)) throw Error("Unsafe diagnostic export");
 await writeFile("docs/performance/00-RESULTS.json", serialized);
 const fmt = n => n == null ? "—" : n.toFixed(2);
 const dist = metric => [metric.n, fmt(metric.min), fmt(metric.median), fmt(metric.p75), fmt(metric.p95), fmt(metric.max)].join(" | ");

@@ -15,7 +15,7 @@ export const game = z.object({
     developer: short,
     trivia: note,
     legal: note,
-    cover: url.optional(),
+    cover: url.nullish(),
   }),
 });
 export const post = z

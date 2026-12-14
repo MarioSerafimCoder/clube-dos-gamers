@@ -120,15 +120,17 @@ const preferenceLabels: Record<string, { title: string; detail: string }> = {
 };
 type Preference = { kind: keyof typeof preferenceLabels; enabled: boolean };
 export function SocialPrivacySettings() {
-  const { version } = useClub(), query = useQuery<Preference[]>("/activity/preferences", version);
+  const { member, version } = useClub(), query = useQuery<Preference[]>("/activity/preferences", version);
+  const paused = member.disabled?.includes("social");
   const [busy, setBusy] = useState<string | null>(null), [error, setError] = useState("");
   return <section className="card social-preferences">
     <h2>Privacidade</h2><h3>Compartilhamento automático</h3>
     <p className="muted">Tudo começa desativado. Escolha quais marcos podem aparecer no feed privado do clube.</p>
+    {paused && <p className="muted">A administração pausou o compartilhamento. Você ainda pode desativar suas preferências.</p>}
     {query.loading && !query.data && <Loading />}
     <ErrorBox error={query.error ?? error} retry={query.retry} />
     {(query.data ?? []).map((item) => <label className="social-preference" key={item.kind}>
-      <input type="checkbox" checked={item.enabled} disabled={busy === item.kind} onChange={async (event) => {
+      <input type="checkbox" checked={item.enabled} disabled={busy === item.kind || paused && !item.enabled} onChange={async (event) => {
         const enabled = event.currentTarget.checked;
         setBusy(item.kind); setError("");
         try { await api("/activity/preferences", "PUT", { kind: item.kind, enabled }); invalidateQueries("/activity/preferences"); }

@@ -50,7 +50,8 @@ games.put("/games/:id", async (c) => {
   const g = await body(c, game);
   return one(
     c,
-    "UPDATE games SET title=?,platform=?,genre=?,year=?,details=? WHERE id=? RETURNING id",
+    `UPDATE games SET title=?,platform=?,genre=?,year=?,details=json_patch(details,?)
+      WHERE id=? RETURNING id`,
     g.title,
     g.platform,
     g.genre,

@@ -7,6 +7,40 @@ async function go(page: Page, route: string) {
 }
 const own = (page: Page) => page.locator('[data-retained-section="profile"]');
 
+for (const useStorageFallback of [false, true]) {
+  test(`logout entre abas antes da resposta do servidor · ${useStorageFallback ? "storage" : "BroadcastChannel"}`, async ({ page, context }) => {
+    await context.addInitScript(fallback => {
+      Object.defineProperty(window, "indexedDB", { value: undefined });
+      if (fallback) Object.defineProperty(window, "BroadcastChannel", { value: undefined });
+    }, useStorageFallback);
+    const other = await context.newPage();
+    await fixture(page);
+    const { calls } = await fixture(other);
+    let complete!: () => void;
+    const pendingLogout = new Promise<void>(resolve => { complete = resolve; });
+    await page.route("**/api/auth/sign-out", async route => {
+      await pendingLogout;
+      await route.fulfill({ json: { success: true } });
+    });
+    try {
+      await Promise.all([page.goto("/#/configuracoes"), other.goto("/")]);
+      await expect(other.locator("article.post:visible").first()).toBeVisible();
+      const previousChecks = calls.filter(call => call === "GET /api/me").length;
+      const dispatched = page.waitForRequest("**/api/auth/sign-out");
+      await page.getByRole("button", { name: "Encerrar sessão neste dispositivo", exact: true }).click();
+      await dispatched;
+      await expect(other.locator(".auth-form")).toBeVisible();
+      await expect(other.locator("article.post")).toHaveCount(0);
+      expect(calls.filter(call => call === "GET /api/me")).toHaveLength(previousChecks);
+      complete();
+      await expect(page.locator(".auth-form")).toBeVisible();
+    } finally {
+      complete();
+      await other.close();
+    }
+  });
+}
+
 test("Activity conserva DOM, imagem e estado sem consultas recentes; descarte libera a sessão", async ({ page }) => {
   const { calls } = await fixture(page);
   await page.goto("/");

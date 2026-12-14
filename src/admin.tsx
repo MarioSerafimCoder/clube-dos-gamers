@@ -343,7 +343,7 @@ export default function Admin() {
                   developer: d.get("developer"),
                   trivia: d.get("trivia"),
                   legal: d.get("legal"),
-                  cover: d.get("cover") || undefined,
+                  cover: d.get("cover") || null,
                 },
               });
               await api(

@@ -24,11 +24,11 @@ governance.get("/admin/diagnostics", async (c) => {
 });
 
 export function readDisabledFeatures(raw?: string | null) {
-  if (!raw) return [];
+  if (raw == null) return [];
   try {
     const values: unknown = JSON.parse(raw);
-    return featureList.safeParse(Array.isArray(values) ? values.filter(value => value !== "characters") : values).data ?? [];
-  } catch { return []; }
+    return featureList.safeParse(Array.isArray(values) ? [...new Set(values.filter(value => value !== "characters"))] : values).data ?? ["social", "webPush"];
+  } catch { return ["social", "webPush"]; }
 }
 export async function disabledFeatures(c: C) {
   return readDisabledFeatures(await stmt(c, "SELECT value FROM settings WHERE key='disabled_features'").first<string>("value"));
@@ -66,6 +66,7 @@ governance.put("/admin/feature-flags", async (c) => {
     stmt(c, `INSERT INTO settings(key,value) VALUES('disabled_features',?)
       ON CONFLICT(key) DO UPDATE SET value=excluded.value WHERE value<>excluded.value`, value),
     stmt(c, "INSERT INTO social_audit(member,detail) SELECT ?,? WHERE changes()=1", me(c), value),
+    ...(flags.includes("webPush") ? [stmt(c, "DELETE FROM push_deliveries")] : []),
   ]);
   return c.json({ disabled: flags });
 });

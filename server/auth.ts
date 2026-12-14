@@ -141,14 +141,14 @@ export async function identity(c: C): Promise<Member> {
   });
   if (!session) fail(401, "Entre para continuar");
   if (c.req.path === "/api/me") {
-    const profile = await stmt(c, `SELECT m.id,CASE WHEN lower(u.email)='marioserafim.da@gmail.com' AND u.emailVerified=1 AND m.status='active' THEN 'admin' ELSE 'member' END role,m.status,u.name,u.email,m.nickname,m.profile,m.avatar,m.cover,
+    const profile = await stmt(c, `SELECT m.id,a.role,a.status,u.name,u.email,m.nickname,m.profile,m.avatar,m.cover,
       (SELECT step FROM member_onboarding WHERE member=m.id) onboardingStep,
       (SELECT data FROM appearance_preferences WHERE member=m.id) appearance,
       CASE WHEN m.status='active' THEN (SELECT xp FROM xp_totals WHERE member=m.id) END xp,
       m.status='active' AND EXISTS(SELECT 1 FROM xp_events WHERE member=m.id AND kind='visit'
         AND ref=date('now','-3 hours')) visitedToday,
       (SELECT value FROM settings WHERE key='disabled_features') disabled
-      FROM members m JOIN user u ON u.id=m.id WHERE m.id=?`, session.user.id)
+      FROM members m JOIN user u ON u.id=m.id JOIN member_authority a ON a.id=m.id WHERE m.id=?`, session.user.id)
       .first<Member & Record<string, unknown>>();
     if (!profile) fail(403, "Integrante ausente");
     c.set("preferences", profile);
@@ -157,7 +157,7 @@ export async function identity(c: C): Promise<Member> {
   return (
     (await stmt(
       c,
-      "SELECT m.id,CASE WHEN lower(u.email)='marioserafim.da@gmail.com' AND u.emailVerified=1 AND m.status='active' THEN 'admin' ELSE 'member' END role,m.status FROM members m JOIN user u ON u.id=m.id WHERE m.id=?",
+      "SELECT id,role,status FROM member_authority WHERE id=?",
       session.user.id,
     ).first<Member>()) ?? fail(403, "Integrante ausente")
   );

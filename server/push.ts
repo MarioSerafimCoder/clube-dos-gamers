@@ -68,16 +68,20 @@ async function deliverPushJobs(db: D1Database, settings: PushConfig) {
   const now = Math.floor(Date.now() / 1000);
   const prepare = (sql: string, ...args: unknown[]) => db.prepare(sql).bind(...args);
   const { results } = await prepare(`UPDATE push_deliveries SET available=?1+45
-    WHERE (notice,subscription) IN (
+    WHERE NOT EXISTS(SELECT 1 FROM paused_club_features WHERE feature='webPush')
+    AND (notice,subscription) IN (
       SELECT notice,subscription FROM push_deliveries WHERE available<=?1 ORDER BY available LIMIT 4
     ) RETURNING notice,subscription`, now).all<{ notice: number; subscription: number }>();
   if (!results.length) return;
-  const jobs = await db.batch<Job>(results.map(({ notice, subscription }) => prepare(
+  const jobs = await db.batch<Job>([...results.map(({ notice, subscription }) => prepare(
     `SELECT n.id notice,d.subscription,d.attempts,n.kind,n.ref,n.created,s.endpoint,s.p256dh,s.auth,
       p.categories,p.quiet_start quietStart,p.quiet_end quietEnd,p.offset
       FROM push_deliveries d JOIN push_subscriptions s ON s.id=d.subscription
       JOIN notices n ON n.id=d.notice AND n.member=s.member JOIN members m ON m.id=s.member AND m.status='active'
-      LEFT JOIN push_preferences p ON p.member=m.id WHERE d.notice=? AND d.subscription=?`, notice, subscription)));
+      LEFT JOIN push_preferences p ON p.member=m.id WHERE d.notice=? AND d.subscription=?`,
+      notice, subscription)),
+    prepare("SELECT 1 paused FROM paused_club_features WHERE feature='webPush' LIMIT 1")]);
+  if (jobs.pop()?.results.length) return;
   await Promise.all(jobs.map(async (job, index) => {
     const { notice, subscription } = results[index];
     const finish = () => prepare("DELETE FROM push_deliveries WHERE notice=? AND subscription=?", notice, subscription).run();

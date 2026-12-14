@@ -12,7 +12,9 @@ Migração 0035 muda somente o gatilho de contas futuras para pending. Não alte
 
 O titular ativo apresenta e baixa o QR original em SVG. A administração ativa pode exportar nome, número, ingresso e QR original de todos os integrantes ativos com código emitido, inclusive administradores por POST /api/admin/credentials/export. A auditoria registra ator, integrante, número e data. O QR identifica a carteirinha e exige confirmação de presença por administrador autenticado. Bloqueio ou exclusão desabilitam o check-in. O registro histórico conserva ID interno, número, ingresso, código e data de emissão quando conhecida. Um novo cadastro com o mesmo e-mail recebe outra identidade.
 
-Fotos dos integrantes ficam no D1 dedicado e são entregues por /api/images/:id após autorização, incluindo respostas 304. Rascunhos exigem propriedade. Sem bucket R2 ou URL pública de fotos. Capas públicas de jogos na IGDB não contêm fotografias dos membros. Service worker não armazena respostas /api/; cache offline restrito ao shell e mídia pública do catálogo.
+Fotos dos integrantes ficam no D1 dedicado. Uma consulta decide a visibilidade e entrega os bytes ou confirma a revalidação com 304. Imagens históricas sem identificador de versão usam `no-store`. Rascunhos exigem propriedade. Capas públicas de jogos na IGDB não contêm fotografias dos membros. O cache offline do service worker é restrito ao shell e à mídia pública do catálogo.
+
+O logout iniciado no aplicativo descarta dados privados também nas outras abas abertas da mesma conta, independentemente do IndexedDB. Se o servidor não confirmar o encerramento, a aba que iniciou a saída permite repetir a operação.
 
 workers_dev e preview_urls permanecem false. O Worker recusa origem diferente de ORIGIN antes de consultar dados. Não habilitar domínios alternativos sem revisar também Static Assets. PWA, manifesto, assetlinks, login Google, recuperação, push e integrações existentes são preservados.
 

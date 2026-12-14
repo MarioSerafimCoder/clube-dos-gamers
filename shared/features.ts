@@ -10,6 +10,7 @@ export const featureList = z.array(z.enum(featureIds)).max(featureIds.length);
 export function apiFeature(path: string): Feature | undefined {
   const segment = path.split("/")[2];
   if (segment === "progression") return "journey";
+  if (path === "/api/recommendations/share") return "social";
   if (["collection", "game-lists", "recommendations", "onboarding"].includes(segment)) return "personal";
   if (["memories", "retrospective", "calendar"].includes(segment) || /^\/api\/admin\/calendar\b/.test(path)) return "memories";
   if (segment === "push" && path !== "/api/push/unsubscribe") return "webPush";

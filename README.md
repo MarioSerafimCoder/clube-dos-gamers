@@ -16,7 +16,7 @@ pnpm build
 pnpm dev
 ```
 
-Abra `http://127.0.0.1:8787` e escolha **Criar conta**. Informe seu nome, e-mail e uma senha de pelo menos 12 caracteres. A primeira conta local vira administradora; as contas seguintes entram como integrantes ativos. O setup também cria um jogo fictício e um ciclo do mês.
+Abra `http://127.0.0.1:8787` e escolha **Criar conta**. Em um banco local novo preparado com `pnpm setup`, use o endereço fictício `admin@example.test` e uma senha de pelo menos 12 caracteres para cadastrar a conta administrativa de teste. As demais contas entram como pendentes. O setup também cria um jogo fictício e um ciclo do mês.
 
 O build empacota a interface e o Worker em modo dry-run. O endereço oficial está reservado na configuração de exemplo. A aplicação está publicada no domínio oficial com Worker e D1 exclusivos.
 

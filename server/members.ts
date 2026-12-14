@@ -99,7 +99,7 @@ members.use("/admin/*", async (c, next) => {
 members.get("/admin/members", (c) =>
   list(
     c,
-    "SELECT m.id,u.name,u.email,m.status,m.role FROM members m JOIN user u USING(id) ORDER BY u.name",
+    "SELECT a.id,u.name,u.email,a.status,a.role FROM member_authority a JOIN user u USING(id) ORDER BY u.name",
   ),
 );
 members.put("/admin/members/:id", async (c) => {
@@ -108,29 +108,33 @@ members.put("/admin/members/:id", async (c) => {
     z.strictObject({ status: z.enum(["active", "blocked"]) }),
   );
   const target = c.req.param("id");
+  const canChange = `NOT EXISTS(SELECT 1 FROM club_owner WHERE member=m.id)
+    AND (m.role='member' OR EXISTS(SELECT 1 FROM club_owner WHERE member=?1))
+    AND EXISTS(SELECT 1 FROM member_authority WHERE id=?1 AND role='admin')`;
   const seed = status === "active" ? [
     stmt(c, `INSERT INTO credential_seed(member,value)
-      SELECT m.id,? FROM members m JOIN user u ON u.id=m.id
-      WHERE m.id=? AND m.status<>'active' AND lower(u.email)<>'marioserafim.da@gmail.com'
+      SELECT m.id,?2 FROM members m
+      WHERE m.id=?3 AND m.status<>'active' AND ${canChange}
         AND NOT EXISTS(SELECT 1 FROM member_credentials WHERE member=m.id AND qr IS NOT NULL)`,
-    crypto.randomUUID(), target),
+    me(c), crypto.randomUUID(), target),
   ] : [];
   const result = await c.env.DB.batch([
     ...seed,
     stmt(c, `INSERT INTO club_admin_audit(actor,action,subject,detail)
       SELECT ?1,'member.status',m.id,json_object('from',m.status,'to',?2)
-      FROM members m JOIN user u ON u.id=m.id
-      WHERE m.id=?3 AND m.status<>?2 AND lower(u.email)<>'marioserafim.da@gmail.com'`, me(c), status, target),
+      FROM members m WHERE m.id=?3 AND m.status<>?2 AND ${canChange}`, me(c), status, target),
     stmt(c, "UPDATE members SET status=? WHERE id=? AND changes()=1 RETURNING id", status, target),
     stmt(
       c,
-      "DELETE FROM session WHERE userId=? AND EXISTS(SELECT 1 FROM members WHERE id=? AND status<>'active')",
-      target,
+      `DELETE FROM session WHERE userId=?3 AND EXISTS(SELECT 1 FROM members m
+        WHERE m.id=?3 AND m.status=?2 AND m.status='blocked' AND ${canChange})`,
+      me(c),
+      status,
       target,
     ),
   ]);
-  if (!result[seed.length + 1].results.length && !await stmt(c, `SELECT 1 FROM members m JOIN user u ON u.id=m.id
-    WHERE m.id=? AND m.status=? AND lower(u.email)<>'marioserafim.da@gmail.com'`, target, status).first())
+  if (!result[seed.length + 1].results.length && !await stmt(c, `SELECT 1 FROM members m
+    WHERE m.id=?3 AND m.status=?2 AND ${canChange}`, me(c), status, target).first())
     fail(404, "Integrante indisponível");
   return c.json({ id: target, status });
 });

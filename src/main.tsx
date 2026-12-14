@@ -2,7 +2,7 @@ import { enterRoute } from "./motion";
 import { useProgressionFeedback } from "./progression-feedback";
 import { lazy, Profiler, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { diagnostic, diagnosticCommit, performanceEnabled } from "./performance";
-import { bindPrivateMember, onPrivateReset, privateGeneration, privateMember, resetPrivateSession } from "./private-session";
+import { announceLogout, bindPrivateMember, onPrivateReset, onRemoteLogout, privateGeneration, privateMember, resetPrivateSession } from "./private-session";
 import { catalogRoute, readNavigation, rememberNavigation } from "./navigation-state";
 import { PersistentSections, retainedSection } from "./persistent-navigation";
 import { afterUsefulFeed } from "./prefetch";
@@ -43,7 +43,7 @@ import { Feed } from "./feed";
 import { Home } from "./home-widgets";
 import { usePaged } from "./paged";
 import { AchievementIcon } from "./achievement-icon";
-import { clearFeedCache, prepareProfileFeed, subscribeFeedCache } from "./feed-cache";
+import { prepareProfileFeed } from "./feed-cache";
 
 import "./style.css";
 import "./experience.css";
@@ -130,7 +130,8 @@ function App() {
     return cleanup;
   }, [route]);
   const activeRoute = useRef(route),
-    sessionCheckRef = useRef<() => Promise<void>>(async () => {});
+    logoutAccount = useRef<string | undefined>(undefined);
+  const [logoutError, setLogoutError] = useState("");
   useEffect(() => onPrivateReset((previous) => {
     if (previous) clearAppearanceForLogout(previous);
     else clearActiveAppearance();
@@ -248,9 +249,9 @@ function App() {
       if (generation === privateGeneration()) setChecking(false);
     }
   }
-  sessionCheckRef.current = check;
-  useEffect(() => subscribeFeedCache((account, view) => {
-    if (account === member?.id && view === "__cleared__") void sessionCheckRef.current();
+  useEffect(() => onRemoteLogout(account => {
+    const current = privateMember() ?? member?.id;
+    if (!current || current === account) resetPrivateSession("logout");
   }), [member?.id]);
   useEffect(() => {
     const verify = () => resetPrivateSession("authorization");
@@ -385,25 +386,34 @@ function App() {
   useProgressionFeedback(member, notify);
   async function logout() {
     setLoggingOut(true);
+    setLogoutError("");
+    logoutAccount.current ??= privateMember() ?? member?.id;
+    if (logoutAccount.current) announceLogout(logoutAccount.current);
     resetPrivateSession("logout");
     const generation = privateGeneration();
     try {
       if ("serviceWorker" in navigator) {
-        const registration = await navigator.serviceWorker.getRegistration().catch(() => undefined);
-        const subscription = await registration?.pushManager?.getSubscription().catch(() => null);
+        const lookup = navigator.serviceWorker.getRegistration()
+          .then(registration => registration?.pushManager?.getSubscription()).catch(() => undefined);
+        const subscription = await Promise.race([
+          lookup, new Promise<undefined>(resolve => window.setTimeout(() => resolve(undefined), 500)),
+        ]);
+        if (generation !== privateGeneration()) return;
         if (subscription) {
           await api("/push/unsubscribe", "POST", { endpoint: subscription.endpoint }, AbortSignal.timeout(1500)).catch(() => {});
-          await subscription.unsubscribe().catch(() => false);
+          void subscription.unsubscribe().catch(() => {});
         }
       }
-      await api("/auth/sign-out", "POST", {});
       if (generation !== privateGeneration()) return;
+      await api("/auth/sign-out", "POST", {}, AbortSignal.timeout(8000));
+      if (generation !== privateGeneration()) return;
+      logoutAccount.current = undefined;
       location.hash = "/";
       if ("serviceWorker" in navigator)
         navigator.serviceWorker.controller?.postMessage({ type: "LOGOUT" });
       refresh();
     } catch (e) {
-      if (generation === privateGeneration()) setSessionError((e as Error).message);
+      if (generation === privateGeneration()) setLogoutError((e as Error).message);
     } finally {
       setLoggingOut(false);
     }
@@ -415,6 +425,11 @@ function App() {
     member, people: directory.data ?? [], games: games.data ?? [], version, refresh, notify, playFeedback, compose, updateAppearance,
   }) : null, [member, directory.data, games.data, version, refresh, notify, playFeedback, compose, updateAppearance]);
   if (checking) return null;
+  if (loggingOut || logoutError)
+    return <main className="auth">
+      <Brand />
+      {loggingOut ? <Loading /> : <ErrorBox error={logoutError} retry={logout} />}
+    </main>;
   if (sessionError)
     return (
       <main className="auth">
@@ -1022,7 +1037,7 @@ function Settings({
         </button>
       </section>
       <Suspense fallback={<Loading />}><AppearanceSettings appearance={appearance} update={updateAppearance} /></Suspense>
-      <Suspense fallback={<Loading />}> {!member.disabled?.includes("social") && <><SocialPrivacySettings /></>}{!member.disabled?.includes("webPush") && <PushSettings />} </Suspense>
+      <Suspense fallback={<Loading />}><SocialPrivacySettings />{!member.disabled?.includes("webPush") && <PushSettings />}</Suspense>
       <section className="card">
         <h2>Sobre o Clube dos Gamers</h2>
         <p>

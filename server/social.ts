@@ -68,8 +68,11 @@ social.get("/activity/preferences", async (c) => {
 
 social.put("/activity/preferences", async (c) => {
   const { kind, enabled } = await body(c, socialActivityPreference);
-  await stmt(c, `INSERT INTO social_activity_preferences(member,kind,enabled) VALUES(?,?,?)
-    ON CONFLICT(member,kind) DO UPDATE SET enabled=excluded.enabled,updated=unixepoch()`, me(c), kind, +enabled).run();
+  const saved = await stmt(c, `INSERT INTO social_activity_preferences(member,kind,enabled)
+    SELECT ?1,?2,?3 WHERE ?3=0 OR NOT EXISTS(SELECT 1 FROM paused_club_features WHERE feature='social')
+    ON CONFLICT(member,kind) DO UPDATE SET enabled=excluded.enabled,updated=unixepoch()
+    RETURNING enabled`, me(c), kind, +enabled).first();
+  if (!saved) fail(503, "Compartilhamento social pausado.");
   return c.json({ kind, enabled });
 });
 
@@ -85,5 +88,6 @@ social.post("/recommendations/share", async (c) => {
     VALUES(?,?,?, ?,?,?,?,?) RETURNING id`, member, `Recomendou ${game.title} para o clube.`, game.id,
     input.provider === "igdb" ? "igdb" : null, input.provider === "igdb" ? input.game : null,
     "recommendation", ref, game.title).first();
+  if (!result) fail(503, "Compartilhamento social pausado.");
   return c.json(result, 201);
 });

@@ -38,7 +38,7 @@ scores.post("/admin/credentials/export", async (c) => {
   await body(c, z.strictObject({}));
   const targets = `FROM members m JOIN user u ON u.id=m.id JOIN member_credentials mc ON mc.member=m.id
     WHERE m.status='active' AND mc.qr IS NOT NULL
-      AND EXISTS (SELECT 1 FROM members actor WHERE actor.id=?1 AND actor.role='admin' AND actor.status='active')`;
+      AND EXISTS (SELECT 1 FROM member_authority actor WHERE actor.id=?1 AND actor.role='admin')`;
   const [cards] = await c.env.DB.batch([
     stmt(c, `SELECT u.name,mc.number,mc.joined,mc.qr ${targets} ORDER BY mc.number`, me(c)),
     stmt(c, `INSERT INTO club_admin_audit(actor,action,subject,detail)

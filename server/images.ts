@@ -99,28 +99,35 @@ media.get("/images/:id", async (c) => {
   const thumbnail = c.req.query("variant") === "thumb";
   const row = await stmt(
     c,
-    `SELECT images.id,images.created,coalesce(p.bytes,images.bytes) bytes,coalesce(p.mime,'image/jpeg') mime,images.cache_token
-      FROM images LEFT JOIN image_payloads p ON p.image=images.id WHERE images.id=?
-      AND (owner=? OR post IS NOT NULL OR EXISTS(SELECT 1 FROM members WHERE avatar=images.id OR cover=images.id)
+    `WITH authorized AS (
+      SELECT i.id,coalesce(p.mime,'image/jpeg') mime,
+        CASE WHEN i.cache_token<>'' THEN
+          '"'||i.id||'-'||i.created||'-'||coalesce(p.bytes,i.bytes)||'-'||i.cache_token||?3||'"'
+        END etag
+      FROM images i LEFT JOIN image_payloads p ON p.image=i.id WHERE i.id=?1
+      AND (i.owner=?2 OR i.post IS NOT NULL OR EXISTS(SELECT 1 FROM members WHERE avatar=i.id OR cover=i.id)
         OR EXISTS(SELECT 1 FROM journal_images a JOIN journal_sessions j ON j.id=a.session JOIN members m ON m.id=j.owner
-          WHERE a.image=images.id AND j.shared=1 AND m.status='active'))`,
+          WHERE a.image=i.id AND j.shared=1 AND m.status='active'))
+    )
+    SELECT mime,etag,CASE WHEN etag IS NOT NULL AND etag=?4 THEN NULL ELSE
+      (SELECT coalesce(p.data,i.data) FROM images i LEFT JOIN image_payloads p ON p.image=i.id
+        WHERE i.id=authorized.id) END data
+    FROM authorized`,
     id,
     me(c),
-  ).first<{ id: number; created: number; bytes: number; mime: string; cache_token: string }>();
+    thumbnail ? "-thumb" : "",
+    c.req.header("If-None-Match") ?? null,
+  ).first<{ mime: string; etag: string | null; data: number[] | null }>();
   if (!row) fail(404, "Imagem ausente");
-  const etag = `"${row.id}-${row.created}-${row.bytes}-${row.cache_token || "legacy"}${thumbnail ? "-thumb" : ""}"`;
   const headers = {
-    "Cache-Control": "private, max-age=0, must-revalidate",
-    "ETag": etag,
+    "Cache-Control": row.etag ? "private, max-age=0, must-revalidate" : "private, no-store",
+    ...(row.etag ? { ETag: row.etag } : {}),
     "Vary": "Cookie",
     "Content-Type": row.mime,
     "X-Content-Type-Options": "nosniff",
   };
-  if (c.req.header("If-None-Match") === etag) return c.body(null, 304, headers);
-  const payload = await stmt(c, "SELECT coalesce(p.data,images.data) data FROM images LEFT JOIN image_payloads p ON p.image=images.id WHERE images.id=?", id)
-    .first<{ data: number[] | ArrayBuffer }>();
-  if (!payload) fail(404, "Imagem ausente");
-  const bytes = new Uint8Array(payload.data as number[]);
+  if (row.data === null) return c.body(null, 304, headers);
+  const bytes = new Uint8Array(row.data);
   const variants = row.mime === "image/webp" ? splitWebpVariants(bytes) : undefined;
   return c.body(new Uint8Array(thumbnail && variants?.thumbnail ? variants.thumbnail : variants?.main ?? bytes), 200, headers);
 });

@@ -148,7 +148,7 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
   }
   const updatedAdminPassword = randomBytes(18).toString("hex");
   const password = randomBytes(18).toString("hex"),
-    email = "marioserafim.da@gmail.com";
+    email = "admin@example.test";
   let admin, member, memberId, post, photo;
   await t.test(
     "Google inicia autorização com callback de mesma origem",
@@ -177,15 +177,20 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
   });
   await t.test("cadastro pendente, aprovação administrativa e CSRF", async () => {
     await call("/posts", "GET", undefined, "", 401);
-    await call("/register", "POST", { email, name: "Admin", password });
+    const registration = await call("/register", "POST", { email, name: "Admin", password });
+    const pendingAdmin = (await call("/me", "GET", undefined, registration.cookie)).data;
+    assert.equal(pendingAdmin.status, "pending");
+    assert.equal(pendingAdmin.role, "member");
     await db.prepare("UPDATE user SET emailVerified=1 WHERE email=?").bind(email).run();
-    await db.prepare("UPDATE members SET status='active' WHERE id IN (SELECT id FROM user WHERE email=?)").bind(email).run();
+    await db.prepare("UPDATE members SET role='admin',status='active' WHERE id IN (SELECT id FROM user WHERE email=?)").bind(email).run();
+    await db.prepare("INSERT INTO club_owner(singleton,member) SELECT 1,id FROM user WHERE email=?").bind(email).run();
     admin = (await call("/auth/sign-in/email", "POST", { email, password }))
       .cookie;
     assert.equal(
       (await call("/me", "GET", undefined, admin)).data.role,
       "admin",
     );
+    await call("/admin/members/" + pendingAdmin.id, "PUT", { status: "blocked" }, admin, 404);
     member = (
       await call("/register", "POST", {
         email: "membro@example.test",
@@ -829,6 +834,49 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     await enqueue("notice-gone");
     await waitFor(async () => !(await db.prepare("SELECT 1 FROM push_subscriptions WHERE endpoint=?").bind(endpoint).first()));
     assert.equal(pushCalls.length, 2);
+    await call("/push/subscriptions", "POST", { endpoint, keys }, member);
+    const recipient = await db.prepare("SELECT id FROM push_subscriptions WHERE endpoint=?").bind(endpoint).first("id");
+    await db.prepare("INSERT INTO notices(member,kind,ref) VALUES(?,'admin','before-pause')").bind(memberId).run();
+    await call("/admin/feature-flags", "PUT", { disabled: ["webPush"] }, admin);
+    assert.equal(await db.prepare("SELECT count(*) n FROM push_deliveries").first("n"), 0);
+    const pausedNotice = await db.prepare("INSERT INTO notices(member,kind,ref) VALUES(?,'admin','during-pause') RETURNING id")
+      .bind(memberId).first("id");
+    assert.equal(await db.prepare("SELECT count(*) n FROM push_deliveries").first("n"), 0);
+    await db.prepare("INSERT INTO push_deliveries(notice,subscription) VALUES(?,?)").bind(pausedNotice, recipient).run();
+    const worker = await mf.getWorker();
+    await worker.scheduled({ cron: "*/15 * * * *", scheduledTime: new Date(Date.UTC(1970, 0, 3)) });
+    assert.equal(pushCalls.length, 2);
+    assert.equal(await db.prepare("SELECT attempts FROM push_deliveries WHERE notice=?").bind(pausedNotice).first("attempts"), 0);
+    await call("/push/unsubscribe", "POST", { endpoint }, member);
+    await call("/admin/feature-flags", "PUT", { disabled: [] }, admin);
+  });
+  await t.test("Pausa social protege publicações e permite retirar consentimento", async () => {
+    await call("/activity/preferences", "PUT", { kind: "list", enabled: true }, member);
+    await call("/admin/feature-flags", "PUT", { disabled: ["social"] }, admin);
+    const list = (await call("/game-lists", "POST", { name: "Lista durante a pausa", description: "", ordered: true, shared: true }, member, 201)).data;
+    assert.equal(await db.prepare("SELECT count(*) n FROM posts WHERE activity_kind='list' AND activity_ref=?")
+      .bind("list:" + list.id).first("n"), 0);
+    await call("/recommendations/share", "POST", { provider: "club", game: 1 }, member, 503);
+    await call("/activity/preferences", "PUT", { kind: "level", enabled: true }, member, 503);
+    await call("/activity/preferences", "PUT", { kind: "list", enabled: false }, member);
+    await call("/admin/feature-flags", "PUT", { disabled: [] }, admin);
+    await call("/game-lists/" + list.id, "DELETE", undefined, member);
+  });
+  await t.test("Edição manual preserva a identidade e a elegibilidade importadas", async () => {
+    const imported = { title: "Porte da edição de teste", platform: "PC", genre: "RPG", year: 1995 };
+    const metadata = { drawParent: 701, platformIds: [19], alternatives: ["Outro título"],
+      release: "1995-03-03", cover: "https://images.igdb.com/igdb/image/upload/t_cover_big/co1.jpg" };
+    const game = await db.prepare("INSERT INTO games(title,platform,genre,year,details) VALUES(?,?,?,?,?) RETURNING id")
+      .bind(imported.title, imported.platform, imported.genre, imported.year, JSON.stringify(metadata)).first("id");
+    const editor = { synopsis: "Descrição revisada", developer: "Estúdio de teste", trivia: "", legal: "" };
+    await call("/games/" + game, "PUT", { ...imported, details: editor }, admin);
+    const saved = await db.prepare("SELECT details FROM games WHERE id=?").bind(game).first("details");
+    assert.deepEqual(JSON.parse(saved), { ...metadata, ...editor });
+    const draw = await db.prepare("SELECT eligible,igdb_key FROM draw_games WHERE id=?").bind(game).first();
+    assert.deepEqual(draw, { eligible: 1, igdb_key: 701 });
+    await call("/games/" + game, "PUT", { ...imported, details: { ...editor, cover: null } }, admin);
+    assert.equal(JSON.parse(await db.prepare("SELECT details FROM games WHERE id=?").bind(game).first("details")).cover, undefined);
+    await db.prepare("DELETE FROM games WHERE id=?").bind(game).run();
   });
   await t.test("Memórias, retrospectiva e calendário preservam privacidade", async () => {
     await call("/memories", "GET", undefined, "", 401);
@@ -1101,10 +1149,15 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     assert.deepEqual(concurrentUpdate.posts.map((item) => item.id), [...concurrentUpdate.posts]
       .sort((a, b) => b.created - a.created || b.id - a.id).map((item) => item.id));
 
+    const commentAwards = () => db.prepare("SELECT count(*) n FROM xp_events WHERE member=? AND kind='comment'").bind(memberId).first("n");
+    const awardsBefore = await commentAwards();
     const rootInput = { body: "Comentário raiz", requestId: crypto.randomUUID() };
     const root = await call("/posts/" + socialPost + "/comments", "POST", rootInput, member);
     const duplicate = await call("/posts/" + socialPost + "/comments", "POST", rootInput, member);
     assert.deepEqual(duplicate.data, root.data);
+    const retried = await call("/posts/" + socialPost + "/comments", "POST", { ...rootInput, body: "Texto revisado durante reenvio" }, member);
+    assert.deepEqual(retried.data, root.data);
+    assert.equal(await commentAwards(), awardsBefore + 1);
     const rootId = root.data.id;
     const reply = await call("/posts/" + socialPost + "/comments", "POST", { body: "Resposta com menção", parent: rootId, mentions: [memberId] }, admin);
     const replyId = reply.data.id;
@@ -1251,7 +1304,7 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     },
   );
 
-  admin = (await call("/auth/sign-in/email", "POST", {email: "marioserafim.da@gmail.com", password: updatedAdminPassword})).cookie;
+  admin = (await call("/auth/sign-in/email", "POST", {email, password: updatedAdminPassword})).cookie;
   await call("/admin/members/" + memberId, "PUT", {status:"active"}, admin);
   member = (await call("/auth/sign-in/email", "POST", {email: "membro@example.test", password})).cookie;
 

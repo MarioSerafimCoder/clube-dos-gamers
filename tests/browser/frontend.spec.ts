@@ -967,7 +967,7 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
   ).toBeVisible();
   await page
     .getByLabel("E-mail", { exact: true })
-    .fill("marioserafim.da@gmail.com");
+    .fill("frontend@example.test");
   await page
     .getByLabel("Senha", { exact: true })
     .fill("senha-local-e2e-123456!");
