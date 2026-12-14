@@ -1,4 +1,4 @@
-:is(:root[data-console-theme="playstation"], .theme-mini[data-preview-theme="playstation"]) {
+:root[data-console-theme="playstation"] {
   --ps-selection: linear-gradient(#36599f, #243d77);
   --ps-selection-ink: #f4f7ff;
   --ps-selection-rim: #71e0ec;
@@ -68,8 +68,7 @@
     linear-gradient(160deg, #ffffff12, transparent 68%);
 }
 
-:root[data-console-theme="playstation"] :is(.primary, .cream, .secondary, .nav-publish, .tabs > :is(a, button)):not(.danger),
-.theme-mini[data-preview-theme="playstation"] .theme-mini-button {
+:root[data-console-theme="playstation"] :is(.primary, .cream, .secondary, .nav-publish, .tabs > :is(a, button)):not(.danger) {
   border-radius: 6px;
   corner-shape: bevel;
   font-family: var(--display);
@@ -83,8 +82,7 @@
 }
 
 :root[data-console-theme="playstation"] :is(.primary, .cream, .side-nav .nav-publish):not(.danger),
-:root[data-console-theme="playstation"] :is(.side-nav, .bottom-nav, .tabs, .theme-mode) :is([aria-current="page"], [aria-pressed="true"], .nav-publish[aria-expanded="true"]):not(.danger),
-.theme-mini[data-preview-theme="playstation"] :is(.theme-mini-button, .theme-mini-nav b) {
+:root[data-console-theme="playstation"] :is(.side-nav, .bottom-nav, .tabs) :is([aria-current="page"], [aria-pressed="true"], .nav-publish[aria-expanded="true"]):not(.danger) {
   background: var(--ps-selection);
   color: var(--ps-selection-ink);
   border-color: var(--ps-selection-rim);
@@ -115,15 +113,13 @@
   color: inherit;
 }
 
-.theme-mini[data-preview-theme="playstation"] :is(.theme-mini-top, .theme-mini-nav) { font-family: var(--display); }
-.theme-mini[data-preview-theme="playstation"] .theme-mini-top { box-shadow: inset 0 -2px #8186a345; }
 
 @media (max-width: 359px) {
   :root[data-console-theme="playstation"] .playstation-controls { display: none; }
 }
 
 @media (forced-colors: active) {
-  :root[data-console-theme="playstation"] :is(.side-nav, .bottom-nav, .tabs, .theme-mode) :is([aria-current="page"], [aria-pressed="true"], .nav-publish[aria-expanded="true"]) {
+  :root[data-console-theme="playstation"] :is(.side-nav, .bottom-nav, .tabs) :is([aria-current="page"], [aria-pressed="true"], .nav-publish[aria-expanded="true"]) {
     border-color: Highlight;
   }
 }

@@ -84,7 +84,6 @@
 }
 .trajectory-cover { flex: none; width: 48px; }
 .trajectory-cover .game-cover { width: 48px; height: 64px; border-radius: 6px; }
-.theme-official img { display: block; margin-block: 12px; }
 @media (max-width: 760px) {
   :root[data-console-theme="modern"] .topbar { height: 64px; padding-inline: clamp(12px, 6.15vw, 24px); }
   :root[data-console-theme="modern"] .home-route { margin-inline: clamp(0px, calc(6.15vw - 12px), 12px); }

@@ -1,8 +1,10 @@
 # Temas do Clube dos Gamers
 
-O seletor fica no perfil da própria conta em `#/perfil/:id/temas`, com atalho também em Configurações. Ele apresenta o Arcade Moderno e cinco identidades de console e uma miniatura CSS da interface, permite pré-visualização imediata e grava somente depois de “Aplicar tema”. Cancelar restaura a preferência aplicada.
+O seletor fica no perfil da própria conta em `#/perfil/:id/temas`, com atalho também em Configurações. A grade escura de duas colunas reúne o Arcade Moderno e cinco identidades de console com ilustrações em pixel art, amostras de cores e ano de lançamento. O contorno e o selo identificam a seleção. O tema e a luminosidade são pré-visualizados na interface do clube e gravados somente depois de “Aplicar tema”. Cancelar restaura a preferência aplicada.
 
 Voltar ao perfil também restaura a última escolha confirmada. A prévia em modo automático acompanha a luminosidade do sistema enquanto o seletor está aberto. Uma escolha salva com conexão descarta a pendência offline anterior do mesmo dispositivo.
+
+As cinco ilustrações fornecidas pelo clube foram recortadas em WebP transparente e somam 57.494 bytes. Elas carregam ao abrir o seletor pelos Static Assets existentes. O mascote usa a marca do Arcade Moderno. A atualização visual não acrescenta consumo das franquias do Worker e do D1 ou chamadas a serviços externos. [Política de custo zero](../ZERO_COST_POLICY.md)
 
 ## Identidades e paletas
 
@@ -28,7 +30,7 @@ O Super Nintendo usa as referências dos cinco frames de Início, Jogos, Criar, 
 
 O Mega Drive usa a grade de perspectiva da prévia do Início, superfícies grafite e molduras azuis. A moldura do jogo do mês inclui o botão “Ver detalhes”. No modo escuro, a navegação usa ícones claros e seleciona em amarelo. O modo claro conserva a geometria e usa texto escuro para contraste. A ilustração é estática e decorativa. O jogo do mês, o feed e as demais áreas exibem os dados do clube pelas rotas existentes.
 
-O PlayStation remete à primeira geração com controles cinza-lilás em relevo, texto pixelado e seleção azul com contorno ciano. O cabeçalho traz as quatro formas coloridas do controle e o cartão do jogo do mês tem um detalhe circular inspirado na tampa do disco. A miniatura do seletor acompanha os dois modos. O tema reaproveita a fonte local e acrescenta apenas CSS ao bundle existente, sem novas requisições de runtime, uso de D1 ou dependências. Compatível com a [política de custo zero](../ZERO_COST_POLICY.md).
+O PlayStation remete à primeira geração com controles cinza-lilás em relevo, texto pixelado e seleção azul com contorno ciano. O cabeçalho traz as quatro formas coloridas do controle e o cartão do jogo do mês tem um detalhe circular inspirado na tampa do disco. O tema reaproveita a fonte local.
 
 ## Persistência e compatibilidade
 

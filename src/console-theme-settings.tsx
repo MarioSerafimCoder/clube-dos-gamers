@@ -1,31 +1,53 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { appearanceModes, consoleThemes, consoleThemeTokens, type Appearance, type AppearanceMode, type ConsoleTheme } from "../shared/appearance";
+import { appearanceModes, consoleThemes, type Appearance, type AppearanceMode, type ConsoleTheme } from "../shared/appearance";
 import { api, invalidateQueries } from "./api";
 import { useClub } from "./context";
 import { applyAppearance, clearQueuedAppearance, queueAppearance } from "./appearance-client";
 import { ErrorBox, Icon } from "./ui";
+import "./console-theme-settings.css";
 
 const themeIds = Object.keys(consoleThemes) as ConsoleTheme[];
-const silhouette: Record<ConsoleTheme, string> = {
-  snes: "M4 6h16v12H4zM7 3h10v3H7zM7 9h2v2H7zm0 4h2v2H7zm8-3h3v3h-3zm0 4h3v2h-3z",
-  playstation: "M4 5h16l2 2v10l-2 2H4l-2-2V7zm6 2L8 9v5l2 2h4l2-2V9l-2-2zm1 3h2v3h-2zM4 14v2h2v-2zm14 0v2h2v-2z",
-  gameboy: "M7 2h10v20H7zM9 4h6v6H9zm1 9v5m-2.5-2.5h5M14 14h.1m1.5 2h.1",
-  "gameboy-color": "M6 2h12v20H6zM8 4h8v7H8zm1 10v4m-2-2h4m5-2h.1m1.5 2h.1",
-  megadrive: "M3 6h18v12H3zM6 3h12v3H6zm3 7v5m-2.5-2.5h5m4-2h3v3h-3z",
+const summaries: Record<ConsoleTheme, string> = {
+  snes: "16 bits · Cinza-lilás e violeta, com detalhes do controle.",
+  playstation: "32 bits · Cinza de console e seleção azul.",
+  gameboy: "LCD portátil · Oliva e creme com o visual clássico.",
+  "gameboy-color": "8 bits portátil · A evolução colorida em violeta.",
+  megadrive: "16 bits · Grafite, azul elétrico e seleção amarela.",
 };
+const arcadePalette = ["#110F14", "#E32139", "#FF5068", "#F4E7E4"];
 
-function ConsoleIcon({ theme }: { theme: ConsoleTheme }) {
-  return <svg className="theme-console-icon" viewBox="0 0 24 24" aria-hidden="true" shapeRendering="crispEdges"><path fill="currentColor" fillRule={theme === "playstation" ? "evenodd" : undefined} d={silhouette[theme]} /></svg>;
-}
-
-function ThemePreview({ theme, mode }: { theme: ConsoleTheme; mode: AppearanceMode }) {
-  const dark = mode === "dark" || mode === "system" && matchMedia("(prefers-color-scheme: dark)").matches;
-  const tokens = consoleThemeTokens(theme, dark ? "dark" : "light");
-  return <div className="theme-mini" data-preview-theme={theme} style={tokens as React.CSSProperties} aria-hidden="true">
-    <div className="theme-mini-top">CLUBE DOS GAMERS</div>
-    <div className="theme-mini-post"><strong>Uma aventura começa</strong><small>Publicação do clube</small><span className="theme-mini-button">Ver mais</span></div>
-    <div className="theme-mini-nav"><span>Início</span><b>Jogos</b><span>Perfil</span></div>
-  </div>;
+function ThemeChoice({ id, selected, disabled, onClick }: {
+  id: ConsoleTheme | "modern"; selected: boolean; disabled: boolean; onClick: () => void;
+}) {
+  const theme = id === "modern" ? null : consoleThemes[id];
+  const name = theme?.name ?? "Arcade Moderno";
+  const palette = theme?.palette ?? arcadePalette;
+  const descriptionId = "theme-description-" + id;
+  return <button type="button" className="theme-choice" disabled={disabled} aria-pressed={selected}
+    aria-label={theme ? `${name}, ${theme.year}, ${theme.generation}` : name}
+    aria-describedby={descriptionId} onClick={onClick}>
+    <span className="theme-choice-heading">
+      <span>{name}</span>
+      {selected
+        ? <span className="theme-choice-check"><Icon name="check" /></span>
+        : theme && <span className="theme-choice-year" aria-hidden="true">{theme.year}</span>}
+    </span>
+    <span className="theme-choice-body">
+      <span className="theme-choice-art">
+        {theme
+          ? <img src={`/design/theme-consoles/${id}.webp`} alt="" width="136" height="114" decoding="async" />
+          : <span className="theme-arcade-mascot" aria-hidden="true" />}
+      </span>
+      <span className="theme-choice-details">
+        <span className="theme-swatches" aria-hidden="true">
+          {palette.map((color) => <i key={color} style={{ backgroundColor: color }} />)}
+        </span>
+        <span className="theme-choice-description" id={descriptionId}>
+          {id === "modern" ? "Tema oficial · Claro e escuro." : summaries[id]}
+        </span>
+      </span>
+    </span>
+  </button>;
 }
 
 export default function ConsoleThemeSettings({ appearance, update }: { appearance: Appearance; update: (next: Appearance) => void }) {
@@ -52,8 +74,9 @@ export default function ConsoleThemeSettings({ appearance, update }: { appearanc
   }, [member.id, appearance, draftBase, draftTheme, draftMode]);
   useEffect(() => () => { applyAppearance(member.id, confirmed.current); }, [member.id]);
 
-  function selectTheme(theme: ConsoleTheme) {
-    setDraftTheme(theme);
+  function selectTheme(theme: ConsoleTheme | "modern") {
+    if (theme === "modern") setDraftBase("modern");
+    setDraftTheme(theme === "modern" ? null : theme);
     playFeedback("select");
   }
 
@@ -94,44 +117,29 @@ export default function ConsoleThemeSettings({ appearance, update }: { appearanc
   }
 
   return <section className="theme-picker" aria-labelledby="theme-picker-title">
-    <div className="theme-picker-heading">
-      <div><a href={"#/perfil/" + encodeURIComponent(member.id)} className="text-button"><Icon name="arrow" /> Voltar ao perfil</a>
-        <h1 id="theme-picker-title">Escolha seu tema</h1>
-        <p className="muted">Escolha a identidade oficial ou um dos cinco consoles clássicos.</p></div>
-    </div>
+    <header className="theme-picker-heading">
+      <a href={"#/perfil/" + encodeURIComponent(member.id)} className="theme-picker-back"><Icon name="arrow" /> Voltar ao perfil</a>
+      <h1 id="theme-picker-title"><Icon name="game" /> Escolha seu tema</h1>
+      <p>Escolha a identidade oficial ou um dos cinco consoles clássicos.</p>
+    </header>
     <ErrorBox error={error} />
     {status && <p className="theme-feedback" role="status">{status}</p>}
-    <div className="theme-grid" role="group" aria-label="Temas de console">
-      <button type="button" className="theme-choice theme-official" disabled={busy}
-        aria-pressed={draftTheme === null && draftBase === "modern"}
-        onClick={() => { setDraftBase("modern"); setDraftTheme(null); playFeedback("select"); }}>
-        <span className="theme-choice-title">Arcade Moderno</span>
-        <img src="/brand/arcade-light.svg" alt="" width="116" height="38" />
-        <span className="theme-choice-description">Tema oficial · Claro e escuro</span>
-      </button>
-      {themeIds.map((id) => {
-        const theme = consoleThemes[id];
-        return <button type="button" className="theme-choice" key={id} disabled={busy} aria-pressed={draftTheme === id}
-          aria-label={theme.name + ", " + theme.year + ", " + theme.generation} onClick={() => selectTheme(id)}>
-          <span className="theme-choice-title"><span><ConsoleIcon theme={id} /> {theme.name}</span><small>{theme.year}</small></span>
-          <ThemePreview theme={id} mode={draftMode} />
-          <span className="theme-swatches" aria-label="Quatro cores principais">{theme.palette.map((color) => <i key={color} style={{ backgroundColor: color }} />)}</span>
-          <span className="theme-choice-description">{theme.generation} · {theme.description}</span>
-          {draftTheme === id && <strong aria-live="polite">{appearance.consoleTheme === id ? "Tema atual" : "Selecionado para prévia"}</strong>}
-        </button>;
-      })}
+    <div className="theme-grid" role="group" aria-label="Temas disponíveis">
+      <ThemeChoice id="modern" selected={draftTheme === null && draftBase === "modern"} disabled={busy}
+        onClick={() => selectTheme("modern")} />
+      {themeIds.map((id) => <ThemeChoice key={id} id={id} selected={draftTheme === id} disabled={busy}
+        onClick={() => selectTheme(id)} />)}
     </div>
-    <section className="card" aria-labelledby="theme-mode-title">
+    <section className="theme-lighting" aria-labelledby="theme-mode-title">
       <h2 id="theme-mode-title">Luminosidade</h2>
-      <p>Escolha como as cores do console aparecem no seu dispositivo.</p>
       <div className="theme-mode" role="group" aria-label="Modo de luminosidade">
         {(Object.entries(appearanceModes) as [AppearanceMode, string][]).map(([mode, label]) =>
-          <button className="secondary" type="button" key={mode} disabled={busy} aria-pressed={draftMode === mode} onClick={() => setDraftMode(mode)}>{label}</button>)}
+          <button type="button" key={mode} disabled={busy} aria-pressed={draftMode === mode} onClick={() => setDraftMode(mode)}>{label}</button>)}
       </div>
     </section>
     <div className="theme-actions">
-      <button className="secondary" type="button" disabled={busy} onClick={cancel}>Cancelar</button>
-      <button className={"primary " + (confirmation ? "theme-confirmation" : "")} type="button" disabled={busy || !changed} onClick={() => void save()}>
+      <button type="button" disabled={busy} onClick={cancel}>Cancelar</button>
+      <button className={"theme-apply" + (confirmation ? " theme-confirmation" : "")} type="button" disabled={busy || !changed} onClick={() => void save()}>
         {busy ? "Aplicando…" : confirmation ? "✓ Tema aplicado" : "Aplicar tema"}
       </button>
     </div>

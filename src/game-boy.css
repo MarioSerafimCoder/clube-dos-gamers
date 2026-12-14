@@ -1,4 +1,4 @@
-:is(:root[data-console-theme="gameboy"], .theme-mini[data-preview-theme="gameboy"]) {
+:root[data-console-theme="gameboy"] {
   --gb-shell: #d6dec0;
   --gb-ink: #20291e;
   --gb-lcd: #3c4a34;
@@ -52,8 +52,7 @@
 }
 
 :root[data-console-theme="gameboy"] :is(.secondary, .primary, .cream, .tabs > :is(a, button)):not(.danger),
-:root[data-console-theme="gameboy"] .bottom-nav :is(a, button),
-.theme-mini[data-preview-theme="gameboy"] :is(.theme-mini-button, .theme-mini-nav b) {
+:root[data-console-theme="gameboy"] .bottom-nav :is(a, button) {
   border-radius: 5px;
   corner-shape: bevel;
   font-family: var(--display);
@@ -68,8 +67,7 @@
 }
 
 :root[data-console-theme="gameboy"] :is(.primary, .cream):not(.danger),
-:root[data-console-theme="gameboy"] :is(.tabs, .bottom-nav, .theme-mode) :is([aria-current="page"], [aria-pressed="true"], [aria-expanded="true"]):not(.danger),
-.theme-mini[data-preview-theme="gameboy"] :is(.theme-mini-button, .theme-mini-nav b) {
+:root[data-console-theme="gameboy"] :is(.tabs, .bottom-nav) :is([aria-current="page"], [aria-pressed="true"], [aria-expanded="true"]):not(.danger) {
   background: var(--gb-lcd);
   border-color: #9ba987;
   color: var(--gb-lcd-text);
@@ -92,7 +90,6 @@
   box-shadow: 0 0 0 4px var(--color-focus);
 }
 
-.theme-mini[data-preview-theme="gameboy"] .theme-mini-top { font-family: var(--display); }
 
 @media (max-width: 359px) {
   :root[data-console-theme="gameboy"] .game-boy-controls { display: none; }
