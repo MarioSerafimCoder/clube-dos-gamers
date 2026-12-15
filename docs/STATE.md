@@ -2,6 +2,10 @@
 
 ## Correções P2 da auditoria de 14/12/2026
 
+Publicado em 15/12/2026 às 08:04 (horário de Brasília). O código está na main no commit 200390f. A versão ativa do Worker é e7d89b7e-9e2f-4a51-a0c7-67e25ee5afa0. A migration 0045 foi aplicada e o Wrangler confirmou zero pendências. O bookmark anterior está registrado em .local/pre-0045-bookmark.txt, fora do Git. A home respondeu 200 com o bundle idêntico ao build local, sem diagnóstico, e cinco rotas privadas responderam 401 com private, no-store.
+
+O painel confirmou Workers Free. Na amostra antes da publicação, às 07:57 (horário de Brasília), a conta somava 519 requisições Worker, 587.655 linhas D1 lidas, 1.275 escritas, 29.192.192 bytes armazenados e 10 bancos. O envio por e-mail ficou indisponível por falta de atestação atual da Resend. Passaram pnpm typecheck, pnpm test com 87 testes, a simulação de progressão, 14 cenários Chromium no build público e sete no build de diagnóstico.
+
 | Item | Comportamento |
 | --- | --- |
 | 09 | Retrospectiva conta presenças confirmadas em encontros concluídos. Cada encontro aparece uma vez no coletivo. Jogos em andamento entram no total. |
