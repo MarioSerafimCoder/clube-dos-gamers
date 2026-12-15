@@ -285,7 +285,6 @@ test("administração real do D1 local emite, exporta e lança sem expor as arte
   await page.getByLabel("Número da edição").fill("87");
   await page.getByLabel("Personagem").fill("Luma");
   await page.getByLabel("Jogo", { exact: true }).fill("Atlas do Crepúsculo");
-  await page.getByRole("combobox", { name: "Encontro", exact: true }).selectOption({ index: 1 });
   await page.getByLabel("Tiragem definitiva").fill("3");
   await page.getByLabel("Arquivo da frente").fill("/assets/collectibles/fixture-front.webp");
   await page.getByLabel("Arquivo do verso").fill("/assets/collectibles/fixture-back.webp");
@@ -326,7 +325,5 @@ test("administração real do D1 local emite, exporta e lança sem expor as arte
   }, svg);
   expect(jsQR(new Uint8ClampedArray(pixels), 320, 350)?.data).toBe(csv.split("\r\n")[1].split(",")[2]);
   await page.getByRole("button", { name: "Fechar arquivos" }).click();
-  await page.getByRole("button", { name: "Lançar edição" }).click();
-  await page.getByRole("button", { name: "Confirmar lançamento da edição" }).click();
   await expect(page.getByText(/0\/3 resgatadas · Lançada/)).toBeVisible();
 });

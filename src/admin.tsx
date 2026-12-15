@@ -91,7 +91,7 @@ export default function Admin() {
       </div>
       {tab === "recursos" && <AdminSocial />}
       {tab === "cartas" && <Suspense fallback={<Loading />}>
-        <AdminCollectibles meetings={meetings} members={members.data ?? []} />
+        <AdminCollectibles members={members.data ?? []} />
       </Suspense>}
       {tab === "diagnóstico" && <AdminDiagnostics />}
       {tab === "imagens" && <section className="card">

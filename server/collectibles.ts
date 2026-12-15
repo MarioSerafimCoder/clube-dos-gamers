@@ -15,8 +15,9 @@ const metadata = z.strictObject({
   front: art, back: art,
 });
 const editionInput = metadata.extend({
-  edition: editionNumber, meeting: z.number().int().positive(),
+  edition: editionNumber,
   printRun: z.number().int().min(1).max(50),
+  existingQrCodes: z.array(z.string().regex(collectibleToken)).max(50).optional(),
 });
 const editionId = (c: C) => editionNumber.parse(Number(c.req.param("edition")));
 const maxArtBytes = 350 * 1024;
@@ -105,9 +106,9 @@ collectibles.post(player + "/redeem", async c => {
   const [write, lookup] = await c.env.DB.batch<CollectedCard & { firstOfEdition: number; collected: number; released: number }>([
     stmt(c, `UPDATE collectible_copies SET claimed_by=?1,claimed_at=unixepoch(),reserved_by=NULL
       WHERE token=?2 AND claimed_by IS NULL AND (reserved_by IS NULL OR reserved_by=?1)
-      AND EXISTS(SELECT 1 FROM collectible_editions e JOIN verified_attendance a ON a.meeting=e.meeting
-        JOIN members m ON m.id=a.member AND m.status='active'
-        WHERE e.edition=collectible_copies.edition AND a.member=?1 AND e.released_at IS NOT NULL)`, owner, token),
+      AND EXISTS(SELECT 1 FROM collectible_editions e
+        JOIN members m ON m.id=?1 AND m.status='active'
+        WHERE e.edition=collectible_copies.edition AND e.released_at IS NOT NULL)`, owner, token),
     stmt(c, `SELECT ${columns},g.collected,t.released,
       NOT EXISTS(SELECT 1 FROM collectible_copies WHERE claimed_by=?1 AND edition=p.edition AND serial<>p.serial) firstOfEdition
       FROM collectible_copies p JOIN collectible_editions e ON e.edition=p.edition
@@ -118,7 +119,7 @@ collectibles.post(player + "/redeem", async c => {
   ]);
   const row = lookup.results[0];
   // Não distingue QR inexistente, fora da distribuição ou pertencente a outra conta.
-  if (!row) fail(404, "Carta indisponível para sua conta. Confira o código, sua presença e a distribuição com a administração.");
+  if (!row) fail(404, "Carta indisponível para sua conta. Confira o código e a distribuição com a administração.");
   const { firstOfEdition, collected, released, ...card } = row;
   const alreadyOwned = write.meta.changes === 0;
   return c.json({ card: present(card), alreadyOwned, firstOfEdition: !alreadyOwned && Boolean(firstOfEdition), collected, released });
@@ -183,7 +184,7 @@ collectibles.get(manage + "/preview", c => artResponse(c, art.parse(c.req.query(
 
 collectibles.get(manage, async c => {
   const before = cursor.parse(c.req.query("before") ?? 10000);
-  const rows = (await stmt(c, `SELECT e.edition,e.title,e.game,e.meeting,e.print_run printRun,e.front,e.back,
+  const rows = (await stmt(c, `SELECT e.edition,e.title,e.game,e.print_run printRun,e.front,e.back,
     e.released_at releasedAt,(SELECT count(*) FROM collectible_copies p WHERE p.edition=e.edition AND p.claimed_by IS NOT NULL) claimed
     FROM collectible_editions e WHERE e.issued_at IS NOT NULL AND e.edition<? ORDER BY edition DESC LIMIT ?`,
     before, pageSize + 1).all<CollectibleEdition>()).results;
@@ -198,18 +199,23 @@ function audit(c: C, action: string, edition: number, detail = {}) {
 collectibles.post(manage, async c => {
   const e = await body(c, editionInput);
   await validateArt(c, e);
-  const tokens = Array.from({ length: e.printRun }, () => crypto.randomUUID());
+  const imported = (e.existingQrCodes ?? []).map(qr => collectibleToken.exec(qr)![1]);
+  if (imported.length > e.printRun || new Set(imported).size !== imported.length)
+    fail(400, "Confira os códigos existentes: não podem se repetir nem exceder a tiragem.");
+  const tokens = [...imported, ...Array.from({ length: e.printRun - imported.length }, () => crypto.randomUUID())];
   const [created] = await c.env.DB.batch([
-    stmt(c, `INSERT INTO collectible_editions(edition,title,game,meeting,print_run,front,back)
-      SELECT ?,?,?,?,?,?,? WHERE ${effectiveAdmin} AND EXISTS(SELECT 1 FROM meetings WHERE id=?)
+    stmt(c, `INSERT INTO collectible_editions(edition,title,game,print_run,front,back)
+      SELECT ?,?,?,?,?,? WHERE ${effectiveAdmin}
       AND NOT EXISTS(SELECT 1 FROM collectible_editions WHERE edition=?)`,
-      e.edition, e.title, e.game, e.meeting, e.printRun, e.front, e.back, me(c), e.meeting, e.edition),
+      e.edition, e.title, e.game, e.printRun, e.front, e.back, me(c), e.edition),
     stmt(c, `INSERT INTO collectible_copies(edition,serial,token)
       SELECT ?,CAST(key AS INTEGER)+1,value FROM json_each(?) WHERE changes()=1`, e.edition, JSON.stringify(tokens)),
     stmt(c, "UPDATE collectible_editions SET issued_at=unixepoch() WHERE edition=? AND issued_at IS NULL AND changes()>0", e.edition),
-    audit(c, "collectible.issue", e.edition, { printRun: e.printRun, meeting: e.meeting }),
+    audit(c, "collectible.issue", e.edition, { printRun: e.printRun }),
+    stmt(c, "UPDATE collectible_editions SET released_at=unixepoch() WHERE edition=? AND issued_at IS NOT NULL AND released_at IS NULL AND changes()=1", e.edition),
+    audit(c, "collectible.release", e.edition, { automatic: true }),
   ]);
-  if (!created.meta.changes) fail(409, "Número de edição já usado, encontro indisponível ou permissão alterada.");
+  if (!created.meta.changes) fail(409, "Número de edição já usado ou permissão alterada.");
   return c.json({ edition: e.edition }, 201);
 });
 

@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
-import { api, invalidateQueries, meetingDate, useQuery, type Meeting } from "./api";
+import { api, invalidateQueries, useQuery } from "./api";
 import { ErrorBox, Loading, Modal } from "./ui";
 import {
   collectibleArtPath, collectibleNumber, type CollectibleDistribution, type CollectibleEdition,
@@ -10,14 +10,13 @@ import { collectibleZip, downloadCollectible, printableCard } from "./collectibl
 import "./collectibles.css";
 
 type MemberOption = { id: string; name: string; status: string };
-type MeetingOptions = { data: Meeting[]; more: boolean; busy: boolean; next: () => Promise<void> };
 type Proposal = { data: CollectibleEditionInput; edit: boolean };
 const path = "/admin/collectibles";
 const dateTime = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" });
 const previewUrl = (file: string) => "/api" + path + "/preview?path=" + encodeURIComponent(file);
 const svgName = (edition: number, serial: number) => `clube-dos-gamers-edicao-${collectibleNumber(edition)}-exemplar-${collectibleNumber(serial)}.svg`;
 
-export default function AdminCollectibles({ meetings, members }: { meetings: MeetingOptions; members: MemberOption[] }) {
+export default function AdminCollectibles({ members }: { members: MemberOption[] }) {
   const [pages, setPages] = useState<number[]>([]);
   const listPath = pages.length ? path + "?before=" + pages.at(-1) : path;
   const query = useQuery<{ editions: CollectibleEdition[]; next: number | null }>(listPath);
@@ -61,14 +60,14 @@ export default function AdminCollectibles({ meetings, members }: { meetings: Mee
   }
 
   async function save(current: Proposal) {
-    const { edition, printRun: _run, meeting: _meeting, ...data } = current.data;
+    const { edition, printRun: _run, existingQrCodes: _existing, ...data } = current.data;
     await api(current.edit ? path + "/" + edition : path, current.edit ? "PATCH" : "POST", current.edit ? data : current.data);
     invalidateQueries(path, "/collectibles");
     if (!active.current) return;
     setEditing(undefined);
     form.current?.reset();
     setProposal(undefined);
-    setMessage(current.edit ? "Metadados corrigidos." : "Tiragem emitida. Os exemplares já podem ser exportados e vinculados.");
+    setMessage(current.edit ? "Metadados corrigidos." : "Tiragem emitida e disponível para resgate. Os exemplares já podem ser exportados.");
   }
 
   return <section className="card collectible-admin">
@@ -92,21 +91,16 @@ export default function AdminCollectibles({ meetings, members }: { meetings: Mee
         }
         setProposal({ edit: Boolean(editing), data: {
           ...data, edition: editing?.edition ?? Number(fields.get("edition")),
-          meeting: editing?.meeting ?? Number(fields.get("meeting")),
           printRun: editing?.printRun ?? Number(fields.get("printRun")),
+          ...(!editing ? { existingQrCodes: String(fields.get("existingQrCodes") ?? "").split(/\s+/).filter(Boolean) } : {}),
         } });
       }}>
         {!editing && <label>Número da edição <input name="edition" type="number" min="1" max="9999" required /></label>}
         <label>Personagem <input name="title" maxLength={100} defaultValue={editing?.title} required /></label>
         <label>Jogo <input name="game" maxLength={100} defaultValue={editing?.game} required /></label>
         {!editing && <>
-          <label>Encontro <select name="meeting" defaultValue="" required>
-            <option value="" disabled>Selecione o encontro</option>
-            {meetings.data.map(meeting => <option key={meeting.id} value={meeting.id}>{meeting.title} · {meetingDate(meeting.starts)}</option>)}
-          </select></label>
-          {meetings.more && <button type="button" className="text-button" disabled={meetings.busy}
-            onClick={() => void meetings.next()}>Carregar encontros anteriores</button>}
           <label>Tiragem definitiva <input name="printRun" type="number" min="1" max="50" required /></label>
+          <label>QR Codes já impressos (opcional) <textarea name="existingQrCodes" rows={3} autoComplete="off" spellCheck={false} placeholder="Um código CDG-CARD por linha" /></label>
         </>}
         <label>Arquivo da frente <input name="front" placeholder="/assets/collectibles/001-front.webp"
           maxLength={180} autoComplete="off" defaultValue={editing?.front} required /></label>
@@ -173,10 +167,10 @@ export default function AdminCollectibles({ meetings, members }: { meetings: Mee
           onClick={() => { setSelected(undefined); setExported(undefined); setPages(previous => [...previous, query.data!.next!]); }}>Anteriores</button>
       </div>}
     </>}
-    {proposal && <EditionPreview proposal={proposal} error={error} busy={busy} meetings={meetings.data}
+    {proposal && <EditionPreview proposal={proposal} error={error} busy={busy}
       close={() => { setProposal(undefined); setError(""); }} save={() => void run(() => save(proposal))} />}
     {release && <Modal title="Confirmar lançamento" locked={busy} close={() => { setRelease(undefined); setError(""); }}>
-      <p>A edição {collectibleNumber(release.edition)} aparecerá no álbum. Integrantes com presença confirmada poderão resgatar os exemplares disponíveis.</p>
+      <p>A edição {collectibleNumber(release.edition)} aparecerá no álbum. Integrantes ativos poderão resgatar os exemplares disponíveis.</p>
       <p>Confira a distribuição antes de confirmar. O lançamento é definitivo.</p>
       <ErrorBox error={error} />
       <button className="primary" disabled={busy} onClick={() => void run(async () => {
@@ -188,8 +182,8 @@ export default function AdminCollectibles({ meetings, members }: { meetings: Mee
   </section>;
 }
 
-function EditionPreview({ proposal, meetings, error, busy, close, save }: {
-  proposal: Proposal; meetings: Meeting[]; error: string; busy: boolean; close: () => void; save: () => void;
+function EditionPreview({ proposal, error, busy, close, save }: {
+  proposal: Proposal; error: string; busy: boolean; close: () => void; save: () => void;
 }) {
   const [loaded, setLoaded] = useState({ front: false, back: false });
   const [failed, setFailed] = useState(false);
@@ -197,7 +191,7 @@ function EditionPreview({ proposal, meetings, error, busy, close, save }: {
   const data = proposal.data;
   return <Modal title={proposal.edit ? "Revisar correção" : "Revisar tiragem definitiva"} locked={busy} close={close}>
     <p><strong>{data.title}</strong> · {data.game} · Edição {collectibleNumber(data.edition)}</p>
-    <p>{meetings.find(meeting => meeting.id === data.meeting)?.title ?? "Encontro já vinculado"} · {data.printRun} exemplares</p>
+    <p>{data.printRun} exemplares</p>
     <div className="collectible-print-preview">{(["front", "back"] as const).map(side => <figure key={side}>
       <img src={previewUrl(data[side])} alt={side === "front" ? "Prévia da frente" : "Prévia do verso"}
         onLoad={() => setLoaded(current => ({ ...current, [side]: true }))} onError={() => setFailed(true)} />
@@ -205,8 +199,8 @@ function EditionPreview({ proposal, meetings, error, busy, close, save }: {
     </figure>)}</div>
     <ErrorBox error={error || (failed ? "Não foi possível abrir as duas artes. Confira os arquivos WebP e o limite de 350 KiB." : "")} />
     {!proposal.edit && <>
-      <p>A confirmação grava os QR Codes e a tiragem permanentemente. Cada exemplar recebe um número de série. O lançamento será confirmado em outra etapa.</p>
-      <label><input type="checkbox" checked={accepted} onChange={event => setAccepted(event.target.checked)} /> Conferi as artes, o encontro e a tiragem.</label>
+      <p>A confirmação grava os QR Codes e a tiragem permanentemente. Cada exemplar recebe um número de série. A edição ficará disponível para resgate imediatamente. {data.existingQrCodes?.length ? `${data.existingQrCodes.length} código(s) existente(s) serão preservados na ordem informada.` : ""}</p>
+      <label><input type="checkbox" checked={accepted} onChange={event => setAccepted(event.target.checked)} /> Conferi as artes e a tiragem.</label>
     </>}
     <button className="primary" disabled={busy || !loaded.front || !loaded.back || (!proposal.edit && !accepted)} onClick={save}>
       {proposal.edit ? "Confirmar correção" : "Confirmar e gerar tiragem"}

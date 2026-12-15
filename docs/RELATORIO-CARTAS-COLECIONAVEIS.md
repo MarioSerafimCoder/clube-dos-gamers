@@ -1,5 +1,9 @@
 # Relatório de cartas colecionáveis do Clube dos Gamers
 
+## Atualização 0048 — resgate independente de encontros
+
+A regra anterior de presença abaixo é histórica. Novas tiragens são confirmadas, emitidas e publicadas no mesmo lote. Qualquer membro ativo com QR ainda disponível pode resgatar, respeitando eventual reserva explícita; não é exigida presença. A importação administrativa preserva QR Codes pré-impressos, na ordem das séries, e rejeita duplicidades. Artes privadas permanecem fora do Git público. Nenhum QR ou titular já emitido é modificado pela migration.
+
 ## Diagnóstico e correções
 
 O protótipo já gerava UUIDv4 com prefixo próprio e gravava a posse por atualização condicional. A revisão manteve essas bases. A emissão original entrava imediatamente no álbum, faltavam vínculo e auditoria, o endpoint distinguia código inexistente de código resgatado, e o bloqueio de atualização impedia até a correção de arte. O painel usava o ID digitado do encontro e exportava apenas um SVG por vez. A câmera e o álbum precisavam de recuperação de estados, e a revelação se limitava à rotação.

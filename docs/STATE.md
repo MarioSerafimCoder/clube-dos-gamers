@@ -1,5 +1,12 @@
 # Estado do Clube dos Gamers
 
+## Cartas independentes de encontros · 15/12/2026 · publicado
+
+Por decisão do proprietário, o resgate não exige encontro, data ou presença. A migration 0048 remove a coluna de encontro e atualiza os gatilhos sem alterar códigos, séries ou titularidade. Novas tiragens são emitidas e lançadas na mesma transação, com importação opcional de QR Codes existentes em ordem de série. Qualquer integrante ativo pode resgatar uma cópia disponível sem vínculo; reservas explícitas e propriedade imutável permanecem. As duas artes do Crono foram instaladas no deploy privado, fora do Git público. Não foi emitida a tiragem oficial 001: a quantidade definitiva ainda não foi definida e a prova local não foi consumida.
+
+Typecheck, build, 94 testes automatizados e o cenário administrativo Chromium móvel passaram. D1 local validou emissão e resgate sem nenhum encontro, importação exata, rejeição de códigos duplicados, concorrência, idempotência e rollback. Aparelho físico e resgate autenticado em produção ainda não homologados nesta atualização. O bookmark pré-0048 foi registrado fora do Git; 0048 foi aplicada e o Worker `4b6c2c6b-a707-42b3-8f2b-3214b70843d4` está em 100% do tráfego. Nenhum novo serviço, recurso ou plano contratado. A atestação de franquia e os tetos permanecem.
+
+
 ## Scanner de cartas · 15/12/2026 · ativação de franquia
 
 A ausência de `COLLECTIBLES_FREE_VERIFIED_AT` e `COLLECTIBLES_FREE_VERIFIED_UNTIL` em produção impedia o álbum e o scanner. O proprietário confirmou o plano gratuito; a API de faturamento retornou 403 por falta de Billing Read. Às 15h23 de Fortaleza, as métricas agregadas do dia UTC retornaram 1.186 invocações Workers, 1.308.105 leituras e 4.133 escritas D1, abaixo dos limites de 70% da política. O inventário D1 mostrou dez bancos e aproximadamente 29,7 MB. A prova foi instalada no Worker dedicado, com validade até 16/12/2026 às 15h23 (Fortaleza), versão `c48735fd-c3a3-41c6-a55b-562180f06e4c`. A renovação requer nova verificação real. O teto atômico de 768 unidades/dia e seis tentativas de resgate/minuto foram preservados. Nenhum plano, recurso, QR, tiragem ou dado de posse foi alterado.

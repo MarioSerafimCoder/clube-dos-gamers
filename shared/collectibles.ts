@@ -32,7 +32,7 @@ export type CollectibleClaim = {
   released: number;
 };
 export type CollectibleMetadata = { title: string; game: string; front: string; back: string };
-export type CollectibleEditionInput = CollectibleMetadata & { edition: number; meeting: number; printRun: number };
+export type CollectibleEditionInput = CollectibleMetadata & { edition: number; printRun: number; existingQrCodes?: string[] };
 export type CollectibleEdition = CollectibleEditionInput & {
   releasedAt: number | null;
   claimed: number;

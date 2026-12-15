@@ -7,3 +7,5 @@ dist-worker/
 .local/
 /output/
 *.log
+# Artes privadas de cartas: instalar no deploy autorizado, nunca no Git público.
+/public/assets/collectibles/

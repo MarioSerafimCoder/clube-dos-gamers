@@ -65,30 +65,30 @@ test("Cartas colecionáveis no Worker e D1 local", async t => {
   const c = await user("Titular C");
   const noAttendance = await user("Sem presença");
   const blocked = await user("Conta bloqueada", "blocked");
-  await db.batch([
-    sql(`INSERT INTO meetings(id,title,starts,location,address,description,phase)
-      VALUES(901,'Encontro de teste',unixepoch(),'Clube','','','scheduled')`),
-    sql("INSERT INTO verified_attendance(meeting,member) VALUES(901,?),(901,?),(901,?)", a.id, b.id, c.id),
-  ]);
-  const input = { edition: 801, title: "Personagem de teste", game: "Jogo fictício", meeting: 901, printRun: 4, front, back };
+  assert.equal(await sql("SELECT count(*) AS n FROM meetings").first("n"), 0);
+  assert.equal(await sql("SELECT count(*) AS n FROM verified_attendance").first("n"), 0);
+  const input = { edition: 801, title: "Personagem de teste", game: "Jogo fictício", printRun: 4, front, back };
   const copies = adminPath + "/801/copies";
   const issue = (edition, overrides = {}, status = 201) => call(adminPath, "POST", admin.cookie, { ...input, edition, ...overrides }, status);
   const exportCards = (edition = 801) => call(adminPath + "/" + edition + "/export", "POST", admin.cookie);
   const redeem = (person, qr, status) => call(album + "/redeem", "POST", person?.cookie, { qr }, status);
 
-  await t.test("autorização, presença e publicação privada das artes", async () => {
+  await t.test("autorização, lançamento automático e publicação privada das artes", async () => {
     await call(album, "GET", "", undefined, 401);
     await call(album, "GET", blocked.cookie, undefined, 403);
     await call(adminPath, "GET", a.cookie, undefined, 403);
     await call(adminPath, "POST", a.cookie, input, 403);
     await call(adminPath + "/801/export", "POST", a.cookie, undefined, 403);
     assert.deepEqual((await call(album, "GET", a.cookie)).value, { cards: [], next: null, released: 0, collected: 0 });
-    await issue(800, { meeting: 999 }, 409);
     await issue(800, { front: "/assets/collectibles/missing.webp" }, 400);
-    await issue(801);
+    const importedQr = "CDG-CARD:" + randomUUID();
+    await issue(801, { existingQrCodes: [importedQr] });
+    assert.equal((await exportCards()).value[0].qr, importedQr);
+    await issue(803, { existingQrCodes: [importedQr, importedQr] }, 400);
+    await issue(803, { existingQrCodes: [importedQr] }, 409);
     await issue(801, {}, 409);
-    assert.equal((await call(album, "GET", a.cookie)).value.cards.length, 0);
-    await call(album + "/801/art/back", "GET", a.cookie, undefined, 404);
+    assert.equal((await call(album, "GET", a.cookie)).value.cards.length, 1);
+    await call(album + "/801/art/back", "GET", a.cookie);
     const raw = await mf.dispatchFetch(origin + front);
     assert.equal(raw.status, 404);
     const preview = await call(adminPath + "/preview?path=" + encodeURIComponent(front), "GET", admin.cookie);
@@ -108,8 +108,8 @@ test("Cartas colecionáveis no Worker e D1 local", async t => {
     await assert.rejects(sql("DELETE FROM collectible_copies WHERE edition=801").run());
     await assert.rejects(sql("UPDATE collectible_copies SET token=? WHERE edition=801", randomUUID()).run());
     await assert.rejects(sql("INSERT OR REPLACE INTO collectible_copies(edition,serial,token) VALUES(801,1,?)", randomUUID()).run());
-    await assert.rejects(sql(`INSERT OR REPLACE INTO collectible_editions(edition,title,game,meeting,print_run,front,back)
-      VALUES(801,'Outro','Teste',901,4,'a','b')`).run());
+    await assert.rejects(sql(`INSERT OR REPLACE INTO collectible_editions(edition,title,game,print_run,front,back)
+      VALUES(801,'Outro','Teste',4,'a','b')`).run());
     await db.exec("CREATE TRIGGER fail_test_issue BEFORE INSERT ON collectible_copies WHEN NEW.edition=802 AND NEW.serial=3 BEGIN SELECT raise(ABORT,'fixture failure'); END;");
     await issue(802, {}, 409);
     await db.exec("DROP TRIGGER fail_test_issue;");
@@ -124,8 +124,6 @@ test("Cartas colecionáveis no Worker e D1 local", async t => {
     await call(binding, "PUT", admin.cookie, { member: blocked.id, expected: null }, 409);
     await call(binding, "PUT", admin.cookie, { member: a.id, expected: null });
     await call(binding, "PUT", admin.cookie, { member: b.id, expected: null }, 409);
-    await redeem(a, one.qr, 404);
-    await call(adminPath + "/801/release", "POST", admin.cookie);
     await call(adminPath + "/801/release", "POST", admin.cookie, undefined, 409);
     await call(adminPath + "/801", "PATCH", admin.cookie, { title: "Arte corrigida", game: input.game, front, back });
     assert.deepEqual((await exportCards()).value, first);
@@ -133,7 +131,7 @@ test("Cartas colecionáveis no Worker e D1 local", async t => {
 
   await t.test("resgate concorrente, vínculo, idempotência, privacidade e titularidade histórica", async () => {
     const locked = (await call(album, "GET", b.cookie)).value;
-    assert.deepEqual(locked.cards.map(card => [card.edition, card.front, card.serial]), [[801, null, null]]);
+    assert.deepEqual(locked.cards.map(card => [card.edition, card.front, card.serial]), [[802, null, null], [801, null, null]]);
     assert.doesNotMatch(JSON.stringify(locked), /CDG-CARD|claimedBy|reservedBy/);
     await call(album + "/801/art/front", "GET", b.cookie, undefined, 404);
     await call(album + "/801/art/back", "GET", b.cookie);
@@ -156,7 +154,8 @@ test("Cartas colecionáveis no Worker e D1 local", async t => {
     assert.equal((await redeem(winner, two.qr, 200)).value.alreadyOwned, true);
     await redeem(loser, two.qr, 404);
     const unknown = await redeem(noAttendance, "CDG-CARD:" + randomUUID(), 404);
-    assert.deepEqual((await redeem(noAttendance, three.qr, 404)).value, unknown.value);
+    assert.deepEqual((await redeem(noAttendance, one.qr, 404)).value, unknown.value);
+    assert.equal((await redeem(noAttendance, (await exportCards(802)).value[0].qr, 200)).value.alreadyOwned, false);
     await redeem(noAttendance, "QR inválido", 400);
     const credential = (await call("/credential/qr", "GET", noAttendance.cookie)).value.qr;
     assert.ok(credential);
@@ -165,7 +164,7 @@ test("Cartas colecionáveis no Worker e D1 local", async t => {
     assert.equal(second.firstOfEdition, false);
     const mine = (await call(album, "GET", a.cookie)).value;
     assert.equal(mine.collected, 1);
-    assert.deepEqual(mine.cards.map(card => card.serial), [1, 3]);
+    assert.deepEqual(mine.cards.filter(card => card.edition === 801).map(card => card.serial), [1, 3]);
     await call(copies + "/4/recipient", "PUT", admin.cookie, { member: a.id, expected: null });
     await sql("UPDATE members SET status='blocked' WHERE id=?", a.id).run();
     await redeem(a, one.qr, 403);

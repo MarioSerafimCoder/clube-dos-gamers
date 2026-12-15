@@ -8,7 +8,7 @@
 | Diário, listas e preferências | Sem acesso | Sem acesso | Próprios e conteúdo compartilhado | Mesmas regras de leitura |
 | Imagens | Sem acesso | Sem acesso | Titular ou integrante autorizado pelo vínculo | Mesmas regras de leitura com moderação da origem |
 | Conquistas e credencial | Sem acesso | Sem acesso | Lê conquistas de perfis ativos e o próprio QR | Valida credenciais e exporta QRs ativos com auditoria |
-| Álbum de cartas | Sem acesso | Sem acesso | Vê versos lançados e as próprias cartas. Resgata com presença confirmada e vínculo compatível | Mesmas regras no álbum |
+| Álbum de cartas | Sem acesso | Sem acesso | Vê versos lançados e as próprias cartas. Resgata com conta ativa e vínculo compatível (sem requisito de presença) | Mesmas regras no álbum |
 | Tiragens, distribuição e QR de cartas | Sem acesso | Sem acesso | Sem acesso | Emite, corrige, lança, vincula, consulta titularidade e exporta com auditoria |
 | Governança, diagnóstico e alteração de membros | Sem acesso | Sem acesso | Sem acesso | Conforme autoridade no servidor, com titularidade protegida |
 
