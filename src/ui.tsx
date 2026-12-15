@@ -24,6 +24,7 @@ export const paths = {
   bell: "M5 17h14l-2-3V9a5 5 0 0 0-10 0v5zM10 21h4",
   heart: "M12 20 3 11C-1 3 9 0 12 7c3-7 13-4 9 4z",
   bookmark: "M5 3h14v18l-7-5-7 5z",
+  qr: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM21 14v2m0 3v2h-3m-4 0v-1",
   reload: "M20 4v6h-6M20 10a8 8 0 1 0 0 5",
   comment: "M3 4h18v13H9l-6 4z",
   share: "M8 12 18 6M8 12l10 6M7 12h.01M19 5h.01M19 19h.01",

@@ -51,7 +51,7 @@ test("Cinco identidades e dois modos mantêm contraste WCAG AA", async () => {
   assert.deepEqual(consoleThemes.snes.palette, ["#201A34", "#35294D", "#643CB0", "#DEDBE6"]);
   assert.deepEqual(consoleThemes.playstation.palette, ["#23262D", "#414650", "#7296BA", "#D5D4CF"]);
   assert.deepEqual(consoleThemes.gameboy.palette, ["#303832", "#879B69", "#B6C28B", "#F1E8CA"]);
-  assert.deepEqual(consoleThemes["gameboy-color"].palette, ["#29243D", "#77649E", "#BED68A", "#F0EDE4"]);
+  assert.deepEqual(consoleThemes["gameboy-color"].palette, ["#261C38", "#794698", "#CBDC51", "#EFE6D5"]);
   assert.deepEqual(consoleThemes.megadrive.palette, ["#080C19", "#1B3265", "#568BFF", "#FFDB63"]);
 });
 

@@ -73,8 +73,11 @@
 .mention-suggestions button { min-height: 36px; padding: 5px 10px; border: 1px solid var(--border); border-radius: 5px; color: var(--light-green); background: var(--surface); }
 
 
+@media (max-width: 767px) {
+  .celebration-toast { right: var(--mobile-nav-right); bottom: var(--mobile-nav-clearance); width: min(420px, calc(100% - var(--mobile-nav-left) - var(--mobile-nav-right))); }
+}
+
 @media (max-width: 640px) {
-  .celebration-toast { right: 10px; bottom: calc(78px + env(safe-area-inset-bottom)); width: min(420px, calc(100vw - 20px)); }
   .post-footer { flex-wrap: wrap; }
   .post-save { margin-left: 0; }
   .comments-backdrop { display: block; position: fixed; z-index: 1001; inset: 0; width: 100%; height: 100%; border: 0; border-radius: 0; background: color-mix(in srgb,var(--color-shadow) 58%,transparent); }

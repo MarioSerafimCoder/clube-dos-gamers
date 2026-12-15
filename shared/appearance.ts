@@ -42,8 +42,8 @@ export const consoleThemes = {
     name: "Game Boy Color",
     year: 1998,
     generation: "8 bits portátil",
-    description: "Violeta sóbrio com verde suave, inspirado nos portáteis coloridos dos anos 90.",
-    palette: ["#29243D", "#77649E", "#BED68A", "#F0EDE4"],
+    description: "Carcaça violeta, tela LCD verde e botões em relevo dos portáteis coloridos dos anos 90.",
+    palette: ["#261C38", "#794698", "#CBDC51", "#EFE6D5"],
     icon: "gameboy-color",
   },
   megadrive: {

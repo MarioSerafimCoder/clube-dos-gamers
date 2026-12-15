@@ -139,13 +139,13 @@ export function ProfilePage({ id, section = "", focus, focusComment }: {
               href={"#/perfil/" + id + (profileSections[value] ? "/" + profileSections[value] : "")}><Icon name={icon} />{label}</a>)}
         </div>
         <a className="profile-history-link" aria-current={tab === "history" ? "page" : undefined}
-          href={"#/perfil/" + id + "/historico"}>Jogos e encontros <Icon name="arrow" /></a>
+          href={"#/perfil/" + id + "/historico"}><Icon name="calendar" className="profile-history-icon" />Jogos e encontros <Icon name="arrow" /></a>
       </nav>
       {tab === "achievements" ? ownProfile ? <Suspense fallback={<Loading />}><Journey key={id} /></Suspense> : <>
           <ErrorBox error={achievements.error} retry={achievements.retry} />
           {achievements.loading && !achievements.data && <Loading label="Carregando conquistas" />}
           {achievements.data && <Suspense fallback={null}><AchievementCollection badges={achievements.data} name={person.name} /></Suspense>}
-      </> : tab === "posts" || tab === "saved" ? <>
+      </> : tab === "posts" || tab === "saved" ? <section className="profile-publications" aria-label={tab === "saved" ? "Publicações salvas" : "Publicações"}>
         {ownProfile && <nav className="tabs publication-tabs" aria-label="Publicações do perfil">
           <a href={"#/perfil/" + id} aria-current={tab === "posts" ? "page" : undefined}>Minhas publicações</a>
           <a href={"#/perfil/" + id + "/publicacoes/salvas"} aria-current={tab === "saved" ? "page" : undefined}>Salvas</a>
@@ -153,7 +153,7 @@ export function ProfilePage({ id, section = "", focus, focusComment }: {
         <Feed grid={tab === "posts"} filter={tab === "saved" ? "saved=1" : "author=" + id} focus={focus} focusComment={focusComment}
           emptyMessage={tab === "saved" ? "Você ainda não salvou publicações." :
             ownProfile ? "Você ainda não publicou nada." : "Ainda não há publicações."} />
-      </> : tab === "collection" ? <Suspense fallback={<Loading />}><Collection memberId={id} /></Suspense> : (
+      </section> : tab === "collection" ? <Suspense fallback={<Loading />}><Collection memberId={id} /></Suspense> : (
         <>
           <h2>Jogos e encontros</h2>
           <ErrorBox error={history.error} retry={history.retry} />

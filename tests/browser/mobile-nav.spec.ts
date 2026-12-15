@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { consoleThemes, defaultAppearance } from "../../shared/appearance";
 
 test("a navegação inferior continua tocável depois de rolar a home no navegador móvel", async ({ page }) => {
   test.setTimeout(45000);
@@ -88,4 +89,81 @@ test("a navegação inferior continua tocável depois de rolar a home no navegad
     expect((await association.json())[0].target.package_name).toBe("br.com.marioserafim.clubedosgamers");
   }
 
+});
+
+test("a barra flutua em todos os temas e a carteirinha Color mantém suas ações", async ({ page, baseURL }, testInfo) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+  const headers = { Origin: new URL(baseURL!).origin };
+  const registration = await page.request.post("/api/register", {
+    headers,
+    data: { email: "game-boy-color@example.test", name: "Lia Monteiro", password: "senha-local-e2e-123456!" },
+  });
+  expect(registration.ok()).toBe(true);
+  const { id } = await (await page.request.get("/api/me")).json();
+  const nav = page.getByRole("navigation", { name: "Navegação principal móvel" });
+
+  await page.goto("/#/perfil/" + id);
+  for (const consoleTheme of [null, ...Object.keys(consoleThemes)]) {
+    const preference = await page.request.put("/api/appearance", {
+      headers, data: { ...defaultAppearance, consoleTheme },
+    });
+    expect(preference.ok()).toBe(true);
+    await page.reload();
+    await expect(page.locator("html")).toHaveAttribute("data-console-theme", consoleTheme ?? "modern");
+    await expect(nav.getByRole("link", { name: "Perfil" })).toHaveAttribute("aria-current", "page");
+    const layout = await nav.evaluate(element => {
+      const box = element.getBoundingClientRect();
+      return {
+        left: box.left, right: innerWidth - box.right, bottom: innerHeight - box.bottom,
+        overflow: document.documentElement.scrollWidth - innerWidth,
+        targets: Array.from(element.children, child => {
+          const rect = child.getBoundingClientRect();
+          return Math.min(rect.width, rect.height);
+        }),
+      };
+    });
+    expect(layout.left).toBeGreaterThanOrEqual(8);
+    expect(layout.right).toBeGreaterThanOrEqual(8);
+    expect(layout.bottom).toBeGreaterThanOrEqual(8);
+    expect(layout.overflow).toBeLessThanOrEqual(0);
+    expect(Math.min(...layout.targets)).toBeGreaterThanOrEqual(44);
+  }
+
+  const appearance = await page.request.put("/api/appearance", {
+    headers, data: { ...defaultAppearance, consoleTheme: "gameboy-color" },
+  });
+  expect(appearance.ok()).toBe(true);
+  await page.reload();
+  const card = page.getByRole("region", { name: "Perfil de Lia Monteiro" });
+  await expect(card.getByRole("heading", { name: "Lia Monteiro" })).toBeVisible();
+  await expect(card.getByRole("progressbar", { name: "Experiência neste nível" })).toBeVisible();
+  await expect(card.locator(".credential-console-label")).toBeVisible();
+  await expect(card.locator(".credential-paper")).toHaveCSS("background-image", /linear-gradient/);
+  await expect(card.getByRole("button", { name: "Editar perfil", exact: true })).toBeVisible();
+  await card.getByRole("button", { name: "Configurações do perfil" }).click();
+  const settings = page.getByRole("dialog", { name: "Configurações do perfil" });
+  await expect(settings).toBeVisible();
+  await settings.getByRole("button", { name: "Fechar", exact: true }).click();
+  await card.getByRole("button", { name: "Apresentar QR da carteirinha" }).click();
+  const qr = page.getByRole("dialog", { name: "Sua carteirinha" });
+  await expect(qr.getByRole("img", { name: "QR de presença" })).toBeVisible();
+  await qr.getByRole("button", { name: "Fechar", exact: true }).click();
+
+  await nav.getByRole("button", { name: "Criar", exact: true }).click();
+  const create = page.getByRole("dialog", { name: "Criar no clube" });
+  await expect(create).toBeVisible();
+  const gap = await create.evaluate(element => innerHeight - element.getBoundingClientRect().bottom);
+  expect(gap).toBeGreaterThanOrEqual(8);
+  await create.getByRole("button", { name: "Fechar", exact: true }).click();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+    await expect(page.locator("html")).toHaveAttribute("data-appearance-mode", colorScheme);
+    await page.screenshot({ path: testInfo.outputPath("game-boy-color-" + colorScheme + ".png") });
+  }
+  await page.setViewportSize({ width: 1024, height: 800 });
+  await expect(nav).toBeHidden();
+  await expect(page.getByRole("navigation", { name: "Navegação principal", exact: true })).toBeVisible();
 });

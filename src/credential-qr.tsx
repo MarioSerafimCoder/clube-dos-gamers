@@ -1,7 +1,7 @@
 import { downloadQR } from "./download-qr";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { api, useQuery } from "./api";
-import { ErrorBox, Loading, Modal } from "./ui";
+import { ErrorBox, Icon, Loading, Modal } from "./ui";
 
 const Code = lazy(() => import("qrcode.react").then((m) => ({ default: m.QRCodeSVG })));
 const path = "/credential/qr";
@@ -11,8 +11,8 @@ export function CredentialQR({name, number}: {name: string; number?: number}) {
   const query = useQuery<{ qr: string }>(open ? path : null);
   return (
     <>
-      <button className="secondary credential-present" onClick={() => setOpen(true)}>
-        Apresentar QR da carteirinha
+      <button className="secondary credential-present" type="button" onClick={() => setOpen(true)}>
+        <Icon name="qr" />Apresentar QR da carteirinha
       </button>
       {open && (
         <Modal title="Sua carteirinha" className="credential-dialog" close={() => setOpen(false)}>

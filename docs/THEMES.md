@@ -15,7 +15,7 @@ As cinco ilustrações fornecidas pelo clube foram recortadas em WebP transparen
 | `snes` | Super Nintendo | `#201A34`, `#35294D`, `#643CB0`, `#DEDBE6` |
 | `playstation` | PlayStation | `#23262D`, `#414650`, `#7296BA`, `#D5D4CF` |
 | `gameboy` | Game Boy | `#303832`, `#879B69`, `#B6C28B`, `#F1E8CA` |
-| `gameboy-color` | Game Boy Color | `#29243D`, `#77649E`, `#BED68A`, `#F0EDE4` |
+| `gameboy-color` | Game Boy Color | `#261C38`, `#794698`, `#CBDC51`, `#EFE6D5` |
 | `megadrive` | Mega Drive | `#080C19`, `#1B3265`, `#568BFF`, `#FFDB63` |
 
 `shared/appearance.ts` é a fonte de nomes, metadados, paletas, validação e tokens. `scripts/generate-console-themes.mjs` gera os tokens claros e escuros em `src/console-theme-tokens.css`; `pnpm themes:check` impede que o bundle publique tokens fora de sincronia.
@@ -33,6 +33,8 @@ O Super Nintendo usa as referências dos cinco frames de Início, Jogos, Criar, 
 O Mega Drive usa a grade de perspectiva da prévia do Início, superfícies grafite e molduras azuis. A moldura do jogo do mês inclui o botão “Ver detalhes”. No modo escuro, a navegação usa ícones claros e seleciona em amarelo. O modo claro conserva a geometria e usa texto escuro para contraste. A ilustração é estática e decorativa. O jogo do mês, o feed e as demais áreas exibem os dados do clube pelas rotas existentes.
 
 O PlayStation remete à primeira geração com controles cinza-lilás em relevo, texto pixelado e seleção azul com contorno ciano. O cabeçalho traz as quatro formas coloridas do controle e o cartão do jogo do mês tem um detalhe circular inspirado na tampa do disco. O tema reaproveita a fonte local.
+
+O Game Boy Color usa moldura violeta texturizada, tela LCD verde na carteirinha, comandos A/B, ação de QR em verde-lima e painéis de perfil claros ou escuros conforme a preferência. O acabamento vem de CSS e dos ícones, da marca e das artes que o aplicativo já carrega.
 
 ## Persistência e compatibilidade
 

@@ -1,0 +1,292 @@
+:root[data-console-theme="gameboy-color"] {
+  --gbc-ink: #191327;
+  --gbc-bezel: #231d35;
+  --gbc-light: #fff2dc;
+  --gbc-lime: #cbdc51;
+  --gbc-lcd: #ced895;
+  --gbc-shell: linear-gradient(125deg, #9a5fb6, #754392 51%, #8d54a7);
+  --gbc-grain: radial-gradient(circle at 1px 1px, #16082124 1px, transparent 1.1px) 0 0 / 4px 4px;
+  --gbc-film: linear-gradient(160deg, #3b2854, var(--gbc-bezel) 68%);
+  --gbc-raised: inset 0 2px #ffffff46, inset 0 -3px #160c2a32, 0 3px #160c2a45;
+  --radius: 12px;
+}
+
+:root[data-console-theme="gameboy-color"] body {
+  background: radial-gradient(ellipse at top, #a553b43d, transparent 62%) var(--bg);
+}
+
+:root[data-console-theme="gameboy-color"] .layout {
+  background: var(--gbc-grain), linear-gradient(130deg, #55306f51, transparent 75%);
+}
+
+:root[data-console-theme="gameboy-color"] .workspace { background: transparent; }
+
+:root[data-console-theme="gameboy-color"] :is(.topbar, .bottom-nav) {
+  background: var(--gbc-grain), var(--gbc-film);
+  color: var(--gbc-light);
+  border-color: #9364ab;
+}
+
+:root[data-console-theme="gameboy-color"] .topbar :is(.notification-button, .brand) { color: var(--gbc-light); }
+:root[data-console-theme="gameboy-color"] .topbar .brand-logo {
+  width: clamp(125px, 36vw, 168px);
+  height: 44px;
+  mask: none;
+  background: url("/brand/arcade-dark.svg") left center / contain no-repeat;
+}
+
+:root[data-console-theme="gameboy-color"] .topbar .avatar { border: 2px solid #bb9acb; }
+:root[data-console-theme="gameboy-color"] .topbar .row { gap: 10px; }
+
+:root[data-console-theme="gameboy-color"] :is(.topbar, .bottom-nav, .credential-actions) :focus-visible {
+  outline-color: #eceb81;
+}
+
+:root[data-console-theme="gameboy-color"] :is(.primary, .cream):not(.danger) {
+  border-color: var(--gbc-ink);
+  box-shadow: var(--gbc-raised);
+}
+
+:root[data-console-theme="gameboy-color"] .tabs > :is(a, button):is([aria-current="page"], [aria-pressed="true"], [aria-selected="true"]) {
+  border-color: var(--gbc-ink);
+  background: linear-gradient(#dce974, var(--gbc-lime));
+  color: var(--gbc-ink);
+  box-shadow: var(--gbc-raised);
+  text-decoration: none;
+  font-weight: 700;
+}
+
+:root[data-console-theme="gameboy-color"] .profile-credential {
+  --credential-ink: #1d2314;
+  --credential-muted: #384421;
+  --credential-paper: var(--gbc-lcd);
+  padding: clamp(7px, 2.1vw, 14px);
+  border: 2px solid #4a2a61;
+  border-radius: 23px;
+  background: var(--gbc-grain), var(--gbc-shell);
+  box-shadow: inset 0 0 0 2px #d6a0df8c, inset 0 -4px #582e6d96, 0 3px 0 #29163850;
+}
+
+:root[data-console-theme="gameboy-color"] .credential-border {
+  position: relative;
+  clip-path: none;
+  padding: 0 clamp(8px, 2.8cqi, 16px) clamp(9px, 3cqi, 16px);
+  background: var(--gbc-grain), var(--gbc-film);
+  border: 2px solid var(--gbc-ink);
+  border-radius: 16px 16px 20px 16px;
+  box-shadow: inset 0 0 0 1px #b696cc73, 0 2px 0 #331c43a0;
+}
+
+:root[data-console-theme="gameboy-color"] .credential-border::before {
+  position: absolute;
+  top: 52%;
+  left: 3px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #ff745e;
+  box-shadow: 0 0 4px 1px #fb4d59;
+  content: "";
+}
+
+:root[data-console-theme="gameboy-color"] .credential-console-label {
+  display: flex;
+  gap: 7px;
+  justify-content: center;
+  align-items: center;
+  padding: 8px 0;
+  color: var(--gbc-light);
+  font: italic 700 clamp(14px, 5cqi, 22px)/1 var(--display);
+}
+
+:root[data-console-theme="gameboy-color"] .credential-console-label i { font-style: normal; }
+:root[data-console-theme="gameboy-color"] .credential-console-label i:nth-child(1) { color: #ff7292; }
+:root[data-console-theme="gameboy-color"] .credential-console-label i:nth-child(2) { color: #76ccff; }
+:root[data-console-theme="gameboy-color"] .credential-console-label i:nth-child(3) { color: #ffe46d; }
+:root[data-console-theme="gameboy-color"] .credential-console-label i:nth-child(4) { color: #dce968; }
+:root[data-console-theme="gameboy-color"] .credential-console-label i:nth-child(5) { color: #71dec6; }
+
+:root[data-console-theme="gameboy-color"] .credential-outline {
+  clip-path: none;
+  padding: 2px;
+  background: #121319;
+  border-radius: 11px;
+  box-shadow: 0 0 0 1px #9eacd057;
+}
+
+:root[data-console-theme="gameboy-color"] .credential-paper {
+  clip-path: none;
+  gap: clamp(6px, 2.5cqi, 14px);
+  border-radius: 9px;
+  padding: clamp(16px, 5.7cqi, 30px) clamp(9px, 3.8cqi, 24px) clamp(9px, 4cqi, 20px);
+  background: repeating-linear-gradient(0deg, #4352200b 0 1px, transparent 1px 3px),
+    linear-gradient(135deg, #dee5ae, var(--credential-paper) 70%);
+  box-shadow: inset 0 0 0 2px #5a6d446b, inset 0 0 9px #4b632490;
+}
+
+:root[data-console-theme="gameboy-color"] .profile-credential-compact .credential-paper { padding-block: 10px; }
+:root[data-console-theme="gameboy-color"] .profile-credential-compact .credential-paper::before,
+:root[data-console-theme="gameboy-color"] .profile-credential-compact .credential-paper::after { display: none; }
+
+:root[data-console-theme="gameboy-color"] .credential-stripes {
+  inset-inline-end: 3px;
+  width: clamp(56px, 17cqi, 95px);
+  height: clamp(11px, 4cqi, 19px);
+  background: linear-gradient(133deg, transparent 24%, #8ba747 24% 40%, #5146ad 40% 56%,
+    #eac044 56% 73%, #73a858 73% 90%, transparent 90%);
+}
+
+:root[data-console-theme="gameboy-color"] .profile-credential:not(.profile-credential-compact) .credential-identity {
+  grid-template-columns: clamp(64px, 23cqi, 122px) minmax(0, 1fr);
+}
+
+:root[data-console-theme="gameboy-color"] .credential-info h1 { letter-spacing: 0; }
+:root[data-console-theme="gameboy-color"] .credential-progress,
+:root[data-console-theme="gameboy-color"] .credential-achievements { border-color: #53683d9c; }
+:root[data-console-theme="gameboy-color"] .credential-member { letter-spacing: .04em; }
+:root[data-console-theme="gameboy-color"] .credential-member span:first-child { border-color: #53683d; }
+:root[data-console-theme="gameboy-color"] .credential-help::before { border-color: #53683d; }
+:root[data-console-theme="gameboy-color"] .credential-meter { background: #adb47c; }
+:root[data-console-theme="gameboy-color"] .credential-badge-more { color: var(--credential-ink); background: #acc16e; }
+:root[data-console-theme="gameboy-color"] .credential-achievements:is(:hover, :active) {
+  color: var(--credential-ink);
+  background: #b4c67c;
+}
+:root[data-console-theme="gameboy-color"] .credential-paper :focus-visible { outline-color: #372451; }
+
+:root[data-console-theme="gameboy-color"] .profile-credential .credential-actions {
+  gap: 9px;
+  margin-block: 9px 3px;
+}
+
+:root[data-console-theme="gameboy-color"] .credential-actions > button {
+  gap: clamp(4px, 2cqi, 10px);
+  padding: 6px;
+  border: 2px solid var(--gbc-ink);
+  border-radius: 24px;
+  background: linear-gradient(#735190, #4d326b);
+  color: var(--gbc-light);
+  box-shadow: var(--gbc-raised);
+  font-weight: 700;
+}
+
+:root[data-console-theme="gameboy-color"] .credential-actions > button:not(.credential-present) > svg { display: none; }
+:root[data-console-theme="gameboy-color"] .credential-game-key {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: clamp(18px, 7cqi, 26px);
+  aspect-ratio: 1;
+  border: 2px solid var(--gbc-ink);
+  border-radius: 50%;
+  background: var(--gbc-light);
+  color: var(--gbc-ink);
+  font: 700 clamp(11px, 4.5cqi, 16px)/1 var(--display);
+}
+
+:root[data-console-theme="gameboy-color"] .credential-actions > .credential-present {
+  background: linear-gradient(#dce974, var(--gbc-lime));
+  color: var(--gbc-ink);
+}
+:root[data-console-theme="gameboy-color"] .credential-actions > button:hover { filter: brightness(1.1); }
+
+:root[data-console-theme="gameboy-color"] :is(.profile-navigation, .profile-publications) {
+  padding: 7px;
+  border: 2px solid var(--color-border);
+  border-radius: 16px;
+  background: var(--color-surface);
+  color: var(--color-surface-text);
+  box-shadow: inset 0 0 0 1px #fff5e542, 0 3px 0 #29163850;
+}
+
+:root[data-console-theme="gameboy-color"] .profile-navigation { margin-block: 12px 8px; }
+:root[data-console-theme="gameboy-color"] .profile-navigation .profile-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+:root[data-console-theme="gameboy-color"] :is(.profile-tabs, .publication-tabs) > a {
+  border: 1px solid transparent;
+  border-radius: 10px;
+  color: var(--color-surface-text);
+}
+
+:root[data-console-theme="gameboy-color"] .profile-history-link {
+  display: flex;
+  width: 100%;
+  margin-top: 7px;
+  padding-inline: 9px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-surface-elevated);
+  color: var(--color-surface-text);
+  font-weight: 650;
+}
+:root[data-console-theme="gameboy-color"] .profile-history-link .profile-history-icon { display: block; width: 19px; }
+:root[data-console-theme="gameboy-color"] .profile-history-link svg:last-child { margin-inline-start: auto; }
+:root[data-console-theme="gameboy-color"] .publication-tabs {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  gap: 4px;
+  margin: 0 0 8px;
+  padding: 2px;
+  border: 1px solid var(--color-border);
+  border-radius: 11px;
+}
+:root[data-console-theme="gameboy-color"] .profile-post-grid { gap: 6px; }
+:root[data-console-theme="gameboy-color"] .profile-post-tile {
+  border: 1px solid var(--color-border);
+  border-radius: 9px;
+}
+
+@media (max-width: 767px) {
+  :root[data-console-theme="gameboy-color"] .topbar {
+    height: calc(62px + env(safe-area-inset-top));
+    box-shadow: 0 2px #6337839c;
+  }
+
+  :root[data-console-theme="gameboy-color"] .bottom-nav {
+    border-radius: 19px;
+    box-shadow: inset 0 0 0 1px #d9a3f53b, 0 5px 0 #2414387d, 0 10px 20px #170d2859;
+  }
+
+  :root[data-console-theme="gameboy-color"] .bottom-nav > :is(a, button) {
+    gap: 4px;
+    padding-block: 4px 6px;
+    min-height: 58px;
+    border: 2px solid transparent;
+    border-radius: 12px;
+    color: var(--gbc-light);
+    font-weight: 700;
+  }
+
+  :root[data-console-theme="gameboy-color"] .bottom-nav > [aria-current="page"] {
+    border-color: #170d26;
+    background: linear-gradient(#785394, #593e78);
+    box-shadow: var(--gbc-raised);
+    color: var(--gbc-light);
+  }
+
+  :root[data-console-theme="gameboy-color"] .bottom-nav > .nav-publish {
+    border-color: #141321;
+    background: linear-gradient(#dce974, var(--gbc-lime));
+    box-shadow: var(--gbc-raised);
+    color: var(--gbc-ink);
+  }
+  :root[data-console-theme="gameboy-color"] .bottom-nav .nav-publish svg {
+    width: 21px;
+    height: 21px;
+    padding: 3px;
+    border-radius: 4px;
+    background: var(--gbc-ink);
+    color: var(--gbc-lime);
+  }
+}
+
+@media (forced-colors: active) {
+  :root[data-console-theme="gameboy-color"] :is(.tabs > [aria-current="page"], .bottom-nav > [aria-current="page"]) {
+    border-color: Highlight;
+    color: LinkText;
+    text-decoration: underline;
+  }
+}

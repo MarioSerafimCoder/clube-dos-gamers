@@ -12,7 +12,7 @@ O feed vazio abre o compositor pelo botão Criar publicação. Configurações o
 
 Na abertura, o SVG da marca do Clube dos Gamers executa a revelação uma vez. Se a sessão ainda estiver carregando após 2,1 segundos, o brasão completo permanece na tela. Com movimento reduzido no sistema ou no Clube, a pose final é exibida desde o início. O status é acessível a leitores de tela e a abertura termina assim que a sessão responde. A animação usa apenas arquivos estáticos locais.
 
-A página inicial começa com o cartão compacto do Jogo do Mês, com capa, plataforma, ano, progresso individual e acesso ao ciclo. As publicações começam logo abaixo. A navegação principal usa Início, Jogos, Criar, Clube e Perfil. Para publicar texto ou fotos, abra Criar na navegação.
+A página inicial começa com o cartão compacto do Jogo do Mês, com capa, plataforma, ano, progresso individual e acesso ao ciclo. As publicações começam logo abaixo. A navegação principal usa Início, Jogos, Criar, Clube e Perfil. No celular, a barra principal flutua com espaço nas laterais e acima da área segura inferior em todos os temas. Para publicar texto ou fotos, abra Criar na navegação. O menu Criar também abre afastado das bordas no celular.
 
 No feed, Curtir fica rosa-escuro e Salvar fica verde quando ativados. Os ícones respondem ao toque com um pulso curto. Com movimento reduzido, o estado continua visível pela cor.
 

@@ -282,14 +282,6 @@ button,
 }
 
 @media (max-width: 767px) {
-  .bottom-nav {
-    position: fixed;
-    z-index: 1000;
-    isolation: isolate;
-    pointer-events: auto;
-    padding-bottom: calc(6px + env(safe-area-inset-bottom));
-  }
-
   .bottom-nav a,
   .bottom-nav button {
     font-size: 9px;
@@ -298,15 +290,15 @@ button,
 
   .quick-actions-dialog {
     position: fixed;
-    inset: auto 0 0;
-    width: 100%;
-    max-width: 100%;
-    max-height: min(88dvh, 720px);
-    margin: 0;
-    border-radius: 16px 16px 0 0;
+    inset: auto var(--mobile-nav-right) var(--mobile-nav-bottom) var(--mobile-nav-left);
+    width: auto;
+    max-width: 440px;
+    max-height: min(calc(100dvh - var(--mobile-nav-bottom) - 12px), 720px);
+    margin: 0 auto;
+    border-radius: 16px;
   }
   .quick-actions-dialog .modal-inner {
-    padding: var(--space-2) max(16px, env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    padding: var(--space-2) 16px 12px;
   }
   .quick-actions-dialog .modal-swipe-header::before {
     position: absolute;

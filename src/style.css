@@ -1356,6 +1356,13 @@ dialog::backdrop {
   }
 }
 @media (max-width: 767px) {
+  :root {
+    --mobile-nav-left: calc(8px + env(safe-area-inset-left));
+    --mobile-nav-right: calc(8px + env(safe-area-inset-right));
+    --mobile-nav-bottom: calc(8px + env(safe-area-inset-bottom));
+    --mobile-nav-clearance: calc(var(--mobile-nav-bottom) + 84px);
+    scroll-padding-bottom: var(--mobile-nav-clearance);
+  }
   body {
     font-size: 13px;
   }
@@ -1366,8 +1373,8 @@ dialog::backdrop {
     display: none;
   }
   .topbar {
-    height: 56px;
-    padding: 0 max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left));
+    height: calc(56px + env(safe-area-inset-top));
+    padding: env(safe-area-inset-top) max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left));
     position: sticky;
     top: 0;
     background: var(--bg);
@@ -1385,7 +1392,7 @@ dialog::backdrop {
   .topbar .avatar { width: 32px; height: 32px; }
   .content-grid {
     display: block;
-    padding: 12px max(12px, env(safe-area-inset-right)) calc(84px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    padding: 12px max(12px, env(safe-area-inset-right)) var(--mobile-nav-clearance) max(12px, env(safe-area-inset-left));
   }
   .content-grid.single-page > main > h1 {
     font-size: 30px;
@@ -1479,15 +1486,16 @@ dialog::backdrop {
   }
   .bottom-nav {
     position: fixed;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    z-index: 12;
+    inset: auto var(--mobile-nav-right) var(--mobile-nav-bottom) var(--mobile-nav-left);
+    z-index: 1000;
+    isolation: isolate;
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
     background: var(--bg);
-    border-top: 1px solid var(--border);
-    padding: 6px 5px calc(6px + env(safe-area-inset-bottom));
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 5px;
+    box-shadow: 0 7px 24px #13101c36;
   }
   .bottom-nav a,
   .bottom-nav button {
@@ -1525,7 +1533,7 @@ dialog::backdrop {
     height: 22px;
   }
   .toast {
-    bottom: calc(83px + env(safe-area-inset-bottom));
+    bottom: var(--mobile-nav-clearance);
     font-size: 12px;
   }
   .game-detail {

@@ -62,13 +62,6 @@
   border-color: var(--color-focus);
 }
 
-:root[data-console-theme="gameboy-color"] .bottom-nav .nav-publish {
-  background: var(--color-button);
-  color: var(--color-primary-contrast);
-}
-
-:root[data-console-theme="gameboy-color"] .bottom-nav .nav-publish svg { color: inherit; }
-
 .profile-navigation .profile-tabs a {
   padding: 8px 3px;
 }
@@ -145,10 +138,9 @@
   font-family: var(--font);
 }
 
-@media (max-width: 760px) {
+@media (max-width: 767px) {
   :root[data-theme] .bottom-nav {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 8px;
+    gap: clamp(2px, calc((100vw - 300px) / 15), 8px);
     padding-inline: 6px;
   }
   :root[data-theme] .bottom-nav > :is(a, button) {
