@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { appearanceModes, consoleThemes, type Appearance, type AppearanceMode, type ConsoleTheme } from "../shared/appearance";
+import { arcadePalette, appearanceModes, consoleThemes, themes, type Appearance, type AppearanceMode, type ConsoleTheme } from "../shared/appearance";
 import { api, invalidateQueries } from "./api";
 import { useClub } from "./context";
 import { appearanceChange, applyAppearance, clearQueuedAppearance, queueAppearance, readQueuedAppearance } from "./appearance-client";
@@ -14,7 +14,6 @@ const summaries: Record<ConsoleTheme, string> = {
   "gameboy-color": "8 bits portátil · A evolução colorida em violeta.",
   megadrive: "16 bits · Grafite, azul elétrico e seleção amarela.",
 };
-const arcadePalette = ["#110F14", "#E32139", "#FF5068", "#F4E7E4"];
 
 function ThemeChoice({ id, selected, disabled, onClick }: {
   id: ConsoleTheme | "modern"; selected: boolean; disabled: boolean; onClick: () => void;
@@ -138,6 +137,16 @@ export default function ConsoleThemeSettings({ appearance, update }: { appearanc
       <div className="theme-mode" role="group" aria-label="Modo de luminosidade">
         {(Object.entries(appearanceModes) as [AppearanceMode, string][]).map(([mode, label]) =>
           <button type="button" key={mode} disabled={busy} aria-pressed={draftMode === mode} onClick={() => setDraftMode(mode)}>{label}</button>)}
+      </div>
+    </section>
+    <section className="theme-preview" aria-labelledby="theme-preview-title">
+      <h2 id="theme-preview-title">Prévia do tema</h2>
+      <strong>{draftTheme ? consoleThemes[draftTheme].name : themes[draftBase]}</strong>
+      <p>Encontre jogos e acompanhe o clube.</p>
+      <div className="row theme-preview-actions" aria-hidden="true">
+        <span className="primary">Ação principal</span>
+        <span className="secondary">Ação secundária</span>
+        <span className="theme-preview-selected">Aba selecionada</span>
       </div>
     </section>
     <div className="theme-actions">

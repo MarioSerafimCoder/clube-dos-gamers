@@ -245,6 +245,33 @@
 .theme-picker button:disabled { cursor: default; }
 .theme-actions button:disabled:not(.theme-confirmation) { opacity: .68; }
 
+.theme-preview {
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+}
+.theme-preview h2 { margin: 0 0 8px; font-family: var(--display); }
+.theme-preview p { margin: 4px 0 12px; }
+.theme-preview-actions { flex-wrap: wrap; gap: 8px; }
+.theme-preview-actions span {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: 14px;
+}
+.theme-preview-selected {
+  background: var(--color-navigation-active, var(--surface));
+  color: var(--color-navigation-active-text, var(--text));
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
 .theme-picker :is(a, button):focus-visible {
   outline: 2px solid #fff;
   outline-offset: 3px;
@@ -266,7 +293,6 @@
   .content-grid:has(> main > .theme-picker) { background: #0d0d15; }
   main[data-entry="detail"]:has(> .theme-picker) { animation-name: route-tab; }
   .theme-picker { padding: 0; border: 0; border-radius: 0; }
-  .theme-actions { position: sticky; z-index: 1; bottom: calc(72px + env(safe-area-inset-bottom)); }
 }
 
 @media (max-width: 354px) {

@@ -16,14 +16,16 @@ const celebrationCue = (event: Celebration): FeedbackCue => event.kind === "achi
   : event.kind === "cosmetic" ? "item"
   : event.kind === "level" ? "level" : "celebrate";
 
-export function CelebrationCenter({ onActive }: { onActive: (value: boolean) => void }) {
+export function CelebrationCenter({ onActive, route }: { onActive: (value: boolean) => void; route: string }) {
   const { member, people, playFeedback } = useClub();
   const enabled = member.status === "active" && !member.disabled?.includes("journey");
   const query = useQuery<Celebration[]>(enabled ? "/celebrations" : null);
   const [queue, setQueue] = useState<Celebration[]>([]), [active, setActive] = useState<Celebration | null>(null), [retry, setRetry] = useState(0);
+  const [modalOpen, setModalOpen] = useState(() => !!document.querySelector("dialog[open]"));
   const seen = useRef(new Set<number>()), feedbackRef = useRef(playFeedback);
   const displayed = useRef(new Set<number>());
   const finishing = useRef(false);
+  const enteredOn = useRef<string | undefined>(undefined);
   const storageKey = "club-celebration-shown:" + member.id;
   useEffect(() => {
     try { displayed.current = new Set(JSON.parse(sessionStorage.getItem(storageKey) ?? "[]")); } catch { /* optional */ }
@@ -35,6 +37,12 @@ export function CelebrationCenter({ onActive }: { onActive: (value: boolean) => 
     catch { client.current = crypto.randomUUID(); }
   }
   feedbackRef.current = playFeedback;
+  useEffect(() => {
+    const update = () => setModalOpen(!!document.querySelector("dialog[open]"));
+    document.addEventListener("clube-dialog-change", update);
+    update();
+    return () => document.removeEventListener("clube-dialog-change", update);
+  }, []);
   useEffect(() => {
     if (!query.data) return;
     setQueue((previous) => {
@@ -68,11 +76,9 @@ export function CelebrationCenter({ onActive }: { onActive: (value: boolean) => 
         finish(event);
         return;
       }
-      displayed.current.add(event.id);
-      try { sessionStorage.setItem(storageKey, JSON.stringify([...displayed.current].slice(-64))); } catch { /* optional */ }
+      enteredOn.current = undefined;
       onActive(true);
       setActive(event);
-      feedbackRef.current(celebrationCue(event));
     }).catch(() => {
       window.setTimeout(() => { if (current) { setRetry((value) => value + 1); invalidateQueries("/celebrations"); } }, 5000);
     });
@@ -80,9 +86,17 @@ export function CelebrationCenter({ onActive }: { onActive: (value: boolean) => 
   }, [queue[0]?.id, active?.id, retry]);
   useEffect(() => {
     if (!active) return;
+    if (enteredOn.current !== undefined && enteredOn.current !== route) { finish(active); return; }
+    if (modalOpen) return;
+    if (!displayed.current.has(active.id)) {
+      enteredOn.current = route;
+      displayed.current.add(active.id);
+      try { sessionStorage.setItem(storageKey, JSON.stringify([...displayed.current].slice(-64))); } catch { /* optional */ }
+      feedbackRef.current(celebrationCue(active));
+    }
     const timer = window.setTimeout(() => finish(active), 4500);
     return () => window.clearTimeout(timer);
-  }, [active?.id]);
+  }, [active?.id, modalOpen, route]);
 
 
   function finish(event: Celebration) {
@@ -98,17 +112,18 @@ export function CelebrationCenter({ onActive }: { onActive: (value: boolean) => 
       setRetry(value => value + 1);
     });
   }
-  if (!active) return null;
+  if (!active || modalOpen || (enteredOn.current !== undefined && enteredOn.current !== route)) return null;
   const badge = active.kind === "achievement";
-  return <aside className={"celebration-toast celebration-rarity-" + (active.rarity ?? "common")} role="status" aria-live="polite" onClick={() => { location.hash = active.destination; finish(active); }}>
-    <div className="celebration-art" aria-hidden="true">{badge ? <AchievementSprite code={active.ref} size={64} recent /> : <Avatar person={people.find((person) => person.id === member.id)} size="large" />}</div>
-    <div className="celebration-copy">
+  return <aside className={"celebration-toast celebration-rarity-" + (active.rarity ?? "common")} aria-label="Recompensa">
+    <div className="celebration-art" aria-hidden="true">{badge ? <AchievementSprite code={active.ref} size={40} recent /> : <Avatar person={people.find((person) => person.id === member.id)} />}</div>
+    <div className="celebration-copy" aria-live="polite">
       <small>{badge ? rarityNames[active.rarity ?? "common"] : active.kind === "level" ? "SUBIU DE NÍVEL" : active.kind === "cosmetic" ? "NOVO VISUAL" : "CONQUISTA DO CLUBE"}</small>
-      <strong>{active.title}</strong>
-      <span>{badge ? active.description : active.details}</span>
+      <a href={active.destination} onClick={() => finish(active)} title={badge ? active.description : active.details}>
+        <strong>{active.title}</strong>
+      </a>
       {active.xp > 0 && <b>+{active.xp} XP</b>}
     </div>
-    <button type="button" className="icon-button celebration-close" aria-label="Fechar celebração" onClick={(event) => { event.stopPropagation(); finish(active); }}><Icon name="close" /></button>
+    <button type="button" className="icon-button celebration-close" aria-label="Fechar celebração" onClick={() => finish(active)}><Icon name="close" /></button>
     <span className="celebration-duration" aria-hidden="true" />
   </aside>;
 }
@@ -144,6 +159,6 @@ export function SocialPrivacySettings() {
       }} />
       <span><strong>{preferenceLabels[item.kind]?.title ?? item.kind}</strong><small>{preferenceLabels[item.kind]?.detail}</small></span>
     </label>)}
-    <a className="text-button" href="#/salvos">Ver publicações salvas</a>
+    <a className="text-button" href={"#/perfil/" + member.id + "/publicacoes/salvas"}>Ver publicações salvas</a>
   </section>;
 }

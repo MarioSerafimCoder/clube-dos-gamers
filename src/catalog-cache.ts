@@ -5,7 +5,7 @@ import { api, ApiError, type CatalogGame, type CatalogPage } from "./api";
 import { prefetch, prefetchSkipped } from "./prefetch";
 import { catalogValidity } from "../shared/catalog-cache";
 
-type Entry = { key: string; value: unknown; until: number; accessed: number; bytes: number };
+type Entry = { key: string; value: unknown; until: number; accessed: number; bytes: number; checkedMedia?: boolean };
 type Game = { id: number } & Record<string, unknown>;
 type Reference = { keys: string[]; page?: { next: string | null; metric: string } };
 const maxEntries = 450;
@@ -64,7 +64,10 @@ async function readStoredCatalog<T>(path: string): Promise<{ data: T; fresh: boo
     if (!root) return;
     if (kind(path) !== "page" && kind(path) !== "search") {
       if (root.accessed < Date.now() - 60_000) store.put({ ...root, accessed: Date.now() });
-      return { data: root.value as T, fresh: root.until > Date.now() };
+      const detail = kind(path) === "detail" ? root.value as CatalogGame : undefined;
+      // Keep legacy metadata available offline while rechecking old negative video results online.
+      const legacyNegativeVideo = detail?.video === null && !detail.media && !root.checkedMedia;
+      return { data: root.value as T, fresh: root.until > Date.now() && !legacyNegativeVideo };
     }
     const ref = root.value as Reference;
     const rows = await Promise.all(ref.keys.map((key) => read<Entry | undefined>(store.get(key))));
@@ -93,8 +96,9 @@ async function saveCatalog(path: string, data: unknown) {
     void completion.catch(() => {});
     const store = tx.objectStore("entries");
     const now = Date.now();
-    const put = (key: string, value: unknown, duration: number) => {
-      store.put({ key, value, accessed: now, until: now + duration, bytes: JSON.stringify(value).length * 2 } satisfies Entry);
+    const put = (key: string, value: unknown, duration: number, detail = false) => {
+      store.put({ key, value, accessed: now, until: now + duration, bytes: JSON.stringify(value).length * 2,
+        ...(detail ? { checkedMedia: true } : {}) } satisfies Entry);
     };
     if (type === "page" || type === "search") {
       const page = type === "page" ? data as { items: Game[]; next: string | null; metric: string } : undefined;
@@ -107,7 +111,8 @@ async function saveCatalog(path: string, data: unknown) {
       put(key, { keys, page: page && { next: page.next, metric: page.metric } }, catalogValidity.search);
     } else {
       put(key, type === "detail" ? safeGame(data as Game, true) : data,
-        type === "detail" ? Math.max(0, ((data as CatalogGame).media?.expires ?? Date.now() + catalogValidity.videos) - Date.now()) : path === "/catalog" ? catalogValidity.config : catalogValidity.filters);
+        type === "detail" ? Math.max(0, ((data as CatalogGame).media?.expires ?? Date.now() + catalogValidity.videos) - Date.now()) : path === "/catalog" ? catalogValidity.config : catalogValidity.filters,
+        type === "detail");
     }
     const recency = store.index("recency").openKeyCursor();
     const entries: { key: IDBValidKey; bytes: number }[] = [];

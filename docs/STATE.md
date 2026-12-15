@@ -1,5 +1,9 @@
 # Estado do Clube dos Gamers
 
+## Revisão de interface de 15/12/2026
+
+Conquistas reúne a progressão da conta, Salvas fica em Publicações e Jogos e encontros apresenta a participação. A revisão corrige os controles dos seis temas, abrevia Configurações e preserva os links legados. O Worker e o D1 dedicados permanecem os mesmos, com custo adicional de R$ 0,00 e sem migrations neste pacote. [Relatório da revisão](AUDITORIA-UI-UX-CORRECOES-2026-12-15.md)
+
 ## Correções P3 da auditoria de 14/12/2026
 
 Publicado em 15/12/2026 às 08:33, horário de Brasília. Código na main em [9ca003b](https://github.com/MarioSerafimCoder/clube-dos-gamers/commit/9ca003baf0d25c4e8dec23e81ed0d0ea69217f18). Worker c59c77f0-680e-45d7-96f7-1f33f61e9c49 no domínio oficial. Migration 0046 aplicada ao D1 dedicado, com zero pendências. O bookmark anterior está em .local/pre-0046-bookmark.json, fora do Git. Home, JavaScript, CSS e service worker responderam 200. Os três arquivos coincidiram com o build. Cinco rotas privadas devolveram 401 com private, no-store. A validação em produção foi feita sem sessão.

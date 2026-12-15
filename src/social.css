@@ -5,17 +5,16 @@
   right: max(18px, env(safe-area-inset-right));
   bottom: max(18px, env(safe-area-inset-bottom));
   display: grid;
-  grid-template-columns: 64px minmax(0, 1fr) 32px;
+  grid-template-columns: 40px minmax(0, 1fr) 44px;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
   width: min(420px, calc(100vw - 32px));
-  padding: 14px 14px 18px;
+  padding: 8px 10px 11px;
   overflow: hidden;
   border: 1px solid var(--celebration-accent);
   border-radius: 8px;
   background: var(--surface);
   box-shadow: 0 12px 40px color-mix(in srgb, var(--color-shadow) 56%, transparent), inset 0 0 20px color-mix(in srgb, var(--celebration-accent) 12%, transparent);
-  cursor: pointer;
   animation: celebration-enter var(--motion-reward) ease-out both;
 }
 .celebration-rarity-uncommon,
@@ -24,11 +23,10 @@
 .celebration-rarity-legendary { --celebration-accent: var(--color-accent); }
 .celebration-art { display: grid; place-items: center; min-width: 0; }
 .celebration-copy { display: grid; gap: 3px; min-width: 0; }
-.celebration-copy > small { color: var(--celebration-accent); font: 11px var(--display); letter-spacing: .06em; }
-.celebration-copy > strong { font: 17px var(--display); overflow-wrap: anywhere; }
-.celebration-copy > span { color: var(--muted); font-size: 12px; }
+.celebration-copy > small { color: var(--muted); font-size: 11px; letter-spacing: .06em; }
+.celebration-copy > a { color: inherit; font-size: 14px; text-decoration: underline; overflow-wrap: anywhere; }
 .celebration-copy > b { color: var(--light-green); font: 13px var(--display); }
-.celebration-close { align-self: start; }
+.celebration-close { align-self: center; }
 .celebration-duration { position: absolute; height: 3px; bottom: 0; left: 0; width: 100%; transform-origin: left; background: var(--celebration-accent); animation: celebration-duration 4.5s linear both; }
 @keyframes celebration-enter { from { opacity: 0; transform: translateY(12px) scale(.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
 @keyframes celebration-duration { to { transform: scaleX(0); } }

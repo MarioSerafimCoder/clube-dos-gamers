@@ -197,8 +197,14 @@ export function CatalogExplorer() {
   };
   const maxYear = config.data?.maxYear ?? 2006;
   if (config.loading || (!config.data?.enabled && results.loading)) return <Loading />;
-  if (config.error && !items.length) return <><ErrorBox error="Não foi possível consultar a IGDB." retry={config.retry} /><a className="secondary" href="#/jogos/acervo">Ver acervo do clube</a></>;
-  if (!config.data?.enabled && !items.length) return <><p className="muted">A exploração da IGDB ainda não está configurada.</p><a className="secondary" href="#/jogos/acervo">Ver acervo do clube</a></>;
+  if (!items.length && (config.error || !config.data?.enabled)) return <section className="card catalog-unavailable">
+    <h2>Busca externa indisponível</h2>
+    <p>Você ainda pode consultar os jogos e as escolhas anteriores do clube.</p>
+    <div className="row journal-actions">
+      <a className="button primary" href="#/jogos/acervo">Ver acervo do clube</a>
+      {config.error && <button type="button" className="secondary" onClick={config.retry}>Tentar novamente</button>}
+    </div>
+  </section>;
   const options = filterQuery.data;
   return (
     <section className="game-explorer" aria-label="Explorar jogos">
@@ -250,8 +256,8 @@ export function CatalogExplorer() {
         </div>
       )}
       {filterQuery.error && <ErrorBox error={filterQuery.error} retry={filterQuery.retry} />}
-      <ErrorBox error={results.error && "A IGDB está temporariamente indisponível."} retry={results.retry} />
-      {results.error && !items.length && <a className="secondary" href="#/jogos/acervo">Ver acervo do clube</a>}
+      <ErrorBox error={results.error && "A busca externa está temporariamente indisponível."} retry={results.retry} />
+      {results.error && !items.length && <a className="button secondary" href="#/jogos/acervo">Ver acervo do clube</a>}
       <p className="muted small">Lançamentos até {maxYear} · Metadados e imagens da IGDB</p>
       {!online && <p className="muted small" role="status">Sem conexão · exibindo jogos armazenados.</p>}
       {results.loading && !results.data ? <div className="game-grid explore-grid catalog-grid" aria-label="Carregando jogos" aria-busy="true">

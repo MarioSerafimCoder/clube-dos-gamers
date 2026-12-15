@@ -1,6 +1,6 @@
 # Temas do Clube dos Gamers
 
-O seletor fica no perfil da própria conta em `#/perfil/:id/temas`, com atalho também em Configurações. A grade escura de duas colunas reúne o Arcade Moderno e cinco identidades de console com ilustrações em pixel art, amostras de cores e ano de lançamento. O contorno e o selo identificam a seleção. O tema e a luminosidade são pré-visualizados na interface do clube e gravados somente depois de “Aplicar tema”. Cancelar restaura a preferência aplicada.
+O seletor fica no perfil da própria conta em `#/perfil/:id/temas`, com atalho em Aparência e temas nas Configurações. A grade de duas colunas reúne o Arcade Moderno e cinco identidades de console com ilustrações em pixel art, amostras de cores e ano de lançamento. O contorno e o selo identificam a seleção. A prévia usa o fundo, o texto, as ações e a aba selecionada do tema e da luminosidade em edição. A escolha é gravada depois de “Aplicar tema”. Cancelar restaura a preferência aplicada.
 
 A prévia em modo automático acompanha a luminosidade do sistema enquanto o seletor está aberto. Sair da página restaura a última escolha confirmada. Uma escolha salva com conexão descarta a pendência offline anterior do mesmo dispositivo.
 

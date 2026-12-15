@@ -54,13 +54,13 @@ export function PollCard({ poll: p }: { poll: Poll }) {
   return (
     <section className="card poll-card">
       <small className="eyebrow">
-        {results.data?.draw_state === "complete" || results.data?.draw_state === "preserved" ? "RESULTADO DO SORTEIO"
+        {results.data?.draw_state === "complete" || results.data?.draw_state === "preserved" ? "RESULTADO DISPONÍVEL"
           : results.data?.draw_state === "needs_admin" ? "INTERVENÇÃO ADMINISTRATIVA"
           : closed
-          ? p.month ? "INDICAÇÕES ENCERRADAS" : "VOTAÇÃO ENCERRADA"
+          ? p.month ? "ESCOLHA ENCERRADA" : "VOTAÇÃO ENCERRADA"
           : open
             ? p.month ? "INDICAÇÕES ABERTAS" : "VOTAÇÃO ABERTA"
-            : p.month ? "PRÓXIMO SORTEIO" : "PRÓXIMA VOTAÇÃO"}
+            : p.month ? "SORTEIO AGENDADO" : "PRÓXIMA VOTAÇÃO"}
       </small>
       <h2>{p.title}</h2>
       <p className="muted small">
@@ -71,7 +71,7 @@ export function PollCard({ poll: p }: { poll: Poll }) {
       <ErrorBox error={results.error} retry={results.retry} />
       <ErrorBox error={error} />
       {results.loading && <Loading />}
-      {open && results.data && <p className="muted small">{results.data.options.filter((item) => item.member === member.id).length}/3 indicações utilizadas</p>}
+      {open && p.month && results.data && <p className="muted small">{results.data.options.filter((item) => item.member === member.id).length}/3 indicações utilizadas</p>}
       {p.month && winner && !results.data?.options.some((n) => n.game === winner) && <p><a href={"#/jogo/" + winner}>{games.find((game) => game.id === winner)?.title ?? "Ver jogo escolhido"}</a></p>}
       {revealing && <div className="winner-reveal" role="status"><span>JOGO DO MÊS</span><strong>{games.find((game) => game.id === winner)?.title ?? ""}</strong></div>}
       {results.data?.draw_state === "needs_admin" && <section className="poll-admin-resolution">

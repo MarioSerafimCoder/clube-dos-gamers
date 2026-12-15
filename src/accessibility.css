@@ -1,0 +1,171 @@
+:where(a, button, summary, input, select, textarea):focus-visible {
+  scroll-margin-block: 76px 96px;
+}
+
+.skip-link {
+  background: var(--color-navigation-active, #211c29);
+  color: var(--color-navigation-active-text, #fff);
+  border: 2px solid currentColor;
+}
+
+.skip-link:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.button, a.secondary, a.primary, .journal-actions > button,
+.settings-list > button, .journey-filter-panel > button {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  height: auto;
+  padding: 8px 12px;
+  gap: 8px;
+  font-size: 14px;
+  line-height: 1.3;
+  text-align: center;
+  white-space: normal;
+}
+
+.topbar .notification-button, .topbar a[aria-label="Meu perfil"],
+.celebration-toast .celebration-close {
+  display: inline-grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.tabs, .profile-navigation .profile-tabs {
+  gap: 8px;
+}
+
+.tabs > :is(a, button), .tabs.collection-filters > button {
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px clamp(4px, 2vw, 12px);
+  font-size: clamp(13px, 3vw, 14px);
+  line-height: 1.25;
+  white-space: normal;
+}
+
+.tabs > :is([aria-current="page"], [aria-pressed="true"], [aria-selected="true"]) {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+:root[data-console-theme] .tabs > button:is([aria-pressed="true"], [aria-selected="true"]) {
+  background: var(--color-navigation-active);
+  color: var(--color-navigation-active-text);
+  border-color: var(--color-focus);
+}
+
+:root[data-console-theme="gameboy-color"] .bottom-nav .nav-publish {
+  background: var(--color-button);
+  color: var(--color-primary-contrast);
+}
+
+:root[data-console-theme="gameboy-color"] .bottom-nav .nav-publish svg { color: inherit; }
+
+.profile-navigation .profile-tabs a {
+  padding: 8px 3px;
+}
+
+.profile-history-link {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 8px;
+  padding-inline: 8px;
+  color: var(--text);
+  font-size: 14px;
+  text-underline-offset: 4px;
+}
+
+.profile-history-link[aria-current] { font-weight: 700; text-decoration: underline; }
+.profile-history-link svg { width: 16px; }
+.publication-tabs { flex-wrap: wrap; }
+.publication-tabs > a { flex: 1 0 auto; justify-content: center; }
+.profile-credential-compact .credential-identity { grid-template-columns: auto minmax(0, 1fr); }
+.profile-credential-compact .credential-avatar { width: 52px; height: 52px; }
+.profile-credential-compact .credential-avatar > .avatar.large { width: 100%; height: 100%; }
+.profile-credential-compact .credential-info h1 { font-size: clamp(18px, 5vw, 23px); }
+.profile-credential .credential-actions > button { line-height: 1.3; white-space: normal; }
+
+.disclosure > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  font-weight: 650;
+  list-style: none;
+  cursor: pointer;
+}
+.disclosure > summary::-webkit-details-marker { display: none; }
+.disclosure > summary::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  flex: none;
+  margin-inline-end: 4px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.disclosure[open] > summary::after { transform: rotate(225deg); }
+.journey-shortcuts { flex-wrap: wrap; padding-bottom: 0; }
+.journey-level { display: grid; gap: 6px; }
+.journey-level > :is(h2, p) { margin: 0; }
+.journey-level > button { justify-self: start; }
+.journey-achievements-heading { flex-wrap: wrap; gap: 4px 12px; }
+.journey-achievements-heading h3 { margin: 0; }
+.journey-filter-panel { margin-block: 8px 14px; border-block: 1px solid var(--border); }
+.journey-filter-panel > button { margin-block: 8px; }
+.journey-featured { flex-wrap: wrap; gap: 8px; }
+.journey-featured > button { min-height: 44px; }
+
+.settings-list { display: grid; justify-items: stretch; gap: 8px; }
+.settings-list .settings-group { margin: 0; padding: 4px 12px; }
+.settings-group-content { display: grid; gap: 8px; padding: 4px 0 12px; }
+.settings-group-content .card { padding: 0; border: 0; box-shadow: none; margin: 0; }
+.settings-group-content > a { justify-self: start; }
+.settings-list > button { justify-self: start; margin-top: 12px; }
+.settings-list > p { margin: 0; }
+.accessibility-settings > label, .social-preference { min-height: 44px; }
+.accessibility-settings > label { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.catalog-unavailable { margin-block-start: 16px; }
+.catalog-unavailable h2 { margin-top: 0; }
+.empty > button { min-height: 44px; padding-inline: 12px; }
+
+:root:is([data-console-theme="gameboy"], [data-console-theme="playstation"])
+  :is(.tabs > button, .tabs > a, .button, .secondary, .bottom-nav > a, .bottom-nav > button):not(.danger) {
+  font-family: var(--font);
+}
+
+@media (max-width: 760px) {
+  :root[data-theme] .bottom-nav {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 8px;
+    padding-inline: 6px;
+  }
+  :root[data-theme] .bottom-nav > :is(a, button) {
+    min-width: 44px;
+    min-height: 54px;
+    padding-inline: 2px;
+    font-size: clamp(11px, 3vw, 12px);
+    line-height: 1.2;
+    text-transform: none;
+  }
+  :root[data-console-theme] .topbar::before { pointer-events: none; }
+  :root:is([data-console-theme="snes"], [data-console-theme="megadrive"]) .topbar::before { display: none; }
+  :root[data-console-theme="megadrive"] .home-feed-title { margin-block: 8px; }
+  .topbar > .row { gap: 4px; }
+}
+
+@media (max-width: 390px) {
+  .games-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .profile-navigation .profile-tabs a { font-size: 12px; }
+}

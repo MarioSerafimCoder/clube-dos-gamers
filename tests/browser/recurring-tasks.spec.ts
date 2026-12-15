@@ -133,14 +133,14 @@ for (const enabled of [false, true]) test("IGDB encaminha ao acervo · " + (enab
   const fallback = page.getByRole("link", { name: "Ver acervo do clube" });
   await expect(fallback).toHaveAttribute("href", "#/jogos/acervo");
   if (!enabled) {
-    await expect(page.getByText(/ainda não está configurada/)).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Busca externa indisponível" })).toBeVisible();
     await fallback.click();
     await expect(page.getByRole("heading", {name: "Acervo do clube"})).toBeVisible();
     await page.goBack();
     await expect(fallback).toBeVisible();
     return;
   }
-  await expect(page.getByText("A IGDB está temporariamente indisponível.")).toBeVisible();
+  await expect(page.getByText("A busca externa está temporariamente indisponível.")).toBeVisible();
   fail = false;
   await page.getByRole("button", { name: "Tentar novamente" }).click();
   await expect(page.getByText("Não encontramos jogos para estes filtros.")).toBeVisible();
@@ -201,6 +201,7 @@ test("Configurações preserva escolha ao falhar e confirma movimento reduzido",
     return route.fulfill({json: null});
   });
   await page.goto("/#/configuracoes");
+  await page.getByText("Acessibilidade", {exact: true}).click();
   const motion = page.getByLabel("Reduzir movimento");
   await motion.check();
   const save = page.getByRole("button", {name: "Salvar aparência"});
@@ -211,6 +212,7 @@ test("Configurações preserva escolha ao falhar e confirma movimento reduzido",
   await save.click();
   await expect(page.getByText("Aparência salva")).toBeVisible();
   await page.reload();
+  await page.getByText("Acessibilidade", {exact: true}).click();
   await expect(motion).toBeChecked();
 });
 
@@ -228,7 +230,7 @@ test("Clube prioriza decisões abertas e mantém respostas acessíveis", async (
   await page.goto("/#/clube");
   const first = page.locator(".club-activity").first();
   await expect(first.getByRole("link", {name: "Confirmar presença"})).toHaveClass(/primary/);
-  const voting = page.locator(".club-activity").filter({ has: page.getByRole("heading", { name: "Próximo jogo" }) });
+  const voting = page.locator(".club-activity").filter({ has: page.getByRole("heading", { name: "Escolha do mês" }) });
   meeting.myAttendance = "yes";
   await page.reload();
   await expect(voting.getByRole("button", {name: "Indicar um jogo"})).toHaveClass(/primary/);

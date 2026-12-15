@@ -22,7 +22,7 @@ export function apiFeature(path: string, method = "GET"): Feature | undefined {
 export function pageFeature(path: string): Feature | undefined {
   path = path.split("?")[0];
   const [, section, , sub] = path.split("/");
-  if (section === "perfil" && sub === "jornada") return "journey";
+  if (section === "perfil" && (sub === "jornada" || sub === "conquistas")) return "journey";
   if (["listas", "introducao"].includes(section) || path === "/jogos/recomendacoes") return "personal";
   if (["memorias", "calendario"].includes(section)) return "memories";
 }

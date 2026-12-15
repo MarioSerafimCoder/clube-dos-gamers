@@ -25,7 +25,7 @@ export default function Collection({ memberId }: { memberId: string }) {
   const listFilter = new URLSearchParams(own ? {} : { scope: "club", owner: memberId });
   const listCursor = listPages.at(-1);
   if (listCursor) listFilter.set("before", String(listCursor));
-  const lists = useQuery<{ items: GameList[]; next: number | null }>("/game-lists?" + listFilter);
+  const lists = useQuery<{ items: GameList[]; next: number | null }>("/game-lists" + (listFilter.size ? "?" + listFilter : ""));
   return <>
     <div className="row between collection-heading">
       <h2>{own ? "Meu acervo" : "Listas compartilhadas"}</h2>
@@ -36,7 +36,8 @@ export default function Collection({ memberId }: { memberId: string }) {
       <ErrorBox error={query.error ?? first.error} retry={query.retry} />{query.loading && <Loading />}
       <MonthlyNominations><div className="game-grid collection-grid">{query.data?.items.map((game) => <CollectionCard key={game.provider + ":" + game.id} game={game}
         known={first.data?.items.find(item => item.provider === game.provider && item.id === game.id)} />)}</div></MonthlyNominations>
-      {!query.loading && !query.error && !first.error && !query.data?.items.length && <Empty>Nenhum jogo neste filtro.</Empty>}
+      {!query.loading && !query.error && !first.error && !query.data?.items.length &&
+        <Empty>{filter === "all" ? "Seu acervo está vazio." : "Nenhum jogo neste filtro."}</Empty>}
       <div className="row between">{pages.length > 0 && <button onClick={() => setPages((values) => values.slice(0, -1))}>Anterior</button>}{query.data?.next && <button onClick={() => setPages((values) => [...values, query.data!.next!])}>Próximos jogos</button>}</div>
     </>}
     <ErrorBox error={lists.error} retry={lists.retry} />

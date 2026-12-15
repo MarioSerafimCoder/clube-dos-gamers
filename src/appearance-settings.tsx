@@ -5,7 +5,6 @@ import { appearanceChange } from "./appearance-client";
 import { feedback, prepareFeedback } from "./feedback";
 import { ErrorBox } from "./ui";
 import { useClub } from "./context";
-import { ThemeEntry } from "./theme-entry";
 
 export default function AppearanceSettings({ appearance, update }: {
   appearance: Appearance; update: (next: Appearance) => void;
@@ -13,7 +12,7 @@ export default function AppearanceSettings({ appearance, update }: {
   const [draft, setDraft] = useState(appearance);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const { member, notify } = useClub();
+  const { notify } = useClub();
   useEffect(() => { setDraft(appearance); }, [appearance]);
 
   async function save() {
@@ -29,10 +28,8 @@ export default function AppearanceSettings({ appearance, update }: {
     finally { setBusy(false); }
   }
 
-  return <section className="card">
-    <h2>Aparência e acessibilidade</h2>
+  return <div className="accessibility-settings">
     <ErrorBox error={error} />
-    <ThemeEntry appearance={appearance} memberId={member.id} />
     <label className="check"><input type="checkbox" checked={draft.reducedMotion}
       onChange={(event) => setDraft({ ...draft, reducedMotion: event.currentTarget.checked })} /> Reduzir movimento</label>
     <label className="check"><input type="checkbox" checked={draft.sound}
@@ -53,5 +50,5 @@ export default function AppearanceSettings({ appearance, update }: {
         setDraft(appearance);
       }}>Restaurar prévia</button>
     </div>
-  </section>;
+  </div>;
 }

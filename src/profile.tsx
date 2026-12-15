@@ -36,16 +36,19 @@ const Collection = lazy(() => import("./collection"));
 const XpGuide = lazy(() => import("./xp-guide"));
 const Journey = lazy(() => import("./journey"));
 
-const profileSections = { posts: "", history: "historico", saved: "salvos", collection: "acervo", journey: "jornada", achievements: "conquistas" };
+const profileSections = { posts: "", history: "historico", saved: "publicacoes/salvas", collection: "acervo", achievements: "conquistas" };
 
-export function ProfilePage({ id, section = "" }: { id: string; section?: string }) {
+export function ProfilePage({ id, section = "", focus, focusComment }: {
+  id: string; section?: string; focus?: number; focusComment?: number;
+}) {
   if (performanceEnabled) useDiagnosticLifecycle("profile");
   const { version, member, notify } = useClub();
+  const ownProfile = id === member.id;
   const tab = Object.entries(profileSections).find(([key, path]) => path === section &&
-    (id === member.id || (key !== "saved" && key !== "journey")))?.[0] ?? "posts";
+    (ownProfile || key !== "saved"))?.[0] ?? "posts";
   const query = useQuery<Person>("/members/" + id, version),
-    progress = useQuery<ProfileProgress>("/members/" + id + "/progress-summary", version),
-    achievements = useQuery<EarnedBadge[]>(tab === "achievements" ? "/members/" + id + "/achievements" : null, version),
+    progress = useQuery<ProfileProgress>(tab === "saved" ? null : "/members/" + id + "/progress-summary", version),
+    achievements = useQuery<EarnedBadge[]>(tab === "achievements" && !ownProfile ? "/members/" + id + "/achievements" : null, version),
     history = useQuery<{ cycle: number; status: keyof typeof progressNames; month: string; title: string; cover?: string; rating: number | null }[]>(
       tab === "history" ? "/members/" + id + "/history" : null,
       version,
@@ -67,7 +70,6 @@ export function ProfilePage({ id, section = "" }: { id: string; section?: string
   if (query.loading && !query.data) return <Loading />;
   if (query.error && !query.data) return <ErrorBox error={query.error} retry={query.retry} />;
   const person = query.data!,
-    ownProfile = id === member.id,
     p = json<Partial<ProfileInput>>(person.profile, {}),
     birthday = p.birthday?.slice(5) ?? person.birthdayMonthDay;
   const cycles = history.data ?? [];
@@ -76,11 +78,11 @@ export function ProfilePage({ id, section = "" }: { id: string; section?: string
     <>
       <ErrorBox error={query.error} retry={query.retry} />
       <ErrorBox error={progress.error} retry={progress.retry} />
-      <ProfileCredential key={id} person={person} bio={p.bio} progress={progress.data}
-        loading={progress.loading} showProgress={tab !== "journey" && !progress.data?.paused}
+      {tab === "saved" ? <h1>Publicações salvas</h1> : <ProfileCredential key={id} person={person} bio={p.bio} progress={progress.data}
+        compact={tab !== "posts"} loading={progress.loading} showProgress={!progress.data?.paused}
         onXpGuide={() => setGuideOpen(true)} onEdit={ownProfile ? () => setEdit(true) : undefined}
-        onSettings={ownProfile ? () => setSettingsOpen(true) : undefined} />
-      {(p.favoriteGame || p.favoriteConsole || p.firstConsole || birthday || p.genres?.length || p.games?.length) ? <details className="profile-details"><summary>Preferências e detalhes</summary><div className="profile-facts">
+        onSettings={ownProfile ? () => setSettingsOpen(true) : undefined} />}
+      {tab === "posts" && (p.favoriteGame || p.favoriteConsole || p.firstConsole || birthday || p.genres?.length || p.games?.length) ? <details className="profile-details"><summary>Preferências e detalhes</summary><div className="profile-facts">
         {p.favoriteGame && (
           <span>
             Jogo favorito <strong>{p.favoriteGame}</strong>
@@ -116,7 +118,7 @@ export function ProfilePage({ id, section = "" }: { id: string; section?: string
         <XpGuide level={ownProfile && progress.data ? progress.data.level : playerLevel(member.xp ?? 0).level} close={() => setGuideOpen(false)} />
       </Suspense>}
       {settingsOpen && ownProfile && <Modal title="Configurações do perfil" close={() => setSettingsOpen(false)}>
-        <a className="secondary" href="#/configuracoes">Configurações da conta</a>
+        <a className="button secondary" href="#/configuracoes">Configurações da conta</a>
         <ThemeEntry appearance={member.appearance ?? {
           theme: "retro", consoleTheme: null, mode: "dark", reducedMotion: false, sound: false, volume: 30, haptic: false,
         }} memberId={member.id} />
@@ -133,26 +135,27 @@ export function ProfilePage({ id, section = "" }: { id: string; section?: string
       <nav className="profile-navigation" aria-label="Seções do perfil">
         <div className="tabs profile-tabs">
           {([["posts", "Publicações", "photo"], ["collection", "Acervo", "game"], ["achievements", "Conquistas", "trophy"]] as const)
-            .map(([value, label, icon]) => <a key={value} aria-current={tab === value ? "page" : undefined}
+            .map(([value, label, icon]) => <a key={value} aria-current={tab === value || (value === "posts" && tab === "saved") ? "page" : undefined}
               href={"#/perfil/" + id + (profileSections[value] ? "/" + profileSections[value] : "")}><Icon name={icon} />{label}</a>)}
         </div>
-        <div className="profile-secondary-links">
-          <a aria-current={tab === "history" ? "page" : undefined} href={"#/perfil/" + id + "/historico"}>{ownProfile ? "Minha trajetória" : "Trajetória"}</a>
-          {ownProfile && <><a aria-current={tab === "saved" ? "page" : undefined} href={"#/perfil/" + id + "/salvos"}>Salvos</a>
-          <a aria-current={tab === "journey" ? "page" : undefined} href={"#/perfil/" + id + "/jornada"}>Minha jornada</a></>}
-        </div>
+        <a className="profile-history-link" aria-current={tab === "history" ? "page" : undefined}
+          href={"#/perfil/" + id + "/historico"}>Jogos e encontros <Icon name="arrow" /></a>
       </nav>
-      {tab === "achievements" ? <>
+      {tab === "achievements" ? ownProfile ? <Suspense fallback={<Loading />}><Journey key={id} /></Suspense> : <>
           <ErrorBox error={achievements.error} retry={achievements.retry} />
           {achievements.loading && !achievements.data && <Loading label="Carregando conquistas" />}
           {achievements.data && <Suspense fallback={null}><AchievementCollection badges={achievements.data} name={person.name} /></Suspense>}
-      </> : tab === "saved" && ownProfile ? <><h2>Publicações salvas</h2><Feed grid filter="saved=1" /></> : tab === "posts" ? (
-        <Feed grid filter={"author=" + id} />
-      ) : tab === "collection" ? <Suspense fallback={<Loading />}><Collection memberId={id} /></Suspense> : tab === "journey" && id === member.id ? (
-        <Suspense fallback={<Loading />}><Journey key={id} /></Suspense>
-      ) : (
+      </> : tab === "posts" || tab === "saved" ? <>
+        {ownProfile && <nav className="tabs publication-tabs" aria-label="Publicações do perfil">
+          <a href={"#/perfil/" + id} aria-current={tab === "posts" ? "page" : undefined}>Minhas publicações</a>
+          <a href={"#/perfil/" + id + "/publicacoes/salvas"} aria-current={tab === "saved" ? "page" : undefined}>Salvas</a>
+        </nav>}
+        <Feed grid={tab === "posts"} filter={tab === "saved" ? "saved=1" : "author=" + id} focus={focus} focusComment={focusComment}
+          emptyMessage={tab === "saved" ? "Você ainda não salvou publicações." :
+            ownProfile ? "Você ainda não publicou nada." : "Ainda não há publicações."} />
+      </> : tab === "collection" ? <Suspense fallback={<Loading />}><Collection memberId={id} /></Suspense> : (
         <>
-          <h1>{ownProfile ? "Minha trajetória" : "Trajetória"}</h1>
+          <h2>Jogos e encontros</h2>
           <ErrorBox error={history.error} retry={history.retry} />
           <ErrorBox error={meetings.error} retry={meetings.retry} />
           {(history.loading || meetings.loading) && <Loading />}
@@ -170,7 +173,8 @@ export function ProfilePage({ id, section = "" }: { id: string; section?: string
               {encounters.filter(event => event.cycle === cycle.cycle).map(event => <TrajectoryMeeting key={event.meeting} event={event} />)}
             </section>
           ))}
-          {!history.loading && !cycles.length && <Empty>A jornada nos jogos do clube está começando.</Empty>}
+          {!history.loading && !meetings.loading && !history.error && !meetings.error && !cycles.length && !encounters.length &&
+            <Empty>Os jogos do mês e os encontros com participação aparecerão aqui.</Empty>}
           <section className="card">
             <h2>Memórias dos encontros</h2>
             {encounters.filter(event => !cycles.some(cycle => event.cycle === cycle.cycle))

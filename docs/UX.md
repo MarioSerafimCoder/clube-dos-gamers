@@ -1,5 +1,15 @@
 # Experiência do Clube dos Gamers
 
+## Navegação revisada em 15/12/2026
+
+O perfil abre em Publicações, com a aba Salvas disponível apenas para a própria conta. Conquistas reúne nível, XP, próxima moldura, destaques, filtros e histórico da conta. Em perfis de outros integrantes, a galeria mostra apenas conquistas já obtidas. Os endereços antigos de Jornada e Salvos redirecionam preservando parâmetros de publicação e comentário. Jogos e encontros mantém o histórico de participação. O perfil conserva a carteirinha completa na abertura e usa um cabeçalho compacto nas seções internas, com acesso ao QR.
+
+Jogos usa Explorar, Acervo e Escolha do mês. Hall dos Clássicos fica dentro do Acervo do clube. O Clube destaca ações pendentes de presença ou indicação, e a Escolha do mês mantém resultados e demais votações. Se a busca externa falhar, o integrante pode abrir o Acervo do clube e repetir a consulta quando a falha permitir.
+
+O feed vazio abre o compositor pelo botão Criar publicação. Configurações organiza conta, temas, acessibilidade, privacidade, notificações e informações do aplicativo em seções expansíveis. O logout aparece como Sair da conta.
+
+[Relatório da revisão](AUDITORIA-UI-UX-CORRECOES-2026-12-15.md)
+
 Na abertura, o SVG da marca do Clube dos Gamers executa a revelação uma vez. Se a sessão ainda estiver carregando após 2,1 segundos, o brasão completo permanece na tela. Com movimento reduzido no sistema ou no Clube, a pose final é exibida desde o início. O status é acessível a leitores de tela e a abertura termina assim que a sessão responde. A animação usa apenas arquivos estáticos locais.
 
 A página inicial começa com o cartão compacto do Jogo do Mês, com capa, plataforma, ano, progresso individual e acesso ao ciclo. As publicações começam logo abaixo. A navegação principal usa Início, Jogos, Criar, Clube e Perfil. Para publicar texto ou fotos, abra Criar na navegação.

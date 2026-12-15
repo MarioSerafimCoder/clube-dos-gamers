@@ -104,9 +104,11 @@ export function Brand() {
 export function Empty({
   children,
   icon = "game",
+  action,
 }: {
   children: ReactNode;
   icon?: keyof typeof paths;
+  action?: ReactNode;
 }) {
   return (
     <div className="empty">
@@ -114,6 +116,7 @@ export function Empty({
         ? <span className="empty-brand-symbol" aria-hidden="true" />
         : <Icon name={icon} />}
       <p>{children}</p>
+      {action}
     </div>
   );
 }

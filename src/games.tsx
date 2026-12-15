@@ -39,18 +39,20 @@ export function GamesPage({ tab = "explorar" }: { tab?: string }) {
     archive = usePaged<Cycle>(tab === "acervo" ? "/archive" + filters : null, version);
   return (
     <>
-      <small className="eyebrow">Seu acervo</small>
       <h1>Jogos</h1>
       <nav className="tabs games-tabs" aria-label="Seções de jogos">
         <a href="#/jogos/explorar" aria-current={tab === "explorar" || tab === "catalogo" || tab === "recomendacoes" ? "page" : undefined}>
           Explorar
         </a>
         <a href="#/jogos/acervo" aria-current={tab === "acervo" ? "page" : undefined}>
-          Acervo do clube
+          Acervo
         </a>
-        <a href="#/jogos/votacoes" aria-current={tab === "votacoes" ? "page" : undefined}>Votações</a>
+        <a href="#/jogos/votacoes" aria-current={tab === "votacoes" ? "page" : undefined}>Escolha do mês</a>
       </nav>
-      {(tab === "explorar" || tab === "catalogo" || tab === "recomendacoes") && <div className="row journal-actions"><a href={"#/perfil/" + member.id + "/acervo"}>Seu acervo</a><a href="#/jogos/acervo">Hall dos Clássicos</a><a href="#/jogos/recomendacoes" aria-current={tab === "recomendacoes" ? "page" : undefined}>Para você</a></div>}
+      {(tab === "explorar" || tab === "catalogo" || tab === "recomendacoes") && <div className="row journal-actions">
+        <a className="button secondary" href={"#/perfil/" + member.id + "/acervo"}>Meu acervo</a>
+        <a className="button secondary" href="#/jogos/recomendacoes" aria-current={tab === "recomendacoes" ? "page" : undefined}>Para você</a>
+      </div>}
       {tab === "votacoes" ? (
         <MonthlyNominations><Polls /></MonthlyNominations>
       ) : tab === "recomendacoes" ? (
@@ -288,27 +290,31 @@ function LocalGamePage({
 export function Polls() {
   const { version } = useClub(),
     polls = usePaged<Poll>("/polls", version);
+  const monthly = polls.data.filter((poll) => poll.month);
+  const decisions = polls.data.filter((poll) => !poll.month);
   return (
     <>
-      <p className="muted">
-        Acompanhe as indicações e os resultados do sorteio mensal e vote nas decisões do clube.
-      </p>
+      <h2>Escolha do mês</h2>
       <ErrorBox error={polls.error} retry={polls.retry} />
       {polls.loading && !polls.data.length ? (
         <Loading />
       ) : (
-        polls.data.map((p) => <PollCard key={p.id} poll={p} />)
+        monthly.map((p) => <PollCard key={p.id} poll={p} />)
       )}
-      {!polls.loading && !polls.data.length && (
+      {!polls.loading && !polls.error && !monthly.length && (
         <Empty>As próximas escolhas do clube aparecerão aqui.</Empty>
       )}
+      {decisions.length > 0 && <section aria-label="Outras votações">
+        <h2>Outras votações</h2>
+        {decisions.map((p) => <PollCard key={p.id} poll={p} />)}
+      </section>}
       {polls.more && (
         <button
           className="secondary"
           onClick={polls.next}
           disabled={polls.busy}
         >
-          Votações anteriores
+          Carregar decisões anteriores
         </button>
       )}
     </>

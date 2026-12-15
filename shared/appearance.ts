@@ -11,6 +11,8 @@ export const legacyThemes = {
 export const themes = legacyThemes;
 export type Theme = keyof typeof legacyThemes;
 
+export const arcadePalette = ["#110F14", "#E32139", "#FF5068", "#F4E7E4"] as const;
+
 export const consoleThemes = {
   snes: {
     name: "Super Nintendo",

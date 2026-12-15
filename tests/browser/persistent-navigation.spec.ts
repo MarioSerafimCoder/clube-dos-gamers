@@ -27,7 +27,7 @@ for (const useStorageFallback of [false, true]) {
       await expect(other.locator("article.post:visible").first()).toBeVisible();
       const previousChecks = calls.filter(call => call === "GET /api/me").length;
       const dispatched = page.waitForRequest("**/api/auth/sign-out");
-      await page.getByRole("button", { name: "Encerrar sessão neste dispositivo", exact: true }).click();
+      await page.getByRole("button", { name: "Sair da conta", exact: true }).click();
       await dispatched;
       await expect(other.locator(".auth-form")).toBeVisible();
       await expect(other.locator("article.post")).toHaveCount(0);
@@ -72,7 +72,7 @@ test("Activity conserva DOM, imagem e estado sem consultas recentes; descarte li
   await page.clock.fastForward(61000);
   expect(calls.filter(path => path.includes("/api/posts") || path.includes("/api/cycles/current")).length).toBe(queries);
   await go(page, "/configuracoes");
-  await page.getByRole("button", { name: "Encerrar sessão neste dispositivo", exact: true }).click();
+  await page.getByRole("button", { name: "Sair da conta", exact: true }).click();
   await expect(page.locator(".auth-form")).toBeVisible();
   await expect(page.locator("[data-retained-section], article.post")).toHaveCount(0);
   expect(await page.evaluate(() => (window as any).navigationURLs.created.size)).toBe(0);
@@ -147,7 +147,7 @@ for (const status of [200, 401]) test(`resposta antiga ${status}, mesmo ignorand
   await page.goto("/#/perfil/navigation-a");
   await expect.poll(() => calls.some(path => path.includes("navigation-a/progress-summary"))).toBe(true);
   await go(page, "/configuracoes");
-  await page.getByRole("button", { name: "Encerrar sessão neste dispositivo", exact: true }).click();
+  await page.getByRole("button", { name: "Sair da conta", exact: true }).click();
   await page.getByLabel("E-mail", { exact: true }).fill("navigation@example.test");
   await page.getByLabel("Senha", { exact: true }).fill("local-navigation-123!");
   await page.getByRole("button", { name: "Entrar no clube", exact: true }).click();

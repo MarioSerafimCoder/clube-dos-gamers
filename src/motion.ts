@@ -46,7 +46,10 @@ export function usePanel<T extends HTMLElement>(close: () => void) {
   useLayoutEffect(() => {
     const panel = ref.current!;
     const previous = document.activeElement;
-    if (panel instanceof HTMLDialogElement) panel.showModal();
+    if (panel instanceof HTMLDialogElement) {
+      panel.showModal();
+      document.dispatchEvent(new Event("clube-dialog-change"));
+    }
     else panel.focus({ preventScroll: true });
     return () => {
       // Activity can hide a route before animationend. Finish the requested
@@ -54,7 +57,10 @@ export function usePanel<T extends HTMLElement>(close: () => void) {
       const leaving = !!panel.dataset.leaving;
       delete panel.dataset.leaving;
       if (leaving) close();
-      if (panel instanceof HTMLDialogElement) panel.close();
+      if (panel instanceof HTMLDialogElement) {
+        panel.close();
+        document.dispatchEvent(new Event("clube-dialog-change"));
+      }
       // Restore after React has re-enabled an opener disabled during save.
       queueMicrotask(() => {
         if (previous instanceof HTMLElement && previous.isConnected &&

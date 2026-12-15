@@ -24,7 +24,7 @@ export function AchievementCollection({ badges, name, compact = false }: { badge
   </div>;
   return <section className={"profile-achievements" + (compact ? " profile-achievements-compact" : "")} aria-label="Conquistas">
     {heading}
-    <small className="profile-achievement-count">{badges.length} desbloqueadas</small>
+    <small className="profile-achievement-count">{badges.length} {badges.length === 1 ? "desbloqueada" : "desbloqueadas"}</small>
     {badges.length > 0 && icons}
     {view !== "closed" && <Modal title={view === "all" ? "Conquistas de " + name : selected?.title ?? "Conquista"}
       close={() => setView("closed")}>

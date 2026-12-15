@@ -2,7 +2,7 @@ import { oauthErrorMessage } from "./oauth-error";
 import { useGameOptions } from "./game-options";
 import { enterRoute } from "./motion";
 import { useProgressionFeedback } from "./progression-feedback";
-import { lazy, Profiler, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { lazy, Profiler, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { diagnostic, diagnosticCommit, performanceEnabled } from "./performance";
 import { clearFeedDraft } from "./feed-draft";
 import { announceLogout, bindPrivateMember, onPrivateReset, onRemoteLogout, privateGeneration, privateMember, resetPrivateSession } from "./private-session";
@@ -41,7 +41,7 @@ import {
   Loading,
   Modal,
 } from "./ui";
-import { Feed } from "./feed";
+import { ThemeEntry } from "./theme-entry";
 import { Home } from "./home-widgets";
 import { usePaged } from "./paged";
 import { AchievementIcon } from "./achievement-icon";
@@ -62,6 +62,7 @@ import "./experience-v2.css";
 import "./playstation.css";
 import "./game-boy.css";
 import "./motion.css";
+import "./accessibility.css";
 const Admin = lazy(() => import("./admin"));
 const Onboarding = lazy(() => import("./onboarding"));
 const GameLists = lazy(() => import("./game-lists"));
@@ -79,7 +80,7 @@ const ProfilePage = lazy(() => loadScreen("profile").then((module) => ({ default
 const ClubPage = lazy(() => loadScreen("club").then((module) => ({ default: module.ClubPage })));
 // Optional UI must never tear down an already usable feed if the connection
 // disappears during the deferred chunk download.
-function DeferredCelebrations({ onActive }: { onActive: (value: boolean) => void }) {
+function DeferredCelebrations({ onActive, route }: { onActive: (value: boolean) => void; route: string }) {
   const [Center, setCenter] = useState<typeof import("./social").CelebrationCenter>();
   useEffect(() => {
     let mounted = true;
@@ -94,7 +95,7 @@ function DeferredCelebrations({ onActive }: { onActive: (value: boolean) => void
     load();
     return () => { mounted = false; window.removeEventListener("online", load); };
   }, []);
-  return Center ? <Center onActive={onActive} /> : null;
+  return Center ? <Center onActive={onActive} route={route} /> : null;
 }
 const SocialPrivacySettings = lazy(() => import("./social").then((module) => ({ default: module.SocialPrivacySettings })));
 function App() {
@@ -125,6 +126,20 @@ function App() {
   }, [route]);
   const activeRoute = useRef(route),
     logoutAccount = useRef<string | undefined>(undefined);
+  useLayoutEffect(() => {
+    if (member?.status !== "active" || route !== location.hash.slice(1)) return;
+    const [path, search] = route.split("?");
+    const profile = "/perfil/" + member.id;
+    const destination = path === "/salvos" ? profile + "/publicacoes/salvas" :
+      path.replace(/^(\/perfil\/[^/]+)\/(jornada|salvos)$/, (_, prefix: string, legacy: string) =>
+        legacy === "jornada" ? prefix + "/conquistas" :
+          prefix === profile ? profile + "/publicacoes/salvas" : prefix);
+    if (path === destination) return;
+    const next = destination + (search === undefined ? "" : "?" + search);
+    history.replaceState(history.state, "", location.pathname + location.search + "#" + next);
+    activeRoute.current = next;
+    setRoute(next);
+  }, [route, member?.id, member?.status]);
   const [logoutError, setLogoutError] = useState("");
   useEffect(() => onPrivateReset((previous) => {
     if (previous) clearAppearanceForLogout(previous);
@@ -529,7 +544,7 @@ function App() {
   );
   return (
     <Club.Provider key={privateGeneration()} value={clubValue!}><Session.Provider value={sessionValue}>
-      {socialReady && <DeferredCelebrations key={member.id} onActive={setCelebrating} />}
+      {socialReady && <DeferredCelebrations key={member.id} onActive={setCelebrating} route={route} />}
       <a
         className="skip-link"
         href="#main-content"
@@ -567,7 +582,7 @@ function App() {
               onClick={logout}
             >
               <Icon name="logout" />
-              Sair do clube
+              Sair da conta
             </button>
           </div>
         </aside>
@@ -632,14 +647,16 @@ function App() {
           </header>
           <div className={"content-grid " + (section ? "single-page" : "home-grid")}>
             {homeVisited && <main id={section ? undefined : "main-content"} tabIndex={-1} className="route-content home-route" hidden={!!section}>
-              <Home active={!section} visibleHeadings={appearance.consoleTheme === "megadrive"} focus={focus} focusComment={focusComment} onReady={() => setHomeFeedReady(true)} />
+              <Home active={!section} visibleHeadings={appearance.consoleTheme === "megadrive"} focus={focus} focusComment={focusComment}
+                onCompose={() => setComposer({})} onReady={() => setHomeFeedReady(true)} />
             </main>}
             <PersistentSections route={route} member={member.id} paused={!!paused}
               onClickCapture={event => { if (event.target instanceof Element && event.target.closest(".tabs a, .tabs button")) playFeedback("select"); }}
               render={destination => {
-                const [name, id, tab] = destination.split("?")[0].split("/").filter(Boolean);
+                const [name, id, ...tabs] = destination.split("?")[0].split("/").filter(Boolean);
                 return <Suspense fallback={<Loading />}>{name === "jogos" ? <GamesPage tab={id ?? "explorar"} />
-                  : name === "clube" ? <ClubPage /> : <ProfilePage key={member.id} id={member.id} section={tab} />}</Suspense>;
+                  : name === "clube" ? <ClubPage /> : <ProfilePage key={member.id} id={member.id} section={tabs.join("/")}
+                    focus={destination === route ? focus : undefined} focusComment={destination === route ? focusComment : undefined} />}</Suspense>;
               }} />
             {section && (paused || !retainedSection(route, member.id)) && <main id="main-content" tabIndex={-1} className="route-content" key={section}
               onClickCapture={(event) => {
@@ -649,8 +666,6 @@ function App() {
               {section !== "" && <ErrorBox error={gameOptions.error} retry={gameOptions.retry} />}
               {paused ? <Empty>Este recurso está pausado. <a href="#/">Voltar ao início</a></Empty> : section === "jogos" ? (
                 <Suspense fallback={<Loading />}><GamesPage tab={parts[1] ?? "explorar"} /></Suspense>
-              ) : section === "salvos" ? (
-                <><h1>Publicações salvas</h1><Feed filter="saved=1" focus={focus} focusComment={focusComment} /></>
               ) : section === "jogo" || section === "ciclo" ? (
                 <Suspense fallback={<Loading />}><GamePage
                   key={route}
@@ -668,7 +683,8 @@ function App() {
                 parts[1] === member.id ? <Suspense fallback={<Loading />}><ConsoleThemeSettings appearance={appearance} update={updateAppearance} /></Suspense>
                   : <Empty>As preferências de aparência são privadas. <a href={"#/perfil/" + member.id}>Voltar ao meu perfil</a></Empty>
               ) : section === "perfil" ? (
-                <Suspense fallback={<Loading />}><ProfilePage key={parts[1] ?? member.id} id={parts[1] ?? member.id} section={parts[2]} /></Suspense>
+                <Suspense fallback={<Loading />}><ProfilePage key={parts[1] ?? member.id} id={parts[1] ?? member.id}
+                  section={parts.slice(2).join("/")} focus={focus} focusComment={focusComment} /></Suspense>
               ) : section === "memorias" ? (
                 <Suspense fallback={<Loading />}><Memories key={parts[1]} selected={parts[1]} /></Suspense>
               ) : section === "calendario" ? (
@@ -760,7 +776,6 @@ function Auth({ onLogin, resetToken, initialError }: { onLogin: () => Promise<vo
         <div className="mobile-brand">
           <Brand />
         </div>
-        <small className="eyebrow">CLUBE DOS GAMERS</small>
         <h1>
           {mode === "register"
             ? "Seu lugar no clube."
@@ -959,7 +974,7 @@ function Notifications() {
       return /^\d+$/.test(post) ? "#/?post=" + post + (comment && /^\d+$/.test(comment) ? "&comment=" + comment : "") : "#/";
     }
     return item.kind === "cycles" ? "#/ciclo/" + item.ref : item.kind === "meetings" ? "#/encontro/" + item.ref
-      : item.kind === "polls" ? "#/jogos/votacoes" : item.kind === "achievement" ? "#/perfil/" + member.id + "/jornada" : "#/";
+      : item.kind === "polls" ? "#/jogos/votacoes" : item.kind === "achievement" ? "#/perfil/" + member.id + "/conquistas" : "#/";
   };
   return <>
     <h1>Novidades do clube</h1>
@@ -1003,6 +1018,16 @@ function Notifications() {
     {query.more && <button onClick={query.next} disabled={query.busy} className="secondary">Mais notificações</button>}
   </>;
 }
+function SettingsGroup({ title, children }: { title: string; children: ReactNode }) {
+  const [visited, setVisited] = useState(false);
+  return <details className="card disclosure settings-group" onToggle={(event) => {
+    if (event.currentTarget.open) setVisited(true);
+  }}>
+    <summary>{title}</summary>
+    {visited && <div className="settings-group-content">{children}</div>}
+  </details>;
+}
+
 function Settings({
   logout,
   busy,
@@ -1018,28 +1043,27 @@ function Settings({
   return (
     <div className="settings-list">
       <h1>Configurações</h1>
-      <section className="card">
-        <h2>Conta</h2>
-        <p>
-          As publicações e os dados dos encontros são acessíveis aos integrantes
-          aprovados do clube.
-        </p>
-        <a className="button secondary" href={"#/perfil/" + member.id}>
-          Meu perfil
-        </a>
-        <a className="button secondary" href="#/introducao">Introdução ao clube</a>
-        <button
-          className="text-button danger-text"
-          disabled={busy}
-          onClick={logout}
-        >
-          Encerrar sessão neste dispositivo
-        </button>
-      </section>
-      <Suspense fallback={<Loading />}><AppearanceSettings appearance={appearance} update={updateAppearance} /></Suspense>
-      <Suspense fallback={<Loading />}><SocialPrivacySettings />{!member.disabled?.includes("webPush") && <PushSettings />}</Suspense>
-      <section className="card">
-        <h2>Sobre o Clube dos Gamers</h2>
+      <SettingsGroup title="Minha conta">
+        <div className="row journal-actions">
+          <a className="button secondary" href={"#/perfil/" + member.id}>Meu perfil</a>
+          <a className="button secondary" href="#/introducao">Introdução ao clube</a>
+          {member.role === "admin" && <a className="button secondary" href="#/admin">Administração do clube</a>}
+        </div>
+      </SettingsGroup>
+      <SettingsGroup title="Aparência e temas"><ThemeEntry appearance={appearance} memberId={member.id} /></SettingsGroup>
+      <SettingsGroup title="Acessibilidade">
+        <Suspense fallback={<Loading />}><AppearanceSettings appearance={appearance} update={updateAppearance} /></Suspense>
+      </SettingsGroup>
+      <SettingsGroup title="Privacidade">
+        <p>As publicações e os dados dos encontros são acessíveis aos integrantes aprovados do clube.</p>
+        <Suspense fallback={<Loading />}><SocialPrivacySettings /></Suspense>
+      </SettingsGroup>
+      <SettingsGroup title="Notificações">
+        <a className="button secondary" href="#/notificacoes">Abrir notificações do clube</a>
+        {member.disabled?.includes("webPush") ? <p>O envio e as preferências do navegador estão pausados pela administração.</p> :
+          <Suspense fallback={<Loading />}><PushSettings /></Suspense>}
+      </SettingsGroup>
+      <SettingsGroup title="Sobre o Clube dos Gamers">
         <p>
           No menu do navegador, escolha “Adicionar à tela de início” ou
           “Instalar aplicativo”, quando disponível.
@@ -1047,12 +1071,11 @@ function Settings({
         <p className="muted">
           Uma conexão é necessária para acessar os dados privados.
         </p>
-      </section>
-      {member.role === "admin" && (
-        <a className="button secondary" href="#/admin">
-          Administração do clube
-        </a>
-      )}
+      </SettingsGroup>
+      <button type="button" className="secondary" disabled={busy} onClick={logout}>
+        <Icon name="logout" />{busy ? "Encerrando sessão…" : "Sair da conta"}
+      </button>
+      <p className="muted">Encerra sua sessão neste dispositivo.</p>
     </div>
   );
 }

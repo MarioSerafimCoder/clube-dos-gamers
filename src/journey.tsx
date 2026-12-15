@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
-import { bezelLevel, rarityNames, type PlayerProgress, type Rarity } from "../shared/progression";
+import { useState } from "react";
+import { bezelLevel, profileFrameMilestones, rarityNames, type PlayerProgress, type Rarity } from "../shared/progression";
 import { api, date, invalidateQueries, useQuery } from "./api";
 import { useClub } from "./context";
 import { Empty, ErrorBox, Loading, Modal } from "./ui";
 import { AchievementSprite } from "./achievement-icon";
 import { AchievementDetails } from "./achievement-details";
+import XpGuide from "./xp-guide";
 
 type AchievementSort = "recent" | "rarity" | "progress";
 const rarityOrder: Rarity[] = ["common", "uncommon", "rare", "epic", "legendary"];
@@ -12,7 +13,7 @@ const rarityOrder: Rarity[] = ["common", "uncommon", "rare", "epic", "legendary"
 export default function Journey() {
   const { version, member } = useClub();
   const progress = useQuery<PlayerProgress>("/progression", version);
-  const [tab, setTab] = useState<"badges" | "history">("badges");
+  const [guide, setGuide] = useState(false);
   const [category, setCategory] = useState("all");
   const [rarity, setRarity] = useState<Rarity | "all">("all");
   const [status, setStatus] = useState<"all" | "earned" | "locked">("all");
@@ -20,19 +21,6 @@ export default function Journey() {
   const [selected, setSelected] = useState<PlayerProgress["badges"][number] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  useEffect(() => {
-    const controller = new AbortController();
-    api<{ unlocked: string[] }>("/progression/sync", "POST", {}, controller.signal)
-      .then(({ unlocked }) => {
-        if (unlocked.length) {
-          invalidateQueries("/progression", `/members/${member.id}/progress-summary`, `/members/${member.id}/achievements`);
-        }
-      })
-      .catch((failure) => {
-        if (failure.name !== "AbortError") setError(failure.message);
-      });
-    return () => controller.abort();
-  }, [member.id]);
 
   async function toggle(code: string) {
     if (!progress.data || busy) return;
@@ -53,6 +41,9 @@ export default function Journey() {
   if (progress.loading && !progress.data) return <Loading />;
   if (progress.error || !progress.data) return <ErrorBox error={progress.error} retry={progress.retry} />;
   const { xp, level, nextLevel, badges, pinned, rewards } = progress.data;
+  const nextReward = level.level < bezelLevel ? { level: bezelLevel, name: "Moldura de nível" } :
+    profileFrameMilestones.find((milestone) => milestone.level > level.level);
+  const featured = pinned.flatMap((code) => badges.filter((badge) => badge.code === code && badge.earned));
   const categories = [...new Set(badges.map((badge) => badge.category))];
   const earnedCount = badges.filter((badge) => badge.earned).length;
   const shown = badges.filter((badge) =>
@@ -68,23 +59,37 @@ export default function Journey() {
     .sort((a, b) => b.earned - a.earned).slice(0, 15);
 
   return <>
+    <h2>Conquistas</h2>
     <section className={"card journey-level" + (level.level >= bezelLevel ? " journey-frame" : "")}>
       <h2>Nível {level.level} · {level.title}</h2>
       <p>{xp.toLocaleString("pt-BR")} XP</p>
       {nextLevel && <progress value={xp - level.xp} max={nextLevel.xp - level.xp} aria-label="Experiência até o próximo nível" />}
       <p className="muted">{nextLevel ? (nextLevel.xp - xp) + " XP para o nível " + nextLevel.level : "Nível máximo alcançado"}</p>
-        {level.level < bezelLevel && <p>Moldura no nível {bezelLevel}</p>}
+      {nextReward && <p>{nextReward.name} no nível {nextReward.level}</p>}
+      <button type="button" className="text-button" onClick={() => setGuide(true)}>Como ganhar XP?</button>
+      {guide && <XpGuide level={level.level} close={() => setGuide(false)} />}
     </section>
-    <div className="tabs">
-      <button aria-pressed={tab === "badges"} onClick={() => setTab("badges")}>Conquistas</button>
-      <button aria-pressed={tab === "history"} onClick={() => setTab("history")}>Histórico de XP</button>
-    </div>
     <ErrorBox error={error} />
-    {tab === "badges" && <section className="card">
+    <section className="card">
+      <h3>Em destaque</h3>
+      <p className="muted">{featured.length} de 3 em destaque. Abra uma conquista obtida para editar seus destaques.</p>
+      {featured.length > 0 && <div className="row journey-featured">
+        {featured.map((badge) => <button type="button" className="secondary" key={badge.code}
+          onClick={() => setSelected(badge)}><AchievementSprite code={badge.code} size={36} />{badge.title}</button>)}
+      </div>}
+    </section>
+    <section className="card" aria-label="Galeria de conquistas">
       <header className="journey-achievements-heading">
-        <div><h2>Suas conquistas</h2><p className="muted">{earnedCount} de {badges.length} disponíveis · {pinned.length} de 3 em destaque</p></div>
+        <h3>Suas conquistas</h3>
+        <p className="muted">{earnedCount} de {badges.length} conquistas</p>
       </header>
-      <div className="journey-filters">
+      <div className="tabs journey-shortcuts" aria-label="Situação das conquistas">
+        <button type="button" aria-pressed={status === "earned"} onClick={() => setStatus("earned")}>Obtidas</button>
+        <button type="button" aria-pressed={status === "all"} onClick={() => setStatus("all")}>Todas</button>
+      </div>
+      <details className="disclosure journey-filter-panel">
+        <summary>Filtros{[category !== "all", rarity !== "all", status === "locked", sort !== "recent"].some(Boolean) ? " aplicados" : ""}</summary>
+        <div className="journey-filters">
         <label>Categoria<select value={category} onChange={(event) => setCategory(event.currentTarget.value)}>
           <option value="all">Todas</option>{categories.map((value) => <option key={value}>{value}</option>)}
         </select></label>
@@ -97,7 +102,11 @@ export default function Journey() {
         <label>Ordenar<select value={sort} onChange={(event) => setSort(event.currentTarget.value as AchievementSort)}>
           <option value="recent">Data de desbloqueio</option><option value="rarity">Raridade</option><option value="progress">Progresso</option>
         </select></label>
-      </div>
+        </div>
+        <button type="button" className="secondary" onClick={() => {
+          setCategory("all"); setRarity("all"); setStatus("all"); setSort("recent");
+        }}>Limpar filtros</button>
+      </details>
       {!shown.length && <Empty>Nenhuma conquista neste filtro.</Empty>}
       <div className="achievement-gallery">
         {shown.map((badge) => <button className={"achievement-tile achievement-rarity-" + badge.rarity} type="button"
@@ -109,15 +118,15 @@ export default function Journey() {
           {!badge.earned && <progress value={badge.progress} max={badge.target} aria-label={"Progresso de " + badge.title} />}
         </button>)}
       </div>
-    </section>}
-    {tab === "history" && <section className="card">
-      <h2>Histórico recente</h2>
+    </section>
+    <details className="card disclosure">
+      <summary>Histórico de XP</summary>
       {!recent.length && <Empty>As recompensas desbloqueadas aparecerão aqui.</Empty>}
       {recent.map((reward, index) => <div className="list-row row between" key={reward.title + index}>
         <span className="row">{"code" in reward && typeof reward.code === "string" && <AchievementSprite code={reward.code} size={42} />}{reward.title}</span>
         <small>{date(reward.earned)} · {reward.xp>0?"+":""}{reward.xp} XP</small>
       </div>)}
-    </section>}
+    </details>
     {selected && <Modal title={selected.title} close={() => setSelected(null)}>
       <AchievementDetails badge={selected}>
         {selected.earned && <button type="button" className="secondary" aria-pressed={pinned.includes(selected.code)}

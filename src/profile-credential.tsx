@@ -39,13 +39,14 @@ type CredentialProps = {
   bio?: string;
   progress?: ProfileProgress;
   loading: boolean;
+  compact?: boolean;
   showProgress: boolean;
   onEdit?: () => void;
   onSettings?: () => void;
   onXpGuide: () => void;
 };
 
-export function ProfileCredential({ person, bio, progress, loading, showProgress, onEdit, onSettings, onXpGuide }: CredentialProps) {
+export function ProfileCredential({ person, bio, progress, loading, compact, showProgress, onEdit, onSettings, onXpGuide }: CredentialProps) {
   const credential = progress?.credential;
   const badgeCodes = progress?.badgeCodes ?? [];
   const remaining = Math.max(0, (progress?.badgeCount ?? 0) - badgeCodes.length);
@@ -59,7 +60,7 @@ export function ProfileCredential({ person, bio, progress, loading, showProgress
   const joined = credential && formatJoined.formatToParts(credential.joined * 1000)
     .filter(({ type }) => type === "month" || type === "year").map(({ value }) => value.replace(".", "")).join("/");
 
-  return <section className="profile-credential" aria-label={"Perfil de " + person.name}>
+  return <section className={"profile-credential" + (compact ? " profile-credential-compact" : "")} aria-label={"Perfil de " + person.name}>
     <div className="profile-card credential-border">
       <div className="credential-outline">
         <div className="credential-paper">
@@ -75,7 +76,7 @@ export function ProfileCredential({ person, bio, progress, loading, showProgress
                 <span aria-label={`Número de membro ${credential.number}`}>ID <strong>#{String(credential.number).padStart(4, "0")}</strong></span>
                 <span>Desde {joined}</span>
               </p>}
-              {showProgress && (progress ? <div className="credential-progress">
+              {showProgress && !compact && (progress ? <div className="credential-progress">
                 <LevelShield level={progress.level} title={progress.title} />
                 <div className="credential-xp">
                   <p className="credential-xp-count">{xpText}</p>
@@ -90,18 +91,18 @@ export function ProfileCredential({ person, bio, progress, loading, showProgress
               </div> : <p className="credential-status" role="status">{loading ? "Carregando progresso…" : "Progresso indisponível."}</p>)}
             </div>
           </div>
-          {(bio || person.cover) && <div className="credential-extra">
+          {!compact && (bio || person.cover) && <div className="credential-extra">
             {bio && <p className="credential-bio">{bio}</p>}
             {person.cover && <img className="credential-cover" src={imageUrl(person.cover)} alt="Foto de capa" loading="lazy" />}
           </div>}
-          <a className="credential-achievements" href={`#/perfil/${person.id}/conquistas`} aria-label="Ver todas as conquistas">
+          {!compact && <a className="credential-achievements" href={`#/perfil/${person.id}/conquistas`} aria-label="Ver todas as conquistas">
             {badgeCodes.length ? <span className="credential-badges">
               {badgeCodes.map((code) => <span className="credential-badge" key={code}><AchievementSprite code={code} size={31} /></span>)}
               {remaining > 0 && <span className="credential-badge credential-badge-more" title={`${remaining} conquistas adicionais`}>+{remaining}</span>}
             </span> : <span className="credential-status">{
               progress ? "Nenhuma conquista desbloqueada." : loading ? "Carregando conquistas…" : "Conquistas indisponíveis."
             }</span>}
-          </a>
+          </a>}
         </div>
       </div>
     </div>

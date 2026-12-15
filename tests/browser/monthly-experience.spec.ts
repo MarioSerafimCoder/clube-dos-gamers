@@ -48,7 +48,7 @@ test("central mensal mantém indicações, disponibilidade e administração em 
     expect(requests).toEqual(["/api/polls/monthly"]);
     await expect(page.getByText("0/3 indicações utilizadas")).toBeVisible();
     await page.goto("/#/clube");
-    const next = page.getByRole("region", { name: "Próximo jogo" });
+    const next = page.getByRole("region", { name: "Escolha do mês" });
     await expect(next.getByText(/0\/3 indicações utilizadas/)).toBeVisible();
     await next.getByRole("button", { name: "Indicar um jogo" }).click();
     const nomination = page.getByRole("dialog", { name: "Indicar um jogo" });
@@ -325,7 +325,7 @@ test("QR, Player Lobby e veredito em dois dispositivos", async ({page,browser}, 
     expect(reloads).toBe(0);
     expect(await player.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
     await player.goto("/#/perfil/"+id+"/historico");
-    await expect(player.getByRole("heading",{name:"Minha trajetória"})).toBeVisible();
+    await expect(player.getByRole("heading",{name:"Jogos e encontros"})).toBeVisible();
     await expect(player.getByText("Avaliação individual",{exact:true})).toBeVisible();
     await expect(player.getByRole("link",{name:/Ver álbum do clube/})).toBeVisible();
     await player.screenshot({path:testInfo.outputPath("v4-trajetoria.png"), animations:"disabled"});

@@ -53,10 +53,10 @@ export function ClubPage() {
         </div>
       </section>;
   const pollCard = <section className="card club-activity" aria-labelledby="club-next-game">
-        <div className="club-activity-heading"><span className="club-hub-icon"><Icon name="game" /></span><h2 id="club-next-game">Próximo jogo</h2></div>
+        <div className="club-activity-heading"><span className="club-hub-icon"><Icon name="game" /></span><h2 id="club-next-game">Escolha do mês</h2></div>
         {poll ? <>
           <p><strong>{poll.title}</strong></p>
-          <p className="muted">Próximo sorteio em {date(poll.closes)}. Indicações abertas até esse horário.</p>
+          <p className="muted">Indicações abertas · Sorteio em {date(poll.closes)}</p>
           <p className="muted">{poll.myNominations ?? 0}/3 indicações utilizadas · {poll.nominations ?? 0} candidaturas</p>
         </> : <p className="muted">As indicações estão encerradas.</p>}
         <div className="club-activity-actions">
@@ -85,10 +85,10 @@ export function ClubPage() {
     <ErrorBox error={month.error} retry={month.retry} />
     {month.loading && !month.data && <Loading label="Carregando atividades do mês" />}
     {month.data && <>
-      {!meetingFirst && gameCard}
+      {!meetingFirst && pendingPoll && pollCard}
       {meetingCard}
-      {pollCard}
-      {meetingFirst && gameCard}
+      {(meetingFirst || !pendingPoll) && pollCard}
+      {gameCard}
 
       {!!month.data.openCycles?.length && <section className="card">
         <h2>Ciclos abertos</h2>

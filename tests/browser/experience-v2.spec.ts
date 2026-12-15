@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 test.use({ serviceWorkers: "block" });
 
-test("Votações identifica a seção e os filtros mantêm ações e rascunho", async ({ page }) => {
+test("Escolha do mês identifica a seção e os filtros mantêm ações e rascunho", async ({ page }) => {
   const searches: URLSearchParams[] = [];
   await page.route("**/api/**", (route) => {
     const url = new URL(route.request().url());
@@ -22,7 +22,7 @@ test("Votações identifica a seção e os filtros mantêm ações e rascunho", 
 
   await page.goto("/#/jogos/votacoes");
   const navigation = page.getByRole("navigation", { name: "Seções de jogos" });
-  await expect(navigation.getByRole("link", { name: "Votações" })).toHaveAttribute("aria-current", "page");
+  await expect(navigation.getByRole("link", { name: "Escolha do mês" })).toHaveAttribute("aria-current", "page");
   await navigation.getByRole("link", { name: "Explorar" }).click();
   const toggle = page.getByRole("button", { name: "Filtros", exact: true });
   const dialog = page.getByRole("dialog", { name: "Filtrar jogos" });
