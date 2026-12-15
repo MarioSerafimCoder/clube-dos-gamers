@@ -1,8 +1,12 @@
 # Estado do Clube dos Gamers
 
-## Cartas colecionáveis · 15/12/2026 · homologação local
+## QR da carteirinha e cartas colecionáveis · 15/12/2026 · publicado
 
-O álbum conecta exemplares físicos a uma posse permanente que exige conta ativa e presença verificada. A administração emite e sela a tiragem, pode reservar exemplares antes da entrega, exporta os QRs originais e lança a edição no álbum em uma etapa separada. A migration 0047 e o Worker são locais. A ativação de produção depende de atestação da franquia compartilhada, autorização e homologação de artes, aparelhos e impressão. [Contrato](COLLECTIBLES.md) · [Relatório de entrega](RELATORIO-CARTAS-COLECIONAVEIS.md)
+O QR da carteirinha ocupa quase toda a largura do celular em retrato. O álbum conecta exemplares físicos a uma posse permanente que exige conta ativa e presença verificada. A administração emite e sela a tiragem, pode reservar exemplares antes da entrega, exporta os QRs originais e lança a edição em uma etapa separada. O módulo permanece fechado em produção até receber atestação de franquia e autorização de ativação. A emissão oficial depende da homologação das artes, dos aparelhos e da impressão. [Contrato](COLLECTIBLES.md) · [Relatório de entrega](RELATORIO-CARTAS-COLECIONAVEIS.md)
+
+O commit `f9c6830` foi publicado na `main` e no Worker dedicado `clube-dos-gamers`, versão `cd5431a9-d8c6-4c12-94e0-83cde781d610`. A migration 0047 foi aplicada ao D1 dedicado e o Wrangler confirmou zero pendências. O bookmark anterior foi salvo em `.local/`, fora do Git. Home, JavaScript, CSS e service worker responderam 200, com os arquivos da aplicação idênticos ao build. Cinco rotas privadas responderam 401 com `private, no-store`. A rota direta de arte respondeu 404.
+
+Antes da publicação, o painel confirmou Workers Free, 1.030 de 100.000 requisições e 138 de 200.000 eventos de observabilidade no dia. O D1 agregado mostrava 1,15 milhão de 5 milhões de leituras, 3,33 mil de 100 mil escritas e 29,53 MB de 5 GB. O deploy reutilizou os recursos dedicados com custo adicional de R$ 0,00. Passaram `pnpm typecheck`, `pnpm test` com 94 testes e seis cenários Chromium de colecionáveis. A carteirinha passou nos testes Chromium e WebKit móvel, incluindo leitura por câmera simulada no Chromium.
 
 ## Revisão de interface de 15/12/2026
 
