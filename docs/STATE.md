@@ -2,6 +2,12 @@
 
 ## Correções P3 da auditoria de 14/12/2026
 
+Publicado em 15/12/2026 às 08:33, horário de Brasília. Código na main em [9ca003b](https://github.com/MarioSerafimCoder/clube-dos-gamers/commit/9ca003baf0d25c4e8dec23e81ed0d0ea69217f18). Worker c59c77f0-680e-45d7-96f7-1f33f61e9c49 no domínio oficial. Migration 0046 aplicada ao D1 dedicado, com zero pendências. O bookmark anterior está em .local/pre-0046-bookmark.json, fora do Git. Home, JavaScript, CSS e service worker responderam 200. Os três arquivos coincidiram com o build. Cinco rotas privadas devolveram 401 com private, no-store. A validação em produção foi feita sem sessão.
+
+O painel confirmou Workers Free, com 549 de 100.000 requisições e 92 de 200.000 eventos de observabilidade no dia. O D1 agregado mostrava 617,42 mil de 5 milhões de leituras, 1,49 mil de 100 mil escritas e 29,24 MB de 5 GB. Os dez bancos da conta foram preservados.
+
+A checagem de tipos, 89 testes do projeto, 20 cenários Chromium direcionados, 15 WebKit móveis, sete de diagnóstico e a simulação de progressão passaram. A auditoria de dependências de produção retornou zero alertas conhecidos. O cenário longo do frontend apontou uma falha de largura no seletor de temas. A conferência isolada a 320 px mediu scrollWidth de 320 px tanto na P2 quanto na P3. O cenário longo completo segue sem aprovação.
+
 | Item | Revisão |
 | --- | --- |
 | 31 | Perfil consulta jogos distintos e até cinco conquistas conhecidas, preservando contagem e ordem dos destaques. |
