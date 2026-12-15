@@ -25,3 +25,18 @@ Para liberar envio após a auditoria P2, confirme o plano e a franquia residual 
 
 
 A Fase 02 carrega `qrcode.react` (ISC) ao apresentar a carteirinha e `jsqr` (Apache-2.0) ao abrir a câmera administrativa. A geração e a leitura são locais. Nenhum quadro da câmera sai do navegador.
+
+## Exceções e revisão de versões
+
+A revisão P3 manteve as versões de execução. Os tipos de Node 24 declaram o ambiente local de teste e CI.
+
+| Controle | Motivo | Validação e critério de remoção |
+| --- | --- | --- |
+| Better Auth 1.7.28 exato | A combinação de sessão, OAuth verificado, recuperação e adaptador D1 é sensível a mudanças. | Exercitar cadastro pendente, vínculo Google, recuperação e saída em atualização isolada. Revisar o pin após confirmar os contratos suportados. |
+| Wrangler 4.169.0 e workers-types 5.20261127.1 | Combinação homologada para build, bindings, D1 e CLI da aplicação. | Rodar build e dry-run, migrations locais e integração antes de trocar. |
+| Miniflare 5.20261127.0-beta, workerd 1.20261127.1, cinco binários da mesma revisão e workers-utils 0.58.0 | Compatibilidade do simulador com Wrangler e o runtime em Windows, macOS e Linux. | Remover cada exceção de idade quando a versão cumprir o prazo normal ou sair da combinação. Substituir a beta por estável compatível após build, integração D1, simulação e Chromium. |
+| Override Miniflare → ws 8.23.0 | Versão corrigida para a vulnerabilidade documentada acima. | Retirar quando a resolução nativa do Miniflare selecionar uma versão corrigida e a integração local passar. |
+| Scripts de instalação de esbuild e workerd permitidos, sharp bloqueado | Os dois primeiros preparam binários usados pelo build e simulador. A aplicação dispensa o build nativo de sharp. | Validar instalação com lockfile, build e testes. Retirar permissões de pacotes que deixarem de exigir a etapa. |
+| pnpm 11.25.0 e Node 24 no CI | Alinhamento com o lockfile e o ambiente local. | Aprovar instalação congelada, tipos, build e Playwright antes de substituir. |
+
+Revisar ferramentas em mudança isolada. As verificações de rotina usam o lockfile congelado. O CI usa runners Linux padrão apenas no repositório público e mantém a matriz completa sob demanda. [Cobrança do GitHub Actions](https://docs.github.com/en/billing/concepts/product-billing/github-actions)

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { calendarIcs, calendarLabels, type CalendarItem } from "../shared/calendar";
+import { calendarIcs, calendarLabels, type CalendarItem, type CalendarMonth } from "../shared/calendar";
 import { api, invalidateQueries, useQuery } from "./api";
 import { useClub } from "./context";
 import { ActionForm, Empty, ErrorBox, Field, Loading, Modal, TextArea } from "./ui";
@@ -27,7 +27,10 @@ export default function CalendarPage() {
   const [edit, setEdit] = useState(false);
   const [remove, setRemove] = useState<CalendarItem>();
   const [year, month] = range;
-  const query = useQuery<{ items: CalendarItem[] }>("/calendar?year=" + year + "&month=" + month);
+  const query = useQuery<CalendarMonth>("/calendar?year=" + year + "&month=" + month);
+  const truncated = query.data?.truncated;
+  const limited = truncated && [truncated.timed && "eventos com horário", truncated.birthdays && "aniversários de integrantes",
+    truncated.releases && "aniversários de jogos"].filter(Boolean);
   const pref = useQuery<{ birthday: boolean }>("/calendar/preferences");
   const [error, setError] = useState("");
   const current = new Date();
@@ -76,6 +79,7 @@ export default function CalendarPage() {
     </section>
     <ErrorBox error={error || query.error || pref.error} retry={query.retry} />
     {query.loading && <Loading />}
+    {!!limited?.length && <p role="status">Limite mensal atingido. A lista de {limited.join(", ")} é parcial.</p>}
     {!query.loading && !shown.length && <Empty icon="calendar">Sem eventos para este período e filtro.</Empty>}
     {shown.map((item) => <article className="card" key={item.id}>
       <small>{calendarLabels[item.kind]} · {item.allDay ? item.allDay.split("-").reverse().join("/") : new Date(item.starts * 1000).toLocaleString("pt-BR")}</small>

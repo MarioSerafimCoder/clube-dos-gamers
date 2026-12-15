@@ -1,3 +1,4 @@
+import "./verdict.css";
 import { useState } from "react";
 import { useQuery } from "./api";
 import { GameCover, ErrorBox, Loading } from "./ui";

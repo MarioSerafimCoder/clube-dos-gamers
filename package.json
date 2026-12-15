@@ -6,13 +6,13 @@
   "scripts": {
     "build": "pnpm themes:check && vite build && wrangler deploy --dry-run --outdir dist-worker",
     "dev": "wrangler dev --local --ip 127.0.0.1 --port 8787",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.tests.json",
     "test": "pnpm build && node --test tests/*.test.mjs",
     "db:local": "wrangler d1 migrations apply DB --local",
     "setup": "node scripts/setup.mjs",
     "test:ui": "pnpm build && playwright test",
     "test:ui:diagnostics": "node scripts/test-browser-diagnostics.mjs",
-    "benchmark:feed": "node scripts/benchmark-feed.mjs",
+    "benchmark:feed": "node scripts/benchmark-feed.mjs && node scripts/benchmark-club.mjs",
     "benchmark:fluid:build": "node scripts/performance/build.mjs",
     "benchmark:fluid": "node scripts/performance/run.mjs",
     "deploy": "pnpm build && wrangler deploy --config wrangler.production.json",
@@ -35,6 +35,7 @@
   "devDependencies": {
     "@cloudflare/workers-types": "5.20261127.1",
     "@playwright/test": "^1.65.1",
+    "@types/node": "^24.19.5",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "miniflare": "5.20261127.0-beta",

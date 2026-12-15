@@ -1,3 +1,4 @@
+import { newestFeedPost, visually } from "./feed-order";
 import { dismissPanel, scrollMotion, usePanel } from "./motion";
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { diagnostic, performanceEnabled, useDiagnosticLifecycle } from "./performance";
@@ -19,7 +20,7 @@ import {
 import type { Person } from "./api";
 import { ReactionPicker } from "./reaction-picker";
 import { AchievementSprite } from "./achievement-icon";
-import { applyFeedAuthor, clearFilteredFeedViews, newestFeedPost, patchFeedAuthor, patchFeedBatch, acceptFeedPage, feedFence, mergeFeedPosts, patchFeedViews, availableFeedPosts, clearFeedCache, currentFeed, readFeedCache, subscribePostState, rememberFeed, subscribeFeedCache, writeFeedCache, type CachedFeed } from "./feed-cache";
+import { applyFeedAuthor, clearFilteredFeedViews, patchFeedAuthor, patchFeedBatch, acceptFeedPage, feedFence, mergeFeedPosts, patchFeedViews, availableFeedPosts, clearFeedCache, currentFeed, readFeedCache, subscribePostState, rememberFeed, subscribeFeedCache, writeFeedCache, type CachedFeed } from "./feed-cache";
 import { watchForeground } from "./foreground-refresh";
 import { ViewportImage } from "./viewport-image";
 import { prefetch, usefulFeedReady } from "./prefetch";
@@ -536,7 +537,7 @@ const PostCard = memo(function PostCard({ priority = false, post: p, focusCommen
 });
 type FeedUpdate = { reset: boolean; revision: number; posts: FeedPost[]; deleted: number[]; authors?: ({ id: string } & Pick<FeedPost, "authorName" | "authorNickname" | "authorAvatar">)[]; hasMore?: boolean; next?: string | null };
 const sortPosts = (posts: FeedPost[]) => [...new Map(availableFeedPosts(posts).map((post) => [post.id, post])).values()]
-  .sort((a, b) => (b.pinned ?? 0)-(a.pinned ?? 0) || b.created - a.created || b.id - a.id);
+  .sort(visually);
 const newerThan = (a: FeedPost, b?: FeedPost) => !b || a.created > b.created || a.created === b.created && a.id > b.id;
 const feedPageUrl = (filter: string, cursor?: string) => {
   const params = new URLSearchParams(filter);

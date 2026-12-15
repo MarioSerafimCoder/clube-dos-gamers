@@ -1,5 +1,24 @@
 # Estado do Clube dos Gamers
 
+## Correções P3 da auditoria de 14/12/2026
+
+| Item | Revisão |
+| --- | --- |
+| 31 | Perfil consulta jogos distintos e até cinco conquistas conhecidas, preservando contagem e ordem dos destaques. |
+| 32 | Sincronização explícita, onboarding e processamento em segundo plano usam uma reserva por revisão. A migration 0046 registra mudanças de elegibilidade e inicializa trabalho pendente dos ativos. |
+| 33 | Retrospectiva reduz leituras repetidas. Calendário informa limites independentes para horários, aniversários e lançamentos. |
+| 34 | Diretório usa a projeção reduzida da P2. A exportação mantém os QRs originais e a auditoria por integrante, com 24 SVGs por página. |
+| 35 | Estilos de administração, planejamento e veredito carregam com as telas. Cobertura e tamanhos medidos em Chromium estão no relatório de desempenho. |
+| 36 | Projeção do catálogo, fatos da Jornada, tratamento de erros OAuth e ordem do feed saíram dos arquivos de entrada. Cenários de manutenção compartilham o D1 de integração. |
+| 37 | A checagem principal detecta símbolos sem uso. Uma configuração separada verifica o Playwright e a infraestrutura Node de migrations local. |
+| 38 | Cache público guarda entradas com limites definidos e sem regravação por acesso. Fotos privadas usam um observador compartilhado e medições por quadro no fallback. |
+| 39 | Benchmark cobre migrations e projeções atuais. Credencial e service worker entram na seleção fixa do CI público. |
+| 40 | Arquitetura, setup e matriz de permissões descrevem o contrato atual. A API registra as decisões de presença por fase. |
+| 41 | Atualização Android exige chave original, cópia protegida compatível e versão superior. O APK publicado passou na verificação de assinatura, associação e hash. |
+| 42 | Motivos, verificações e critérios de remoção dos pins e exceções documentados em Dependências. |
+
+A P3 reutiliza Worker, D1 e Static Assets dedicados, com orçamento adicional de R$ 0,00. A migration inclui o enfileiramento inicial de integrantes ativos que ainda não têm trabalho pendente. A consulta agregada reduz leituras de retrospectiva, e o calendário mantém uma requisição e um lote por mês. O APK nativo mantém a versão 1.0.0. [Medições locais](PERFORMANCE.md) · [Contratos](API.md) · [Dependências](DEPENDENCIES.md)
+
 ## Correções P2 da auditoria de 14/12/2026
 
 Publicado em 15/12/2026 às 08:04 (horário de Brasília). O código está na main no commit 200390f. A versão ativa do Worker é e7d89b7e-9e2f-4a51-a0c7-67e25ee5afa0. A migration 0045 foi aplicada e o Wrangler confirmou zero pendências. O bookmark anterior está registrado em .local/pre-0045-bookmark.txt, fora do Git. A home respondeu 200 com o bundle idêntico ao build local, sem diagnóstico, e cinco rotas privadas responderam 401 com private, no-store.

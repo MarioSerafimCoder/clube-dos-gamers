@@ -2,6 +2,7 @@ export type CalendarItem = {
   id: string; title: string; kind: "meeting" | "poll" | "cycle" | "birthday" | "release" | "special";
   starts: number; ends?: number | null; allDay?: string; href?: string; note?: string;
 };
+export type CalendarMonth = { items: CalendarItem[]; truncated: { timed: boolean; birthdays: boolean; releases: boolean } };
 export const calendarLabels = {
   meeting: "Encontros", poll: "Votações", cycle: "Jogo do mês",
   birthday: "Aniversários de integrantes", release: "Aniversários de jogos", special: "Eventos especiais",

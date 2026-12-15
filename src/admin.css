@@ -1,0 +1,2 @@
+.admin-tabs { display: flex; flex-wrap: wrap; overflow: visible; gap: 4px; }
+.admin-tabs button { min-height: var(--experience-control); padding-inline: 10px; }

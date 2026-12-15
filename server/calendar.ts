@@ -23,7 +23,9 @@ calendar.get("/calendar", async (c) => {
   const key = year + "-" + String(month).padStart(2, "0");
   const from = Date.UTC(year, month - 1, 1, 3) / 1000;
   const to = Date.UTC(year, month, 1, 3) / 1000;
-  const [timed, cycle, anniversaries] = await c.env.DB.batch([
+  const lastDay = String(new Date(Date.UTC(year, month, 0)).getUTCDate());
+  const timedLimit = 140, birthdayLimit = 100, releaseLimit = 100;
+  const [timed, cycle, birthdays, releases] = await c.env.DB.batch([
     stmt(c, `SELECT 'meeting-'||id id,title,'meeting' kind,starts,NULL ends,'#/encontro/'||id href,NULL note
       FROM meetings WHERE starts>=?1 AND starts<?2 AND phase NOT IN ('cancelled','postponed')
       UNION ALL SELECT 'poll-start-'||id,'Início: '||title,'poll',opens,NULL,'#/jogos/votacoes',NULL
@@ -31,20 +33,24 @@ calendar.get("/calendar", async (c) => {
       UNION ALL SELECT 'poll-end-'||id,'Prazo: '||title,'poll',closes,NULL,'#/jogos/votacoes',NULL
       FROM polls WHERE closes>=?1 AND closes<?2
       UNION ALL SELECT 'event-'||id,title,'special',starts,ends,NULL,note FROM calendar_events
-      WHERE starts>=?1 AND starts<?2 ORDER BY starts LIMIT 140`, from, to),
+      WHERE starts>=?1 AND starts<?2 ORDER BY starts,id LIMIT ?3`, from, to, timedLimit + 1),
     stmt(c, `SELECT 'cycle-'||c.id id,g.title FROM cycles c JOIN games g ON g.id=c.game WHERE c.month=?`, key),
     stmt(c, `SELECT 'birthday-'||m.id id,u.name title,'birthday' kind,substr(json_extract(m.profile,'$.birthday'),9,2) day,NULL href
       FROM calendar_birthdays b JOIN members m ON m.id=b.member AND m.status='active' JOIN user u ON u.id=m.id
       WHERE b.enabled=1 AND substr(json_extract(m.profile,'$.birthday'),6,2)=?1
-      UNION ALL SELECT 'release-'||g.id,g.title,'release',substr(json_extract(g.details,'$.release'),9,2),'#/jogo/'||g.id
+        AND substr(json_extract(m.profile,'$.birthday'),9,2) BETWEEN '01' AND ?2
+      ORDER BY day,id LIMIT ?3`, key.slice(5), lastDay, birthdayLimit + 1),
+    stmt(c, `SELECT 'release-'||g.id id,g.title,'release' kind,substr(json_extract(g.details,'$.release'),9,2) day,'#/jogo/'||g.id href
       FROM games g JOIN game_sources s ON s.game=g.id AND s.provider='igdb'
       WHERE json_extract(g.details,'$.release') GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
-      AND substr(json_extract(g.details,'$.release'),6,2)=?1 ORDER BY day LIMIT 100`, key.slice(5)),
+      AND substr(json_extract(g.details,'$.release'),6,2)=?1
+      AND substr(json_extract(g.details,'$.release'),9,2) BETWEEN '01' AND ?2
+      ORDER BY day,id LIMIT ?3`, key.slice(5), lastDay, releaseLimit + 1),
   ]);
   const cycles = (cycle.results as Pick<CalendarItem, "id" | "title">[]).map((item): CalendarItem => ({
     ...item, kind: "cycle", starts: from, allDay: key + "-01", href: "#/ciclo/" + item.id.slice(6),
   }));
-  const yearly = (anniversaries.results as
+  const yearly = ([...birthdays.results.slice(0, birthdayLimit), ...releases.results.slice(0, releaseLimit)] as
     (Pick<CalendarItem, "id" | "title" | "href" | "kind"> & { day: string })[]).flatMap((item) => {
     const starts = occurrence(year, month, item.day);
     return starts === null ? [] : [{
@@ -52,8 +58,9 @@ calendar.get("/calendar", async (c) => {
       starts, allDay: key + "-" + item.day,
     } satisfies CalendarItem];
   });
-  return c.json({ items: [...timed.results as CalendarItem[], ...cycles, ...yearly]
-    .sort((a, b) => a.starts - b.starts || a.id.localeCompare(b.id)) });
+  return c.json({ items: [...timed.results.slice(0, timedLimit) as CalendarItem[], ...cycles, ...yearly]
+    .sort((a, b) => a.starts - b.starts || a.id.localeCompare(b.id)),
+    truncated: { timed: timed.results.length > timedLimit, birthdays: birthdays.results.length > birthdayLimit, releases: releases.results.length > releaseLimit } });
 });
 
 calendar.get("/calendar/preferences", async (c) => {

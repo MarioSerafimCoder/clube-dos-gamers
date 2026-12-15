@@ -156,7 +156,7 @@ A leitura de perfis e do feed expõe fotos de perfil somente a integrantes ativo
 
 ## Jornada e conquistas
 
-`GET /api/progression` retorna o nível, XP, progresso e histórico recente da própria conta. `POST /api/progression/sync` avalia elegibilidade à luz dos registros existentes. `PUT /api/progression/featured` recebe `{ codes: string[] }`, com até três conquistas da própria conta. `GET /api/members/:id/featured` retorna apenas conquistas destacadas do integrante ativo, sem XP.
+`GET /api/progression` retorna o nível, XP, progresso e histórico recente da própria conta. `POST /api/progression/sync` processa a revisão pendente pela mesma fila das atualizações em segundo plano e retorna as conquistas concedidas nessa tentativa. `PUT /api/progression/featured` recebe `{ codes: string[] }`, com até três conquistas da própria conta. `GET /api/members/:id/featured` retorna apenas conquistas destacadas do integrante ativo, sem XP.
 
 `GET /api/members/:id/achievements` retorna as conquistas realmente desbloqueadas de um integrante ativo, incluindo descrição, raridade, XP, data de obtenção e indicação de destaque. A rota exige sessão de integrante ativo, faz uma consulta em lote e não revela conquistas secretas ainda não obtidas.
 
@@ -186,7 +186,7 @@ O filtro `all` do acervo inclui jogos das listas próprias, com deduplicação p
 
 `GET /api/memories` lista fotos publicadas, com filtros por álbum, encontro, jogo, integrante e período. `GET /api/memories/options` apresenta opções. Criação e edição de álbum usam `POST /api/memories/albums` e `PUT /api/memories/albums/:id`, sem duplicar os arquivos. A remoção do álbum preserva as publicações.
 
-`GET /api/calendar?year=AAAA&month=M` organiza datas do clube. Aniversários de membros exigem adesão em `GET|PUT /api/calendar/preferences`. Eventos especiais usam `POST /api/admin/calendar` e `DELETE /api/admin/calendar/:id`. O aplicativo exporta cada evento como ICS sem endereço.
+`GET /api/calendar?year=AAAA&month=M` retorna os itens do mês e os indicadores em truncated para eventos com horário (timed, até 140), aniversários de integrantes (birthdays, até 100) e de jogos (releases, até 100). Cada limite é independente e o ciclo é incluído à parte. Aniversários de membros exigem adesão em `GET|PUT /api/calendar/preferences`. Eventos especiais usam `POST /api/admin/calendar` e `DELETE /api/admin/calendar/:id`. O aplicativo exporta cada evento como ICS sem endereço.
 
 ## Aparência e governança
 
@@ -217,13 +217,21 @@ Todas as rotas abaixo usam o prefixo `/api` e exigem conta ativa. As mutações 
 | --- | --- |
 | GET /credential/qr | Titular ativo. Devolve o QR original da primeira aprovação. Apenas leitura. A rota PUT foi removida. |
 | POST /admin/credential | Administração. Recebe `{qr,meeting}` e devolve nome e número para conferência. Exige membro ativo e elegível no encontro em andamento, com presença ainda pendente. A confirmação usa PUT /meetings/:id/attended e revalida a elegibilidade. |
-| POST /admin/credentials/export | Administração ativa. Recebe `{}` e retorna `cards` com `name`, `number`, `joined` (segundos Unix) e `qr` original de todos os integrantes ativos com QR emitido, inclusive administradores. Cada registro exportado é auditado no mesmo lote. |
-| PUT /admin/meetings/:id/revoke | Administração. `{member,reason}` remove check-in durante o encontro antes da publicação. Após o encerramento, usar a correção de ausências. |
+| POST /admin/credentials/export | Administração ativa. Recebe `{}` e retorna `cards` com `name`, `number`, `joined` (segundos Unix) e `qr` original de todos os integrantes ativos com QR emitido, inclusive administradores. Cada registro exportado é auditado no mesmo lote. O painel monta até 24 SVGs por página. |
+| PUT /admin/meetings/:id/revoke | Administração. `{member,reason}` remove check-in enquanto o encontro está em andamento. Se o Final Score já foi publicado, a auditoria indica se o integrante tem cédula publicada e preserva o resultado. Após o encerramento, usar a correção de ausências. |
 | PUT /admin/contributions/:id/validate | Administração. Confirma o item de um presente no encontro em curso. O item validado fica preservado. |
 | GET /meetings/:id/lobby | Presente ou administração. Retorna jogo, mês, estado, turno, revisão, participantes, marcas próprias em JSON e resultado publicado. |
 | PUT /meetings/:id/lobby | Administração usa `{action:"start",order:[ids]}`, `{action:"next",revision,member}` ou `{action:"reveal",revision}`. O jogador usa `{action:"draft" ou "done",revision,marks:[…]}` ou `{action:"waive",revision,confirmed:true}`. Em conflito 409, atualizar a sala. Só o rascunho aceita null nas cinco posições. |
 | GET /verdicts/:id | ID de encontro. Retorna null até publicar. Depois inclui jogo, ciclo, encontro, nota, categorias e avaliações completas. |
 | GET /official/:provider/:id | Fichas club e igdb. Retorna os resultados oficiais do jogo, inclusive sem veredito. |
 | GET /hall | Resultados com nota e posição compartilhada nos empates. |
+
+| Estado do encontro | Operação administrativa de presença |
+| --- | --- |
+| Planejamento ou agendamento | Planejar e confirmar horários. O check-in ainda está fechado. |
+| Em andamento com Final Score em aberto | Validar presença elegível ou remover check-in com motivo. |
+| Em andamento com Final Score publicado | Corrigir check-in com motivo e manter a cédula publicada. |
+| Concluído | Registrar correção de ausência na rota administrativa de ausências. |
+| Cancelado ou adiado | Check-in e revogação indisponíveis. |
 
 O encontro de ciclo exige início do Final Score antes de registrar `completed`. Esse registro consolida ausências e inicia o prazo excepcional se houver pendências. A transição para `awaiting_close` exige publicação e encerramento presencial. Só então a administração confirma `closed`.

@@ -67,3 +67,23 @@ O perfil próprio reaproveita em memória os dados da sessão ativa de `/me`, co
 O D1 consulta o XP e o registro de acesso do dia junto com o perfil da sessão. Somente o primeiro acesso elegível aguarda a gravação do XP. A limpeza do histórico incremental usa a mesma reserva atômica diária e roda fora da resposta do feed. A correção usa os recursos atuais e reduz chamadas redundantes.
 
 No roteiro do Playwright com latência de 80 ms, download de 200 kB/s, CPU limitada em 4× e 12 publicações sintéticas de texto, a primeira publicação apareceu em 1.387 → 652 ms com cache frio e 1.248 → 1.068 ms com cache quente. Cada número vem de uma execução local. A prioridade do primeiro pedido do feed e a ausência da consulta repetida do cartão próprio foram verificadas nos dois estados do cache. O build final passou nos 34 testes de backend e nas seis verificações direcionadas de navegador, incluindo recuperação após 503, grade, navegação móvel e service worker. A medição em aparelho físico e na rede de produção segue pendente.
+
+
+## Medições da auditoria P3 · 15/12/2026
+
+O benchmark de feed mantém o cenário histórico e executa também o Worker compilado sobre as migrations atuais no Miniflare. Rode **pnpm build** e **pnpm benchmark:feed**. Para executar só os contratos atuais, use **node scripts/benchmark-club.mjs**. A variável CLUB_BENCHMARK_WORKER permite comparar outra compilação. Os dados são fictícios e ficam em memória.
+
+| Fluxo | 100 integrantes, 1.000 posts | 500 integrantes, 5.000 posts |
+| --- | --- | --- |
+| Feed global, 10 publicações | 4.975 bytes | 5.010 bytes |
+| Diretório ativo | 7.901 bytes | 40.301 bytes |
+| Diretório administrativo | 11.789 bytes | 60.189 bytes |
+| Exportação auditada | 100 cartões, 10.294 bytes, 100 auditorias | 500 cartões, 52.294 bytes, 500 auditorias |
+| Retrospectiva pessoal, leituras locais P2 → P3 | 23.955 → 21.955 | 116.355 → 106.355 |
+| Retrospectiva coletiva, leituras locais P2 → P3 | 17.853 → 14.853 | 85.853 → 70.853 |
+
+A retrospectiva materializa a união do histórico uma vez e calcula as projeções sobre esse conjunto. O resumo de perfil lê só jogos distintos, contagem de conquistas conhecidas e os cinco primeiros destaques. O otimizador já eliminava parte das métricas da consulta antiga. A exportação mantém um único lote por ação e monta até 24 SVGs de cada vez. O tamanho dos diretórios continua proporcional ao número de integrantes.
+
+Em Chromium a 390 px com a preparação antecipada de módulos desativada, o CSS carregado na home passou de 134.296 para 132.732 bytes, dos quais 16.042 foram usados nos dois builds. No perfil, passou de 140.857 para 139.293 bytes, com 18.109 usados. Na administração, foram 134.296 e 134.299 bytes, com 10.176 usados. A cor amostrada em cada tela coincidiu. Estilos específicos de administração, planejamento e veredito agora acompanham seus módulos. Tokens, temas, CSS de abertura e estilos compartilhados continuam na entrada. A amostra descreve essas telas e condições locais.
+
+O teste do service worker verificou zero regravações em 40 leituras com cache fresco, preservação do conteúdo após falha de escrita e limites de 120 imagens públicas e 160 arquivos estáticos com hash. São operações do Cache Storage do navegador. As leituras e tempos do benchmark do Worker são simulados e excluem chamadas D1 via first, run e tarefas em segundo plano. A amostra de tempo usa cinco execuções para leituras e uma para exportação. O teste não mede consumo faturado nem latência em produção.

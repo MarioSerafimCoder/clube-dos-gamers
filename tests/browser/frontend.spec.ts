@@ -102,7 +102,7 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
     if (path === "/api/catalog/games/1970/state" && ["PUT", "PATCH"].includes(method)) {
       const input = route.request().postDataJSON();
       const response = await route.fetch();
-      if (response.ok) {
+      if (response.ok()) {
         personal = { ...personal, ...Object.fromEntries(Object.entries(input).filter(([key]) => ["status", "wishlist", "favorite"].includes(key))) };
         if (input.experience) experiences = [{ id: experiences.length + 1, status: input.experience, occurred: Math.floor(Date.now() / 1000) }, ...experiences];
       }
@@ -110,13 +110,13 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
     }
     if (path === "/api/catalog/games/1970/rating" && (method === "PUT" || method === "DELETE")) {
       const response = await route.fetch();
-      if (response.ok) personal.rating = method === "DELETE" ? null : route.request().postDataJSON().score;
+      if (response.ok()) personal.rating = method === "DELETE" ? null : route.request().postDataJSON().score;
       return route.fulfill({ response });
     }
     if (path === "/api/catalog/games/1970/reviews" && method === "POST") {
       const input = route.request().postDataJSON();
       const response = await route.fetch();
-      if (response.ok) {
+      if (response.ok()) {
         const result = await response.json();
         const now = Math.floor(Date.now() / 1000);
         myReview = { id: result.id, post: result.post, score: input.score, created: now, updated: now, body: input.body, spoiler: +input.spoiler };
@@ -126,11 +126,11 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
     }
     if (path.startsWith("/api/catalog/reviews/") && (method === "PATCH" || method === "DELETE")) {
       const response = await route.fetch();
-      if (response.ok && method === "PATCH") {
+      if (response.ok() && method === "PATCH") {
         const input = route.request().postDataJSON();
         if (myReview) myReview = { ...myReview, body: input.body, score: input.score, spoiler: +input.spoiler };
       }
-      if (response.ok && method === "DELETE") myReview = null;
+      if (response.ok() && method === "DELETE") myReview = null;
       return route.fulfill({ response });
     }
     if (path === "/api/catalog/import" && method === "POST") return route.fulfill({ json: { id: 1 } });
@@ -154,7 +154,7 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
   await expect(
     page.getByRole("button", { name: "Criar", exact: true }),
   ).toBeVisible();
-  async function api(path: string, body: unknown, method = "POST") {
+  async function api<T = unknown>(path: string, body: unknown, method = "POST") {
     return page.evaluate(
       async ({ path, body, method }) => {
         const response = await fetch("/api" + path, {
@@ -163,7 +163,7 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
           body: JSON.stringify(body),
         });
         if (!response.ok) throw Error(await response.text());
-        return response.json();
+        return response.json() as Promise<T>;
       },
       { path, body, method },
     );
@@ -190,7 +190,7 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
     }
     throw new Error("As celebrações do fluxo de teste não foram encerradas");
   }
-  const game = await api("/games", {
+  const game = await api<{ id: number }>("/games", {
     title: "Aventura da Ilha",
     platform: "SNES",
     genre: "Aventura",
@@ -208,7 +208,7 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
   }).formatToParts(new Date()).map(({ type, value }) => [type, value]));
   const month = new Date(Date.UTC(Number(currentMonth.year), Number(currentMonth.month) - 2, 1)).toISOString().slice(0, 7);
   await api("/cycles", { game: game.id, month });
-  const meeting = await api("/meetings", {
+  const meeting = await api<{ id: number }>("/meetings", {
     title: "Uma noite de jogos",
     starts: Math.floor(Date.now() / 1000) + 86400,
     location: "Sede do clube",
@@ -217,7 +217,7 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
     description: "Traga seu controle e uma boa história.",
     slots: [Math.floor(Date.now() / 1000) + 90000],
   });
-  const poll = await api("/polls", {
+  const poll = await api<{ id: number }>("/polls", {
     title: "Nossa próxima aventura",
     opens: Math.floor(Date.now() / 1000) - 60,
     closes: Math.floor(Date.now() / 1000) + 86400,
@@ -569,7 +569,7 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
   await expect(
     page.getByText("Suco e controles", { exact: true }),
   ).toBeVisible();
-  const me = await page.evaluate(
+  const me = await page.evaluate<{ id: string }>(
     async () => await (await fetch("/api/me")).json(),
   );
   await page.goto("/#/perfil/" + me.id);
@@ -590,9 +590,9 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
   }
   const originalProfileCopy = await page.evaluate(() => {
     const title = document.querySelector(".credential-info h1")!;
-    const bio = document.querySelector(".credential-bio") ?? document.createElement("p");
+    const bio = document.querySelector<HTMLElement>(".credential-bio") ?? document.createElement("p");
     const inserted = !bio.isConnected;
-    if (inserted) { bio.className = "credential-bio"; title.after(bio); }
+    if (inserted) { bio.className = "credential-bio"; title.parentNode?.insertBefore(bio, title.nextSibling); }
     const copy = { title: title.textContent ?? "", bio: bio.textContent ?? "", inserted };
     title.textContent = "Um nome de jogador comprido que precisa quebrar em várias linhas";
     bio.textContent = "Uma biografia mais longa continua legível, ocupa o espaço necessário e não deve empurrar os botões para fora do card em telas estreitas.";
@@ -811,7 +811,7 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
     path: screenshots + "/encontro-390.png",
     fullPage: true,
   });
-  const currentMemberId = await page.evaluate(async () => (await (await fetch("/api/me")).json()).id as string);
+  const currentMemberId = await page.evaluate(async () => ((await (await fetch("/api/me")).json()) as { id: string }).id);
   chronoPreviewEnabled = true;
   const consoleThemes = [
     { id: "snes", name: "Super Nintendo", year: "1990" },
@@ -939,7 +939,7 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
   await expect.poll(() => page.evaluate((id) => localStorage.getItem("clube-appearance-pending:" + id), currentMemberId)).not.toBeNull();
   await context.setOffline(false);
   await expect.poll(() => page.evaluate((id) => localStorage.getItem("clube-appearance-pending:" + id), currentMemberId)).toBeNull();
-  await expect.poll(async () => page.evaluate(async () => (await (await fetch("/api/appearance")).json()).consoleTheme)).toBe("gameboy");
+  await expect.poll(async () => page.evaluate(async () => ((await (await fetch("/api/appearance")).json()) as { consoleTheme: string }).consoleTheme)).toBe("gameboy");
 
   await page.goto("/#/configuracoes");
   await page.getByRole("checkbox", { name: "Reduzir movimento", exact: true }).check();

@@ -1,3 +1,4 @@
+import { oauthErrorMessage } from "./oauth-error";
 import { useGameOptions } from "./game-options";
 import { enterRoute } from "./motion";
 import { useProgressionFeedback } from "./progression-feedback";
@@ -21,7 +22,6 @@ import {
   primeSessionProfile,
   prefetchQuery,
   sessionPerson,
-  type Game,
   type Notice,
   type Person,
 } from "./api";
@@ -97,14 +97,6 @@ function DeferredCelebrations({ onActive }: { onActive: (value: boolean) => void
   return Center ? <Center onActive={onActive} /> : null;
 }
 const SocialPrivacySettings = lazy(() => import("./social").then((module) => ({ default: module.SocialPrivacySettings })));
-function oauthErrorMessage(code: string) {
-  if (code === "access_denied") return "A entrada pelo Google foi cancelada. Você pode tentar novamente.";
-  if (code === "unable_to_create_user" || code === "signup_disabled")
-    return "Não foi possível criar sua conta agora. Tente novamente ou fale com a administração.";
-  if (code === "account_not_linked")
-    return "Use o mesmo e-mail confirmado na sua conta do Google ou tente novamente.";
-  return "Não foi possível concluir a entrada pelo Google. Tente novamente ou fale com a administração.";
-}
 function App() {
   const [celebrating, setCelebrating] = useState(false);
   const [member, setMember] = useState<Member | null>(null),

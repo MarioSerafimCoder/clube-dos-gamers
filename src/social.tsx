@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { rarityNames, type Rarity } from "../shared/progression";
-import { api, invalidateQueries, setQueryData, useQuery, type Person } from "./api";
+import { api, invalidateQueries, setQueryData, useQuery } from "./api";
 import { useClub } from "./context";
 import { AchievementSprite } from "./achievement-icon";
-import { Avatar, ErrorBox, GameCover, Icon, Loading } from "./ui";
+import { Avatar, ErrorBox, Icon, Loading } from "./ui";
 import { watchForeground } from "./foreground-refresh";
 import type { FeedbackCue } from "./feedback";
 

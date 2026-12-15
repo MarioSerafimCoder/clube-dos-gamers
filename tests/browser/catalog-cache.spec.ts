@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 test.use({ serviceWorkers: "block" });
 
 test("IndexedDB travado não bloqueia metadados autenticados", async ({ page }) => {
-  await page.addInitScript(() => { indexedDB.open = (() => ({})) as typeof indexedDB.open; });
+  await page.addInitScript(() => { indexedDB.open = (() => ({})) as unknown as typeof indexedDB.open; });
   await page.route("**/api/**", route => {
     const url = new URL(route.request().url());
     if (url.pathname === "/api/me") return route.fulfill({ json: { id: "cache-test", name: "Integrante", role: "member", status: "active" } });

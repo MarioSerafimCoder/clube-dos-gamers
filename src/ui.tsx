@@ -1,7 +1,6 @@
 import { dismissPanel, usePanel } from "./motion";
 import {
   useContext,
-  useEffect,
   useRef,
   useState,
   type ReactNode,

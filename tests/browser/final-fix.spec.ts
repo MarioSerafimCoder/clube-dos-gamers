@@ -93,7 +93,8 @@ test("FIX-05: corpus local usa orçamento único, miniatura compacta e WebP comp
   for(const width of [512,1280,1920]) {
     const source=await fixtureImage(width,Math.round(width*2/3));
     const measured=await page.evaluate(async bytes=>{
-      const {compressPublication}=await import("/final-fix-harness.js");
+      const harness = "/final-fix-harness.js";
+      const { compressPublication } = await import(harness) as typeof import("../../src/images");
       const packed=await compressPublication(new File([new Uint8Array(bytes)],"local.jpg",{type:"image/jpeg"}));
       const bitmap=await createImageBitmap(packed); const dimensions={width:bitmap.width,height:bitmap.height};bitmap.close();
       return {bytes:[...new Uint8Array(await packed.arrayBuffer())],dimensions};

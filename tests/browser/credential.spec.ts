@@ -34,3 +34,27 @@ test("a reimpressão em SVG contém o QR permanente da carteirinha", async ({ pa
     await page.reload();
   }
 });
+
+
+test("a exportação administrativa monta apenas uma página do lote já auditado", async ({ page }) => {
+  const cards = Array.from({ length: 500 }, (_, index) => ({
+    name: "Integrante " + (index + 1), number: index + 1, joined: 1700000000, qr: crypto.randomUUID(),
+  }));
+  await page.route("**/api/**", route => route.fulfill({ json: [] }));
+  await page.route("**/api/me", route => route.fulfill({
+    json: { id: "qr-tester", name: "Administração de teste", status: "active", role: "admin" },
+  }));
+  let exports = 0;
+  await page.route("**/api/admin/credentials/export", route => { exports++; return route.fulfill({ json: { cards } }); });
+  await page.goto("/#/admin");
+  await page.getByRole("button", { name: "Gerar SVGs para impressão" }).click();
+  const downloads = page.getByRole("button", { name: "Baixar SVG" });
+  await expect(page.getByText("Página 1 de 21 · 500 credenciais")).toBeVisible();
+  await expect(downloads).toHaveCount(24);
+  for (let pageIndex = 1; pageIndex <= 20; pageIndex++)
+    await page.getByRole("button", { name: "Próxima", exact: true }).click();
+  await expect(downloads).toHaveCount(20);
+  await expect(page.getByRole("heading", { name: "Integrante 500", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Próxima", exact: true })).toBeDisabled();
+  expect(exports).toBe(1);
+});

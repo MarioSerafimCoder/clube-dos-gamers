@@ -45,7 +45,7 @@ jobs:
       - name: Instalar Chromium
         run: pnpm exec playwright install --with-deps chromium
       - name: Início, navegação móvel e abertura
-        run: pnpm exec playwright test arcade-modern.spec.ts mobile-nav.spec.ts startup-motion.spec.ts production-instrumentation.spec.ts
+        run: pnpm exec playwright test arcade-modern.spec.ts mobile-nav.spec.ts startup-motion.spec.ts production-instrumentation.spec.ts service-worker.spec.ts credential.spec.ts
       - name: Player Lobby em hostname de teste
         run: |
           echo '127.0.0.1 clube.test' | sudo tee -a /etc/hosts

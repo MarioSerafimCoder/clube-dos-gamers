@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFile, readdir } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
+import { applyLocalMigrations } from "../scripts/local-d1-fixture.mjs";
+import { testClubMaintenance } from "./integration/club-maintenance.mjs";
 import { randomBytes, createHash } from "node:crypto";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 const origin = "http://club.test";
@@ -101,11 +103,7 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
   );
   t.after(() => mf.dispose());
   const db = await mf.getD1Database("DB");
-  for (const file of (await readdir("migrations")).sort()) {
-    const sql = await readFile("migrations/" + file, "utf8");
-    const statements = sql.trim().split(/;\r?\n(?=(?:CREATE|INSERT|ALTER|DROP|UPDATE sqlite_sequence|UPDATE member_credentials) )/);
-    await db.batch(statements.map((s) => db.prepare(s)));
-  }
+  await applyLocalMigrations(db);
   let requestSequence = 0;
   async function call(
     path,
@@ -1060,7 +1058,16 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     }
     assert.equal(await db.prepare("SELECT attempts FROM progression_queue WHERE member=?").bind(memberId).first("attempts"), 1);
     await db.prepare("DROP TRIGGER fail_badge_test").run();
+    await db.prepare(`CREATE TRIGGER queue_new_fact_test AFTER INSERT ON badges WHEN NEW.code='registered-1' BEGIN
+      INSERT INTO member_activity(member,kind,subject) VALUES(NEW.member,'catalog.played',889999);
+    END`).run();
     await db.prepare("UPDATE progression_queue SET available=0 WHERE member=?").bind(memberId).run();
+    const revisionBefore = await db.prepare("SELECT revision FROM progression_queue WHERE member=?").bind(memberId).first("revision");
+    const retried = await call("/progression/sync", "POST", {}, member);
+    assert.ok(retried.data.unlocked.includes("registered-1"));
+    assert.deepEqual(await db.prepare("SELECT revision,locked_until,attempts FROM progression_queue WHERE member=?").bind(memberId).first(),
+      { revision: revisionBefore + 1, locked_until: 0, attempts: 0 });
+    await db.prepare("DROP TRIGGER queue_new_fact_test").run();
     await Promise.all([call("/me", "GET", undefined, member), call("/me", "GET", undefined, member)]);
     for (let i = 0; i < 30; i++) {
       if (!await db.prepare("SELECT count(*) count FROM progression_queue WHERE member=?").bind(memberId).first("count")) break;
@@ -1769,105 +1776,5 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     assert.equal(confirmed.starts, close);
     assert.ok(await db.prepare("SELECT 1 FROM posts WHERE activity_ref=?").bind(`meeting-confirmed:${plan.id}`).first());
   });
-  await t.test("P2: publicação idempotente, privacidade de lista e projeções do perfil", async () => {
-    const operation = crypto.randomUUID();
-    const input = { body: "Uma publicação com resposta perdida", operation };
-    const attempts = await Promise.all([
-      call("/posts", "POST", input, member, 201),
-      call("/posts", "POST", input, member, 201),
-    ]);
-    assert.equal(attempts[0].data.id, attempts[1].data.id);
-    await call("/posts", "POST", { ...input, body: "Outro conteúdo" }, member, 409);
-    assert.notEqual((await call("/posts", "POST", { ...input, operation: crypto.randomUUID() }, member, 201)).data.id, attempts[0].data.id);
-
-    await call("/activity/preferences", "PUT", { kind: "list", enabled: true }, member);
-    const { id } = (await call("/game-lists", "POST", { name: "Coleção de teste", description: "", ordered: false, shared: true }, member, 201)).data;
-    const post = await db.prepare("SELECT id FROM posts WHERE author=? AND activity_ref=?").bind(memberId,"list:"+id).first("id");
-    assert.ok(post);
-    await call("/posts/"+post+"/like","PUT",undefined,admin);
-    await call("/game-lists/"+id, "PUT", { name: "Lista renomeada", description: "", ordered: false, shared: false, revision: 1 }, member);
-    const archived = (await call("/posts/"+post,"GET",undefined,admin)).data;
-    assert.equal(archived.activityRef,null);
-    assert.equal(archived.activityTitle,null);
-    assert.equal(archived.likes,1);
-    await call("/game-lists/"+id,"GET",undefined,admin,404);
-    await call("/game-lists/"+id, "PUT", { name: "Novo anúncio", description: "", ordered: false, shared: true, revision: 2 }, member);
-    assert.notEqual(await db.prepare("SELECT id FROM posts WHERE author=? AND activity_ref=?").bind(memberId,"list:"+id).first("id"),post);
-
-    const before = await db.prepare("SELECT revision FROM feed_state").first("revision");
-    await db.prepare("UPDATE members SET profile=? WHERE id=?").bind(JSON.stringify({ bio:"Biografia",birthday:"1998-01-02" }),memberId).run();
-    assert.equal(await db.prepare("SELECT revision FROM feed_state").first("revision"),before);
-    const directory = (await call("/members","GET",undefined,admin)).data.find(person=>person.id===memberId);
-    assert.deepEqual(Object.keys(directory).sort(), ["avatar","id","name","nickname"]);
-    const shared = (await call("/members/"+memberId,"GET",undefined,admin)).data;
-    assert.equal(JSON.parse(shared.profile).birthday,undefined);
-    assert.equal(shared.birthdayMonthDay,"01-02");
-    assert.equal(JSON.parse((await call("/me","GET",undefined,member)).data.profile).birthday,"1998-01-02");
-    await db.prepare("UPDATE user SET name='Nome atualizado' WHERE id=?").bind(memberId).run();
-    const changes = (await call("/posts/updates?since="+before,"GET",undefined,admin)).data;
-    assert.equal(changes.posts.length,0);
-    assert.equal(changes.revision,before+1);
-    assert.equal(changes.authors[0].authorName,"Nome atualizado");
-  });
-
-  await t.test("P2: alterações parciais de aparência não se sobrepõem e conflito antigo é recusado", async () => {
-    const initial = (await call("/appearance","GET",undefined,member)).data;
-    await Promise.all([
-      call("/appearance","PUT",{sound:!initial.sound,expected:{sound:initial.sound}},member),
-      call("/appearance","PUT",{volume:4,expected:{volume:initial.volume}},member),
-    ]);
-    const updated = (await call("/appearance","GET",undefined,member)).data;
-    assert.equal(updated.sound,!initial.sound);
-    assert.equal(updated.volume,4);
-    await call("/appearance","PUT",{sound:initial.sound,expected:{sound:initial.sound}},member,409);
-    await call("/appearance","PUT",{consoleTheme:null},member);
-    assert.equal((await call("/appearance","GET",undefined,member)).data.consoleTheme,null);
-  });
-
-  await t.test("P2: retrospectiva conta presença confirmada uma vez e bloqueia alteração fora da fase", async () => {
-    const now = Math.floor(Date.now()/1000), year = new Date().getUTCFullYear();
-    const prefix = "/retrospective?year="+year;
-    const adminId = (await call("/me","GET",undefined,admin)).data.id;
-    const before = (await call(prefix+"&scope=club","GET",undefined,admin)).data.encounters;
-    const insert = async (title,phase) => (await db.prepare(
-      "INSERT INTO meetings(title,starts,location,address,description,phase) VALUES(?,?,'Sede','Rua','',?) RETURNING id",
-    ).bind(title,now,phase).first("id"));
-    const present = await insert("Presenças confirmadas","completed");
-    const cancelled = await insert("Evento cancelado","cancelled");
-    await db.batch([
-      db.prepare("INSERT INTO attendance(meeting,member,status) VALUES(?,?,'yes')").bind(cancelled,memberId),
-      db.prepare("INSERT INTO verified_attendance(meeting,member,mode) VALUES(?,?,'listener'),(?,?,'listener')")
-        .bind(present,memberId,present,adminId),
-    ]);
-    const slot = await db.prepare("INSERT INTO slots(meeting,starts) VALUES(?,?) RETURNING id").bind(present,now).first("id");
-    await call("/slots/"+slot+"/availability","PUT",undefined,member,409);
-    await call("/slots/"+slot+"/availability","DELETE",undefined,member,409);
-    await call("/meetings/"+cancelled+"/contributions","POST",{item:"Água"},member,409);
-    assert.equal((await call(prefix+"&scope=club","GET",undefined,admin)).data.encounters,before+1);
-    await db.prepare("DELETE FROM verified_attendance WHERE meeting=? AND member=?").bind(present,memberId).run();
-    assert.equal((await call(prefix+"&scope=club","GET",undefined,admin)).data.encounters,before+1);
-  });
-
-  await t.test("P2: catálogo procura jogos e listas depois do primeiro cursor", async () => {
-    const old = await db.prepare("SELECT min(id) FROM games").first("min(id)");
-    await db.prepare(`WITH RECURSIVE numbers(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM numbers WHERE n<31)
-      INSERT INTO games(title,platform,genre,year,details) SELECT 'Jogo paginado '||n,'SNES','RPG',1995,'{}' FROM numbers`).run();
-    let path = "/game-options";
-    const found = [];
-    for (let i=0;path&&i<12;i++) {
-      const page = (await call(path,"GET",undefined,member)).data;
-      found.push(...page.items.map(item=>item.id));
-      path = page.next ? "/game-options?before="+page.next : null;
-    }
-    assert.ok(found.includes(old));
-    assert.equal(new Set(found).size,found.length);
-    await db.prepare(`WITH RECURSIVE numbers(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM numbers WHERE n<31)
-      INSERT INTO game_lists(owner,name,shared) SELECT ?,'Lista paginada '||n,1 FROM numbers`).bind(memberId).run();
-    const filter = "/game-lists?scope=club&owner="+memberId;
-    const page = (await call(filter,"GET",undefined,admin)).data;
-    assert.equal(page.items.length,30);
-    const next = (await call(filter+"&before="+page.next,"GET",undefined,admin)).data;
-    assert.ok(next.items.some(item=>item.name==="Lista paginada 1"));
-  });
-
+  await testClubMaintenance(t, { call, db, admin, member, memberId });
 });

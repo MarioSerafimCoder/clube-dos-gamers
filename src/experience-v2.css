@@ -87,8 +87,6 @@ body:has(dialog[open]) { overflow: hidden; }
   .profile-navigation .profile-tabs a { font-size: 12px; }
   .bottom-nav a:not([aria-current="page"]), .bottom-nav button:not(.nav-publish) { border-color: transparent; }
 }
-.admin-tabs { display: flex; flex-wrap: wrap; overflow: visible; gap: 4px; }
-.admin-tabs button { min-height: var(--experience-control); padding-inline: 10px; }
 .external-game-detail .game-nomination { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
 .external-game-detail .game-nomination h2 { margin: 0; }
 .external-game-detail .game-icon-actions { display: flex; flex-wrap: wrap; gap: 6px; }

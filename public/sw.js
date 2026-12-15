@@ -1,8 +1,16 @@
-const CACHE = "clube-dos-gamers-static-v7";
+const CACHE = "clube-dos-gamers-static-v8";
+const HASHED_ASSETS = "clube-dos-gamers-static-hashed-v1";
+const maxHashedAssets = 160;
 const CATALOG_IMAGES = "clube-dos-gamers-igdb-images-v1";
 const imageValidity = 30 * 86400000;
 const maxCatalogImages = 120;
 let imageWrites = Promise.resolve();
+let assetWrites = Promise.resolve();
+async function putBounded(cache, request, response, limit) {
+  await cache.put(request, response);
+  const keys = await cache.keys();
+  for (const key of keys.slice(0, Math.max(0, keys.length - limit))) await cache.delete(key);
+}
 function igdbImage(request, url) {
   return request.mode === "cors" && request.destination === "image" &&
     url.origin === "https://images.igdb.com" && !url.search &&
@@ -11,12 +19,7 @@ function igdbImage(request, url) {
 async function catalogImage(request, event) {
   const cache = await caches.open(CATALOG_IMAGES).catch(() => undefined);
   const hit = await cache?.match(request).catch(() => undefined);
-  if (hit && Date.now() - Number(hit.headers.get("X-Club-Cached-At")) < imageValidity) {
-    // Cache API insertion order implements bounded LRU without changing freshness.
-    imageWrites = imageWrites.then(async () => { await cache.delete(request); await cache.put(request, hit.clone()); }).catch(() => {});
-    event.waitUntil(imageWrites);
-    return hit;
-  }
+  if (hit && Date.now() - Number(hit.headers.get("X-Club-Cached-At")) < imageValidity) return hit;
   async function refresh() {
     const response = await fetch(request, { cache: "no-cache", credentials: "omit", redirect: "follow" });
     if (!response.ok) return response;
@@ -25,11 +28,9 @@ async function catalogImage(request, event) {
     imageWrites = imageWrites.then(async () => {
       const blob = await copy.blob();
       if (blob.size > 2_000_000) return;
-      const keys = await cache.keys();
-      for (const key of keys.slice(0, Math.max(0, keys.length - maxCatalogImages + 1))) await cache.delete(key);
-      await cache.put(request, new Response(blob, {
+      await putBounded(cache, request, new Response(blob, {
         headers: { "Content-Type": blob.type, "X-Club-Cached-At": String(Date.now()) },
-      }));
+      }), maxCatalogImages);
     }).catch(() => {});
     event.waitUntil(imageWrites);
     return response;
@@ -56,7 +57,7 @@ self.addEventListener("activate", (event) => {
           keys
             .filter(
               (key) =>
-                key.startsWith("clube-dos-gamers-static-") && key !== CACHE,
+                key.startsWith("clube-dos-gamers-static-") && key !== CACHE && key !== HASHED_ASSETS,
             )
             .map((key) => caches.delete(key)),
         ),
@@ -83,25 +84,25 @@ self.addEventListener("fetch", (event) => {
     return;
   }
   if (!/^\/(assets\/|brand\/|design\/|icon|offline\.|theme-bootstrap\.js$)/.test(url.pathname)) return;
-  event.respondWith(
-    caches.match(request).then(
-      (cached) =>
-        cached ||
-        fetch(request).then((response) => {
-          const type = response.headers.get("Content-Type") || "";
-          const valid = url.pathname.endsWith(".js") ? /javascript/.test(type)
-            : url.pathname.endsWith(".css") ? /text\/css/.test(type)
-            : /^(image\/|font\/|application\/font)/.test(type);
-          if (response.ok && valid && response.type !== "opaque") {
-            const copy = response.clone();
-            event.waitUntil(
-              caches.open(CACHE).then((cache) => cache.put(request, copy)),
-            );
-          }
-          return response;
-        }),
-    ),
-  );
+  const hashed = !url.search && /^\/assets\/[^/]+-[a-zA-Z0-9_-]{8,}\.[a-z0-9]+$/.test(url.pathname);
+  event.respondWith((async () => {
+    const cache = await caches.open(hashed ? HASHED_ASSETS : CACHE).catch(() => undefined);
+    const cached = await cache?.match(request).catch(() => undefined);
+    if (cached) return cached;
+    const response = await fetch(request);
+    const type = response.headers.get("Content-Type") || "";
+    const valid = url.pathname.endsWith(".js") ? /javascript/.test(type)
+      : url.pathname.endsWith(".css") ? /text\/css/.test(type)
+      : /^(image\/|font\/|application\/font)/.test(type);
+    if (cache && response.ok && valid && response.type !== "opaque") {
+      const copy = response.clone();
+      if (hashed) {
+        assetWrites = assetWrites.then(() => putBounded(cache, request, copy, maxHashedAssets)).catch(() => {});
+        event.waitUntil(assetWrites);
+      } else event.waitUntil(cache.put(request, copy).catch(() => {}));
+    }
+    return response;
+  })());
 });
 self.addEventListener("message", (event) => {
   if (event.data?.type === "LOGOUT")

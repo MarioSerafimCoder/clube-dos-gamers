@@ -8,9 +8,11 @@ A associação pública `/.well-known/assetlinks.json` precisa corresponder ao c
 
 Instale JDK 17 em `.local/android-tools/jdk/`, Gradle 8.11.1 em `.local/android-tools/gradle/` e o Android SDK em `.local/android-tools/sdk/`, com plataforma android-35 e build-tools 35.0.0. As pastas JDK e Gradle contêm o diretório extraído da distribuição. As licenças do SDK são gerenciadas pelo sdkmanager.
 
-Execute `pwsh -File scripts/build-android.ps1` na raiz. O script gera o APK de release, verifica a assinatura e exporta o certificado público e o arquivo de associação em `.local/android-release/`. A primeira execução gera a chave de assinatura e senha em `.local/android-signing/`. Preserve cópia segura desses dois arquivos para atualizações futuras. A chave e a senha são privadas e ficam fora do Git. O certificado e sua impressão digital são públicos.
+Execute **pwsh -File scripts/build-android.ps1 -Mode VerifyPublished** para conferir pacote, certificado, versão e SHA-256 do APK atual contra o domínio oficial.
 
-O build não publica o site, o APK ou os arquivos de associação. A distribuição estática usa `public/downloads/clube-dos-gamers.apk`. Ao atualizar, copie o APK e o assetlinks.json gerados para os caminhos públicos correspondentes e incremente versionCode e versionName em android/app/build.gradle.
+Para uma atualização nativa, aumente **versionCode** e altere **versionName** em android/app/build.gradle. Execute **pwsh -File scripts/build-android.ps1 -BackupDirectory CAMINHO** com a chave original e a senha em .local/android-signing/. Aponte CAMINHO para o diretório protegido fora do repositório que contém a cópia desse par. O operador confirma a proteção e a disponibilidade do backup. O script verifica a correspondência da cópia, a assinatura, o pacote, a versão e o SHA-256 do candidato. O modo **InitializeSigning** serve para uma distribuição inédita sem APK, associação ou material local. Se a chave de atualização estiver ausente, restaure a original.
+
+Após validar o candidato em .local/android-release/, distribua-o em public/downloads/clube-dos-gamers.apk com a associação vigente. Compare o hash entregue com o do candidato. Mantenha a chave e a senha fora do Git e do CI público. Uma publicação exclusiva do site reutiliza o APK versionado.
 
 Na Experiência V2, o link **Baixar app Android** fica no diálogo **Configurações do perfil**, acessível pelo ícone de engrenagem. O link aparece em navegadores Android fora do modo instalado.
 

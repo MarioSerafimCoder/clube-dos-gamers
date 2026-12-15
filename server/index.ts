@@ -115,8 +115,7 @@ app.use("*", async (c, next) => {
   await next();
 
   const write = ["PUT", "POST", "PATCH"].includes(c.req.method);
-  const progressionAction = path === "/api/progression/sync" ||
-    (write && /^\/api\/(cycles\/\d+\/(progress|rating)|polls\/\d+\/vote|catalog\/games\/\d+\/(state|rating|reviews)|admin\/contributions\/\d+\/validate)$/.test(path));
+  const progressionAction = write && /^\/api\/(cycles\/\d+\/(progress|rating)|polls\/\d+\/vote|catalog\/games\/\d+\/(state|rating|reviews)|admin\/contributions\/\d+\/validate)$/.test(path);
   const maySendPush = Boolean(c.env.WEB_PUSH_PRIVATE_JWK && (write || path === "/api/notifications"));
   if (!c.res.ok || (!progressionAction && !maySendPush)) return;
   c.executionCtx.waitUntil((async () => {

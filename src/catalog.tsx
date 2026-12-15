@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 export { clearCatalogNavigation } from "./navigation-state";
 import { api, invalidateQueries, useQuery, type CatalogFilters, type CatalogGame, type CatalogPage, type Game } from "./api";
 import { useClub } from "./context";
-import { ActionForm, Empty, ErrorBox, GameCover, Icon, Loading, Modal } from "./ui";
+import { ActionForm, Empty, ErrorBox, GameCover, Loading, Modal } from "./ui";
 import { fetchCatalog, prefetchCatalogPage, readCatalog, rememberCatalogGame, useCatalogOnline, useCatalogQuery } from "./catalog-cache";
 import { prefetch } from "./prefetch";
 import { normalizeCatalogTerm } from "../shared/catalog-cache";

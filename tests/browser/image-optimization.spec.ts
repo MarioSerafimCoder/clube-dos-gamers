@@ -29,7 +29,7 @@ test("imagem crítica tem prioridade; fotos fora da viewport não competem nem l
   expect(photos).not.toContain(8); // A second photograph may already intersect the viewport.
   expect(photos.length).toBeLessThan(8);
   expect(await page.evaluate(() => window.__CDG_PERFORMANCE__?.snapshot().events.filter(event => event.name === "prefetch:started:module").length)).toBe(0);
-  release(); await expect.poll(() => first.evaluate(image => image.complete && image.naturalWidth > 0)).toBe(true);
+  release(); await expect.poll(() => first.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
   const last = page.locator(".post-carousel img").nth(7);
   await last.scrollIntoViewIfNeeded(); await expect.poll(() => photos.includes(8)).toBe(true);
 });
@@ -44,7 +44,7 @@ test("grade preserva imagem privada original/DOM, elimina canvas e descarta míd
   await page.goto("/#/perfil/navigation-a");
   const image = page.locator(".profile-post-tile img").first(); await image.scrollIntoViewIfNeeded();
   await expect(image).toHaveAttribute("src", "/api/images/1?variant=thumb");
-  await expect.poll(() => image.evaluate(node => node.complete && node.naturalWidth > 0)).toBe(true);
+  await expect.poll(() => image.evaluate((node: HTMLImageElement) => node.complete && node.naturalWidth > 0)).toBe(true);
   const node = await image.elementHandle(), reads = calls.filter(call => call === "GET /api/images/1?variant=thumb").length;
   await page.evaluate(() => { location.hash = "/"; }); await expect(page.locator("article.post:visible").first()).toBeVisible();
   await page.evaluate(() => { location.hash = "/perfil/navigation-a"; }); await expect(image).toBeVisible();

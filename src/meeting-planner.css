@@ -1,0 +1,21 @@
+.meeting-planner { gap: var(--space-3); }
+.meeting-planner fieldset {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.meeting-slot-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--space-1);
+}
+.meeting-planner :is(input, label) { min-width: 0; }
+.meeting-planner input:is([type="month"], [type="datetime-local"]) { max-width: 100%; }
+.meeting-planner input::-webkit-date-and-time-value { text-align: start; }
+.availability-option { margin-block: var(--space-1); }
+.availability-option .availability { flex-wrap: wrap; text-align: start; }

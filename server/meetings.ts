@@ -2,7 +2,7 @@ import { readLobbyQuota } from "./lobby-quota";
 import { z } from "zod";
 import { meeting, attendanceStatus, short, id } from "../shared/contracts";
 import type { MeetingSync } from "../shared/meeting-sync";
-import { admin, before, body, fail, list, lobbySyncVerified, me, one, router, run, stmt } from "./core";
+import { admin, before, body, fail, list, lobbySyncVerified, me, one, router, stmt } from "./core";
 export const meetings = router();
 const syncColumns = `m.phase,m.attendance_revision attendance,c.phase cyclePhase,
   s.revision scoreRevision,s.published scorePublished,

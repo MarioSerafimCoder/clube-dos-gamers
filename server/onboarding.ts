@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { profile } from "../shared/contracts";
 import { body, fail, me, router, stmt } from "./core";
-import { reconcileBadges } from "./progression";
+import { drainProgression } from "./progression-queue";
 
 export const onboarding = router();
 const answers = z.discriminatedUnion("step", [
@@ -48,6 +48,6 @@ onboarding.put("/onboarding", async (c) => {
   }
   operations.push(stmt(c, "UPDATE member_onboarding SET step=max(step,?) WHERE member=?", next, me(c)));
   await c.env.DB.batch(operations);
-  if (next === 10) await reconcileBadges(c);
+  if (next === 10) await drainProgression(c);
   return c.json({ step: Math.max(current, next) });
 });

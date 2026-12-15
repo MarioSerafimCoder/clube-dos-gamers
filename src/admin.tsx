@@ -1,3 +1,4 @@
+import "./admin.css";
 import { MoreGames } from "./game-options";
 import { useState } from "react";
 import {
@@ -56,8 +57,7 @@ export default function Admin() {
     [reviewing, setReviewing] = useState<number | null>(null),
     [editingGame, setEditingGame] = useState<number | null>(null),
     [editingMeeting, setEditingMeeting] = useState<number | null>(null),
-    [status, setStatus] = useState<{ id: string; status: string } | null>(null),
-    [error, setError] = useState("");
+    [status, setStatus] = useState<{ id: string; status: string } | null>(null);
   const usage = useQuery<{ total: number; clubLimit: number; memberLimit: number; members: {owner: string; bytes: number}[] }>(
     member.role === "admin" && tab === "imagens" ? "/admin/image-usage" : null, version,
   );
@@ -88,7 +88,6 @@ export default function Admin() {
           </button>
         ))}
       </div>
-      <ErrorBox error={error} />
       {tab === "recursos" && <AdminSocial />}
       {tab === "diagnóstico" && <AdminDiagnostics />}
       {tab === "imagens" && <section className="card">
