@@ -166,9 +166,16 @@ test("câmera simulada decodifica o QR, encerra a captura e executa a revelaçã
   await expect(page.locator(".collectible-reveal")).toHaveAttribute("data-phase", /playing|summary|done/);
   await expect(page.getByRole("button", { name: "Pular animação" })).toBeVisible();
   await expect(page.getByText("Nova carta desbloqueada!")).toBeVisible({ timeout: 6500 });
-  await expect(page.getByText("Carta desbloqueada", { exact: true })).toBeVisible();
+  await expect(page.getByText("A carta já faz parte do seu álbum.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Guardar no álbum" })).toBeVisible();
+  await expect.poll(() => page.locator(".collectible-cinematic .modal-inner").evaluate(el => getComputedStyle(el).backgroundColor)).toBe("rgba(0, 0, 0, 0)");
+  await expect.poll(() => page.locator(".collectible-cinematic").evaluate(el => getComputedStyle(el).backgroundImage)).toContain("radial-gradient");
   await capture(page, "03-revelacao");
+  const turn = page.getByRole("button", { name: /Frente da carta/ });
+  await turn.click();
+  await expect(page.getByRole("button", { name: /Verso da carta/ })).toHaveAttribute("data-side", "back");
+  await page.getByRole("button", { name: /Verso da carta/ }).click();
+  await expect(turn).toHaveAttribute("data-side", "front");
   // Algumas configurações do WebKit de automação suspendem áudio sem um dispositivo de saída.
   if (page.context().browser()?.browserType().name() === "chromium")
     expect(await page.evaluate(() => window.cardQa.tones)).toBeGreaterThanOrEqual(before + 5);
@@ -248,6 +255,9 @@ test("entrada manual recupera conexão, reduz movimento, respeita som desativado
   await page.getByRole("button", { name: "Resgatar", exact: true }).click();
   await expect(page.getByRole("button", { name: "Guardar no álbum" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Pular animação" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Ativar perspectiva 3D" })).toHaveCount(0);
+  await page.getByRole("button", { name: /Frente da carta/ }).click();
+  await expect(page.getByRole("button", { name: /Verso da carta/ })).toHaveAttribute("data-side", "back");
   expect(await page.evaluate(() => window.cardQa.tones)).toBe(0);
   await page.getByRole("button", { name: "Guardar no álbum" }).click();
   state.alreadyOwned = true;
@@ -255,6 +265,36 @@ test("entrada manual recupera conexão, reduz movimento, respeita som desativado
   await expect(page.getByRole("button", { name: "Ver verso", exact: true })).toBeVisible();
   await expect(page.getByText("Nova carta desbloqueada!")).toHaveCount(0);
   await page.getByRole("button", { name: "Voltar ao álbum" }).click();
+  await expect(page.getByText("1 de 2 edições colecionadas")).toBeVisible();
+});
+
+test("perspectiva por sensor autorizado, virada e redução de movimento", async ({ page }) => {
+  await page.addInitScript(() => {
+    if (!window.DeviceOrientationEvent) {
+      Object.defineProperty(window, "DeviceOrientationEvent", { configurable: true, value: class extends Event {} });
+    }
+    Object.defineProperty(window.DeviceOrientationEvent, "requestPermission", { configurable: true, value: async () => "granted" });
+  });
+  await fixture(page, { sound: false, volume: 0 });
+  await album(page);
+  await manual(page);
+  const card = page.getByRole("button", { name: /Frente da carta/ });
+  await expect(card).toBeEnabled({ timeout: 10000 });
+  await page.getByRole("button", { name: "Ativar perspectiva 3D" }).click();
+  await expect(page.getByRole("button", { name: "Ativar perspectiva 3D" })).toHaveCount(0);
+  await page.evaluate(() => {
+    for (const [beta, gamma] of [[30, 0], [65, 30]]) {
+      const event = new Event("deviceorientation");
+      Object.defineProperties(event, { beta: { value: beta }, gamma: { value: gamma } });
+      window.dispatchEvent(event);
+    }
+  });
+  await expect.poll(() => card.evaluate(el => el.style.getPropertyValue("--tilt-x"))).toBe("9.00deg");
+  await card.click();
+  await expect(page.getByRole("button", { name: /Verso da carta/ })).toHaveAttribute("data-side", "back");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect.poll(() => page.locator(".collectible-tilt").evaluate(el => getComputedStyle(el).transform)).toBe("none");
+  await page.getByRole("button", { name: "Guardar no álbum" }).click();
   await expect(page.getByText("1 de 2 edições colecionadas")).toBeVisible();
 });
 

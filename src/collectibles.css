@@ -237,3 +237,125 @@ button.collectible-tile:hover .collectible-tile-art { box-shadow: 0 0 0 2px var(
 .collectible-distribution form { display: grid; gap: 6px; }
 .collectible-exports { display: grid; gap: 8px; }
 .collectible-exports ul { display: grid; gap: 6px; padding-inline-start: 0; list-style: none; }
+
+/* Card inspection and reward: a single, reusable scene, with original art. */
+.collectible-album:is(.collectible-cinematic,.collectible-inspection) {
+  --reward-ink: #fff2dd;
+  --reward-muted: #d1bdc9;
+  --reward-red: #ff626b;
+  --reward-gold: #fbd39a;
+  width: min(460px, calc(100% - 24px));
+  max-height: min(94dvh, 850px);
+  margin: auto;
+  border: 1px solid #f2606978;
+  border-radius: 18px;
+  background: radial-gradient(ellipse at 50% 38%, #49252b 0%, #231723 42%, #141019 83%);
+  color: var(--reward-ink);
+  box-shadow: inset 0 0 18px #ff51551b, 0 0 24px #ff425329, 0 18px 60px #0009;
+}
+.collectible-album:is(.collectible-cinematic,.collectible-inspection)::backdrop { background: #0a080dd9; }
+.collectible-album:is(.collectible-cinematic,.collectible-inspection) .modal-inner {
+  padding: clamp(12px, 3.4vw, 22px);
+}
+.collectible-album:is(.collectible-cinematic,.collectible-inspection) .modal-inner > header {
+  background: #1b1421;
+  position: relative;
+  top: auto;
+  min-height: 44px;
+  margin: 0 0 8px;
+  border-radius: 10px;
+}
+.collectible-album:is(.collectible-cinematic,.collectible-inspection) .modal-inner > header .composer-modal-heading {
+  position: relative;
+  justify-content: center;
+  flex: 1;
+  margin-inline-start: 44px;
+  height: 42px;
+  background: url("/brand/arcade-dark.svg") center / 116px auto no-repeat;
+}
+.collectible-album:is(.collectible-cinematic,.collectible-inspection) .modal-inner > header h2 {
+  position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+.collectible-album:is(.collectible-cinematic,.collectible-inspection) .modal-inner > header .icon-button {
+  color: var(--reward-ink); min-width: 44px; min-height: 44px;
+}
+.collectible-reveal, .collectible-detail {
+  position: relative; isolation: isolate;
+  display: grid; grid-template-rows: auto; justify-items: center; gap: 9px;
+  padding: 0 4px 4px; overflow: visible; text-align: center;
+  background: transparent; color: var(--reward-ink);
+}
+.collectible-reveal-heading, .collectible-detail-heading { display: grid; justify-items: center; gap: 8px; width: 100%; }
+.collectible-status-tag {
+  display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px; line-height: 1.2;
+  font-size: .68rem; font-weight: 800; letter-spacing: .09em; color: var(--reward-gold);
+  border: 1px solid #e9605d9c; border-radius: 4px;
+  background: linear-gradient(90deg,#3e202b,#58272e,#3e202b);
+  box-shadow: 0 0 14px #fa634a2b;
+}
+.collectible-reveal-heading h3,.collectible-detail-heading h3 { margin: 0; font-size: clamp(1.1rem, 5vw, 1.55rem); line-height: 1.15; color: var(--reward-ink); }
+.collectible-stage { isolation: isolate; padding: 12px 0 0; gap: 10px; }
+.collectible-stage .collectible-aura { pointer-events: none; inset: 0 0 5%; opacity: .86; background: radial-gradient(ellipse at 50% 39%, #ff9b5c54, #f75d3823 44%, transparent 73%); }
+.collectible-rays { pointer-events: none; position: absolute; inset: 0 -5% 12%; z-index: -1; opacity: .36;
+  background: repeating-conic-gradient(from 12deg at 50% 45%, transparent 0deg 23deg, #ffac6426 24deg 25deg, transparent 26deg 38deg);
+  mask-image: radial-gradient(ellipse, #000 2%, transparent 70%); }
+.collectible-stage .collectible-pixels { pointer-events: none; opacity: .65; z-index: -1; }
+.collectible-reveal[data-phase="done"] .collectible-pixels { opacity: .75; }
+.collectible-float { position: relative; z-index: 1; width: min(71%, 232px, 34dvh); }
+.collectible-float[data-zoom="true"] { width: min(95%, 350px, 44dvh); }
+.collectible-turn {
+  display: block; position: relative; width: 100%; height: 100%; padding: 0; border: 0;
+  background: transparent; color: inherit; border-radius: 9px; cursor: pointer;
+  perspective: 900px; touch-action: manipulation;
+}
+.collectible-turn:disabled { opacity: 1; cursor: default; }
+.collectible-turn:focus-visible { outline: 2px solid var(--reward-gold); outline-offset: 5px; }
+.collectible-tilt { display: block; width: 100%; height: 100%; transform-style: preserve-3d;
+  transform: rotateX(var(--tilt-x,0deg)) rotateY(var(--tilt-y,0deg)); transition: transform 170ms ease-out; }
+.collectible-flip { display: block; transition: transform 580ms cubic-bezier(.22,.7,.22,1); }
+.collectible-flip[data-side="back"] { transform: rotateY(180deg); }
+.collectible-face { display: block; box-shadow: 0 0 0 1px #ffdc9ab3, 0 0 0 3px #f76b4e7a, 0 0 22px #ff8a4670, 0 12px 28px #07040b9c; }
+.collectible-face::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse at var(--shine-x,50%) var(--shine-y,50%), #fff7c42a, transparent 55%);
+  mix-blend-mode: screen; opacity: .7; }
+.collectible-interaction { z-index: 1; display: grid; justify-items: center; gap: 4px; color: var(--reward-muted); font-size: .72rem; line-height: 1.35; }
+.collectible-flip-hint { display: flex; align-items: center; gap: 5px; }
+.collectible-flip-hint > span { font-size: 1rem; color: var(--reward-gold); }
+.collectible-motion-option { border: 1px solid #edaf7960; border-radius: 20px; background: #301e2c; color: var(--reward-gold); min-height: 36px; padding: 5px 12px; font-size: .72rem; }
+.collectible-motion-note { color: var(--reward-muted); font-size: .68rem; }
+.collectible-reveal .collectible-card-information,.collectible-detail .collectible-card-information { display: grid; gap: 5px; justify-items: center; width: 100%; }
+.collectible-reveal .collectible-card-information strong { font-size: clamp(1.15rem,5.5vw,1.55rem); line-height: 1.15; color: var(--reward-ink); }
+.collectible-reveal .collectible-card-information p,.collectible-detail .collectible-card-information p { color: var(--reward-muted); font-size: .84rem; }
+.collectible-reveal .collectible-card-information .collectible-confirmed { color: var(--reward-gold); padding: 8px 10px; border: 1px solid #e9605d45; background: #45222c60; border-radius: 9px; margin-top: 3px; font-size: .77rem; }
+.collectible-confirmed span { color: var(--reward-red); margin-right: 4px; font-weight: 800; }
+.collectible-reveal-controls { display: grid; width: 100%; gap: 6px; }
+.collectible-reveal .primary { min-height: 49px; width: 100%; color: #fff; background: linear-gradient(180deg,#e94852,#bc233c); border: 1px solid #ff6d75; border-radius: 12px; font-size: 1rem; font-weight: 750; box-shadow: 0 5px 18px #dc254645; }
+.collectible-reveal .secondary,.collectible-detail .secondary { min-height: 44px; color: var(--reward-ink); background: #2d1e30; border: 1px solid #a75f745e; }
+.collectible-detail .text-button { min-height: 44px; color: var(--reward-gold); }
+@media (max-height: 680px) {
+  .collectible-album:is(.collectible-cinematic,.collectible-inspection) .modal-inner { padding: 10px; }
+  .collectible-float { width: min(64%, 200px, 30dvh); }
+  .collectible-reveal,.collectible-detail { gap: 6px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .collectible-tilt { transform: none !important; transition: none !important; }
+}
+:root[data-reduced-motion="true"] .collectible-tilt { transform: none !important; transition: none !important; }
+
+/* The reward scene is intentionally dark in every console theme. Keep the
+   scoped surface override stronger than the global theme's dialog rules. */
+:root[data-console-theme] dialog.collectible-album:is(.collectible-cinematic,.collectible-inspection),
+dialog.collectible-album:is(.collectible-cinematic,.collectible-inspection) {
+  background: radial-gradient(ellipse at 50% 38%, #49252b 0%, #231723 42%, #141019 83%) !important;
+  color: #fff2dd !important;
+  border: 1px solid #f2606978 !important;
+}
+:root[data-console-theme] dialog.collectible-album:is(.collectible-cinematic,.collectible-inspection) > .modal-inner,
+dialog.collectible-album:is(.collectible-cinematic,.collectible-inspection) > .modal-inner {
+  background: transparent !important;
+  color: #fff2dd !important;
+  box-shadow: none;
+}
+:root[data-console-theme] dialog.collectible-album:is(.collectible-cinematic,.collectible-inspection)::backdrop {
+  background: #0a080dd9 !important;
+}

@@ -10,6 +10,7 @@ import { feedback } from "./feedback";
 import { defaultAppearance } from "../shared/appearance";
 import { reducedMotion } from "./motion";
 import { CardCamera } from "./collectible-camera";
+import { CardTurn } from "./collectible-turn";
 import "./collectibles.css";
 
 const path = "/collectibles";
@@ -95,7 +96,7 @@ export default function CollectibleAlbum({ close }: { close: () => void }) {
     close();
   }
   return <Modal title={detail ? detail.title : "Minha coleção de cartas"} close={closeAlbum}
-    className={`collectible-album${scan ? " collectible-scanning" : ""}${reveal ? " collectible-cinematic" : ""}`}
+    className={`collectible-album${scan ? " collectible-scanning" : ""}${reveal ? " collectible-cinematic" : detail ? " collectible-inspection" : ""}`}
     swipeToClose={!scan && !reveal}>
     {reveal ? <CardReveal card={reveal} onSound={() => playFeedback("card")} onFinish={() => {
       setArrival(reveal);
@@ -167,12 +168,12 @@ export default function CollectibleAlbum({ close }: { close: () => void }) {
 function CardDetail({ card, close }: { card: CollectedCard; close: () => void }) {
   const [back, setBack] = useState(false);
   const [zoom, setZoom] = useState(false);
-  const side = back ? "Verso" : "Frente";
   return <div className="collectible-detail">
-    <button type="button" className="collectible-detail-art" data-zoom={zoom}
-      aria-label={side + " da carta. Virar para " + (back ? "frente" : "verso")} onClick={() => setBack(!back)}>
-      <img key={side} src={back ? card.back : card.front} alt="" />
-    </button>
+    <div className="collectible-detail-heading"><span className="collectible-status-tag">NO SEU ÁLBUM</span><h3>{card.title}</h3></div>
+    <div className="collectible-stage">
+      <div className="collectible-aura" aria-hidden="true" />
+      <CardTurn card={card} back={back} onTurn={() => setBack(value => !value)} zoom={zoom} />
+    </div>
     <div className="collectible-card-information">
       <p>{card.game} · Edição {collectibleNumber(card.edition)}</p>
       <p>{copyLabel(card)}</p>
@@ -187,6 +188,7 @@ function CardDetail({ card, close }: { card: CollectedCard; close: () => void })
 
 function CardReveal({ card, onSound, onFinish }: { card: CollectedCard; onSound: () => void; onFinish: () => void }) {
   const [phase, setPhase] = useState<"loading" | "playing" | "summary" | "done">(() => reducedMotion() ? "done" : "loading");
+  const [turned, setTurned] = useState(false);
   const front = useRef<HTMLImageElement>(null);
   const back = useRef<HTMLImageElement>(null);
   const store = useRef<HTMLButtonElement>(null);
@@ -228,25 +230,23 @@ function CardReveal({ card, onSound, onFinish }: { card: CollectedCard; onSound:
     }
   }, [phase]);
 
+  const revealed = phase === "summary" || phase === "done";
   return <div className="collectible-reveal" data-phase={phase} aria-busy={phase === "loading"}>
+    <div className="collectible-reveal-heading" role="status" aria-atomic="true">
+      <span className="collectible-status-tag"><span aria-hidden="true">✦</span> {revealed ? "CARTA DESBLOQUEADA" : "NOVA DESCOBERTA"} <span aria-hidden="true">✦</span></span>
+      {revealed ? <h3>Nova carta desbloqueada!</h3> : <h3>{phase === "loading" ? "Preparando a revelação…" : "Revelando sua carta…"}</h3>}
+    </div>
     <div className="collectible-stage">
       <div className="collectible-aura" aria-hidden="true" />
+      <div className="collectible-rays" aria-hidden="true" />
       <div className="collectible-pixels" aria-hidden="true"><i /><i /><i /><i /><i /><i /><i /><i /></div>
-      <div className="collectible-float">
-        <div className="collectible-flip">
-          <div className="collectible-face collectible-face-back"><img ref={back} src={card.back} alt="" /></div>
-          <div className="collectible-face collectible-face-front"><img ref={front} src={card.front} alt={card.title} /></div>
-        </div>
-      </div>
+      <CardTurn card={card} enabled={phase === "done"} back={turned} onTurn={() => setTurned(value => !value)} frontRef={front} backRef={back} />
     </div>
-    <div className="collectible-card-information" role="status" aria-atomic="true">
-      {phase === "summary" || phase === "done" ? <>
-        <h3>Nova carta desbloqueada!</h3>
-        <strong>{card.title}</strong>
-        <p>{card.game} · Edição {collectibleNumber(card.edition)}</p>
-        <p>{copyLabel(card)}</p>
-      </> : <p>{phase === "loading" ? "Preparando a revelação…" : "Revelando sua carta…"}</p>}
-    </div>
+    {revealed && <div className="collectible-card-information">
+      <strong>{card.title}</strong>
+      <p>{card.game} · Edição {collectibleNumber(card.edition)}</p>
+      <p className="collectible-confirmed"><span aria-hidden="true">✓</span> A carta já faz parte do seu álbum.</p>
+    </div>}
     <div className="collectible-reveal-controls">
       {phase === "done" ? <button className="primary" ref={store} onClick={onFinish}>Guardar no álbum</button>
         : <button className="secondary" onClick={skip}>Pular animação</button>}

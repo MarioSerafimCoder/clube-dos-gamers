@@ -18,3 +18,7 @@ A câmera usa jsQR local, com as duas polaridades e entrada manual alternativa. 
 ## Custo
 
 O modelo não impõe limite de resgates por carta nem o antigo limite específico de seis tentativas por minuto. Permanecem os limites gerais de proteção de infraestrutura, o teto agregado de 768 unidades/dia UTC e a atestação de franquia de até 24h (4 unidades por cadastro, 1 por demais operações). Isso não restringe a quantidade total de pessoas que podem ter a carta. Nenhum serviço pago novo autorizado.
+
+## Experiência de revelação e inspeção 3D
+
+A revelação usa a mesma arte original e apresenta um painel de recompensa com brilho e partículas decorativas. Depois da animação, tocar na carta alterna frente/verso em 3D. A inspeção no álbum usa o mesmo componente, com ampliação opcional. O movimento reage à orientação relativa do aparelho (até 9 graus, calibrada na primeira leitura) ou ao mouse; a permissão de movimento em iOS é solicitada apenas por botão explícito. Sem sensor, permissão ou com movimento reduzido, a carta continua legível e pode virar por toque ou teclado. Eventos e animações são locais, sem coleta de sensores, chamadas de API adicionais ou novas dependências. A posse já está persistida no momento em que a revelação é exibida.

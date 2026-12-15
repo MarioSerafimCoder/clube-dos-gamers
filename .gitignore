@@ -9,3 +9,6 @@ dist-worker/
 *.log
 # Artes privadas de cartas: instalar no deploy autorizado, nunca no Git público.
 /public/assets/collectibles/
+
+# Local document previews and tooling
+/tmp/pdfs/
