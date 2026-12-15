@@ -33,7 +33,7 @@ test("limita o IndexedDB e exibe a ficha vencida durante falha e recuperação",
   });
   const inspect = (operation: "expire" | "count") => page.evaluate(async (operation) => {
     const database = await new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open("clube-igdb-public", 5);
+      const request = indexedDB.open("clube-igdb-public");
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
     });

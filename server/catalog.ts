@@ -2,7 +2,7 @@ import { nominationStatus } from "./nominations";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 import { id, note, personalGameStatus, short } from "../shared/contracts";
-import { admin, body, digest, fail, me, one, router, stmt, type C } from "./core";
+import { freeAttestation, admin, body, digest, fail, me, one, router, stmt, type C } from "./core";
 import { catalogSchema, catalogValidity, normalizeCatalogTerm, youtubeVideoId, type CatalogVideo, type CatalogImage, type CatalogMedia } from "../shared/catalog-cache";
 import { horizontalImages, videoKind } from "../shared/catalog-media";
 import { youtubeDiagnostic, youtubeVideos } from "./catalog-youtube";
@@ -263,29 +263,42 @@ function mediaImages(row: z.infer<typeof record>): CatalogImage[] {
 }
 type PublicDetail = ReturnType<typeof item> & { video: CatalogVideo | null; videos: CatalogVideo[]; images: CatalogImage[]; banner?: string; media: CatalogMedia };
 const detailPending = new Map<string, Promise<PublicDetail>>();
-const mediaAllowed = (c: C) => Date.parse(c.env.CATALOG_FREE_VERIFIED_UNTIL ?? "") > Date.now();
-async function saveDetail(c: C, entry: PublicDetail) {
+const mediaAllowed = (c: C) => freeAttestation(c.env.CATALOG_FREE_VERIFIED_UNTIL, c.env.CATALOG_FREE_VERIFIED_AT);
+async function saveDetail(c: C, entry: PublicDetail, token: string, failures: number, retryAt: number) {
   const now = Date.now();
-  // This table accepts only normalized public metadata; no member fields are ever merged here.
   await c.env.DB.batch([
-    stmt(c, `INSERT INTO catalog_metadata VALUES(?,?,?,?,?,?) ON CONFLICT(igdb_id) DO UPDATE SET
-      schema_version=excluded.schema_version,payload=excluded.payload,updated=excluded.updated,expires=excluded.expires,accessed=excluded.accessed
-      WHERE excluded.updated>=catalog_metadata.updated`, entry.id, catalogSchema, JSON.stringify(entry), now, entry.media.expires, now),
+    stmt(c, `INSERT INTO catalog_metadata
+      SELECT ?1,?2,?3,?4,?5,?4 FROM catalog_resolution WHERE igdb_id=?1 AND lease_token=?6 AND lease_until>?4
+      ON CONFLICT(igdb_id) DO UPDATE SET schema_version=excluded.schema_version,payload=excluded.payload,
+        updated=excluded.updated,expires=excluded.expires,accessed=excluded.accessed`,
+      entry.id, catalogSchema, JSON.stringify(entry), now, entry.media.expires, token),
+    stmt(c, `UPDATE catalog_resolution SET lease_until=0,lease_token=NULL,failures=?,retry_at=?
+      WHERE igdb_id=? AND lease_token=?`, failures, retryAt, entry.id, token),
     stmt(c, `DELETE FROM catalog_metadata WHERE igdb_id IN (SELECT igdb_id FROM catalog_metadata ORDER BY accessed DESC LIMIT -1 OFFSET 1000)`),
     stmt(c, "DELETE FROM catalog_resolution WHERE lease_until<? AND retry_at<? AND igdb_id NOT IN (SELECT igdb_id FROM catalog_metadata)", now, now),
     stmt(c, "DELETE FROM catalog_provider_budget WHERE day<date('now','-8 days')"),
   ]);
-  const edge = new Request(new URL("/__catalog/v5/" + yearLimit(c) + "/" + entry.id, c.req.url));
-  await (await caches.open("club-catalog-v5")).put(edge, Response.json(entry, { headers: { "Cache-Control": "public, max-age=2592000" } })).catch(() => {});
 }
-async function resolveMedia(c: C, row: z.infer<typeof record>, base: PublicDetail, previous?: PublicDetail) {
-  const now = Date.now();
+async function claimResolution(c: C, game: number) {
+  if (!mediaAllowed(c)) return;
+  const now = Date.now(), token = crypto.randomUUID();
+  const row = await stmt(c, `INSERT INTO catalog_resolution(igdb_id,lease_until,lease_token) VALUES(?,?,?)
+    ON CONFLICT(igdb_id) DO UPDATE SET lease_until=excluded.lease_until,lease_token=excluded.lease_token
+    WHERE lease_until<? AND retry_at<=? RETURNING failures`, game, now + 30000, token, now, now).first<{ failures: number }>();
+  if (row) return { token, failures: row.failures, now };
+}
+type Resolution = NonNullable<Awaited<ReturnType<typeof claimResolution>>>;
+async function resolutionFailed(c: C, previous: PublicDetail, lease: Resolution) {
+  const retryAt = Date.now() + Math.min(3600000, 30000 * 2 ** Math.min(lease.failures, 7));
+  await saveDetail(c, { ...previous, media: {
+    ...previous.media, status: "retry", retryAt, expires: retryAt, diagnostic: "igdb_temporary_failure",
+  } }, lease.token, lease.failures + 1, retryAt);
+}
+async function resolveMedia(c: C, row: z.infer<typeof record>, base: PublicDetail, previous?: PublicDetail, reserved?: Resolution) {
   try {
-    // Shared lease also prevents simultaneous discoveries in different Worker isolates.
-    const lease = await stmt(c, `INSERT INTO catalog_resolution(igdb_id,lease_until) VALUES(?,?)
-      ON CONFLICT(igdb_id) DO UPDATE SET lease_until=excluded.lease_until
-      WHERE lease_until<? AND retry_at<=? RETURNING failures`, row.id, now + 30000, now, now).first<{ failures: number }>();
+    const lease = reserved ?? await claimResolution(c, row.id);
     if (!lease) return;
+    const { token, now } = lease;
     try {
       for (const key of ["artworks", "screenshots"] as const) {
         if (!row[key]?.some(i => (i.width ?? 0) >= 640 && (i.width ?? 0) > (i.height ?? 0)) || row[key]?.some(i => !i.width || !i.height)) {
@@ -304,14 +317,9 @@ async function resolveMedia(c: C, row: z.infer<typeof record>, base: PublicDetai
       const entry: PublicDetail = { ...base, images, banner, artworks: images.filter(i => i.kind === "artwork").map(i => i.url),
         screenshots: images.filter(i => i.kind === "screenshot").map(i => i.url), videos, video: videos[0] ?? null,
         media: { schema: catalogSchema, updated: now, expires, status: temporary || deferred ? "retry" : banner || videos.length ? "resolved" : "absent", diagnostic: result.diagnostic } };
-      await saveDetail(c, entry);
-      await stmt(c, "UPDATE catalog_resolution SET lease_until=0,failures=?,retry_at=? WHERE igdb_id=?", temporary ? lease.failures + 1 : 0, temporary ? now + 60000 : 0, row.id).run();
+      await saveDetail(c, entry, token, temporary ? lease.failures + 1 : 0, temporary ? Date.now() + 60000 : 0);
     } catch {
-      const retryAt = now + Math.min(3600000, 30000 * 2 ** Math.min(lease.failures, 7));
-      await stmt(c, "UPDATE catalog_resolution SET lease_until=0,failures=failures+1,retry_at=? WHERE igdb_id=?", retryAt, row.id).run();
-      // Preserve existing successful metadata and media; a timeout is never absence.
-      const preserved = previous ?? base;
-      await saveDetail(c, { ...preserved, media: { ...preserved.media, status: "retry", retryAt, expires: retryAt, diagnostic: "igdb_temporary_failure" } });
+      await resolutionFailed(c, previous ?? base, lease);
     }
   } catch { /* Optional persistence/lease unavailable: no unbudgeted discovery. */ }
 }
@@ -322,25 +330,20 @@ async function detail(c: C, game: number, fresh = false): Promise<PublicDetail> 
   const work = (async (): Promise<PublicDetail> => {
     let previous: PublicDetail | undefined;
     if (!fresh) {
-      const edge = new Request(new URL("/__catalog/v5/" + yearLimit(c) + "/" + game, c.req.url));
-      try { previous = await (await (await caches.open("club-catalog-v5")).match(edge))?.json<PublicDetail>(); if (previous) c.header("X-Catalog-Cache", "L2"); } catch { /* Optional. */ }
-      if (!previous && mediaAllowed(c)) try {
+      if (mediaAllowed(c)) try {
         const stored = await stmt(c, "SELECT payload,accessed FROM catalog_metadata WHERE igdb_id=? AND schema_version=?", game, catalogSchema).first<{ payload: string; accessed: number }>();
         if (stored) {
           c.header("X-Catalog-Cache", "L3");
           previous = JSON.parse(stored.payload);
-          if (mediaAllowed(c)) {
-            c.executionCtx.waitUntil((async () => {
-              if (stored.accessed < Date.now() - catalogValidity.negative) await stmt(c, "UPDATE catalog_metadata SET accessed=? WHERE igdb_id=?", Date.now(), game).run();
-              await (await caches.open("club-catalog-v5")).put(edge, Response.json(previous, { headers: { "Cache-Control": "public, max-age=2592000" } }));
-            })().catch(() => {}));
-          }
+          if (stored.accessed < Date.now() - catalogValidity.negative) c.executionCtx.waitUntil(
+            stmt(c, "UPDATE catalog_metadata SET accessed=? WHERE igdb_id=? AND accessed=?", Date.now(), game, stored.accessed).run().catch(() => {}),
+          );
         }
-      } catch { /* Migration absent: preserve core IGDB. */ }
+      } catch { /* Optional persistence unavailable. */ }
       if (previous && (previous.id !== game || previous.media?.schema !== catalogSchema || !previous.year)) previous = undefined;
       if (previous && previous.media.expires > Date.now()) return previous;
     }
-    const load = async () => {
+    const load = async (lease?: Resolution) => {
       const [providerRow] = await query(c, "games", `fields ${detailFields}${detailVideoFields}; where id = ${game}; limit 1;`, z.array(record), fresh);
       if (!providerRow || providerRow.id !== game) fail(404, "Jogo fora do recorte ou indisponível");
       const row = structuredClone(providerRow);
@@ -352,16 +355,17 @@ async function detail(c: C, game: number, fresh = false): Promise<PublicDetail> 
       const base: PublicDetail = { ...item(row), images, banner: horizontalImages(images)[0]?.url, videos, video: videos[0] ?? null,
         media: { schema: catalogSchema, updated: now, expires: now + (allowed ? 2000 : catalogValidity.negative), status: allowed ? "pending" : "retry",
           diagnostic: allowed ? youtubeDiagnostic(c) : "catalog_free_quota_unverified" } };
-      if (allowed) c.executionCtx.waitUntil(resolveMedia(c, row, base, previous));
+      if (allowed && lease) await resolveMedia(c, row, base, previous, lease);
+      else if (allowed) c.executionCtx.waitUntil(resolveMedia(c, row, base, previous));
       return base;
     };
     if (previous) {
       if (!mediaAllowed(c)) return previous;
-      const preserved = previous;
-      c.executionCtx.waitUntil(load().catch(async () => {
-        const retryAt = Date.now() + 30000;
-        await saveDetail(c, { ...preserved, media: { ...preserved.media, status: "retry", retryAt, expires: retryAt, diagnostic: "igdb_temporary_failure" } });
-      }).catch(() => {}));
+      const cached = previous;
+      c.executionCtx.waitUntil((async () => {
+        const lease = await claimResolution(c, game);
+        if (lease) await load(lease).catch(() => resolutionFailed(c, cached, lease));
+      })().catch(() => {}));
       return { ...previous, media: { ...previous.media, status: "pending", expires: Date.now() + 2000 } };
     }
     return load();

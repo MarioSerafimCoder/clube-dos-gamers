@@ -13,17 +13,15 @@ import {
   stmt,
 } from "./core";
 export const members = router();
-const publicFields =
-  "SELECT m.id,u.name,m.nickname,m.profile,m.avatar,m.cover FROM members m JOIN user u USING(id)";
 members.get("/members", (c) =>
-  list(c, publicFields + " WHERE m.status='active' ORDER BY u.name"),
+  list(c, "SELECT m.id,u.name,m.nickname,m.avatar FROM members m JOIN user u USING(id) WHERE m.status='active' ORDER BY u.name"),
 );
 members.get("/members/:id", (c) =>
-  one(
-    c,
-    publicFields + " WHERE m.status='active' AND m.id=?",
-    c.req.param("id"),
-  ),
+  one(c, 'SELECT m.id,u.name,m.nickname,m.avatar,m.cover,' +
+    "CASE WHEN m.id=?1 THEN m.profile ELSE json_remove(m.profile,'$.birthday') END profile," +
+    "substr(json_extract(m.profile,'$.birthday'),6,5) birthdayMonthDay " +
+    "FROM members m JOIN user u USING(id) WHERE m.status='active' AND m.id=?2",
+    me(c), c.req.param("id")),
 );
 members.get("/members/:id/history", (c) =>
   list(
@@ -54,7 +52,7 @@ members.put("/profile", async (c) => {
       cover ?? null,
       me(c),
     ),
-    stmt(c, "UPDATE user SET name=? WHERE id=? AND changes()=1", name, me(c)),
+    stmt(c, "UPDATE user SET name=?1 WHERE id=?2 AND name IS NOT ?1 AND changes()=1", name, me(c)),
   ]);
   if (!result[0].results.length) fail(409, "Imagem indisponível");
   return c.json({ id: me(c) });
@@ -145,7 +143,7 @@ members.post("/admin/notices", async (c) =>
     (await body(c, z.object({ message: note.min(1) }))).message,
   ),
 );
-members.get("/settings", (c) => list(c, "SELECT * FROM settings WHERE key<>'lobby_quota_proof'"));
+members.get("/settings", (c) => list(c, "SELECT * FROM settings WHERE key NOT IN ('lobby_quota_proof','recovery_email_budget')"));
 members.put("/admin/settings", async (c) =>
   run(
     c,

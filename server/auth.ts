@@ -1,10 +1,33 @@
 import { betterAuth } from "better-auth";
 import { z } from "zod";
-import { body, fail, isMeetingSync, router, stmt, type C } from "./core";
+import { body, fail, freeAttestation, isMeetingSync, router, stmt, type C } from "./core";
 import type { Member } from "../shared/contracts";
 const google = (c: C) =>
   Boolean(c.env.GOOGLE_CLIENT_ID && c.env.GOOGLE_CLIENT_SECRET);
-const recovery = (c: C) => Boolean(c.env.RESEND_API_KEY && c.env.RECOVERY_FROM);
+const recoveryConfigured = (c: C) => Boolean(c.env.RESEND_API_KEY && c.env.RECOVERY_FROM);
+const recovery = (c: C) => {
+  const { RECOVERY_FREE_VERIFIED_AT: checked, RECOVERY_FREE_VERIFIED_UNTIL: until,
+    RECOVERY_DAILY_BUDGET: daily, RECOVERY_PERIOD_BUDGET: period } = c.env;
+  return recoveryConfigured(c) && Boolean(checked) && freeAttestation(until, checked) &&
+    Number.isInteger(Number(daily)) && Number(daily) >= 1 && Number(daily) <= 70 &&
+    Number.isInteger(Number(period)) && Number(period) >= 1 && Number(period) <= 2100;
+};
+async function reserveRecovery(c: C) {
+  if (!recovery(c)) return false;
+  // Reserve both rolling budgets before the network call.
+  const row = await stmt(c, `INSERT INTO settings(key,value) VALUES('recovery_email_budget',json_array(unixepoch()))
+    ON CONFLICT(key) DO UPDATE SET value=(
+      SELECT json_group_array(value) FROM (
+        SELECT CAST(value AS INTEGER) value FROM json_each(settings.value) WHERE value>unixepoch()-2678400
+        UNION ALL SELECT unixepoch()
+      ))
+    WHERE json_valid(settings.value) AND json_type(settings.value)='array'
+    AND NOT EXISTS(SELECT 1 FROM json_each(settings.value) WHERE type<>'integer' OR value>unixepoch())
+    AND (SELECT count(*) FROM json_each(settings.value) WHERE value>unixepoch()-86400)<?
+    AND (SELECT count(*) FROM json_each(settings.value) WHERE value>unixepoch()-2678400)<? RETURNING 1`,
+    Number(c.env.RECOVERY_DAILY_BUDGET), Number(c.env.RECOVERY_PERIOD_BUDGET)).first();
+  return Boolean(row);
+}
 function auth(c: C, readOnly = false) {
   return betterAuth({
     database: c.env.DB,
@@ -16,7 +39,8 @@ function auth(c: C, readOnly = false) {
       maxPasswordLength: 128,
       resetPasswordTokenExpiresIn: 900,
       revokeSessionsOnPasswordReset: true,
-      sendResetPassword: recovery(c) ? async ({ user, token }) => {
+      sendResetPassword: recoveryConfigured(c) ? async ({ user, token }) => {
+        if (!await reserveRecovery(c)) return;
         const link = c.env.ORIGIN + "/#/redefinir/" + encodeURIComponent(token);
         const sent = await fetch("https://api.resend.com/emails", {
           method: "POST",
@@ -71,7 +95,7 @@ access.get("/providers", (c) => c.json({
 }));
 access.post("/auth/request-password-reset", async (c) => {
   const { email } = await body(c, z.object({ email: z.email().toLowerCase() }));
-  if (!recovery(c)) fail(503, "Recuperação automática indisponível");
+  if (!recovery(c)) return c.json({ status: true });
   c.executionCtx.waitUntil((async () => {
     const member = await stmt(c, `SELECT 1 FROM user u JOIN members m ON m.id=u.id
       JOIN account a ON a.userId=u.id AND a.providerId='credential' AND a.password IS NOT NULL
@@ -81,7 +105,7 @@ access.post("/auth/request-password-reset", async (c) => {
   return c.json({ status: true });
 });
 access.post("/auth/reset-password", async (c) => {
-  if (!recovery(c)) fail(503, "Recuperação automática indisponível");
+  if (!recoveryConfigured(c)) fail(503, "Recuperação automática indisponível");
   const input = await body(c, z.object({
     token: z.string().regex(/^[A-Za-z0-9]{24}$/),
     newPassword: z.string().min(12).max(128),

@@ -105,7 +105,7 @@ function confirmedMutation(path: string, method: string, input: unknown, output:
     const { name, nickname, avatar, cover, ...details } = input as ProfileInput;
     const person: Person = { id: member, name, nickname, avatar: avatar ?? null, cover: cover ?? null, profile: JSON.stringify(details) };
     setQueryData<Person>("/members/" + member, () => person);
-    setQueryData<Person[]>("/members", rows => rows?.map(row => row.id === member ? person : row));
+    setQueryData<Person[]>("/members", rows => rows?.map(row => row.id === member ? { id: member, name, nickname, avatar: avatar ?? null } : row));
     patchFeedAuthor(member, member, { authorName: name, authorNickname: nickname, authorAvatar: person.avatar });
     window.dispatchEvent(new CustomEvent("clube-profile-updated", { detail: person }));
   }
@@ -265,9 +265,9 @@ export function useQuery<T>(path: string | null, version = 0, optional = false) 
     stale: status === "stale" || status === "revalidating", status,
     retry: () => { if (path) invalidateKey(path, true); } };
 }
-export const json = <T>(text: string, fallback: T): T => {
+export const json = <T>(text: string | undefined, fallback: T): T => {
   try {
-    return JSON.parse(text) as T;
+    return text === undefined ? fallback : JSON.parse(text) as T;
   } catch {
     return fallback;
   }
@@ -304,9 +304,10 @@ export interface Person {
   id: string;
   name: string;
   nickname: string | null;
-  profile: string;
+  profile?: string;
   avatar: number | null;
-  cover: number | null;
+  cover?: number | null;
+  birthdayMonthDay?: string | null;
 }
 export interface NominationStatus {
   eligible: boolean;

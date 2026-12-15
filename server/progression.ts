@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { badgeCatalog, playerLevel, playerLevels, type BadgeProgress, type Metric, type PlayerProgress, type ProfileProgress } from "../shared/progression";
 import { type C, admin, body, fail, me, router, stmt } from "./core";
+import { disabledFeatures } from "./governance";
 import { legacyChallengeXp } from "../shared/progression";
 import { earnedBadges, earnedBadgeQuery, type EarnedBadgeRow } from "./achievements";
 
@@ -82,6 +83,7 @@ async function progressFacts(c: C) {
 }
 
 export async function reconcileBadges(c: C) {
+  if (await stmt(c, "SELECT 1 FROM paused_club_features WHERE feature='journey'").first()) return [];
   const facts = await progressFacts(c);
   const newAwards = badgeCatalog.filter((badge) =>
     facts.metrics[badge.metric] >= badge.target && (badge.metric === "character"
@@ -95,7 +97,7 @@ export async function reconcileBadges(c: C) {
       WHERE 1 ON CONFLICT(code) DO NOTHING`, awards),
     stmt(c, `INSERT INTO badges(member,code,xp)
       SELECT ?,json_extract(value,'$.code'),json_extract(value,'$.xp') FROM json_each(?)
-      WHERE 1 ON CONFLICT(member,code) DO UPDATE SET xp=excluded.xp WHERE badges.xp=0
+      WHERE NOT EXISTS(SELECT 1 FROM paused_club_features WHERE feature='journey') ON CONFLICT(member,code) DO UPDATE SET xp=excluded.xp WHERE badges.xp=0
       RETURNING code`, me(c), awards),
   ]);
   return (result.results as { code: string }[]).map((entry) => String(entry.code));
@@ -146,6 +148,14 @@ progression.get("/progression/summary", async (c) => {
 
 progression.get("/members/:id/progress-summary", async (c) => {
   const memberId = c.req.param("id");
+  if ((await disabledFeatures(c)).includes("journey")) {
+    const player = await stmt(c, `SELECT mc.number,mc.joined FROM members m
+      LEFT JOIN member_credentials mc ON mc.member=m.id WHERE m.id=? AND m.status='active'`, memberId)
+      .first<{ number: number | null; joined: number | null }>();
+    if (!player) fail(404, "Integrante ausente");
+    const credential = player.number !== null && player.joined !== null ? { number: player.number, joined: player.joined } : null;
+    return c.json({ paused: true, credential, level: 1, title: "", xp: 0, played: 0, badgeCodes: [], badgeCount: 0 });
+  }
   const [identity, facts, unlocked] = await c.env.DB.batch([
     stmt(c, `SELECT mc.number,mc.joined,coalesce(x.xp,0) xp FROM members m
       LEFT JOIN member_credentials mc ON mc.member=m.id LEFT JOIN xp_totals x ON x.member=m.id

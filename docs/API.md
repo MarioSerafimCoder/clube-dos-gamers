@@ -16,17 +16,17 @@ Erros de domínio retornam `{error}` e, em validação, `fields`. Better Auth ta
 | GET /auth/callback/google | Retorno do Google com state e code. Gerenciado pelo Better Auth. |
 | GET /me | `{id,role,status}` e nome, nickname, avatar, capa e `appearance` do próprio integrante. |
 | GET /appearance | Preferências visuais do integrante ativo da sessão: tema legado, `consoleTheme`, `mode`, movimento, som, volume e vibração. |
-| PUT /appearance | Atualiza as preferências da própria sessão. `consoleTheme` aceita `snes`, `playstation`, `gameboy`, `gameboy-color`, `megadrive` ou `null`; `mode` aceita `system`, `light` ou `dark`. Clientes antigos podem omitir os dois campos novos e o servidor preserva os valores atuais. |
+| PUT /appearance | Aplica apenas os campos enviados. O objeto opcional expected compara os valores editados com a base da gravação e retorna 409 em conflito. `consoleTheme` aceita `snes`, `playstation`, `gameboy`, `gameboy-color`, `megadrive` ou `null`; `mode` aceita `system`, `light` ou `dark`. Clientes antigos podem omitir os dois campos novos e o servidor preserva os valores atuais. |
 
 ## Feed e imagens
 
 | Método e caminho | Comportamento |
 |---|---|
 | GET /posts | `{items:FeedPost[],next:string|null,revision:number}`. 10 itens por padrão, limite 20. Repasse next como cursor. Filtros author, game, meeting, externalGame, reviewsOnly e saved. A sequência global é `created DESC,id DESC`; fixados não mudam a ordem. Retorna contagens, campos essenciais do autor e `likedByMe` e `savedByMe` da conta atual. |
-| GET /posts/updates?since=:revision | Sincronização incremental do feed global: `{reset,revision,posts,deleted,hasMore?,next?}`. Usa reset quando o histórico de alterações já expirou. |
+| GET /posts/updates?since=:revision | Sincronização incremental do feed global: `{reset,revision,posts,deleted,authors?,hasMore?,next?}`. Lê até 40 revisões por página e retorna as projeções de autores separadas. Usa reset quando o histórico de alterações já expirou. |
 | GET /posts/:id | Abre uma publicação diretamente, sem percorrer páginas antigas. Retorna o mesmo conteúdo compartilhado e as interações da conta atual. |
 | GET /posts/interactions?ids=1,2 | Interações da conta atual para até 100 IDs, em lote. |
-| POST /posts | PostInput. Imagens e menções são arrays de IDs. Retorna ID, HTTP 201. |
+| POST /posts | PostInput. Imagens e menções são arrays de IDs. O UUID opcional operation pertence ao titular. A repetição equivalente retorna o mesmo ID e uma divergência retorna 409. Retorna HTTP 201. |
 | PATCH /posts/:id | Autor envia `{body,spoiler,link?}`. |
 | DELETE /posts/:id | Autor ou administrador. Remove conteúdo associado. |
 | PUT /posts/:id/pin | Administrador envia `{pinned:boolean}`. |
@@ -78,10 +78,12 @@ O cron existente executa o sorteio após a meia-noite do dia 2 em America/Fortal
 | GET /meetings/:id | Dados do encontro, disponibilidade por horário/membro, presenças e contribuições. |
 | PATCH /meetings/:id | Administrador confirma ou reagenda um encontro. Aceita `cycle` em encontro que ainda está sem vínculo. |
 | PUT /meetings/:id/attendance | `{status}` em yes, maybe, no. |
-| PUT ou DELETE /slots/:id/availability | Marca ou remove a própria disponibilidade. |
+| PUT ou DELETE /slots/:id/availability | Marca ou remove a própria disponibilidade em planejamento, encontro agendado ou em andamento. Fora dessas fases retorna 409. |
 | POST /meetings/:id/contributions | `{item}`. |
 | DELETE /contributions/:id | Próprio integrante ou administrador. |
-| GET /members ou /members/:id | Diretório ou perfil. |
+| GET /members | Diretório com ID, nome, apelido e avatar. |
+| GET /members/:id | Perfil compartilhado com preferências públicas dentro do clube e dia e mês do aniversário quando preenchido. O ano só é retornado ao titular. |
+| GET /game-options | Página de até 30 jogos oficiais com items e next. Envie before=next para abrir outra página. |
 
 | PUT /profile | ProfileInput. Substitui o perfil próprio. avatar e cover recebem IDs de uploads privados próprios. |
 | GET /members/:id/history ou /members/:id/meetings | Participação individual em ciclos ou encontros. O histórico de encontros reúne intenções e check-ins sem resposta prévia, com `status` anulável, `verified`, `mode`, `cycle`, `published`, `officialScore` e a nota individual publicada `individualScore`. Os ciclos incluem título, mês, capa e avaliação pessoal. Publicações via GET /posts?author=ID. |
@@ -129,7 +131,7 @@ const { id } = await response.json();
 - `GET /polls/:id` retorna datas, opções e totais, `myVote`, `totalVotes`, `status`, `tied` e `winner`. Esses campos de votação se referem a decisões do clube. Rodadas mensais devolvem indicações sem totais e incluem `draw_entries`.
 - `GET /catalog` indica se a IGDB está habilitada e o ano limite. `GET /catalog/search?q=…&platform=…`, `GET /catalog/platforms`, `GET /catalog/games/:id` e `POST /catalog/import` com `{externalId}` exigem membro ativo. O administrador pode consultar metadados atuais em `GET /catalog/games/:id/refresh` e escolher quais mudanças aplicar pela edição manual.
 - `GET /admin/image-usage` retorna consumo agregado, por membro e limites em bytes.
-- `POST /auth/request-password-reset` recebe `{email}` e confirma a solicitação genericamente. `POST /auth/reset-password` recebe `{token,newPassword}`. Ambas dependem de remetente e credencial configurados.
+- `POST /auth/request-password-reset` recebe `{email}` e confirma a solicitação genericamente. `POST /auth/reset-password` recebe `{token,newPassword}`. O envio por e-mail exige remetente, credencial, comprovação de plano Free e reserva de cota. A solicitação pública continua genérica se o envio estiver fechado. Um token válido ainda pode redefinir a senha com o provedor configurado.
 - O ciclo retorna `participants`, `activeMembers` e `participation` como objeto JSON serializado de contagens por estado. Avaliações sem progresso ficam no acervo e na média do ciclo, enquanto a participação oficial exige progresso.
 
 ### Evolução 03.1 — explorar jogos e fichas IGDB
@@ -158,7 +160,7 @@ A leitura de perfis e do feed expõe fotos de perfil somente a integrantes ativo
 
 `GET /api/members/:id/achievements` retorna as conquistas realmente desbloqueadas de um integrante ativo, incluindo descrição, raridade, XP, data de obtenção e indicação de destaque. A rota exige sessão de integrante ativo, faz uma consulta em lote e não revela conquistas secretas ainda não obtidas.
 
-`GET /api/members/:id/progress-summary` exige integrante ativo e retorna `level`, `title`, `xp`, `played` e `credential` (`number` e `joined` em segundos Unix). `badgeCodes` contém até cinco conquistas desbloqueadas, ordenadas por destaque e data, e `badgeCount` informa o total desbloqueado. A rota retorna 404 para perfil indisponível e não expõe histórico de atividade ou jogos individuais.
+`GET /api/members/:id/progress-summary` exige integrante ativo e retorna `level`, `title`, `xp`, `played` e `credential` (`number` e `joined` em segundos Unix). `badgeCodes` contém até cinco conquistas desbloqueadas, ordenadas por destaque e data, e `badgeCount` informa o total desbloqueado. A rota retorna 404 para perfil indisponível. Durante a pausa de Jornada retorna paused e a credencial, com os campos de progresso vazios.
 
 `GET /api/progression/xp` retorna regras, recompensas efetivas, contadores diários e histórico recente da própria conta. `GET /api/me` registra o primeiro acesso elegível de cada dia. `POST /api/progression/active` registra o uso ativo elegível depois de dois minutos do primeiro acesso, no máximo uma vez por dia. O servidor calcula todos os valores. O dia usa o fuso de Fortaleza.
 
@@ -180,7 +182,7 @@ O filtro `all` do acervo inclui jogos das listas próprias, com deduplicação p
 
 ## Retrospectiva, memórias e calendário
 
-`GET /api/retrospective?year=AAAA&month=M&scope=mine|club` gera uma retrospectiva com dados registrados. O mês é opcional. A versão coletiva usa sessões históricas compartilhadas e participação pública nos ciclos. Experiências pessoais de catálogo entram apenas na retrospectiva do dono. A versão pessoal inclui a progressão e os códigos de até oito conquistas obtidas naquele período; a versão coletiva retorna `badgeCodes: null`.
+`GET /api/retrospective?year=AAAA&month=M&scope=mine|club` gera uma retrospectiva com dados registrados. O mês é opcional. A versão coletiva usa sessões históricas compartilhadas e participação pública nos ciclos. Experiências pessoais de catálogo entram apenas na retrospectiva do dono. Encontros contam check-ins vigentes em eventos concluídos, incluindo ouvintes. O coletivo conta cada evento uma vez. Jogos em andamento entram no total. A versão pessoal inclui a progressão e os códigos de até oito conquistas obtidas naquele período; a versão coletiva retorna `badgeCodes: null`.
 
 `GET /api/memories` lista fotos publicadas, com filtros por álbum, encontro, jogo, integrante e período. `GET /api/memories/options` apresenta opções. Criação e edição de álbum usam `POST /api/memories/albums` e `PUT /api/memories/albums/:id`, sem duplicar os arquivos. A remoção do álbum preserva as publicações.
 

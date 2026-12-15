@@ -5,10 +5,16 @@ import { verifyLobbyQuota, readLobbyQuota } from "../server/lobby-quota.ts";
 test("O cron só libera o Lobby com plano gratuito explícito e métricas completas", async () => {
   let proof;
   let calls = 0;
+  let reserved = 0;
   const env = {
     LOBBY_QUOTA_API_TOKEN:"fixture", LOBBY_QUOTA_ACCOUNT_ID:"a".repeat(32), READ_LIMITER:{},
-    DB:{prepare:()=>({bind:(_,value)=>({
-      run:async()=>{proof=value;}, first:async()=>proof,
+    DB:{prepare:sql=>({bind:(_,value)=>({
+      run:async()=>{proof=value; reserved=0;},
+      first:async()=> {
+        if (!sql.includes("INSERT INTO lobby_quota_reservation")) return proof;
+        if (reserved >= 256) return null;
+        return { reserved: reserved += 8 };
+      },
     })})},
   };
   const run = (plan, requests=1000, status=200) => verifyLobbyQuota(env, Date.now(), async url => {
@@ -23,6 +29,12 @@ test("O cron só libera o Lobby com plano gratuito explícito e métricas comple
   assert.equal(await readLobbyQuota(env),true);
   assert.equal(JSON.parse(proof).reason,"verified");
   assert.equal(calls,2);
+  for (let i=1;i<256;i++) assert.equal(await readLobbyQuota(env),true);
+  assert.equal(reserved,256);
+  assert.equal(await readLobbyQuota(env),false);
+  env.LOBBY_QUOTA_ACCOUNT_ID="b".repeat(32);
+  assert.equal(await readLobbyQuota(env),false);
+  env.LOBBY_QUOTA_ACCOUNT_ID="a".repeat(32);
   await run(free,36_000);
   assert.equal(await readLobbyQuota(env),false);
   assert.equal(JSON.parse(proof).reason,"quota_reserve_exceeded");

@@ -84,6 +84,7 @@ export const appearanceInputSchema = z.strictObject({
 export const storedAppearanceSchema = z.strictObject({
   ...preferenceFields,
 }).partial();
+export const appearancePatchSchema = storedAppearanceSchema;
 export type Appearance = z.infer<typeof appearanceSchema>;
 
 export const defaultAppearance: Appearance = {

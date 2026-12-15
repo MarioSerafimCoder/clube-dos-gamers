@@ -1,3 +1,4 @@
+import { MoreGames } from "./game-options";
 import { useState } from "react";
 import {
   game as gameSchema,
@@ -9,6 +10,7 @@ import {
   json,
   invalidateQueries,
   useQuery,
+  type Game,
   type GameDetails,
   type Meeting,
 } from "./api";
@@ -166,6 +168,7 @@ export default function Admin() {
                 </div>
               </div>
             ))}
+            <MoreGames />
           </section>
           <section className="card">
             <h2>Registrar ciclo de contingência</h2>
@@ -499,7 +502,7 @@ export default function Admin() {
 function GameSelect() {
   const { games } = useClub();
   return (
-    <label>
+    <><label>
       Jogo
       <select name="game" required>
         <option value="">Selecione um jogo</option>
@@ -509,7 +512,7 @@ function GameSelect() {
           </option>
         ))}
       </select>
-    </label>
+    </label><MoreGames /></>
   );
 }
 
@@ -518,6 +521,8 @@ function DrawReview({ id, close }: { id: number; close: () => void }) {
   const { games, notify } = useClub();
   const path = "/admin/games/" + id + "/draw-review";
   const review = useQuery<{ compatibility: string | null; equivalent: number | null; evidence: string } | null>(path);
+  const equivalent = review.data?.equivalent;
+  const linked = useQuery<Game>(equivalent && !games.some(game => game.id === equivalent) ? "/games/" + equivalent : null);
   return <Modal title="Revisar elegibilidade para sorteio" close={close}>
     <ErrorBox error={review.error} retry={review.retry} />
     {review.loading && <Loading />}
@@ -540,9 +545,12 @@ function DrawReview({ id, close }: { id: number; close: () => void }) {
       </select></label>
       <label>Mesmo jogo que<select name="equivalent" defaultValue={review.data?.equivalent ?? ""}>
         <option value="">Sem vínculo adicional</option>
+        {equivalent && !games.some(game => game.id === equivalent) &&
+          <option value={equivalent}>{linked.data?.title ?? "Jogo vinculado #" + equivalent}</option>}
         {games.filter(game => game.id !== id).map(game =>
           <option key={game.id} value={game.id}>{game.title} · {game.platform} · {game.year}</option>)}
       </select></label>
+      <MoreGames />
       <TextArea name="evidence" label="Fonte e motivo da revisão" required defaultValue={review.data?.evidence} />
     </ActionForm>}
   </Modal>;

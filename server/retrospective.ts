@@ -26,13 +26,13 @@ retrospective.get("/retrospective", async (c) => {
       LEFT JOIN games g ON g.id=s.game LEFT JOIN game_ratings r ON r.member=e.member AND r.provider=e.provider AND r.external_id=e.external_id
       WHERE e.member=?3 AND e.occurred>=?1 AND e.occurred<?2
     UNION ALL SELECT c.game,s.external_id,g.title,g.platform,g.genre,
-      unixepoch(c.month||'-01T03:00:00Z'),0,CASE WHEN p.status='finished' THEN 'finished' ELSE 'played' END,r.score
+      unixepoch(c.month||'-01T03:00:00Z'),0,CASE p.status WHEN 'tried' THEN 'played' ELSE p.status END,r.score
       FROM progress p JOIN cycles c ON c.id=p.cycle JOIN games g ON g.id=c.game
       JOIN members m ON m.id=p.member AND m.status='active'
       LEFT JOIN game_sources s ON s.game=g.id AND s.provider='igdb'
       LEFT JOIN ratings r ON r.cycle=p.cycle AND r.member=p.member
       WHERE c.month>=strftime('%Y-%m',?1,'unixepoch') AND c.month<strftime('%Y-%m',?2,'unixepoch')
-      AND p.status IN ('tried','finished') AND (?3 IS NULL OR p.member=?3))`;
+      AND p.status IN ('playing','tried','finished') AND (?3 IS NULL OR p.member=?3))`;
   const journal = `FROM ${records} j WHERE j.started>=?1 AND j.started<?2`;
   const aggregate = `SELECT count(*) sessionCount, coalesce(sum(j.duration),0) seconds,
     count(DISTINCT CASE WHEN j.status IN ('playing','played','finished','replaying')
@@ -45,8 +45,8 @@ retrospective.get("/retrospective", async (c) => {
     stmt(c, `SELECT
       (SELECT count(*) FROM member_activity a WHERE a.kind='poll.voted'
         AND a.occurred>=?1 AND a.occurred<?2 AND (?3 IS NULL OR a.member=?3)) votes,
-      (SELECT count(*) FROM attendance a JOIN meetings m ON m.id=a.meeting WHERE a.status='yes'
-        AND m.starts>=?1 AND m.starts<?2 AND m.starts<unixepoch() AND (?3 IS NULL OR a.member=?3)) encounters,
+      (SELECT count(*) FROM meetings m WHERE m.phase='completed' AND m.starts>=?1 AND m.starts<?2
+        AND EXISTS(SELECT 1 FROM verified_attendance a WHERE a.meeting=m.id AND (?3 IS NULL OR a.member=?3))) encounters,
       (SELECT count(*) FROM posts p JOIN members m ON m.id=p.author AND m.status='active' WHERE p.created>=?1 AND p.created<?2 AND (?3 IS NULL OR p.author=?3)) posts`, start, end, owner),
     ...["platform", "genre"].map((field) => stmt(c, `SELECT j.${field} name,count(*) count ${journal}
        AND j.${field}<>'' GROUP BY lower(j.${field}) ORDER BY count DESC,name LIMIT 5`, start, end, owner)),

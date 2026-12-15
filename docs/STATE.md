@@ -1,5 +1,34 @@
 # Estado do Clube dos Gamers
 
+## Correções P2 da auditoria de 14/12/2026
+
+| Item | Comportamento |
+| --- | --- |
+| 09 | Retrospectiva conta presenças confirmadas em encontros concluídos. Cada encontro aparece uma vez no coletivo. Jogos em andamento entram no total. |
+| 10 | Disponibilidade pode ser alterada durante planejamento, agendamento ou encontro em andamento. Contribuições não validadas podem ser adicionadas ou removidas nas duas últimas fases. O D1 valida a fase junto da escrita. |
+| 11 | Diretório reduzido aos dados de identificação. O ano de nascimento só aparece ao titular. |
+| 12 | Rascunho de texto tem prazo de sete dias e sai do dispositivo ao encerrar a conta explicitamente. |
+| 13 | Recolher ou excluir uma lista anonimiza o anúncio automático e mantém as interações. Renomear lista compartilhada atualiza o anúncio. |
+| 14 | Pausa de Jornada bloqueia conciliação, concessão e novas celebrações, com credencial acessível. Pausa de Acervo cobre também as ações pessoais do catálogo. |
+| 15 | Envio de recuperação depende de franquia atestada e reserva atômica. Redefinir com token válido continua disponível com o provedor configurado. |
+| 16 | Prova do Lobby vinculada à conta e ao dia UTC. Cada prova reserva até 256 sincronizações em lotes de oito por instância. Catálogo e YouTube exigem atestação de até 24 horas. |
+| 17 | Bio não invalida o feed. Mudança de nome, apelido ou avatar registra revisão por autor. |
+| 18 | Índices dos filtros do feed acompanham a ordem cronológica. Salvos começa pela associação do titular. |
+| 19 | Até 40 revisões por resposta e duas páginas por rodada. Mudanças de autor e exclusões propagam aos caches. |
+| 20 | Cursor e divisão de páginas usam ordem cronológica. Fixação só muda a apresentação. |
+| 21 | Acervo descarta preferências vazias, mantém listas e conteúdo registrado e retorna totais numéricos. |
+| 22 | Atualizações de feed e celebrações usam visibilidade, conectividade, atividade, espera após falha e exclusão de chamadas concorrentes entre abas quando disponível. O Lobby mantém os prazos existentes. |
+| 23 | A poda do catálogo lê o índice de tamanhos e recência em vez de clonar fichas. O feed grava só vistas afetadas. |
+| 24 | Miniaturas novas são extraídas no D1 na consulta autorizada. Pacotes legados continuam legíveis e o 304 evita a transferência. |
+| 25 | Uma tentativa de resolução antiga não pode gravar resultado nem liberar a reserva de uma tentativa nova. |
+| 26 | Preferências visuais são atualizadas por campo. Mudanças offline usam a base de cada campo e conflitos conservam o valor já confirmado. |
+| 27 | O compositor reutiliza o UUID da tentativa. O servidor deduplica por titular e valida a equivalência, inclusive com envio simultâneo. |
+| 28 | Seletores de jogos e listas no perfil têm paginação sob demanda. |
+| 29 | Diálogos transitórios do perfil fecham ao sair da seção. A tela e os filtros permanecem. |
+| 30 | Testes públicos e instrumentados usam builds separados. |
+
+O deploy reutiliza Worker Free, D1, cron e Static Assets dedicados. A migration 0045 troca quatro índices, adiciona a chave de publicação e guarda a posição das miniaturas novas. A reserva do Lobby usa uma escrita para até oito sincronizações. Sem atestação atual no provedor, recuperação por e-mail e resolução opcional de mídia permanecem fechadas. O acesso por Google já vinculado e o contato com a administração são as opções de contingência. Verificação de conta e franquia precede qualquer ativação desses envios.
+
 ## Correções de prioridade alta da auditoria de 14/12/2026
 
 A leitura de fotos privadas autoriza e entrega a mesma versão em uma consulta D1. Web Push respeita a pausa no cron, na fila e nas entregas após ações. A pausa social interrompe novas publicações opcionais e permite retirar consentimento. A edição de jogos preserva metadados IGDB. Uma nova linha de comentário concede XP uma vez no mesmo lote. O logout descarta a sessão nas outras abas abertas independentemente do cache. O Git ignora `output/` e os exemplos usam contas fictícias.

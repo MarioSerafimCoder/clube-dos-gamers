@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Appearance } from "../shared/appearance";
 import { api, invalidateQueries } from "./api";
+import { appearanceChange } from "./appearance-client";
 import { feedback, prepareFeedback } from "./feedback";
 import { ErrorBox } from "./ui";
 import { useClub } from "./context";
@@ -18,7 +19,9 @@ export default function AppearanceSettings({ appearance, update }: {
   async function save() {
     setBusy(true); setError("");
     try {
-      const next = await api<Appearance>("/appearance", "PUT", draft);
+      const { patch, expected } = appearanceChange(appearance, draft);
+      if (!Object.keys(patch).length) return;
+      const next = await api<Appearance>("/appearance", "PUT", { ...patch, expected });
       update(next);
       notify("Aparência salva");
       invalidateQueries("/appearance");

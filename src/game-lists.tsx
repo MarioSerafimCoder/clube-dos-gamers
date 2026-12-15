@@ -1,3 +1,4 @@
+import { MoreGames } from "./game-options";
 import { useEffect, useRef, useState } from "react";
 import type { GameList, GameListDetail, GameListInput, GameListItem } from "../shared/game-lists";
 import { api, date, invalidateQueries, useQuery } from "./api";
@@ -123,6 +124,7 @@ export default function GameLists({ selected }: { selected?: string }) {
             <option value="">Selecione</option>
             {games.map((game) => <option key={game.id} value={game.id}>{game.title}</option>)}
           </select></label>
+          <MoreGames />
         </ActionForm>}
         {!current.data.items.length && <Empty icon="game">Adicione um jogo à lista pela ficha dele ou pelo acervo do clube.</Empty>}
         {current.data.items.map((item, index, items) => <article className="list-row row between" key={item.id}>

@@ -17,23 +17,34 @@ export type Env = {
     IGDB_CLIENT_SECRET?: string;
     IGDB_MAX_YEAR?: string;
     YOUTUBE_API_KEY?: string;
+    YOUTUBE_FREE_VERIFIED_AT?: string;
     YOUTUBE_FREE_VERIFIED_UNTIL?: string;
     YOUTUBE_DAILY_BUDGET?: string;
     YOUTUBE_DAILY_SEARCH_BUDGET?: string;
+    CATALOG_FREE_VERIFIED_AT?: string;
     CATALOG_FREE_VERIFIED_UNTIL?: string;
     LOBBY_SYNC_VERIFIED_UNTIL?: string;
     LOBBY_QUOTA_API_TOKEN?: string;
     LOBBY_QUOTA_ACCOUNT_ID?: string;
     RESEND_API_KEY?: string;
     RECOVERY_FROM?: string;
+    RECOVERY_FREE_VERIFIED_AT?: string;
+    RECOVERY_FREE_VERIFIED_UNTIL?: string;
+    RECOVERY_DAILY_BUDGET?: string;
+    RECOVERY_PERIOD_BUDGET?: string;
   };
   Variables: { member: Member; preferences: Record<string, unknown> };
 };
 export type C = Context<Env>;
 export const isMeetingSync = (path: string) => /^\/api\/meetings\/\d+\/sync$/.test(path);
+export function freeAttestation(until: string | undefined, checked?: string, now = Date.now()) {
+  const expires = Date.parse(until ?? "");
+  const issued = Date.parse(checked ?? "");
+  return expires > now && issued <= now && expires <= issued + 86_400_000;
+}
 export function lobbySyncVerified(env: Env["Bindings"]) {
   const remaining = Date.parse(env.LOBBY_SYNC_VERIFIED_UNTIL ?? "") - Date.now();
-  return Boolean(env.READ_LIMITER && remaining > 0 && remaining <= 86_400_000);
+  return Boolean(env.ALLOW_PASSWORD_SIGNUP === "true" && env.READ_LIMITER && remaining > 0 && remaining <= 86_400_000);
 }
 export const router = () => new Hono<Env>();
 export function fail(

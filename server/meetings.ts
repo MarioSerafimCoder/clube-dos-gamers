@@ -145,42 +145,49 @@ meetings.put("/meetings/:id/attended", async (c) => {
   if (!verified.results.length) fail(409, "Credencial inválida ou encontro indisponível.");
   return c.json({ verified: true, ...verified.results[0] });
 });
-meetings.put("/slots/:id/availability", (c) =>
-  run(
-    c,
-    `INSERT INTO availability(slot,member)
+meetings.put("/slots/:id/availability", async (c) => {
+  const slot = c.req.param("id");
+  const [, window] = await c.env.DB.batch([
+    stmt(c, `INSERT INTO availability(slot,member)
       SELECT s.id,?2 FROM slots s JOIN meetings m ON m.id=s.meeting
-      WHERE s.id=?1 AND m.phase IN ('planning','scheduled','in_progress') ON CONFLICT DO NOTHING`,
-    c.req.param("id"),
-    me(c),
-  ),
-);
-meetings.delete("/slots/:id/availability", (c) =>
-  run(
-    c,
-    "DELETE FROM availability WHERE slot=? AND member=?",
-    c.req.param("id"),
-    me(c),
-  ),
-);
-meetings.post("/meetings/:id/contributions", async (c) =>
-  run(
-    c,
-    "INSERT INTO contributions(meeting,member,item) VALUES(?,?,?)",
-    c.req.param("id"),
-    me(c),
-    (await body(c, z.object({ item: short }))).item,
-  ),
-);
-meetings.delete("/contributions/:id", (c) =>
-  one(
-    c,
-    "DELETE FROM contributions WHERE id=? AND validator IS NULL AND (member=? OR ?='admin') RETURNING id",
-    c.req.param("id"),
-    me(c),
-    c.get("member").role,
-  ),
-);
+      WHERE s.id=?1 AND m.phase IN ('planning','scheduled','in_progress') ON CONFLICT DO NOTHING`, slot, me(c)),
+    stmt(c, "SELECT s.id FROM slots s JOIN meetings m ON m.id=s.meeting WHERE s.id=? AND m.phase IN ('planning','scheduled','in_progress')", slot),
+  ]);
+  if (!window.results.length) fail(409, "Disponibilidade encerrada");
+  return c.json({ ok: true });
+});
+meetings.delete("/slots/:id/availability", async (c) => {
+  const slot = c.req.param("id");
+  const eligible = "SELECT s.id FROM slots s JOIN meetings m ON m.id=s.meeting WHERE s.id=? AND m.phase IN ('planning','scheduled','in_progress')";
+  const [, window] = await c.env.DB.batch([
+    stmt(c, "DELETE FROM availability WHERE member=? AND slot IN (" + eligible + ")", me(c), slot),
+    stmt(c, eligible, slot),
+  ]);
+  if (!window.results.length) fail(409, "Disponibilidade encerrada");
+  return c.json({ ok: true });
+});
+meetings.post("/meetings/:id/contributions", async (c) => {
+  const { item } = await body(c, z.object({ item: short }));
+  const row = await stmt(c, `INSERT INTO contributions(meeting,member,item)
+    SELECT id,?2,?3 FROM meetings WHERE id=?1 AND phase IN ('scheduled','in_progress') RETURNING id`,
+    c.req.param("id"), me(c), item).first();
+  if (!row) fail(409, "Contribuições encerradas ou encontro indisponível");
+  return c.json(row);
+});
+meetings.delete("/contributions/:id", async (c) => {
+  const key = c.req.param("id");
+  const owner = me(c), role = c.get("member").role;
+  const [deleted, existing] = await c.env.DB.batch([
+    stmt(c, `DELETE FROM contributions WHERE id=?1 AND validator IS NULL AND (member=?2 OR ?3='admin')
+      AND EXISTS(SELECT 1 FROM meetings WHERE id=contributions.meeting AND phase IN ('scheduled','in_progress')) RETURNING id`, key, owner, role),
+    stmt(c, "SELECT 1 FROM contributions WHERE id=? AND (member=? OR ?='admin')", key, owner, role),
+  ]);
+  if (!deleted.results.length) {
+    if (existing.results.length) fail(409, "Contribuição validada ou encerrada");
+    fail(404, "Contribuição indisponível");
+  }
+  return c.json(deleted.results[0]);
+});
 meetings.patch("/meetings/:id", async (c) => {
   admin(c);
   const p = await body(c, meeting.omit({ slots: true }).extend({ cycle: id.optional() }));

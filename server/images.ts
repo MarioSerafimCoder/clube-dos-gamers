@@ -74,11 +74,12 @@ media.post("/images", async (c) => {
     fail(415, "Imagem inválida ou com metadados");
   const extended = mime !== "image/jpeg" || bytes.length > 98304;
   const base = extended ? new Uint8Array(1).buffer : data;
-  const fingerprint = await digest(variants.main.buffer.slice(variants.main.byteOffset, variants.main.byteOffset + variants.main.byteLength) as ArrayBuffer);
+  const fingerprint = await digest(variants.main.buffer as ArrayBuffer);
   const result = await c.env.DB.batch([
     stmt(c, purge),
-    stmt(c, "INSERT INTO images(owner,bytes,data,cache_token,xp_fingerprint) VALUES(?,?,?,?,?) RETURNING id",
-      me(c), base.byteLength, base, crypto.randomUUID(), fingerprint),
+    stmt(c, "INSERT INTO images(owner,bytes,data,cache_token,xp_fingerprint,thumb_start,thumb_length) VALUES(?,?,?,?,?,?,?) RETURNING id",
+      me(c), base.byteLength, base, crypto.randomUUID(), fingerprint,
+      variants.thumbnail ? variants.thumbnail.byteOffset + 1 : null, variants.thumbnail?.byteLength ?? null),
     ...(extended ? [stmt(c, "INSERT INTO image_payloads VALUES(last_insert_rowid(),?,?,?)", mime, data.byteLength, data)] : []),
   ]);
   return c.json(result[1].results[0], 201);
@@ -110,13 +111,17 @@ media.get("/images/:id", async (c) => {
           WHERE a.image=i.id AND j.shared=1 AND m.status='active'))
     )
     SELECT mime,etag,CASE WHEN etag IS NOT NULL AND etag=?4 THEN NULL ELSE
-      (SELECT coalesce(p.data,i.data) FROM images i LEFT JOIN image_payloads p ON p.image=i.id
+      (SELECT CASE WHEN ?5=1 AND i.thumb_start IS NOT NULL AND i.thumb_length IS NOT NULL
+        AND p.mime='image/webp' AND i.thumb_start+i.thumb_length-1<=p.bytes
+        THEN substr(p.data,i.thumb_start,i.thumb_length) ELSE coalesce(p.data,i.data) END
+      FROM images i LEFT JOIN image_payloads p ON p.image=i.id
         WHERE i.id=authorized.id) END data
     FROM authorized`,
     id,
     me(c),
     thumbnail ? "-thumb" : "",
     c.req.header("If-None-Match") ?? null,
+    Number(thumbnail),
   ).first<{ mime: string; etag: string | null; data: number[] | null }>();
   if (!row) fail(404, "Imagem ausente");
   const headers = {
@@ -128,6 +133,6 @@ media.get("/images/:id", async (c) => {
   };
   if (row.data === null) return c.body(null, 304, headers);
   const bytes = new Uint8Array(row.data);
-  const variants = row.mime === "image/webp" ? splitWebpVariants(bytes) : undefined;
-  return c.body(new Uint8Array(thumbnail && variants?.thumbnail ? variants.thumbnail : variants?.main ?? bytes), 200, headers);
+  const variants = row.mime === "image/webp" ? splitWebpVariants(bytes, thumbnail) : undefined;
+  return c.body((thumbnail && variants?.thumbnail ? variants.thumbnail : variants?.main ?? bytes) as Uint8Array<ArrayBuffer>, 200, headers);
 });

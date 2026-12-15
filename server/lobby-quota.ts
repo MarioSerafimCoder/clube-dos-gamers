@@ -73,7 +73,7 @@ export async function verifyLobbyQuota(env:Bindings, time:number, request = fetc
     const [current] = usageData.data.data.viewer.accounts;
     const {rowsRead,rowsWritten} = current.d1[0].sum;
     if (current.workers[0].sum.requests + 35_000 <= 70_000 &&
-        rowsRead + 650_000 <= 3_500_000 && rowsWritten + 100 <= 70_000)
+        rowsRead + 650_000 <= 3_500_000 && rowsWritten + 3500 <= 70_000)
       { until = Math.min(time + lifetime, start + 86_400_000); reason = "verified"; }
     else reason = "quota_reserve_exceeded";
   } catch {
@@ -81,19 +81,42 @@ export async function verifyLobbyQuota(env:Bindings, time:number, request = fetc
   }
   await env.DB.prepare(`INSERT INTO settings(key,value) VALUES(?,?)
     ON CONFLICT(key) DO UPDATE SET value=excluded.value
-    WHERE json_extract(settings.value,'$.checked') < ?`)
-    .bind(key, JSON.stringify({checked:time,until,reason}), time).run();
+    WHERE coalesce(json_extract(CASE WHEN json_valid(settings.value) THEN settings.value ELSE '{}' END,'$.checked'),0) < ?`)
+    .bind(key, JSON.stringify({account,checked:time,until,reason}), time).run();
 }
+
+const permits = new Map<string, { checked: number; remaining: number }>();
 
 export async function readLobbyQuota(env:Bindings) {
   if (!env.LOBBY_QUOTA_API_TOKEN) return undefined;
   if (!env.LOBBY_QUOTA_ACCOUNT_ID || !env.LOBBY_QUOTA_API_TOKEN || !env.READ_LIMITER) return false;
   try {
     const value = await env.DB.prepare("SELECT value FROM settings WHERE key=?").bind(key).first<string>("value");
-    const proof = z.object({checked:count,until:count}).parse(JSON.parse(value ?? "null"));
+    const proof = z.object({account:z.string(),checked:count,until:count}).parse(JSON.parse(value ?? "null"));
     const now = Date.now();
-    return proof.checked <= now && proof.until > now && proof.until <= proof.checked + lifetime &&
-      dayStart(now) === dayStart(proof.checked);
+    if (proof.account !== env.LOBBY_QUOTA_ACCOUNT_ID || proof.checked > now || proof.until <= now ||
+        proof.until > proof.checked + lifetime || dayStart(now) !== dayStart(proof.checked)) return false;
+    const local = permits.get(proof.account);
+    if (local?.checked === proof.checked && local.remaining > 0) {
+      local.remaining--;
+      return true;
+    }
+    // 256 starts per proof, amortized in blocks of 8. An unused block expires with the proof.
+    const reservation = await env.DB.prepare(`INSERT INTO lobby_quota_reservation(singleton,account,checked,reserved)
+      SELECT 1,?1,?2,8 FROM settings WHERE key=?3 AND json_valid(value)
+        AND json_extract(value,'$.account')=?1 AND json_extract(value,'$.checked')=?2
+        AND json_extract(value,'$.until')>?4
+      ON CONFLICT(singleton) DO UPDATE SET account=excluded.account,checked=excluded.checked,
+        reserved=CASE WHEN lobby_quota_reservation.account=?1 AND lobby_quota_reservation.checked=?2 THEN reserved+8 ELSE 8 END
+      WHERE lobby_quota_reservation.account<>?1 OR lobby_quota_reservation.checked<?2
+        OR (lobby_quota_reservation.checked=?2 AND reserved<=248) RETURNING reserved`)
+      .bind(proof.account, proof.checked, key, now).first();
+    if (!reservation || Date.now() >= proof.until) return false;
+    const shared = permits.get(proof.account);
+    if (shared?.checked === proof.checked) shared.remaining += 7;
+    else if (!shared || shared.checked < proof.checked) permits.set(proof.account, { checked: proof.checked, remaining: 7 });
+    else return false;
+    return true;
   } catch {
     return false;
   }

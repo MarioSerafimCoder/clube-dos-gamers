@@ -48,7 +48,7 @@ async function sharedPage(c: Parameters<typeof me>[0], ids: number[], next: stri
       LEFT JOIN like_counts ON like_counts.post=p.id LEFT JOIN comment_counts ON comment_counts.post=p.id
       LEFT JOIN image_rows ON image_rows.post=p.id
       LEFT JOIN mention_rows ON mention_rows.post=p.id
-    ORDER BY p.created DESC,p.id DESC`, ...(viewer ? [JSON.stringify(ids), viewer] : [JSON.stringify(ids)])).all<Record<string, unknown>>();
+    ORDER BY p.created DESC,p.id DESC`, ...(viewer ? [JSON.stringify(ids), viewer] : [JSON.stringify(ids)])).all<Record<string, unknown> & { id: number }>();
   return {
     items: result.results.map((post) => ({
       ...post,
@@ -92,15 +92,16 @@ feed.get("/posts", async (c) => {
   }
   if (q.reviewsOnly === "1")
     filters.push("EXISTS(SELECT 1 FROM game_reviews gr WHERE gr.post=p.id)");
+  const source = q.saved === "1" ? "saved_posts sp CROSS JOIN posts p ON p.id=sp.post" : "posts p";
   if (q.saved === "1") {
-    filters.push("EXISTS(SELECT 1 FROM saved_posts sp WHERE sp.post=p.id AND sp.member=?)");
+    filters.push("sp.member=?");
     args.push(me(c));
   }
   const start = performance.now();
   const load = async (): Promise<FeedPage> => {
     const [stateResult, selected] = await c.env.DB.batch<{ id: number; created: number; revision: number; cleaned_at: number }>([
       stmt(c, "SELECT revision,cleaned_at FROM feed_state WHERE id=1"),
-      stmt(c, `SELECT p.id,p.created FROM posts p WHERE ${filters.join(" AND ")}
+      stmt(c, `SELECT p.id,p.created FROM ${source} WHERE ${filters.join(" AND ")}
         ORDER BY p.created DESC,p.id DESC LIMIT ?`, ...args, requestedLimit + 1),
     ]);
     const state = stateResult.results[0];
@@ -156,16 +157,21 @@ feed.get("/posts/updates", async (c) => {
     const page = await sharedPage(c, selected.results.map((row) => row.id), selected.results.length === 10 && last ? last.created + "." + last.id : null, revision);
     return c.json({ reset: true, revision, posts: await personalize(c, page.items), deleted: [], next: page.next });
   }
-  const changed = await stmt(c, `WITH changed(post,revision) AS (
-      SELECT post,max(id) FROM feed_changes WHERE id>? GROUP BY post ORDER BY max(id) LIMIT 201
-    ) SELECT changed.post,changed.revision,CASE WHEN posts.id IS NULL THEN 1 ELSE 0 END deleted
-      FROM changed LEFT JOIN posts ON posts.id=changed.post ORDER BY changed.revision`, since)
-    .all<{ post: number; revision: number; deleted: number }>();
-  const hasMore = changed.results.length > 200, events = changed.results.slice(0, 200);
-  const ids = events.filter((event) => !event.deleted).map((event) => event.post);
-  const posts = await sharedPage(c, ids, null, revision);
-  return c.json({ reset: false, revision: hasMore ? events.at(-1)?.revision ?? since : revision,
-    posts: await personalize(c, posts.items), deleted: events.filter((event) => event.deleted).map((event) => event.post), hasMore });
+  const changed = await stmt(c, `SELECT post,id revision,author FROM feed_changes
+    WHERE id>? AND id<=? ORDER BY id LIMIT 41`, since, revision)
+    .all<{ post: number; revision: number; author: string | null }>();
+  const hasMore = changed.results.length > 40, events = changed.results.slice(0, 40);
+  const ids = [...new Set(events.filter(event => !event.author).map(event => event.post))];
+  const authors = [...new Set(events.flatMap(event => event.author ? [event.author] : []))];
+  const [posts, profiles] = await Promise.all([
+    sharedPage(c, ids, null, revision, me(c)),
+    authors.length ? stmt(c, `SELECT m.id,u.name authorName,m.nickname authorNickname,m.avatar authorAvatar
+      FROM json_each(?) a JOIN members m ON m.id=a.value JOIN user u ON u.id=m.id`,
+      JSON.stringify(authors)).all() : null,
+  ]);
+  const available = new Set(posts.items.map(item => item.id));
+  return c.json({ reset: false, revision: hasMore ? events.at(-1)!.revision : revision,
+    posts: posts.items, deleted: ids.filter(id => !available.has(id)), authors: profiles?.results ?? [], hasMore });
 });
 
 feed.get("/posts/:id", async (c) => {
@@ -182,12 +188,16 @@ feed.post("/posts", async (c) => {
     key = crypto.randomUUID(),
     owner = me(c);
   const images = [...new Set(p.images)];
+  const operationSignature = p.operation ? await digest(JSON.stringify([
+    p.body, p.link ?? null, p.game ?? null, p.externalGame ?? null, p.meeting ?? null, p.spoiler, images, [...new Set(p.mentions)].sort(),
+  ])) : null;
   const available =
     "owner=? AND post IS NULL AND NOT EXISTS(SELECT 1 FROM members WHERE avatar=images.id OR cover=images.id) AND NOT EXISTS(SELECT 1 FROM journal_images WHERE image=images.id) AND id IN (SELECT value FROM json_each(?))";
   const insert = stmt(
     c,
-    `INSERT INTO posts(author,body,link,game,game_provider,external_game_id,meeting,spoiler,operation)
- SELECT ?,?,?,?,?,?,?,?,? WHERE (SELECT count(*) FROM images WHERE ${available})=? RETURNING id`,
+    `INSERT INTO posts(author,body,link,game,game_provider,external_game_id,meeting,spoiler,operation,client_operation,operation_signature)
+ SELECT ?,?,?,?,?,?,?,?,?,?,? WHERE (SELECT count(*) FROM images WHERE ${available})=?
+ ON CONFLICT(author,client_operation) WHERE client_operation IS NOT NULL DO NOTHING RETURNING id`,
     owner,
     p.body,
     p.link ?? null,
@@ -197,6 +207,8 @@ feed.post("/posts", async (c) => {
     p.meeting ?? null,
     +p.spoiler,
     key,
+    p.operation ?? null,
+    operationSignature,
     owner,
     JSON.stringify(images),
     images.length,
@@ -227,8 +239,14 @@ feed.post("/posts", async (c) => {
         )
       ) ELSE ?3 END FROM posts p WHERE p.operation=?4`, images.length ? "photo" : "post", +photoOnly, signature, key),
   ]);
-  if (!result[0].results.length) fail(409, "Imagem indisponível");
-  return c.json(result[0].results[0], 201);
+  if (result[0].results.length) return c.json(result[0].results[0], 201);
+  if (p.operation) {
+    const previous = await stmt(c, "SELECT id,operation_signature FROM posts WHERE author=? AND client_operation=?", owner, p.operation)
+      .first<{ id: number; operation_signature: string }>();
+    if (previous?.operation_signature === operationSignature) return c.json({ id: previous!.id }, 201);
+    if (previous) fail(409, "Este envio já corresponde a outra publicação");
+  }
+  fail(409, "Imagem indisponível");
 });
 feed.patch("/posts/:id", async (c) => {
   const p = await body(

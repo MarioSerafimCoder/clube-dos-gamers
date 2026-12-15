@@ -20,17 +20,21 @@ social.get("/celebrations", async (c) => {
     const updates = newLevels.flatMap((item) => {
       const award = item.level === bezelLevel;
       const items = [stmt(c, `INSERT INTO celebration_events(member,kind,ref,title,details,xp)
-        VALUES(?,'level',?,?,?,0) ON CONFLICT(member,kind,ref) DO NOTHING`, member, String(item.level),
+        SELECT ?,'level',?,?,?,0 WHERE NOT EXISTS(SELECT 1 FROM paused_club_features WHERE feature='journey')
+        ON CONFLICT(member,kind,ref) DO NOTHING`, member, String(item.level),
         `Nível ${item.level} · ${item.title}`, "Novo nível alcançado")];
       if (award) items.push(stmt(c, `INSERT INTO celebration_events(member,kind,ref,title,details,xp)
-        VALUES(?,'cosmetic',?,?,?,0) ON CONFLICT(member,kind,ref) DO NOTHING`, member, String(item.level),
+        SELECT ?,'cosmetic',?,?,?,0 WHERE NOT EXISTS(SELECT 1 FROM paused_club_features WHERE feature='journey')
+        ON CONFLICT(member,kind,ref) DO NOTHING`, member, String(item.level),
         "Moldura desbloqueada", "Moldura disponível no perfil"));
       items.push(stmt(c, `INSERT INTO posts(author,body,activity_kind,activity_ref,activity_title)
         SELECT ?,?,'level',? ,? WHERE EXISTS(SELECT 1 FROM social_activity_preferences WHERE member=? AND kind='level' AND enabled=1)
+        AND NOT EXISTS(SELECT 1 FROM paused_club_features WHERE feature='journey')
         ON CONFLICT DO NOTHING`, member, `Alcançou o nível ${item.level} · ${item.title}.`, `level:${item.level}`, item.title, member));
       return items;
     });
-    updates.push(stmt(c, `INSERT INTO celebration_levels(member,level,updated) VALUES(?,?,unixepoch())
+    updates.push(stmt(c, `INSERT INTO celebration_levels(member,level,updated)
+      SELECT ?,?,unixepoch() WHERE NOT EXISTS(SELECT 1 FROM paused_club_features WHERE feature='journey')
       ON CONFLICT(member) DO UPDATE SET level=max(celebration_levels.level,excluded.level),updated=unixepoch()`, member, level.level));
     await c.env.DB.batch(updates);
   }

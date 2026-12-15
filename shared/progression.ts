@@ -113,6 +113,7 @@ export type EarnedBadge = Omit<Badge, "metric" | "secret"> & {
   pinned: boolean;
 };
 export type ProfileProgress = {
+  paused?: true;
   level: number;
   title: string;
   xp: number;

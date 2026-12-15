@@ -109,7 +109,7 @@ app.get("/me", async (c) => {
 });
 app.use("*", async (c, next) => {
   const path = c.req.path;
-  const feature = apiFeature(path);
+  const feature = apiFeature(path, c.req.method);
   const disabled = feature ? await disabledFeatures(c) : null;
   if (feature && disabled?.includes(feature)) fail(503, "Este recurso está pausado no clube");
   await next();

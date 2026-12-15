@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useLayoutEffect, useState } from "react";
 import { performanceEnabled, useDiagnosticLifecycle } from "./performance";
 import {
   profile as profileSchema,
@@ -56,6 +56,9 @@ export function ProfilePage({ id, section = "" }: { id: string; section?: string
   const [edit, setEdit] = useState(false),
     [guideOpen, setGuideOpen] = useState(false),
     [install, setInstall] = useState(false), [settingsOpen, setSettingsOpen] = useState(false);
+  useLayoutEffect(() => () => {
+    setSettingsOpen(false); setEdit(false); setGuideOpen(false); setInstall(false);
+  }, [id, section]);
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
     (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const android = /Android/i.test(navigator.userAgent);
@@ -65,7 +68,8 @@ export function ProfilePage({ id, section = "" }: { id: string; section?: string
   if (query.error && !query.data) return <ErrorBox error={query.error} retry={query.retry} />;
   const person = query.data!,
     ownProfile = id === member.id,
-    p = json<Partial<ProfileInput>>(person.profile, {});
+    p = json<Partial<ProfileInput>>(person.profile, {}),
+    birthday = p.birthday?.slice(5) ?? person.birthdayMonthDay;
   const cycles = history.data ?? [];
   const encounters = meetings.data ?? [];
   return (
@@ -73,10 +77,10 @@ export function ProfilePage({ id, section = "" }: { id: string; section?: string
       <ErrorBox error={query.error} retry={query.retry} />
       <ErrorBox error={progress.error} retry={progress.retry} />
       <ProfileCredential key={id} person={person} bio={p.bio} progress={progress.data}
-        loading={progress.loading} showProgress={tab !== "journey"}
+        loading={progress.loading} showProgress={tab !== "journey" && !progress.data?.paused}
         onXpGuide={() => setGuideOpen(true)} onEdit={ownProfile ? () => setEdit(true) : undefined}
         onSettings={ownProfile ? () => setSettingsOpen(true) : undefined} />
-      {(p.favoriteGame || p.favoriteConsole || p.firstConsole || p.birthday || p.genres?.length || p.games?.length) ? <details className="profile-details"><summary>Preferências e detalhes</summary><div className="profile-facts">
+      {(p.favoriteGame || p.favoriteConsole || p.firstConsole || birthday || p.genres?.length || p.games?.length) ? <details className="profile-details"><summary>Preferências e detalhes</summary><div className="profile-facts">
         {p.favoriteGame && (
           <span>
             Jogo favorito <strong>{p.favoriteGame}</strong>
@@ -92,11 +96,11 @@ export function ProfilePage({ id, section = "" }: { id: string; section?: string
             Primeiro videogame <strong>{p.firstConsole}</strong>
           </span>
         )}
-        {p.birthday && (
+        {birthday && (
           <span>
             Aniversário{" "}
             <strong>
-              {p.birthday.slice(8, 10)}/{p.birthday.slice(5, 7)}
+              {birthday.slice(3, 5)}/{birthday.slice(0, 2)}
             </strong>
           </span>
         )}

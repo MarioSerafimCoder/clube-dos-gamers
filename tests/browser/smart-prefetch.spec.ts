@@ -1,6 +1,12 @@
 import { test, expect, type Page } from "@playwright/test";
 import { fixture } from "../fixtures/navigation";
 
+test.beforeEach(async ({ page }) => {
+  const home = await page.request.get("/");
+  const entry = (await home.text()).match(/src="([^"]*index-[^"]+\.js)"/)?.[1];
+  expect(entry).toBeTruthy();
+  expect(await (await page.request.get(entry!)).text()).toContain("__CDG_PERFORMANCE__");
+});
 test.use({ serviceWorkers: "block", viewport: { width: 390, height: 844 } });
 const go = (page: Page, route: string) => page.evaluate(route => { location.hash = route; }, route);
 const events = (page: Page) => page.evaluate(() => window.__CDG_PERFORMANCE__?.snapshot().events ?? []);

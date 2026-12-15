@@ -18,7 +18,7 @@ collection.get("/collection", async (c) => {
   ), ids(external_id) AS (
     SELECT game FROM listed WHERE provider='igdb'
     UNION
-    SELECT external_id FROM personal_games WHERE member=?1 AND provider='igdb'
+    SELECT external_id FROM personal_games WHERE member=?1 AND provider='igdb' AND (status IS NOT NULL OR favorite=1 OR wishlist=1)
     UNION SELECT external_id FROM game_ratings WHERE member=?1 AND provider='igdb'
     UNION SELECT external_id FROM game_reviews WHERE member=?1 AND provider='igdb'
   ), local_ranked AS (
@@ -47,14 +47,29 @@ collection.get("/collection", async (c) => {
     LEFT JOIN local_ranked l ON l.game=g.id AND l.sequence=1
     LEFT JOIN personal_games p ON p.member=?1 AND p.provider='club' AND p.external_id=g.id)`;
   const conditions = { all: "1", want: "(wishlist=1 OR status='want')", favorite: "favorite=1", playing: "status='playing'", played: "status IN ('played','finished')", finished: "status='finished'", rated: "rating IS NOT NULL", reviewed: "review IS NOT NULL" };
-  const pageQuery = stmt(c, `${source} SELECT * FROM entries WHERE ${conditions[filter]} AND cursor<?2 ORDER BY cursor DESC LIMIT 25`, me(c), before);
-  const [page, totals] = counts === "0" ? [await pageQuery.all(), undefined] : await c.env.DB.batch([
-    pageQuery,
-    stmt(c, `${source} SELECT count(*) "all",sum(wishlist=1 OR status='want') want,sum(favorite=1) favorite,
-      sum(status='playing') playing,sum(status IN ('played','finished')) played,sum(status='finished') finished,
-      sum(rating IS NOT NULL) rated,sum(review IS NOT NULL) reviewed FROM entries`, me(c)),
-  ]);
-  const items = page.results.slice(0, 24) as { cursor: number; id: number; provider: string; cover: string | null; title: string }[];
+  const pageSql = `SELECT * FROM entries WHERE ${conditions[filter]} AND cursor<?2 ORDER BY cursor DESC LIMIT 25`;
+  const totalsSql = `SELECT count(*) "all",coalesce(sum(wishlist=1 OR status='want'),0) want,
+    coalesce(sum(favorite=1),0) favorite,coalesce(sum(status='playing'),0) playing,
+    coalesce(sum(status IN ('played','finished')),0) played,coalesce(sum(status='finished'),0) finished,
+    coalesce(sum(rating IS NOT NULL),0) rated,coalesce(sum(review IS NOT NULL),0) reviewed FROM entries`;
+  type Row = { cursor: number; id: number; provider: string; cover: string | null; title: string };
+  let rows: Record<string, unknown>[];
+  let totals: Record<string, number> | undefined;
+  if (counts === "0") {
+    rows = (await stmt(c, source + " " + pageSql, me(c), before).all()).results;
+  } else {
+    // One materialized projection serves both the bounded page and the totals.
+    const summary = await stmt(c, `${source.replace("entries AS (", "entries AS MATERIALIZED (")},
+      page AS (${pageSql}), totals AS (${totalsSql})
+      SELECT (SELECT json_group_array(json_object('cursor',cursor,'id',id,'provider',provider,'cycle',cycle,
+        'title',title,'cover',cover,'status',status,'wishlist',wishlist,'favorite',favorite,'rating',rating,'review',review)) FROM page) items,
+        json_object('all',"all",'want',want,'favorite',favorite,'playing',playing,'played',played,
+          'finished',finished,'rated',rated,'reviewed',reviewed) counts FROM totals`,
+      me(c), before).first<{ items: string; counts: string }>();
+    rows = JSON.parse(summary?.items ?? "[]");
+    totals = summary ? JSON.parse(summary.counts) : undefined;
+  }
+  const items = rows.slice(0, 24) as Row[];
   const missing = items.filter(game => game.provider === "igdb" && !game.cover);
   if (missing.length) {
     try {
@@ -65,5 +80,5 @@ collection.get("/collection", async (c) => {
       }
     } catch { /* Personal records remain available when optional metadata is unavailable. */ }
   }
-  return c.json({ items, next: page.results.length > 24 ? items.at(-1)?.cursor : null, counts: totals?.results[0] });
+  return c.json({ items, next: rows.length > 24 ? items.at(-1)?.cursor : null, counts: totals });
 });

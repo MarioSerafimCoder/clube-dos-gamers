@@ -1,3 +1,4 @@
+import { useGameOptions } from "./game-options";
 import { createContext, useEffect, lazy, Suspense, useContext, useRef, useState, type ReactNode } from "react";
 import { api, invalidateQueries, useQuery, type Game, type NominationStatus, type PollDetails } from "./api";
 import { useClub } from "./context";
@@ -124,8 +125,8 @@ export function NominationPicker({ details, close }: { details?: PollDetails; cl
   const poll = details ?? query?.data;
   const [catalogOpen, setCatalogOpen] = useState(false);
   const [selected, setSelected] = useState<Game | null>(null);
-  const games = useQuery<Game[]>("/games", version);
-  const options = games.data ?? [];
+  const games = useGameOptions(Boolean(poll), version);
+  const options = games.items;
   const nomineeId = selected?.id ?? "";
   const saved = useQuery<import("../shared/collection").CollectionPage>(poll && !member.disabled?.includes("personal") ? "/collection?filter=want&counts=0" : null);
   const mine = poll?.options.filter(option => option.member === member.id) ?? [];
@@ -143,6 +144,7 @@ export function NominationPicker({ details, close }: { details?: PollDetails; cl
           {options.map((game) => <option key={game.id} value={game.id}>{game.title}</option>)}
         </select>
       </label>
+      {games.next && <button type="button" className="text-button" disabled={games.loading} onClick={games.load}>Carregar mais jogos</button>}
       {selected && <NominateGame key={selected.id} game={{ provider: "club", id: selected.id }} details={details} onSaved={close} />}
       <details onToggle={(event) => setCatalogOpen(event.currentTarget.open)}>
         <summary>Buscar jogo na IGDB</summary>

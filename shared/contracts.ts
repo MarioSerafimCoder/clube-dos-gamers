@@ -21,6 +21,7 @@ export const game = z.object({
 export const post = z
   .object({
     body: note,
+    operation: z.uuid().optional(),
     link: url.nullish(),
     game: id.nullish(),
     externalGame: z.object({ provider: z.literal("igdb"), id }).optional(),

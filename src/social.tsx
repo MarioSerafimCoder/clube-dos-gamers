@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { rarityNames, type Rarity } from "../shared/progression";
-import { api, invalidateQueries, useQuery, type Person } from "./api";
+import { api, invalidateQueries, setQueryData, useQuery, type Person } from "./api";
 import { useClub } from "./context";
 import { AchievementSprite } from "./achievement-icon";
 import { Avatar, ErrorBox, GameCover, Icon, Loading } from "./ui";
+import { watchForeground } from "./foreground-refresh";
 import type { FeedbackCue } from "./feedback";
 
 type Celebration = {
@@ -17,7 +18,8 @@ const celebrationCue = (event: Celebration): FeedbackCue => event.kind === "achi
 
 export function CelebrationCenter({ onActive }: { onActive: (value: boolean) => void }) {
   const { member, people, playFeedback } = useClub();
-  const query = useQuery<Celebration[]>(member.status === "active" ? "/celebrations" : null);
+  const enabled = member.status === "active" && !member.disabled?.includes("journey");
+  const query = useQuery<Celebration[]>(enabled ? "/celebrations" : null);
   const [queue, setQueue] = useState<Celebration[]>([]), [active, setActive] = useState<Celebration | null>(null), [retry, setRetry] = useState(0);
   const seen = useRef(new Set<number>()), feedbackRef = useRef(playFeedback);
   const displayed = useRef(new Set<number>());
@@ -42,12 +44,15 @@ export function CelebrationCenter({ onActive }: { onActive: (value: boolean) => 
     });
   }, [query.data]);
   useEffect(() => {
-    if (member.status !== "active") return;
-    const poll = () => { if (navigator.onLine && document.visibilityState === "visible") invalidateQueries("/celebrations"); };
-    const timer = window.setInterval(poll, 30000);
-    document.addEventListener("visibilitychange", poll);
-    return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", poll); };
-  }, [member.id, member.status]);
+    if (!enabled) return;
+    const controller = new AbortController();
+    const stop = watchForeground(async () => {
+      const next = await api<Celebration[]>("/celebrations", "GET", undefined, controller.signal);
+      if (!controller.signal.aborted) setQueryData<Celebration[]>("/celebrations", previous =>
+        previous && previous.length === next.length && previous.every((event, index) => event.id === next[index].id) ? previous : next);
+    }, 90_000, "celebrations:" + member.id);
+    return () => { controller.abort(); stop(); };
+  }, [enabled, member.id]);
   useEffect(() => {
     const event = queue[0];
     if (!event || active || finishing.current) return;

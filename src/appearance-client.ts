@@ -1,4 +1,4 @@
-import { appearanceSchema, type Appearance } from "../shared/appearance";
+import { appearancePatchSchema, appearanceSchema, type Appearance } from "../shared/appearance";
 
 const activeKey = "clube-appearance-last";
 const cacheKey = (id: string) => "clube-appearance:" + id;
@@ -43,16 +43,27 @@ export function readAppearanceCache(id: string): Appearance | null {
   } catch { return null; }
 }
 
-export function queueAppearance(id: string, appearance: Appearance) {
-  try { storage()?.setItem(pendingKey(id), JSON.stringify(appearance)); } catch { /* storage is optional */ }
+type AppearanceChange = Partial<Appearance>;
+export function appearanceChange(previous: Appearance, next: Appearance) {
+  const fields = (Object.keys(next) as (keyof Appearance)[]).filter(key => previous[key] !== next[key]);
+  const patch = Object.fromEntries(fields.map(key => [key, next[key]])) as AppearanceChange;
+  const expected = Object.fromEntries(fields.map(key => [key, previous[key]])) as AppearanceChange;
+  return { patch, expected };
+}
+export function queueAppearance(id: string, previous: Appearance, appearance: Appearance) {
+  const queued = readQueuedAppearance(id);
+  const { patch, expected } = appearanceChange(previous, appearance);
+  try { storage()?.setItem(pendingKey(id), JSON.stringify({
+    patch: { ...queued?.patch, ...patch }, expected: { ...expected, ...queued?.expected },
+  })); } catch { /* Storage is optional. */ }
 }
 
-export function readQueuedAppearance(id: string): Appearance | null {
+export function readQueuedAppearance(id: string): { patch: AppearanceChange; expected: AppearanceChange } | null {
   try {
-    const raw = storage()?.getItem(pendingKey(id));
-    if (!raw) return null;
-    const parsed = appearanceSchema.safeParse(JSON.parse(raw));
-    return parsed.success ? parsed.data : null;
+    const raw = JSON.parse(storage()?.getItem(pendingKey(id)) ?? "null");
+    const patch = appearancePatchSchema.safeParse(raw?.patch);
+    const expected = appearancePatchSchema.safeParse(raw?.expected);
+    return patch.success && expected.success ? { patch: patch.data, expected: expected.data } : null;
   } catch { return null; }
 }
 

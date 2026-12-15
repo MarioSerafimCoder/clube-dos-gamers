@@ -180,7 +180,7 @@ test("ficha antiga atualiza somente a mídia solicitada pelo integrante", async 
   await expect(refresh).toBeEnabled();
   await expect.poll(() => page.evaluate(async () => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
-      const req = indexedDB.open("clube-igdb-public", 5);
+      const req = indexedDB.open("clube-igdb-public");
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => reject(req.error);
     });
@@ -231,7 +231,7 @@ test("resolução automática enriquece a ficha e L1 conserva o resultado comple
   await expect(page.getByRole("button", { name: "Reproduzir Trailer" })).toBeVisible();
   expect(reads()).toBe(2);
   await page.evaluate(async () => {
-    const db = await new Promise<IDBDatabase>(resolve => { const req = indexedDB.open("clube-igdb-public", 5); req.onsuccess = () => resolve(req.result); });
+    const db = await new Promise<IDBDatabase>(resolve => { const req = indexedDB.open("clube-igdb-public"); req.onsuccess = () => resolve(req.result); });
     await new Promise<void>(resolve => {
       const tx = db.transaction("entries", "readwrite"), store = tx.objectStore("entries");
       const req = store.get("detail:123");

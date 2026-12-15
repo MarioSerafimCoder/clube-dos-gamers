@@ -1,5 +1,14 @@
 # Privacidade do Clube dos Gamers
 
+## Diretório, listas e rascunhos
+
+O diretório usa ID, nome, apelido e avatar. O perfil compartilhado mantém os detalhes exibidos dentro do clube e o aniversário sem o ano. A edição autenticada conserva o ano cadastrado pelo titular. A data completa não sai nas consultas de outro integrante.
+
+Quando uma lista é recolhida ou excluída, o anúncio automático passa a mostrar texto neutro sem título nem link. Curtidas e comentários permanecem. Compartilhar de novo pode criar um novo anúncio, conforme o consentimento atual.
+
+O texto do compositor fica no navegador por até sete dias e é apagado ao publicar, descartar ou sair explicitamente da conta. Uma expiração de sessão permite ao mesmo titular recuperar o texto após voltar a entrar. Rascunhos antigos ganham o prazo na primeira abertura. Fotos e outros anexos só ficam no formulário aberto.
+
+
 Política permanente: aplicativo privado, sem indexação. Escopo exclusivo clubedosgamers.marioserafim.com.br. Nenhuma alteração no portfólio ou blog.
 
 ## Não indexação

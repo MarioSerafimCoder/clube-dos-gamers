@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { appearanceModes, consoleThemes, type Appearance, type AppearanceMode, type ConsoleTheme } from "../shared/appearance";
 import { api, invalidateQueries } from "./api";
 import { useClub } from "./context";
-import { applyAppearance, clearQueuedAppearance, queueAppearance } from "./appearance-client";
+import { appearanceChange, applyAppearance, clearQueuedAppearance, queueAppearance, readQueuedAppearance } from "./appearance-client";
 import { ErrorBox, Icon } from "./ui";
 import "./console-theme-settings.css";
 
@@ -88,16 +88,20 @@ export default function ConsoleThemeSettings({ appearance, update }: { appearanc
       let saved = next;
       if (navigator.onLine) {
         try {
-          saved = await api<Appearance>("/appearance", "PUT", next);
+          const queued = readQueuedAppearance(member.id);
+          const { patch, expected } = appearanceChange(appearance, next);
+          saved = await api<Appearance>("/appearance", "PUT", {
+            ...queued?.patch, ...patch, expected: { ...expected, ...queued?.expected },
+          });
           clearQueuedAppearance(member.id);
         }
         catch (reason) {
           if (!(reason instanceof TypeError)) throw reason;
           offline = true;
-          queueAppearance(member.id, next);
+          queueAppearance(member.id, appearance, next);
         }
       } else {
-        queueAppearance(member.id, next);
+        queueAppearance(member.id, appearance, next);
       }
       confirmed.current = saved;
       update(saved);

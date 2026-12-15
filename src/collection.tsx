@@ -21,7 +21,11 @@ export default function Collection({ memberId }: { memberId: string }) {
     ? "/collection?filter=" + filter + "&counts=0" + (before === undefined ? "" : "&before=" + before)
     : null);
   const query = showFirst ? first : page;
-  const lists = useQuery<{ items: GameList[] }>(own ? "/game-lists" : "/game-lists?scope=club&owner=" + encodeURIComponent(memberId));
+  const [listPages, setListPages] = useNavigationState<number[]>("collection:" + memberId + ":list-pages", []);
+  const listFilter = new URLSearchParams(own ? {} : { scope: "club", owner: memberId });
+  const listCursor = listPages.at(-1);
+  if (listCursor) listFilter.set("before", String(listCursor));
+  const lists = useQuery<{ items: GameList[]; next: number | null }>("/game-lists?" + listFilter);
   return <>
     <div className="row between collection-heading">
       <h2>{own ? "Meu acervo" : "Listas compartilhadas"}</h2>
@@ -37,6 +41,10 @@ export default function Collection({ memberId }: { memberId: string }) {
     </>}
     <ErrorBox error={lists.error} retry={lists.retry} />
     {lists.data?.items.map((list) => <a className="list-row" key={list.id} href={"#/listas/" + list.id}>{list.name} · {list.count} jogos</a>)}
+    <div className="row between">
+      {listPages.length > 0 && <button onClick={() => setListPages(values => values.slice(0, -1))}>Listas anteriores</button>}
+      {lists.data?.next && <button onClick={() => setListPages(values => [...values, lists.data!.next!])}>Próximas listas</button>}
+    </div>
     {!own && !lists.loading && !lists.error && !lists.data?.items.length && <Empty>Este integrante ainda não compartilhou listas.</Empty>}
   </>;
 }

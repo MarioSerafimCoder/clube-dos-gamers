@@ -1,5 +1,14 @@
 # Evolução de performance · Feed First
 
+## Verificação em navegador
+
+Use pnpm test:ui para o build público e pnpm test:ui:diagnostics para os cenários que exigem métricas em memória. O diagnóstico compila em modo performance numa pasta local separada. A suíte pública verifica a ausência da instrumentação tanto na página quanto no JavaScript entregue.
+
+
+## Amostra local dos índices do feed
+
+Em SQLite com 4.000 publicações sintéticas, 20 autores e três itens salvos, a consulta de dez publicações por autor passou de 1.935 para 64 instruções da VM e deixou de ordenar em uma árvore temporária. Salvos passou de 16.029 para 58 instruções e ordenou apenas três associações. Com 200 posts do autor, a biografia passou de 200 para zero revisões e a alteração isolada de nome passou de 200 para uma. O banco sintético compactado passou de 1.478.656 para 1.568.768 bytes após a migration completa. As quantidades são locais e não equivalem a métricas de faturamento do D1.
+
 ## Escopo
 
 A home busca primeiro o perfil e a primeira página cronológica do feed. Widgets, catálogo, composer, integrantes, notificações e ferramentas de administração são carregados apenas quando a rota ou a interação pede esses dados. O feed usa páginas de 10 publicações (máximo 20), cursor composto por data e ID, hidratação de IndexedDB por conta e filtro, sincronização incremental e atualizações locais por cartão. O Worker mantém apenas a primeira página global em cache por 30 segundos; personalização por integrante ocorre depois do cache compartilhado. Consultas de listas salvas não entram no cache compartilhado nem no deduplicador entre contas.

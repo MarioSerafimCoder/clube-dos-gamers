@@ -19,7 +19,7 @@ import {
 import type { Person } from "./api";
 import { ReactionPicker } from "./reaction-picker";
 import { AchievementSprite } from "./achievement-icon";
-import { acceptFeedPage, feedFence, mergeFeedPosts, patchFeedViews, availableFeedPosts, clearFeedCache, currentFeed, readFeedCache, subscribePostState, rememberFeed, subscribeFeedCache, writeFeedCache, type CachedFeed } from "./feed-cache";
+import { applyFeedAuthor, clearFilteredFeedViews, newestFeedPost, patchFeedAuthor, patchFeedBatch, acceptFeedPage, feedFence, mergeFeedPosts, patchFeedViews, availableFeedPosts, clearFeedCache, currentFeed, readFeedCache, subscribePostState, rememberFeed, subscribeFeedCache, writeFeedCache, type CachedFeed } from "./feed-cache";
 import { watchForeground } from "./foreground-refresh";
 import { ViewportImage } from "./viewport-image";
 import { prefetch, usefulFeedReady } from "./prefetch";
@@ -534,7 +534,7 @@ const PostCard = memo(function PostCard({ priority = false, post: p, focusCommen
     </article>
   );
 });
-type FeedUpdate = { reset: boolean; revision: number; posts: FeedPost[]; deleted: number[]; hasMore?: boolean; next?: string | null };
+type FeedUpdate = { reset: boolean; revision: number; posts: FeedPost[]; deleted: number[]; authors?: ({ id: string } & Pick<FeedPost, "authorName" | "authorNickname" | "authorAvatar">)[]; hasMore?: boolean; next?: string | null };
 const sortPosts = (posts: FeedPost[]) => [...new Map(availableFeedPosts(posts).map((post) => [post.id, post])).values()]
   .sort((a, b) => (b.pinned ?? 0)-(a.pinned ?? 0) || b.created - a.created || b.id - a.id);
 const newerThan = (a: FeedPost, b?: FeedPost) => !b || a.created > b.created || a.created === b.created && a.id > b.id;
@@ -601,8 +601,8 @@ function FeedView({ emptyMessage, grid = false, active = true, filter: normalize
     if (account !== memberId) return;
     if (patch.authorOnly) {
       const { authorOnly, ...fields } = patch;
-      const update = (rows: FeedPost[]) => rows.map(post => post.author === authorOnly ? { ...post, ...fields } : post);
-      setItems(update); setNewPosts(update); setTarget(post => post?.author === authorOnly ? { ...post, ...fields } : post);
+      const update = (rows: FeedPost[]) => rows.map(post => applyFeedAuthor(post, authorOnly, fields));
+      setItems(update); setNewPosts(update); setTarget(post => post && applyFeedAuthor(post, authorOnly, fields));
     } else if (patch.deleted) {
       setItems(current => current.filter(post => post.id !== id));
       setNewPosts(current => current.filter(post => post.id !== id));
@@ -622,8 +622,10 @@ function FeedView({ emptyMessage, grid = false, active = true, filter: normalize
   }, []);
   const applyUpdate = useCallback((incoming: FeedUpdate, fence: number) => {
     const update = { ...incoming, posts: mergeFeedPosts(incoming.posts, fence) };
-    for (const id of update.deleted) patchFeedViews(memberId, id, { deleted: true });
+    for (const { id, ...fields } of update.authors ?? []) patchFeedAuthor(memberId, id, fields);
+    patchFeedBatch(memberId, update.posts, update.deleted);
     if (update.reset) {
+      clearFilteredFeedViews(memberId);
       revisionRef.current = update.revision;
       const accepted = acceptFeedPage(memberId, normalizedFilter, { items: update.posts, next: update.next ?? null, revision: update.revision }, fence);
       itemsRef.current = accepted.items; nextRef.current = accepted.next;
@@ -637,7 +639,7 @@ function FeedView({ emptyMessage, grid = false, active = true, filter: normalize
     const current = itemsRef.current, currentIds = new Set(current.map((post) => post.id));
     const changed = new Map(update.posts.map((post) => [post.id, post]));
     const updatedCurrent = current.map((post) => changed.get(post.id) ?? post).filter((post) => !deleted.has(post.id));
-    const newestLoaded = current[0];
+    const newestLoaded = newestFeedPost(current);
     const additions = update.posts.filter((post) => !currentIds.has(post.id) && newerThan(post, newestLoaded));
     const atTop = manual.current || window.scrollY < 120;
     itemsRef.current = sortPosts([...updatedCurrent, ...(atTop ? additions : [])]);
@@ -704,7 +706,7 @@ function FeedView({ emptyMessage, grid = false, active = true, filter: normalize
   const sync = useCallback(async (signal: AbortSignal) => {
     if (!globalFeed || !readyRef.current || document.hidden) return;
     let more = true;
-    while (more && !signal.aborted && !document.hidden) {
+    for (let page = 0; page < 2 && more && !signal.aborted && !document.hidden; page++) {
       if (!navigator.onLine) throw Error();
       const fence = feedFence();
       const response = await api<FeedUpdate>("/posts/updates?since=" + revisionRef.current, "GET", undefined, signal);
@@ -712,7 +714,7 @@ function FeedView({ emptyMessage, grid = false, active = true, filter: normalize
       applyUpdate(response, fence); more = Boolean(response.hasMore);
       const remembered = currentFeed(memberId, normalizedFilter);
       if (remembered) rememberFeed(memberId, normalizedFilter, { ...remembered,
-        items: sortPosts([...itemsRef.current, ...mergeFeedPosts(response.posts, fence).filter(post => newerThan(post, remembered.items[0]))]),
+        items: sortPosts([...itemsRef.current, ...mergeFeedPosts(response.posts, fence).filter(post => newerThan(post, newestFeedPost(remembered.items)))]),
         next: nextRef.current, revision: response.revision }, response.hasMore ? undefined : Date.now());
     }
   }, [applyUpdate, globalFeed, memberId, normalizedFilter]);
@@ -777,7 +779,7 @@ function FeedView({ emptyMessage, grid = false, active = true, filter: normalize
     main?.addEventListener("touchmove", move, { passive: false });
     main?.addEventListener("touchend", end);
     main?.addEventListener("touchcancel", cancel);
-    const stop = watchForeground(run, 45000);
+    const stop = watchForeground(run, 60_000, "feed:" + memberId);
     if (Date.now() - lastSync.current > 45000) void run().catch(() => {});
     return () => {
       cancel(); stop(); controller.abort(); setRefreshState("idle");
@@ -791,6 +793,11 @@ function FeedView({ emptyMessage, grid = false, active = true, filter: normalize
   useEffect(() => subscribeFeedCache((account, view) => {
     if (account !== memberId) return;
     if (view === "__cleared__") return;
+    if (view === "__filters_cleared__" && normalizedFilter) {
+      setItems([]); setNewPosts([]); setTarget(undefined); setNext(null); setOpened(null);
+      setLoading(true); setAttempt(value => value + 1);
+      return;
+    }
     if (view !== normalizedFilter) return;
     const live = currentFeed(memberId, normalizedFilter);
     if (live) { setItems(sortPosts(live.items)); setNext(live.next); setRevision(live.revision); return; }

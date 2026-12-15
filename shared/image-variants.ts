@@ -1,7 +1,7 @@
 // An optional trailing RIFF chunk. Old WebP decoders ignore it and still display
 // the principal photograph; both representations occupy one existing D1 payload.
 const name = (bytes: Uint8Array, start: number) => String.fromCharCode(...bytes.subarray(start, start + 4));
-export function splitWebpVariants(bytes: Uint8Array): { main: Uint8Array; thumbnail?: Uint8Array } | undefined {
+export function splitWebpVariants(bytes: Uint8Array, thumbnailOnly = false): { main: Uint8Array; thumbnail?: Uint8Array } | undefined {
   if (name(bytes, 0) !== "RIFF") return { main: bytes };
   if (bytes.length < 12 || name(bytes, 8) !== "WEBP") return;
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -12,9 +12,11 @@ export function splitWebpVariants(bytes: Uint8Array): { main: Uint8Array; thumbn
     if (end > bytes.length || !size) return;
     if (name(bytes, start) === "CDGT") {
       if (end !== bytes.length) return;
+      const thumbnail = bytes.subarray(start + 8, start + 8 + size);
+      if (thumbnailOnly) return { main: bytes, thumbnail };
       const main = bytes.slice(0, start);
       new DataView(main.buffer).setUint32(4, main.length - 8, true);
-      return { main, thumbnail: bytes.subarray(start + 8, start + 8 + size) };
+      return { main, thumbnail };
     }
     start = end;
   }

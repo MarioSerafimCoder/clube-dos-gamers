@@ -1,9 +1,11 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { post as postSchema } from "../shared/contracts";
 import { api, type Game } from "./api";
 import { useClub, type SharedGame } from "./context";
 import { ActionForm, Field, Icon, Modal, TextArea } from "./ui";
+import { MoreGames } from "./game-options";
 import { uploadPublication } from "./images";
+import { clearFeedDraft, readFeedDraft, saveFeedDraft } from "./feed-draft";
 import { announceFeedPost } from "./feed-events";
 const CatalogSearch = lazy(() => import("./catalog").then((module) => ({ default: module.CatalogSearch })));
 export function Composer({
@@ -20,8 +22,9 @@ export function Composer({
   const { games, people, member, notify } = useClub();
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [busy, setBusy] = useState(false), [link, setLink] = useState("");
-  const draftKey = "club-feed-draft:" + member.id;
-  const [draft, setDraft] = useState(() => { try { return localStorage.getItem(draftKey) ?? ""; } catch { return ""; } });
+  const [stored] = useState(() => readFeedDraft(member.id));
+  const [draft, setDraft] = useState(stored.text);
+  const submission = useRef<{ fields: string; files: File[]; operation: string; images: number[] } | null>(null);
   const [showLink, setShowLink] = useState(false), [showGame, setShowGame] = useState(false),
     [showMentions, setShowMentions] = useState(false), [showSpoiler, setShowSpoiler] = useState(false),
     [discardOpen, setDiscardOpen] = useState(false), [catalogOpen, setCatalogOpen] = useState(false);
@@ -60,14 +63,26 @@ export function Composer({
           if (!input.body && !input.link && !files.length)
             throw Error("Escreva algo ou adicione uma foto");
           try {
-            if (files.length) setUploadProgress(0);
-            for (const [index, file] of files.entries()) {
-              const id = await uploadPublication(file, (amount) => setUploadProgress((index + amount) / files.length));
-              if (id) input.images.push(id);
+            const fields = JSON.stringify(input);
+            if (!submission.current || submission.current.fields !== fields || submission.current.files !== files) {
+              const textOnly = !files.length && !input.link && !input.game && !input.externalGame &&
+                !input.meeting && !input.spoiler && !input.mentions.length;
+              const operation = !submission.current && textOnly && draft === stored.text ? stored.operation : undefined;
+              submission.current = { fields, files, operation: operation ?? crypto.randomUUID(), images: [] };
+              if (textOnly) saveFeedDraft(member.id, draft, submission.current.operation);
             }
-            const created = await api<{ id: number }>("/posts", "POST", postSchema.parse(input));
+            const attempt = submission.current;
+            if (files.length) setUploadProgress(0);
+            for (let index = attempt.images.length; index < files.length; index++) {
+              const id = await uploadPublication(files[index], (amount) => setUploadProgress((index + amount) / files.length));
+              if (!id) throw Error("Imagem indisponível");
+              attempt.images.push(id);
+            }
+            const created = await api<{ id: number }>("/posts", "POST", postSchema.parse({
+              ...input, images: attempt.images, operation: attempt.operation,
+            }));
             void announceFeedPost(created.id);
-            try { localStorage.removeItem(draftKey); } catch { /* Optional storage. */ }
+            clearFeedDraft(member.id);
             setDraft("");
           } finally {
             setUploadProgress(null);
@@ -80,7 +95,7 @@ export function Composer({
           label="O que você anda jogando?"
           name="body"
           defaultValue={draft}
-          onChange={(event) => { setDraft(event.currentTarget.value); try { localStorage.setItem(draftKey, event.currentTarget.value); } catch { /* Optional storage. */ } }}
+          onChange={(event) => { setDraft(event.currentTarget.value); saveFeedDraft(member.id, event.currentTarget.value); }}
           placeholder="Uma descoberta, uma lembrança, aquela fase impossível…"
         />
         <div className="composer-toolbar" aria-label="Adicionar à publicação">
@@ -99,7 +114,7 @@ export function Composer({
           <button type="button" className="composer-tool" aria-pressed={showMentions} onClick={() => setShowMentions((value) => !value)}><Icon name="people" /><span>Mencionar</span></button>
           <button type="button" className="composer-tool" aria-pressed={showSpoiler} onClick={() => setShowSpoiler((value) => !value)}><Icon name="more" /><span>Spoiler</span></button>
         </div>
-        <small className="composer-hint">Até 4 fotos · rascunho salvo neste dispositivo</small>
+        <small className="composer-hint">Até 4 fotos · texto salvo neste dispositivo por 7 dias ou até sair da conta</small>
         {uploadProgress !== null && (
           <label>Enviando imagens <progress value={uploadProgress} max={1} /></label>
         )}
@@ -138,6 +153,7 @@ export function Composer({
             ))}
           </select>
         </label>
+        <MoreGames />
         <details onToggle={(event) => setCatalogOpen(event.currentTarget.open)}><summary>Buscar jogo na IGDB</summary>{catalogOpen && <Suspense fallback={<span className="muted">Carregando busca…</span>}><CatalogSearch onImport={selectGame} /></Suspense>}</details></>}
         {game && <p className="muted small">Jogo relacionado <strong>{game.title}</strong></p>}
         {showMentions && <details open>
@@ -158,7 +174,7 @@ export function Composer({
         </fieldset>
       </ActionForm>
       {draft && <button type="button" className="text-button composer-discard" onClick={() => setDiscardOpen(true)}>Descartar rascunho</button>}
-      {discardOpen && <Modal title="Descartar rascunho?" close={() => setDiscardOpen(false)}><p>O texto salvo neste dispositivo será removido.</p><div className="row between"><button type="button" className="secondary" onClick={() => setDiscardOpen(false)}>Continuar editando</button><button type="button" className="danger" onClick={() => { try { localStorage.removeItem(draftKey); } catch { /* Optional storage. */ } setDraft(""); setDiscardOpen(false); close(); }}>Descartar</button></div></Modal>}
+      {discardOpen && <Modal title="Descartar rascunho?" close={() => setDiscardOpen(false)}><p>O texto salvo neste dispositivo será removido.</p><div className="row between"><button type="button" className="secondary" onClick={() => setDiscardOpen(false)}>Continuar editando</button><button type="button" className="danger" onClick={() => { clearFeedDraft(member.id); setDraft(""); setDiscardOpen(false); close(); }}>Descartar</button></div></Modal>}
     </Modal>
   );
 }

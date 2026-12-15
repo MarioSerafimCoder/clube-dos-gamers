@@ -1,4 +1,6 @@
 import { useEffect, useRef } from "react";
+import { exclusiveForeground } from "./foreground-refresh";
+import { useSession } from "./context";
 import type { MeetingSync } from "../shared/meeting-sync";
 import { ApiError, api, invalidateQueries, membershipLost, type MeetingFull } from "./api";
 
@@ -9,6 +11,7 @@ export function refreshMeeting(meeting: Pick<MeetingFull, "id" | "cycle">) {
 }
 
 export function useMeetingSync(meeting: MeetingFull | undefined) {
+  const { member } = useSession();
   const latest = useRef(meeting);
   latest.current = meeting;
   const id = meeting?.id;
@@ -48,7 +51,9 @@ export function useMeetingSync(meeting: MeetingFull | undefined) {
       request = controller;
       const timeout = window.setTimeout(() => controller.abort("timeout"), 8_000);
       try {
-        const next = await api<MeetingSync>(key + "/sync", "GET", undefined, controller.signal);
+        const next = await exclusiveForeground(member.id + ":" + key,
+          () => api<MeetingSync>(key + "/sync", "GET", undefined, controller.signal));
+        if (!next) return;
         if (stopped || controller.signal.aborted) return;
         const loaded = latest.current?.sync ?? current;
         const meetingChanged = loaded.phase !== next.phase || loaded.attendance !== next.attendance
@@ -112,5 +117,5 @@ export function useMeetingSync(meeting: MeetingFull | undefined) {
       window.removeEventListener("online", restore);
       window.removeEventListener("offline", restore);
     };
-  }, [id, enabled]);
+  }, [id, enabled, member.id]);
 }

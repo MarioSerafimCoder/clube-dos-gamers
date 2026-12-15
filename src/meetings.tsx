@@ -429,7 +429,7 @@ export function MeetingPage({ id, showAvailability = false }: { id: string; show
             {!!c.validated && <small>Validada</small>}
             {!c.validated && m.phase==="in_progress" && member.role==="admin" && <button className="secondary"
               onClick={()=>change("/admin/contributions/"+c.id+"/validate","PUT",{})}>Validar contribuição</button>}
-            {!c.validated && (c.member === member.id || member.role === "admin") && (
+            {!c.validated && (m.phase === "scheduled" || m.phase === "in_progress") && (c.member === member.id || member.role === "admin") && (
               <button
                 className="icon-button"
                 aria-label={"Remover contribuição " + c.item}
@@ -440,7 +440,7 @@ export function MeetingPage({ id, showAvailability = false }: { id: string; show
             )}
           </div>
         ))}
-        <button className="secondary" onClick={() => setContribute(true)}>Adicionar contribuição</button>
+        {(m.phase === "scheduled" || m.phase === "in_progress") && <button className="secondary" onClick={() => setContribute(true)}>Adicionar contribuição</button>}
         {contribute && <Modal title="O que você vai levar?" close={() => setContribute(false)} className="club-dialog"><ActionForm
           label="Vou levar"
           done={() => {

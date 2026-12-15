@@ -1,5 +1,11 @@
 import { test, expect } from "@playwright/test";
 import { fixture } from "../fixtures/navigation";
+test.beforeEach(async ({ page }) => {
+  const home = await page.request.get("/");
+  const entry = (await home.text()).match(/src="([^"]*index-[^"]+\.js)"/)?.[1];
+  expect(entry).toBeTruthy();
+  expect(await (await page.request.get(entry!)).text()).toContain("__CDG_PERFORMANCE__");
+});
 test.use({ serviceWorkers: "block", viewport: { width: 390, height: 844 } });
 
 test("imagem crítica tem prioridade; fotos fora da viewport não competem nem liberam prefetch durante download", async ({ page }) => {

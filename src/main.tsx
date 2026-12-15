@@ -1,7 +1,9 @@
+import { useGameOptions } from "./game-options";
 import { enterRoute } from "./motion";
 import { useProgressionFeedback } from "./progression-feedback";
 import { lazy, Profiler, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { diagnostic, diagnosticCommit, performanceEnabled } from "./performance";
+import { clearFeedDraft } from "./feed-draft";
 import { announceLogout, bindPrivateMember, onPrivateReset, onRemoteLogout, privateGeneration, privateMember, resetPrivateSession } from "./private-session";
 import { catalogRoute, readNavigation, rememberNavigation } from "./navigation-state";
 import { PersistentSections, retainedSection } from "./persistent-navigation";
@@ -194,11 +196,8 @@ function App() {
   const directory = useQuery<Person[]>(
       loadDirectory ? "/members" : null,
       version,
-    ),
-    games = useQuery<Game[]>(
-      loadGames ? "/games" : null,
-      version,
     );
+  const gameOptions = useGameOptions(loadGames, version);
   const notices = useQuery<Notice[]>(
     member?.status === "active" && noticesReady ? "/notifications" : null,
     version,
@@ -235,7 +234,7 @@ function App() {
       setAppearanceOverride(undefined);
       if (current.status === "active") {
         primeSessionProfile(current);
-        const resolved = readQueuedAppearance(current.id) ?? current.appearance ?? defaultAppearance;
+        const resolved = { ...(current.appearance ?? defaultAppearance), ...readQueuedAppearance(current.id)?.patch };
         setMember({ ...current, appearance: resolved });
         saveAppearanceCache(current.id, resolved);
         applyAppearance(current.id, resolved);
@@ -251,7 +250,7 @@ function App() {
   }
   useEffect(() => onRemoteLogout(account => {
     const current = privateMember() ?? member?.id;
-    if (!current || current === account) resetPrivateSession("logout");
+    if (!current || current === account) { clearFeedDraft(account); resetPrivateSession("logout"); }
   }), [member?.id]);
   useEffect(() => {
     const verify = () => resetPrivateSession("authorization");
@@ -319,7 +318,7 @@ function App() {
       const queued = readQueuedAppearance(member.id);
       if (!queued) return;
       try {
-        const saved = await api<Appearance>("/appearance", "PUT", queued);
+        const saved = await api<Appearance>("/appearance", "PUT", { ...queued.patch, expected: queued.expected });
         if (JSON.stringify(readQueuedAppearance(member.id)) !== JSON.stringify(queued)) return;
         clearQueuedAppearance(member.id);
         updateAppearance(saved);
@@ -327,6 +326,15 @@ function App() {
         notify("Tema sincronizado", "confirm");
       } catch (reason) {
         if (reason instanceof ApiError && [401, 403].includes(reason.status)) clearAppearanceForLogout(member.id);
+        if (reason instanceof ApiError && reason.status === 409 &&
+            JSON.stringify(readQueuedAppearance(member.id)) === JSON.stringify(queued)) {
+          clearQueuedAppearance(member.id);
+          const saved = await api<Appearance>("/appearance").catch(() => undefined);
+          if (saved && privateMember() === member.id) {
+            updateAppearance(saved);
+            notify("A aparência sincronizada já tinha mudado em outro dispositivo.");
+          }
+        }
       }
     };
     void sync();
@@ -388,7 +396,7 @@ function App() {
     setLoggingOut(true);
     setLogoutError("");
     logoutAccount.current ??= privateMember() ?? member?.id;
-    if (logoutAccount.current) announceLogout(logoutAccount.current);
+    if (logoutAccount.current) { clearFeedDraft(logoutAccount.current); announceLogout(logoutAccount.current); }
     resetPrivateSession("logout");
     const generation = privateGeneration();
     try {
@@ -422,8 +430,8 @@ function App() {
     setComposer({ meeting, game }), []);
   const sessionValue = useMemo(() => member ? { member, notify, playFeedback } : null, [member, notify, playFeedback]);
   const clubValue = useMemo(() => member ? ({
-    member, people: directory.data ?? [], games: games.data ?? [], version, refresh, notify, playFeedback, compose, updateAppearance,
-  }) : null, [member, directory.data, games.data, version, refresh, notify, playFeedback, compose, updateAppearance]);
+    member, people: directory.data ?? [], games: gameOptions.items, gameOptions, version, refresh, notify, playFeedback, compose, updateAppearance,
+  }) : null, [member, directory.data, gameOptions, version, refresh, notify, playFeedback, compose, updateAppearance]);
   if (checking) return null;
   if (loggingOut || logoutError)
     return <main className="auth">
@@ -646,7 +654,7 @@ function App() {
                 if (event.target instanceof Element && event.target.closest(".tabs a, .tabs button")) playFeedback("select");
               }}>
               {section !== "" && <ErrorBox error={directory.error} retry={directory.retry} />}
-              {section !== "" && <ErrorBox error={games.error} retry={games.retry} />}
+              {section !== "" && <ErrorBox error={gameOptions.error} retry={gameOptions.retry} />}
               {paused ? <Empty>Este recurso está pausado. <a href="#/">Voltar ao início</a></Empty> : section === "jogos" ? (
                 <Suspense fallback={<Loading />}><GamesPage tab={parts[1] ?? "explorar"} /></Suspense>
               ) : section === "salvos" ? (
@@ -794,9 +802,9 @@ function Auth({ onLogin, resetToken, initialError }: { onLogin: () => Promise<vo
             }}>
               <Field label="E-mail" name="email" type="email" required autoComplete="email" />
             </ActionForm> : <p>
-              A recuperação automática por e-mail ainda está indisponível. Se
-              você criou sua conta com Google, pode usar o botão de entrada com
-              Google quando ele estiver disponível.
+              O envio de links por e-mail está indisponível. Tente entrar com o
+              Google se já usa essa opção. Para ajuda com uma conta por senha,
+              fale com a administração do Clube dos Gamers pelo canal habitual.
             </p>}
             <button className="secondary" onClick={() => setMode("login")}>
               Voltar para entrar

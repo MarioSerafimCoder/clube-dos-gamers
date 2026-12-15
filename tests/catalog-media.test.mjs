@@ -43,7 +43,7 @@ test("20 identidades rejeitam edição, sequência, mod e análise incorretos", 
   assert.deepEqual(horizontalImages(images).map(i=>i.id),["official","screenshot"]);
 });
 
-test("workerd: resolução, L2/L3, concorrência, cotas e backoff com provedores simulados", {timeout:120000}, async t => {
+test("workerd: resolução, D1, concorrência, cotas e backoff com provedores simulados", {timeout:120000}, async t => {
   const dir=resolve(".local/catalog-media-tests");
   await mkdir(dir,{recursive:true});
   const config=resolve(dir,"wrangler.json");
@@ -82,13 +82,16 @@ test("workerd: resolução, L2/L3, concorrência, cotas e backoff com provedores
     throw Error("Unexpected outbound host");
   };
   const options={modules:true,scriptPath:resolve(dir,"worker/catalog-worker.js"),compatibilityDate:"2026-11-01",compatibilityFlags:["nodejs_compat"],d1Databases:["DB"],outboundService,
-    bindings:{IGDB_CLIENT_ID:"fixture-media",IGDB_CLIENT_SECRET:"fixture",CATALOG_FREE_VERIFIED_UNTIL:"2099-01-01",YOUTUBE_API_KEY:"fixture",YOUTUBE_FREE_VERIFIED_UNTIL:"2099-01-01",YOUTUBE_DAILY_BUDGET:"100",YOUTUBE_DAILY_SEARCH_BUDGET:"10"}};
+    bindings:{IGDB_CLIENT_ID:"fixture-media",IGDB_CLIENT_SECRET:"fixture",CATALOG_FREE_VERIFIED_AT:new Date().toISOString(),
+      CATALOG_FREE_VERIFIED_UNTIL:new Date(Date.now()+3600_000).toISOString(),YOUTUBE_API_KEY:"fixture",
+      YOUTUBE_FREE_VERIFIED_AT:new Date().toISOString(),YOUTUBE_FREE_VERIFIED_UNTIL:new Date(Date.now()+3600_000).toISOString(),YOUTUBE_DAILY_BUDGET:"100",YOUTUBE_DAILY_SEARCH_BUDGET:"10"}};
   const mf=new Miniflare(convertV4MiniflareOptions(options));
   try {
     const db=await mf.getD1Database("DB");
     await db.prepare("CREATE TABLE provider_limits(provider TEXT PRIMARY KEY,window INTEGER,hits INTEGER)").run();
     const migration=await readFile("migrations/0036_catalog_media_cache.sql","utf8");
     await db.batch(migration.trim().split(/;\r?\n(?=CREATE )/).map(sql=>db.prepare(sql)));
+    await db.prepare("ALTER TABLE catalog_resolution ADD COLUMN lease_token TEXT").run();
     const get=async(id,host="catalog.test")=>{
       const response=await mf.dispatchFetch(`http://${host}/catalog/games/${id}?metadata=1`);
       const data=await response.json();
@@ -114,7 +117,7 @@ test("workerd: resolução, L2/L3, concorrência, cotas e backoff com provedores
         assert.equal(other.cache,"L3");
         await pause(20);
         const edgeHit=await get(game.id,"another-region.test");
-        assert.equal(edgeHit.cache,"L2");
+        assert.equal(edgeHit.cache,"L3");
         assert.equal(requests.length,before);
         const stored=await db.prepare("SELECT payload FROM catalog_metadata WHERE igdb_id=?").bind(game.id).first();
         assert.ok(stored);

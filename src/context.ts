@@ -8,6 +8,7 @@ export interface ClubContext {
   member: Member;
   people: Person[];
   games: Game[];
+  gameOptions: ReturnType<typeof import("./game-options").useGameOptions>;
   version: number;
   refresh: () => void;
   notify: (message: string, cue?: FeedbackCue, achievement?: string) => void;

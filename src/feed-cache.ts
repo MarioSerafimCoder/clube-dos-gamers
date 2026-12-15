@@ -21,6 +21,17 @@ interface FeedRecord extends CachedFeed {
 }
 const databaseName = "clube-feed-v1";
 const maxCachedPosts = 100;
+export const chronologically = (a: FeedPost, b: FeedPost) => b.created - a.created || b.id - a.id;
+export const newestFeedPost = (posts: FeedPost[]) =>
+  posts.reduce<FeedPost | undefined>((newest, post) => !newest || chronologically(post, newest) < 0 ? post : newest, undefined);
+
+function limitCachedFeed(value: CachedFeed) {
+  const available = availableFeedPosts(value.items);
+  if (available.length <= maxCachedPosts) return { items: available, next: value.next };
+  const slice = [...available].sort(chronologically).slice(0, maxCachedPosts);
+  const last = slice.at(-1)!;
+  return { items: slice.sort((a,b) => (b.pinned ?? 0)-(a.pinned ?? 0)), next: last.created + "." + last.id };
+}
 const maxCachedViews = 8;
 const expiry = 7 * 86400000;
 const memoryViews = new Map<string, { member: string; filter: string; feed: CachedFeed }>();
@@ -88,12 +99,60 @@ function persist(member: string, action: (store: IDBObjectStore) => void) {
 }
 function changeFeeds(member: string, change: (feed: CachedFeed, filter: string) => CachedFeed) {
   const changedAt = Date.now();
-  for (const view of memoryViews.values()) if (view.member === member) view.feed = { ...change(view.feed, view.filter), localChangedAt: changedAt };
+  for (const view of memoryViews.values()) if (view.member === member) {
+    const updated = change(view.feed, view.filter);
+    if (updated !== view.feed) view.feed = { ...updated, localChangedAt: changedAt };
+  }
   void persist(member, store => {
     const request = store.index("member").getAll(member);
-    request.onsuccess = () => { for (const record of request.result as FeedRecord[]) store.put({ ...record, ...change(record, record.filter), localChangedAt: changedAt, persistedAt: Date.now() }); };
+    request.onsuccess = () => {
+      for (const record of request.result as FeedRecord[]) {
+        const updated = change(record, record.filter);
+        if (updated !== record) store.put({ ...record, ...updated, localChangedAt: changedAt, persistedAt: Date.now() });
+      }
+    };
   });
 }
+export function patchFeedBatch(member: string, posts: FeedPost[], deleted: number[], broadcast = true) {
+  if (member !== privateMember() || (!posts.length && !deleted.length)) return;
+  const patches = new Map(posts.map(post => [post.id, post]));
+  const removed = new Set(deleted);
+  for (const id of removed) {
+    rememberChange(id, { deleted: true } as FeedPatch);
+    deletedPosts.add(id);
+  }
+  while (deletedPosts.size > 1000) deletedPosts.delete(deletedPosts.values().next().value!);
+  for (const post of posts) rememberChange(post.id, post);
+  changeFeeds(member, (feed, filter) => {
+    if (!feed.items.some(post => removed.has(post.id) || patches.has(post.id))) return feed;
+    return { ...feed, items: feed.items.flatMap(post => {
+      if (removed.has(post.id)) return [];
+      const updated = patches.get(post.id);
+      return updated && !feedMatches(updated, filter) ? [] : [updated ?? post];
+    }) };
+  });
+  for (const id of deleted) postListeners.forEach(listener => listener(member, id, { deleted: true }));
+  for (const post of posts) postListeners.forEach(listener => listener(member, post.id, post));
+  if (broadcast) channel?.postMessage({ type: "post-batch", member, posts, deleted });
+}
+
+export function clearFilteredFeedViews(member: string, broadcast = true) {
+  if (member !== privateMember()) return;
+  const global = keyFor(member, "");
+  for (const [key, view] of memoryViews) if (view.member === member && view.filter) memoryViews.delete(key);
+  void persist(member, store => {
+    const request = store.index("member").openKeyCursor(IDBKeyRange.only(member));
+    request.onsuccess = () => {
+      const cursor = request.result;
+      if (!cursor) return;
+      if (cursor.primaryKey !== global) store.delete(cursor.primaryKey);
+      cursor.continue();
+    };
+  });
+  listeners.forEach(listener => listener(member, "__filters_cleared__"));
+  if (broadcast) channel?.postMessage({ type: "filters-cleared", member });
+}
+
 export function patchFeedViews(member: string, id: number, patch: FeedPatch, broadcast = true) {
   if (member !== privateMember()) return;
   rememberChange(id, patch);
@@ -101,6 +160,7 @@ export function patchFeedViews(member: string, id: number, patch: FeedPatch, bro
   const known = [...memoryViews.values()].flatMap(view => view.member === member ? view.feed.items : []).find(post => post.id === id);
   changeFeeds(member, (feed, filter) => {
     const saved = new URLSearchParams(filter).has("saved");
+    if (!feed.items.some(post => post.id === id) && !(saved && patch.savedByMe)) return feed;
     let items = availableFeedPosts(feed.items).filter(post => !(saved && patch.savedByMe === false && post.id === id))
       .map(post => post.id === id ? { ...post, ...patch } : post);
     if (saved && patch.savedByMe && known && !items.some(post => post.id === id)) items = [...items, { ...known, ...patch }].sort((a,b) => b.created-a.created || b.id-a.id).slice(0, maxCachedPosts);
@@ -109,14 +169,25 @@ export function patchFeedViews(member: string, id: number, patch: FeedPatch, bro
   postListeners.forEach(listener => listener(member, id, patch));
   if (broadcast) channel?.postMessage({ type: "post-state", member, id, patch });
 }
+export function applyFeedAuthor(post: FeedPost, author: string, patch: Partial<FeedPost>) {
+  const name = patch.authorNickname ?? patch.authorName;
+  const mentions = name && post.mentionDetails?.some(item => item.id === author && item.name !== name)
+    ? post.mentionDetails.map(item => item.id === author ? { ...item, name } : item) : undefined;
+  const authorChanged = post.author === author && Object.entries(patch).some(([field, value]) => post[field as keyof FeedPost] !== value);
+  if (!authorChanged && !mentions) return post;
+  return { ...post, ...(authorChanged ? patch : {}), ...(mentions ? { mentionDetails: mentions } : {}) };
+}
 export function patchFeedAuthor(member: string, author: string, patch: Partial<FeedPost>, broadcast = true) {
   if (member !== privateMember()) return;
   for (const view of memoryViews.values()) if (view.member === member)
-    for (const post of view.feed.items) if (post.author === author) rememberChange(post.id, patch);
-  changeFeeds(member, feed => ({ ...feed, items: feed.items.map(post => {
-    if (post.author !== author) return post;
-    return { ...post, ...patch };
-  }) }));
+    for (const post of view.feed.items) {
+      const updated = applyFeedAuthor(post, author, patch);
+      if (updated !== post) rememberChange(post.id, updated);
+    }
+  changeFeeds(member, feed => {
+    const items = feed.items.map(post => applyFeedAuthor(post, author, patch));
+    return items.some((post, index) => post !== feed.items[index]) ? { ...feed, items } : feed;
+  });
   postListeners.forEach(listener => listener(member, 0, { ...patch, authorOnly: author }));
   if (broadcast) channel?.postMessage({ type: "author-state", member, author, patch });
 }
@@ -143,8 +214,7 @@ export function confirmFeedPost(member: string, post: FeedPost, fence: number) {
     affected.push(filter);
     const rows = [...feed.items.filter(item => item.id !== post.id), post]
       .sort((a,b) => (b.pinned ?? 0)-(a.pinned ?? 0) || b.created-a.created || b.id-a.id);
-    const items = rows.slice(0,maxCachedPosts), last = items.at(-1)!;
-    return { ...feed, items, next: rows.length > maxCachedPosts ? last.created + "." + last.id : feed.next };
+    return { ...feed, ...limitCachedFeed({ ...feed, items: rows }) };
   });
   for (const filter of affected) { listeners.forEach(listener => listener(member, filter)); void writeFeedCache(member, filter, currentFeed(member, filter)!); }
 }
@@ -152,8 +222,12 @@ let channel: BroadcastChannel | undefined;
 if (typeof BroadcastChannel !== "undefined") {
   channel = new BroadcastChannel(databaseName);
   channel.onmessage = (event: MessageEvent) => {
-    const value = event.data as { member?: unknown; filter?: unknown; type?: unknown; id?: number; author?: string; patch?: FeedPatch };
+    const value = event.data as { member?: unknown; filter?: unknown; type?: unknown; id?: number; author?: string; patch?: FeedPatch; posts?: FeedPost[]; deleted?: number[] };
     if (typeof value.member !== "string" || value.member !== privateMember()) return;
+    if (value.type === "post-batch" && Array.isArray(value.posts) && Array.isArray(value.deleted)) {
+      patchFeedBatch(value.member, value.posts, value.deleted, false); return;
+    }
+    if (value.type === "filters-cleared") { clearFilteredFeedViews(value.member, false); return; }
     if (value.type === "post-state" && typeof value.id === "number" && value.patch) {
       patchFeedViews(value.member, value.id, value.patch, false); return;
     }
@@ -211,7 +285,7 @@ export async function readFeedCache(member: string, filter = ""): Promise<Cached
     if (generation !== privateGeneration() || !record) return;
     const live = currentFeed(member, filter);
     if (live && (live.localChangedAt ?? 0) > (record.localChangedAt ?? 0)) return live;
-    return { items: availableFeedPosts(record.items).slice(0, maxCachedPosts), next: record.next, revision: record.revision,
+    return { ...limitCachedFeed(record), revision: record.revision,
       syncedAt: record.validationVersion === 1 ? record.syncedAt ?? 0 : 0, validationVersion: 1,
       localChangedAt: record.localChangedAt ?? record.updated, accessedAt: Date.now(), persistedAt: record.persistedAt ?? record.updated };
   } catch { return undefined; }
@@ -221,14 +295,13 @@ export function rememberFeed(member: string, filter: string, value: CachedFeed, 
   const previous = memoryViews.get(key)?.feed;
   const syncedAt = validatedAt ?? (value.validationVersion === 1 ? value.syncedAt : previous?.syncedAt) ?? 0;
   memoryViews.delete(key);
-  memoryViews.set(key, { member, filter, feed: { ...value, items: availableFeedPosts(value.items).slice(0, maxCachedPosts), next: value.items.length > maxCachedPosts ? value.items[maxCachedPosts - 1].created + "." + value.items[maxCachedPosts - 1].id : value.next,
+  memoryViews.set(key, { member, filter, feed: { ...value, ...limitCachedFeed(value),
     syncedAt, validationVersion: 1, localChangedAt: validatedAt === undefined ? Date.now() : previous?.localChangedAt ?? 0, accessedAt: Date.now() } });
   if (memoryViews.size > maxCachedViews) memoryViews.delete(memoryViews.keys().next().value!);
 }
 export async function writeFeedCache(member: string, filter: string, value: CachedFeed) {
   const generation = privateGeneration();
-  const items = availableFeedPosts(value.items).slice(0, maxCachedPosts), last = items.at(-1);
-  const next = items.length < value.items.length && last ? last.created + "." + last.id : value.next;
+  const { items, next } = limitCachedFeed(value);
   if (!currentFeed(member, filter)) rememberFeed(member, filter, { ...value, items, next });
   await persist(member, store => {
     const live = currentFeed(member, filter) ?? { items, next, revision: value.revision };

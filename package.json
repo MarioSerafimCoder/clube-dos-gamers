@@ -11,6 +11,7 @@
     "db:local": "wrangler d1 migrations apply DB --local",
     "setup": "node scripts/setup.mjs",
     "test:ui": "pnpm build && playwright test",
+    "test:ui:diagnostics": "node scripts/test-browser-diagnostics.mjs",
     "benchmark:feed": "node scripts/benchmark-feed.mjs",
     "benchmark:fluid:build": "node scripts/performance/build.mjs",
     "benchmark:fluid": "node scripts/performance/run.mjs",

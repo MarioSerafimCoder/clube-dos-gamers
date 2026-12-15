@@ -14,8 +14,12 @@ const gamesFields = new Set(("id title year release alternatives platforms platf
 let connection: Promise<IDBDatabase> | undefined;
 function database() {
   return connection ??= new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open("clube-igdb-public", 5);
-    request.onupgradeneeded = () => { if (request.result.objectStoreNames.contains("entries")) request.result.deleteObjectStore("entries"); request.result.createObjectStore("entries", { keyPath: "key" }); };
+    const request = indexedDB.open("clube-igdb-public", 6);
+    request.onupgradeneeded = () => {
+      const store = request.result.objectStoreNames.contains("entries")
+        ? request.transaction!.objectStore("entries") : request.result.createObjectStore("entries", { keyPath: "key" });
+      store.createIndex("recency", ["accessed", "bytes"]);
+    };
     request.onsuccess = () => {
       request.result.onversionchange = () => { request.result.close(); connection = undefined; };
       resolve(request.result);
@@ -59,13 +63,13 @@ async function readStoredCatalog<T>(path: string): Promise<{ data: T; fresh: boo
     }
     if (!root) return;
     if (kind(path) !== "page" && kind(path) !== "search") {
-      store.put({ ...root, accessed: Date.now() });
+      if (root.accessed < Date.now() - 60_000) store.put({ ...root, accessed: Date.now() });
       return { data: root.value as T, fresh: root.until > Date.now() };
     }
     const ref = root.value as Reference;
     const rows = await Promise.all(ref.keys.map((key) => read<Entry | undefined>(store.get(key))));
     if (rows.some((row) => !row)) return;
-    for (const row of [root, ...rows]) if (row) store.put({ ...row, accessed: Date.now() });
+    for (const row of [root, ...rows]) if (row && row.accessed < Date.now() - 60_000) store.put({ ...row, accessed: Date.now() });
     const items = rows.map((row) => row?.value);
     return { data: (ref.page ? { ...ref.page, items } : items) as T, fresh: root.until > Date.now() };
   } catch { return undefined; }
@@ -105,13 +109,23 @@ async function saveCatalog(path: string, data: unknown) {
       put(key, type === "detail" ? safeGame(data as Game, true) : data,
         type === "detail" ? Math.max(0, ((data as CatalogGame).media?.expires ?? Date.now() + catalogValidity.videos) - Date.now()) : path === "/catalog" ? catalogValidity.config : catalogValidity.filters);
     }
-    const entries = await read<Entry[]>(store.getAll());
-    let bytes = entries.reduce((sum, entry) => sum + entry.bytes, 0);
-    entries.sort((a, b) => a.accessed - b.accessed);
-    for (let i = 0; i < entries.length && (entries.length - i > maxEntries || bytes > maxBytes); i++) {
-      store.delete(entries[i].key);
-      bytes -= entries[i].bytes;
-    }
+    const recency = store.index("recency").openKeyCursor();
+    const entries: { key: IDBValidKey; bytes: number }[] = [];
+    let bytes = 0;
+    recency.onsuccess = () => {
+      const cursor = recency.result;
+      if (cursor) {
+        const size = (cursor.key as number[])[1];
+        bytes += size;
+        entries.push({ key: cursor.primaryKey, bytes: size });
+        cursor.continue();
+        return;
+      }
+      for (let i = 0; i < entries.length && (entries.length - i > maxEntries || bytes > maxBytes); i++) {
+        store.delete(entries[i].key);
+        bytes -= entries[i].bytes;
+      }
+    };
     await completion;
   } catch { /* Browsers may deny or evict storage. */ }
 }

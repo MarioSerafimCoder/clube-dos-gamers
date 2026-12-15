@@ -10,6 +10,11 @@ games.get("/games", (c) =>
     before(c),
   ),
 );
+games.get("/game-options", async (c) => {
+  const { results } = await stmt(c, "SELECT * FROM games WHERE id<? ORDER BY id DESC LIMIT 31", before(c)).all<{ id: number }>();
+  const items = results.slice(0, 30);
+  return c.json({ items, next: results.length > 30 ? items.at(-1)?.id ?? null : null });
+});
 games.get("/games/:id", async (c) => {
   const gameId = id.parse(Number(c.req.param("id")));
   const [row, nomination] = await Promise.all([stmt(c, `SELECT g.*,s.external_id externalId,coalesce(p.favorite,0) favorite,coalesce(p.wishlist,0) wishlist FROM games g

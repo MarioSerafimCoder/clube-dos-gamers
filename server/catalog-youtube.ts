@@ -1,11 +1,11 @@
 import { z } from "zod";
-import { stmt, type C } from "./core";
+import { freeAttestation, stmt, type C } from "./core";
 import { youtubeVideoId, type CatalogVideo } from "../shared/catalog-cache";
 import { relevantVideo, videoKind, videoSearchTerm, type MediaIdentity } from "../shared/catalog-media";
 
 export function youtubeDiagnostic(c: C) {
   if (!c.env.YOUTUBE_API_KEY) return "youtube_key_missing";
-  if (!(Date.parse(c.env.YOUTUBE_FREE_VERIFIED_UNTIL ?? "") > Date.now())) return "youtube_free_quota_unverified";
+  if (!freeAttestation(c.env.YOUTUBE_FREE_VERIFIED_UNTIL, c.env.YOUTUBE_FREE_VERIFIED_AT)) return "youtube_free_quota_unverified";
   const budget = Number(c.env.YOUTUBE_DAILY_BUDGET);
   const searches = Number(c.env.YOUTUBE_DAILY_SEARCH_BUDGET);
   if (!Number.isInteger(budget) || budget < 2 || budget > 7000 || !Number.isInteger(searches) || searches < 1 || searches > 70) return "youtube_budget_unverified";
