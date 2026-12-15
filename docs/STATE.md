@@ -1,5 +1,14 @@
 # Estado do Clube dos Gamers
 
+## Game Boy Color, navegação flutuante e cartas 3D · 15/12/2026 · publicado
+
+O tema Game Boy Color usa carcaça violeta, carteirinha em LCD verde, comandos A/B e QR em verde-lima. A navegação móvel e o menu Criar flutuam com folga nas bordas em todos os temas. A revelação e a inspeção 3D das cartas incluem frente e verso, controle de movimento opcional e alternativa com movimento reduzido. [Temas](THEMES.md) · [Experiência](UX.md) · [Colecionáveis](COLLECTIBLES.md)
+
+Os commits `7eedb69` e `1bbae7e` estão na `main`. O Worker dedicado `clube-dos-gamers` recebeu a versão `06ffcba2-2075-46d0-b6bd-e9a0cbffb397`, com 100% do tráfego. O domínio oficial serviu a home e os arquivos JavaScript, CSS e service worker do build local. Cinco APIs privadas devolveram 401 com cache privado, e as duas rotas diretas das artes retornaram 404. O teste visual e os fluxos autenticados foram executados localmente em Chromium e WebKit móveis emulados. Passaram também `pnpm typecheck` e os 94 testes de `pnpm test`.
+
+O painel confirmou Workers Free, com 1.413 requisições e 166 eventos de observabilidade no dia UTC. A conta somava cerca de 1,55 milhão de leituras, 4.968 escritas, 29,7 MB e dez bancos D1. A publicação usou apenas os recursos dedicados existentes, sem migrations pendentes, novas chamadas de API ou custo adicional.
+
+
 ## QR permanente compartilhado por carta · 15/12/2026 · publicado
 
 A regra anterior de tiragem digital, QR por exemplar e reserva de titular foi substituída. Uma carta tem um QR único e imutável, compartilhável em todas as impressões; cada conta ativa pode resgatá-la uma única vez, sem limite de titulares, sem encontro, presença ou reserva. A migration 0049 adiciona `collectible_claims`, preserva posses legadas e seus códigos, e impõe um código por nova edição. A emissão, lançamento e exportação permanecem auditados. O painel não pede tiragem ou destinatário. O limite específico de seis tentativas por minuto foi retirado, mantendo a proteção geral e o teto agregado de custo zero.
