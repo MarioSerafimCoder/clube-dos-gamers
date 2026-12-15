@@ -264,6 +264,7 @@
 
 @media (max-width: 767px) {
   .content-grid:has(> main > .theme-picker) { background: #0d0d15; }
+  main[data-entry="detail"]:has(> .theme-picker) { animation-name: route-tab; }
   .theme-picker { padding: 0; border: 0; border-radius: 0; }
   .theme-actions { position: sticky; z-index: 1; bottom: calc(72px + env(safe-area-inset-bottom)); }
 }

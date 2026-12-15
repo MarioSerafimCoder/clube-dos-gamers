@@ -911,6 +911,24 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
     await page.goto("/#/perfil/" + currentMemberId + "/temas");
     await expect(page.getByRole("heading", { name: "Escolha seu tema" })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+    if (width === 320) {
+      const entryWidth = await page.locator("#main-content").evaluate((main: HTMLElement) => {
+        const originalEntry = main.getAttribute("data-entry");
+        const originalPlayState = main.style.animationPlayState;
+        try {
+          main.removeAttribute("data-entry");
+          void main.offsetWidth;
+          main.style.animationPlayState = "paused";
+          main.dataset.entry = "detail";
+          return document.documentElement.scrollWidth;
+        } finally {
+          main.style.animationPlayState = originalPlayState;
+          if (originalEntry === null) main.removeAttribute("data-entry");
+          else main.setAttribute("data-entry", originalEntry);
+        }
+      });
+      expect(entryWidth, "largura no primeiro quadro da entrada do seletor").toBeLessThanOrEqual(width);
+    }
     await page.screenshot({ path: screenshots + "/theme-selector-" + width + ".png" });
   }
   await page.setViewportSize({ width: 390, height: 844 });
