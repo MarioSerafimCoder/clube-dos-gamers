@@ -54,7 +54,9 @@ A tabela `member_credentials` conserva `number` autoincremental, `member` exclus
 
 O identificador interno fica reservado mesmo após exclusão física da conta. A tabela histórica independe da cascata de `members`. Os gatilhos bloqueiam exclusão, substituição, transferência e reutilização do ID por outra conta. A aprovação consome o UUID de `credential_seed` dentro do mesmo lote D1. A visão `credential_uuid` atende também a ativações feitas por SQL e à migração. Consultas usam o QR armazenado na tabela histórica.
 
-## Cartas colecionáveis · 0047–0048
+## Cartas colecionáveis · 0047–0049
+
+A migration 0049 adiciona `collectible_claims` com chave (edition,member), posse permanente e contador atualizado por gatilho. Novas cartas usam um único código; códigos e posses anteriores são preservados. `collectible_copies` é armazenamento legado do QR, não estoque disponível.
 
 - `collectible_editions` associa edição, tiragem e artes; a migration 0048 remove a dependência de encontro sem alterar QRs ou titulares. A emissão é selada em `issued_at` após verificar todas as séries; `released_at` é gravado uma vez. Podem ser corrigidos título, jogo e caminhos de arte.
 - `collectible_copies` usa a chave `(edition,serial)` e índice único de token UUIDv4. Gatilhos impedem ampliação, remoção, troca de identidade, `REPLACE` e transferência. Inserções só são permitidas durante a emissão. O resgate preserva `claimed_by` e `claimed_at` após a exclusão física. O FK de `reserved_by` é apagado na exclusão e a reserva é liberada no resgate.

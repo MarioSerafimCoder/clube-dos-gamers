@@ -3,8 +3,8 @@ import { collectibleNumber } from "../shared/collectibles";
 const encoder = new TextEncoder();
 const svgNamespace = "http://www.w3.org/2000/svg";
 
-export function printableCard(svg: SVGSVGElement, edition: number, serial: number) {
-  const label = `Clube dos Gamers · Edição ${collectibleNumber(edition)} · Exemplar ${collectibleNumber(serial)}`;
+export function printableCard(svg: SVGSVGElement, edition: number) {
+  const label = `Clube dos Gamers · Edição ${collectibleNumber(edition)}`;
   const document = svg.ownerDocument;
   const root = document.createElementNS(svgNamespace, "svg");
   root.setAttribute("viewBox", "0 0 320 350");

@@ -1,5 +1,12 @@
 # Estado do Clube dos Gamers
 
+## QR permanente compartilhado por carta · 15/12/2026 · publicado
+
+A regra anterior de tiragem digital, QR por exemplar e reserva de titular foi substituída. Uma carta tem um QR único e imutável, compartilhável em todas as impressões; cada conta ativa pode resgatá-la uma única vez, sem limite de titulares, sem encontro, presença ou reserva. A migration 0049 adiciona `collectible_claims`, preserva posses legadas e seus códigos, e impõe um código por nova edição. A emissão, lançamento e exportação permanecem auditados. O painel não pede tiragem ou destinatário. O limite específico de seis tentativas por minuto foi retirado, mantendo a proteção geral e o teto agregado de custo zero.
+
+O Worker `bc0d75ad-b882-4dde-abea-61541e9f7263` foi publicado a 100% do tráfego. A carta Crono, número 001, foi cadastrada em produção com exatamente o QR original da prova local, sem regeneração, com ambas as artes privadas instaladas. Cadastro e lançamento auditados; nenhuma posse atribuída manualmente. A verificação D1 confirmou um QR, ativo e preservado. Typecheck, build e 94 testes automatizados passaram, incluindo sete contas com o mesmo QR, idempotência, imutabilidade e concorrência. Teste autenticado em aparelho físico permanece pendente. A atestação de franquia continua sujeita à renovação.
+
+
 ## Cartas independentes de encontros · 15/12/2026 · publicado
 
 Por decisão do proprietário, o resgate não exige encontro, data ou presença. A migration 0048 remove a coluna de encontro e atualiza os gatilhos sem alterar códigos, séries ou titularidade. Novas tiragens são emitidas e lançadas na mesma transação, com importação opcional de QR Codes existentes em ordem de série. Qualquer integrante ativo pode resgatar uma cópia disponível sem vínculo; reservas explícitas e propriedade imutável permanecem. As duas artes do Crono foram instaladas no deploy privado, fora do Git público. Não foi emitida a tiragem oficial 001: a quantidade definitiva ainda não foi definida e a prova local não foi consumida.

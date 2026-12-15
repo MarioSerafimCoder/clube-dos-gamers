@@ -1,5 +1,9 @@
 # Relatório de cartas colecionáveis do Clube dos Gamers
 
+## Atualização 0049 — QR único por carta
+
+Esta atualização substitui as regras de tiragem, exemplares e distribuição descritas no histórico abaixo. Cada carta recebe um único QR imutável, que pode desbloquear a mesma carta para qualquer número de integrantes ativos. O vínculo de posse é único por conta e carta, não por exemplar. Não há limite de titulares, reserva, encontro ou presença. A proteção geral de infraestrutura e a atestação gratuita são preservadas. Crono 001 foi lançado em produção com seu QR original, sem criar posses artificiais. Consulte o contrato atualizado em [COLLECTIBLES.md](COLLECTIBLES.md).
+
 ## Atualização 0048 — resgate independente de encontros
 
 A regra anterior de presença abaixo é histórica. Novas tiragens são confirmadas, emitidas e publicadas no mesmo lote. Qualquer membro ativo com QR ainda disponível pode resgatar, respeitando eventual reserva explícita; não é exigida presença. A importação administrativa preserva QR Codes pré-impressos, na ordem das séries, e rejeita duplicidades. Artes privadas permanecem fora do Git público. Nenhum QR ou titular já emitido é modificado pela migration.

@@ -14,8 +14,8 @@ import "./collectibles.css";
 
 const path = "/collectibles";
 const cardKey = (card: Collectible) => card.edition + ":" + card.serial;
-function copyLabel(card: CollectedCard) {
-  return `Exemplar ${collectibleNumber(card.serial)}/${collectibleNumber(card.printRun)}`;
+function copyLabel(_card: CollectedCard) {
+  return "Carta desbloqueada";
 }
 function isOwned(card: Collectible): card is CollectedCard {
   return card.serial !== null && card.claimedAt !== null && card.front !== null;
@@ -148,7 +148,7 @@ export default function CollectibleAlbum({ close }: { close: () => void }) {
               {!opened && <span>Bloqueada</span>}
             </span>
             <strong>{opened ? card.title : "Edição " + collectibleNumber(card.edition)}</strong>
-            {opened && <small>Edição {collectibleNumber(card.edition)} · {collectibleNumber(card.serial)}/{collectibleNumber(card.printRun)}</small>}
+            {opened && <small>Edição {collectibleNumber(card.edition)}</small>}
           </>;
           return opened ? <button key={cardKey(card)} ref={added ? arrivalButton : undefined}
             className="collectible-tile" data-added={Boolean(added)} onClick={() => setDetail(card)}>{tile}</button>

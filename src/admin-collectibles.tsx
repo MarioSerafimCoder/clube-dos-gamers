@@ -3,20 +3,18 @@ import { QRCodeSVG } from "qrcode.react";
 import { api, invalidateQueries, useQuery } from "./api";
 import { ErrorBox, Loading, Modal } from "./ui";
 import {
-  collectibleArtPath, collectibleNumber, type CollectibleDistribution, type CollectibleEdition,
+  collectibleArtPath, collectibleNumber, type CollectibleEdition,
   type CollectibleEditionInput, type CollectibleExport, type CollectibleMetadata,
 } from "../shared/collectibles";
 import { collectibleZip, downloadCollectible, printableCard } from "./collectible-print";
 import "./collectibles.css";
 
-type MemberOption = { id: string; name: string; status: string };
 type Proposal = { data: CollectibleEditionInput; edit: boolean };
 const path = "/admin/collectibles";
-const dateTime = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" });
 const previewUrl = (file: string) => "/api" + path + "/preview?path=" + encodeURIComponent(file);
-const svgName = (edition: number, serial: number) => `clube-dos-gamers-edicao-${collectibleNumber(edition)}-exemplar-${collectibleNumber(serial)}.svg`;
+const svgName = (edition: number) => `clube-dos-gamers-carta-${collectibleNumber(edition)}.svg`;
 
-export default function AdminCollectibles({ members }: { members: MemberOption[] }) {
+export default function AdminCollectibles() {
   const [pages, setPages] = useState<number[]>([]);
   const listPath = pages.length ? path + "?before=" + pages.at(-1) : path;
   const query = useQuery<{ editions: CollectibleEdition[]; next: number | null }>(listPath);
@@ -31,8 +29,6 @@ export default function AdminCollectibles({ members }: { members: MemberOption[]
   const inFlight = useRef(false);
   const active = useRef(false);
   const form = useRef<HTMLFormElement>(null);
-  const copiesPath = selected ? path + "/" + selected + "/copies" : null;
-  const copies = useQuery<CollectibleDistribution[]>(copiesPath);
   const editions = query.data?.editions ?? [];
   useLayoutEffect(() => {
     active.current = true;
@@ -60,14 +56,14 @@ export default function AdminCollectibles({ members }: { members: MemberOption[]
   }
 
   async function save(current: Proposal) {
-    const { edition, printRun: _run, existingQrCodes: _existing, ...data } = current.data;
+    const { edition, existingQrCode: _existing, ...data } = current.data;
     await api(current.edit ? path + "/" + edition : path, current.edit ? "PATCH" : "POST", current.edit ? data : current.data);
     invalidateQueries(path, "/collectibles");
     if (!active.current) return;
     setEditing(undefined);
     form.current?.reset();
     setProposal(undefined);
-    setMessage(current.edit ? "Metadados corrigidos." : "Tiragem emitida e disponível para resgate. Os exemplares já podem ser exportados.");
+    setMessage(current.edit ? "Metadados corrigidos." : "Carta cadastrada. O QR permanente está disponível para exportação.");
   }
 
   return <section className="card collectible-admin">
@@ -91,16 +87,14 @@ export default function AdminCollectibles({ members }: { members: MemberOption[]
         }
         setProposal({ edit: Boolean(editing), data: {
           ...data, edition: editing?.edition ?? Number(fields.get("edition")),
-          printRun: editing?.printRun ?? Number(fields.get("printRun")),
-          ...(!editing ? { existingQrCodes: String(fields.get("existingQrCodes") ?? "").split(/\s+/).filter(Boolean) } : {}),
+          ...(!editing && String(fields.get("existingQrCode") ?? "").trim() ? { existingQrCode: String(fields.get("existingQrCode")).trim() } : {}),
         } });
       }}>
         {!editing && <label>Número da edição <input name="edition" type="number" min="1" max="9999" required /></label>}
         <label>Personagem <input name="title" maxLength={100} defaultValue={editing?.title} required /></label>
         <label>Jogo <input name="game" maxLength={100} defaultValue={editing?.game} required /></label>
         {!editing && <>
-          <label>Tiragem definitiva <input name="printRun" type="number" min="1" max="50" required /></label>
-          <label>QR Codes já impressos (opcional) <textarea name="existingQrCodes" rows={3} autoComplete="off" spellCheck={false} placeholder="Um código CDG-CARD por linha" /></label>
+          <label>QR já impresso (opcional) <input name="existingQrCode" autoComplete="off" spellCheck={false} placeholder="CDG-CARD:…" /></label>
         </>}
         <label>Arquivo da frente <input name="front" placeholder="/assets/collectibles/001-front.webp"
           maxLength={180} autoComplete="off" defaultValue={editing?.front} required /></label>
@@ -111,54 +105,27 @@ export default function AdminCollectibles({ members }: { members: MemberOption[]
           {editing && <button className="secondary" type="button" onClick={() => setEditing(undefined)}>Cancelar correção</button>}
         </div>
       </form>
-      <h3>Tiragens emitidas</h3>
-      {!editions.length && <p>Nenhuma tiragem emitida.</p>}
+      <h3>Cartas cadastradas</h3>
+      {!editions.length && <p>Nenhuma carta cadastrada.</p>}
       {editions.map(edition => <div className="collectible-admin-edition" key={edition.edition}>
         <strong>{edition.title} · Edição {collectibleNumber(edition.edition)}</strong>
-        <p>{edition.claimed}/{edition.printRun} resgatadas · {edition.releasedAt ? "Lançada" : "Aguardando lançamento"}</p>
+        <p>{edition.claimed} resgates · {edition.releasedAt ? "Lançada" : "Aguardando lançamento"}</p>
         <div className="collectible-actions">
           <button className="secondary" aria-expanded={selected === edition.edition} onClick={() => {
             setSelected(selected === edition.edition ? undefined : edition.edition);
             setExported(undefined);
-          }}>Exemplares</button>
+          }}>QR Code</button>
           <button className="secondary" disabled={busy} onClick={() => { setEditing(edition); form.current?.scrollIntoView({ block: "start" }); }}>
             Corrigir metadados
           </button>
           {!edition.releasedAt && <button className="secondary" disabled={busy} onClick={() => { setError(""); setRelease(edition); }}>Lançar edição</button>}
         </div>
         {selected === edition.edition && <>
-          <ErrorBox error={copies.error} retry={copies.retry} />
-          {copies.loading && <Loading />}
           <button className="secondary" disabled={busy} onClick={() => void run(async () => {
             const rows = await api<CollectibleExport[]>(path + "/" + edition.edition + "/export", "POST");
             if (active.current && !document.hidden) setExported({ edition: edition.edition, rows });
           })}>Preparar arquivos de impressão</button>
           {exported?.edition === edition.edition && <PrintFiles {...exported} close={() => setExported(undefined)} />}
-          {copies.data?.map(copy => <div className="collectible-distribution" key={copy.serial}>
-            <strong>Exemplar {collectibleNumber(copy.serial)}/{collectibleNumber(edition.printRun)}</strong>
-            {copy.claimedAt !== null ? <p>Resgatado por {copy.owner} · {dateTime.format(copy.claimedAt * 1000)}</p>
-              : <form key={copy.reservedBy} onSubmit={event => {
-                event.preventDefault();
-                const value = String(new FormData(event.currentTarget).get("recipient"));
-                void run(async () => {
-                  await api(copiesPath + "/" + copy.serial + "/recipient", "PUT", { member: value || null, expected: copy.reservedBy });
-                  invalidateQueries(copiesPath!);
-                  if (active.current) setMessage("Vínculo do exemplar atualizado.");
-                });
-              }}>
-                <p>{copy.recipient ? "Reservado para " + copy.recipient : "Disponível sem vínculo"}</p>
-                <label>Destinatário do exemplar {collectibleNumber(copy.serial)}
-                  <select name="recipient" defaultValue={copy.reservedBy ?? ""} disabled={busy}>
-                    <option value="">Sem vínculo</option>
-                    {copy.reservedBy && !members.some(member => member.id === copy.reservedBy && member.status === "active") &&
-                      <option value={copy.reservedBy} disabled>{copy.recipient ?? "Integrante indisponível"}</option>}
-                    {members.filter(member => member.status === "active").map(member =>
-                      <option value={member.id} key={member.id}>{member.name}</option>)}
-                  </select>
-                </label>
-                <button className="secondary" disabled={busy}>Salvar vínculo</button>
-              </form>}
-          </div>)}
         </>}
       </div>)}
       {(pages.length > 0 || query.data.next !== null) && <div className="collectible-actions">
@@ -170,8 +137,8 @@ export default function AdminCollectibles({ members }: { members: MemberOption[]
     {proposal && <EditionPreview proposal={proposal} error={error} busy={busy}
       close={() => { setProposal(undefined); setError(""); }} save={() => void run(() => save(proposal))} />}
     {release && <Modal title="Confirmar lançamento" locked={busy} close={() => { setRelease(undefined); setError(""); }}>
-      <p>A edição {collectibleNumber(release.edition)} aparecerá no álbum. Integrantes ativos poderão resgatar os exemplares disponíveis.</p>
-      <p>Confira a distribuição antes de confirmar. O lançamento é definitivo.</p>
+      <p>A edição {collectibleNumber(release.edition)} aparecerá no álbum. Qualquer integrante ativo com o QR poderá resgatar a carta.</p>
+      <p>Confira a carta antes de confirmar. O lançamento é definitivo.</p>
       <ErrorBox error={error} />
       <button className="primary" disabled={busy} onClick={() => void run(async () => {
         await api(path + "/" + release.edition + "/release", "POST");
@@ -189,9 +156,8 @@ function EditionPreview({ proposal, error, busy, close, save }: {
   const [failed, setFailed] = useState(false);
   const [accepted, setAccepted] = useState(false);
   const data = proposal.data;
-  return <Modal title={proposal.edit ? "Revisar correção" : "Revisar tiragem definitiva"} locked={busy} close={close}>
+  return <Modal title={proposal.edit ? "Revisar correção" : "Revisar nova carta"} locked={busy} close={close}>
     <p><strong>{data.title}</strong> · {data.game} · Edição {collectibleNumber(data.edition)}</p>
-    <p>{data.printRun} exemplares</p>
     <div className="collectible-print-preview">{(["front", "back"] as const).map(side => <figure key={side}>
       <img src={previewUrl(data[side])} alt={side === "front" ? "Prévia da frente" : "Prévia do verso"}
         onLoad={() => setLoaded(current => ({ ...current, [side]: true }))} onError={() => setFailed(true)} />
@@ -199,11 +165,11 @@ function EditionPreview({ proposal, error, busy, close, save }: {
     </figure>)}</div>
     <ErrorBox error={error || (failed ? "Não foi possível abrir as duas artes. Confira os arquivos WebP e o limite de 350 KiB." : "")} />
     {!proposal.edit && <>
-      <p>A confirmação grava os QR Codes e a tiragem permanentemente. Cada exemplar recebe um número de série. A edição ficará disponível para resgate imediatamente. {data.existingQrCodes?.length ? `${data.existingQrCodes.length} código(s) existente(s) serão preservados na ordem informada.` : ""}</p>
-      <label><input type="checkbox" checked={accepted} onChange={event => setAccepted(event.target.checked)} /> Conferi as artes e a tiragem.</label>
+      <p>A confirmação grava um QR único e imutável para esta carta, com resgates independentes por conta. {data.existingQrCode ? "O código já impresso será preservado." : ""}</p>
+      <label><input type="checkbox" checked={accepted} onChange={event => setAccepted(event.target.checked)} /> Conferi as artes e o QR.</label>
     </>}
     <button className="primary" disabled={busy || !loaded.front || !loaded.back || (!proposal.edit && !accepted)} onClick={save}>
-      {proposal.edit ? "Confirmar correção" : "Confirmar e gerar tiragem"}
+      {proposal.edit ? "Confirmar correção" : "Confirmar e cadastrar carta"}
     </button>
   </Modal>;
 }
@@ -211,26 +177,26 @@ function EditionPreview({ proposal, error, busy, close, save }: {
 function PrintFiles({ edition, rows, close }: { edition: number; rows: CollectibleExport[]; close: () => void }) {
   const codes = useRef<HTMLDivElement>(null);
   function files() {
-    return Array.from(codes.current!.querySelectorAll("svg")).map((svg, i) => ({
-      name: svgName(edition, rows[i].serial), svg: printableCard(svg, edition, rows[i].serial),
+    return Array.from(codes.current!.querySelectorAll("svg")).map((svg) => ({
+      name: svgName(edition), svg: printableCard(svg, edition),
     }));
   }
   const prefix = "clube-dos-gamers-edicao-" + collectibleNumber(edition);
   return <div className="collectible-exports">
-    <p>Arquivos restritos à administração e à gráfica responsável pela tiragem.</p>
+    <p>Este é o QR permanente da carta. Todas as impressões usam o mesmo código.</p>
     <div ref={codes} hidden>{rows.map(row => <QRCodeSVG key={row.serial} value={row.qr} size={320} level="M" marginSize={4}
       bgColor="#ffffff" fgColor="#000000" />)}</div>
     <div className="collectible-actions">
       <button className="secondary" onClick={() => downloadCollectible(prefix + ".csv",
-        "edicao,exemplar,qr\r\n" + rows.map(row => `${edition},${row.serial},${row.qr}`).join("\r\n") + "\r\n", "text/csv;charset=utf-8")}>Baixar CSV</button>
+        "edicao,qr\r\n" + rows.map(row => `${edition},${row.qr}`).join("\r\n") + "\r\n", "text/csv;charset=utf-8")}>Baixar CSV</button>
       <button className="secondary" onClick={() => downloadCollectible(prefix + ".zip", collectibleZip(files()), "application/zip")}>Baixar lote de SVGs</button>
       <button className="text-button" onClick={close}>Fechar arquivos</button>
     </div>
     <ul>{rows.map((row, index) => <li key={row.serial}>
       <button className="secondary" onClick={() => {
         const svg = codes.current?.querySelectorAll("svg")[index];
-        if (svg) downloadCollectible(svgName(edition, row.serial), printableCard(svg, edition, row.serial), "image/svg+xml;charset=utf-8");
-      }}>Baixar SVG do exemplar {collectibleNumber(row.serial)}</button>
+        if (svg) downloadCollectible(svgName(edition), printableCard(svg, edition), "image/svg+xml;charset=utf-8");
+      }}>Baixar SVG do QR</button>
     </li>)}</ul>
   </div>;
 }

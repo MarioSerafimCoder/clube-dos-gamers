@@ -166,7 +166,7 @@ test("câmera simulada decodifica o QR, encerra a captura e executa a revelaçã
   await expect(page.locator(".collectible-reveal")).toHaveAttribute("data-phase", /playing|summary|done/);
   await expect(page.getByRole("button", { name: "Pular animação" })).toBeVisible();
   await expect(page.getByText("Nova carta desbloqueada!")).toBeVisible({ timeout: 6500 });
-  await expect(page.getByText("Exemplar 003/010")).toBeVisible();
+  await expect(page.getByText("Carta desbloqueada", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Guardar no álbum" })).toBeVisible();
   await capture(page, "03-revelacao");
   // Algumas configurações do WebKit de automação suspendem áudio sem um dispositivo de saída.
@@ -285,34 +285,29 @@ test("administração real do D1 local emite, exporta e lança sem expor as arte
   await page.getByLabel("Número da edição").fill("87");
   await page.getByLabel("Personagem").fill("Luma");
   await page.getByLabel("Jogo", { exact: true }).fill("Atlas do Crepúsculo");
-  await page.getByLabel("Tiragem definitiva").fill("3");
   await page.getByLabel("Arquivo da frente").fill("/assets/collectibles/fixture-front.webp");
   await page.getByLabel("Arquivo do verso").fill("/assets/collectibles/fixture-back.webp");
   await page.getByRole("button", { name: "Pré-visualizar edição" }).click();
   await page.getByLabel(/Conferi as artes/).check();
-  await expect(page.getByRole("button", { name: "Confirmar e gerar tiragem" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Confirmar e cadastrar carta" })).toBeEnabled();
   await capture(page, "06-previa-administrativa");
-  await page.getByRole("button", { name: "Confirmar e gerar tiragem" }).click();
-  await page.getByRole("button", { name: "Exemplares", exact: true }).click();
-  await page.getByRole("combobox", { name: "Destinatário do exemplar 001", exact: true }).selectOption({ label: "Administração QA" });
-  await page.getByRole("button", { name: "Salvar vínculo" }).first().click();
-  await expect(page.getByText("Reservado para Administração QA")).toBeVisible();
-  await capture(page, "07-distribuicao");
+  await page.getByRole("button", { name: "Confirmar e cadastrar carta" }).click();
+  await page.getByRole("button", { name: "QR Code", exact: true }).click();
   await page.getByRole("button", { name: "Preparar arquivos de impressão" }).click();
   async function download(name: string) {
     const result = page.waitForEvent("download");
     await page.getByRole("button", { name, exact: true }).click();
     return readFile(await (await result).path());
   }
-  const svg = (await download("Baixar SVG do exemplar 001")).toString();
+  const svg = (await download("Baixar SVG do QR")).toString();
   const csv = (await download("Baixar CSV")).toString();
   const zip = await download("Baixar lote de SVGs");
-  expect(csv.split("\r\n")).toHaveLength(5);
-  expect(csv).toMatch(/^edicao,exemplar,qr/);
+  expect(csv.split("\r\n")).toHaveLength(3);
+  expect(csv).toMatch(/^edicao,qr/);
   expect(zip.readUInt32LE(0)).toBe(0x04034b50);
-  expect(zip.readUInt16LE(zip.length - 12)).toBe(3);
+  expect(zip.readUInt16LE(zip.length - 12)).toBe(1);
   expect(zip.includes(Buffer.from(svg))).toBe(true);
-  expect(svg).toContain("Edição 087 · Exemplar 001");
+  expect(svg).toContain("Edição 087");
   const pixels = await page.evaluate(async svg => {
     const image = new Image();
     image.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
@@ -323,7 +318,7 @@ test("administração real do D1 local emite, exporta e lança sem expor as arte
     ctx.drawImage(image, 0, 0);
     return [...ctx.getImageData(0, 0, 320, 350).data];
   }, svg);
-  expect(jsQR(new Uint8ClampedArray(pixels), 320, 350)?.data).toBe(csv.split("\r\n")[1].split(",")[2]);
+  expect(jsQR(new Uint8ClampedArray(pixels), 320, 350)?.data).toBe(csv.split("\r\n")[1].split(",")[1]);
   await page.getByRole("button", { name: "Fechar arquivos" }).click();
-  await expect(page.getByText(/0\/3 resgatadas · Lançada/)).toBeVisible();
+  await expect(page.getByText(/0 resgates · Lançada/)).toBeVisible();
 });

@@ -243,15 +243,13 @@ Rotas sob `/api`. Exigem sessão de membro ativo e cota atestada. A pausa de Ace
 | Rota | Contrato |
 | --- | --- |
 | GET /collectibles?before= | Página de até 12 edições lançadas em ordem decrescente. `{cards,next,released,collected}`. Cada edição sem posse aparece uma vez, com `serial`, `claimedAt` e `front` nulos. Edições possuídas incluem os exemplares da sessão. |
-| POST /collectibles/redeem | `{qr}` com prefixo `CDG-CARD:` e UUIDv4. Retorna `{card,alreadyOwned,firstOfEdition,collected,released}`. `firstOfEdition` só é verdadeiro no primeiro resgate do titular naquela edição. Não exige encontro ou presença. |
+| POST /collectibles/redeem | `{qr}` com prefixo `CDG-CARD:` e UUIDv4. Retorna `{card,alreadyOwned,firstOfEdition,collected,released}`. `firstOfEdition` só é verdadeiro no primeiro resgate do titular naquela edição. Não exige encontro ou presença. O mesmo QR pode ser resgatado por qualquer conta ativa, uma vez por carta. |
 | GET /collectibles/:edition/art/:side | WebP privado. `side` aceita `front` ou `back`. Frente exige titularidade e ambas exigem lançamento. `v` é a revisão de cache da URL, não um parâmetro para seleção de arquivo. |
-| GET /admin/collectibles?before= | `{editions,next}`, até 12 tiragens emitidas, com artes, tiragem, contagem resgatada e `releasedAt`. |
+| GET /admin/collectibles?before= | `{editions,next}`, até 12 cartas cadastradas, com artes, número de titulares e `releasedAt`. |
 | GET /admin/collectibles/preview?path= | Prévia de WebP instalado, sob o prefixo de artes. Até 350 KiB. |
-| POST /admin/collectibles | `{edition,title,game,printRun,front,back,existingQrCodes?}`. Emissão, lançamento automático e auditoria atômicos. Códigos existentes opcionais em ordem de série. Retorna 201 e `{edition}`. |
+| POST /admin/collectibles | `{edition,title,game,front,back,existingQrCode?}`. Emissão de um QR imutável por carta, lançamento automático e auditoria atômicos. Retorna 201 e `{edition}`. |
 | PATCH /admin/collectibles/:edition | `{title,game,front,back}`. Corrige metadados e audita. |
 | POST /admin/collectibles/:edition/release | Somente tiragens legadas: revalida as artes e publica a tiragem definitivamente. |
-| GET /admin/collectibles/:edition/copies | `[{serial,claimedAt,owner,reservedBy,recipient}]`. Não contém QR. |
-| PUT /admin/collectibles/:edition/copies/:serial/recipient | `{member,expected}`. Valores nulos representam ausência de vínculo. O vínculo atual deve corresponder a `expected`; o novo destinatário deve estar ativo. Resgate ou alteração concorrente retorna 409. |
-| POST /admin/collectibles/:edition/export | `[{serial,qr}]`. Consulta original auditada em lote. O navegador monta CSV e SVGs a partir da mesma resposta. |
+| POST /admin/collectibles/:edition/export | `[{serial:1,qr}]`. Um QR permanente por carta; exportação auditada. O campo serial é legado e não identifica uma cópia. |
 
 Carimbos de tempo usam segundos Unix. O resgate retorna 400 para formato inválido, 404 genérico para código desconhecido ou indisponível à conta, 429 ao atingir os limites e 503 quando a cota não pode ser verificada. Valem os 401 e 403 da autorização do Clube dos Gamers.
