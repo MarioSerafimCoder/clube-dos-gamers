@@ -235,3 +235,23 @@ Todas as rotas abaixo usam o prefixo `/api` e exigem conta ativa. As mutações 
 | Cancelado ou adiado | Check-in e revogação indisponíveis. |
 
 O encontro de ciclo exige início do Final Score antes de registrar `completed`. Esse registro consolida ausências e inicia o prazo excepcional se houver pendências. A transição para `awaiting_close` exige publicação e encerramento presencial. Só então a administração confirma `closed`.
+
+## Cartas colecionáveis
+
+Rotas sob `/api`. Exigem sessão de membro ativo e cota atestada. A pausa de Acervo bloqueia as rotas do jogador. As rotas administrativas exigem papel efetivo de administrador. Respostas privadas usam `Cache-Control: private, no-store`.
+
+| Rota | Contrato |
+| --- | --- |
+| GET /collectibles?before= | Página de até 12 edições lançadas em ordem decrescente. `{cards,next,released,collected}`. Cada edição sem posse aparece uma vez, com `serial`, `claimedAt` e `front` nulos. Edições possuídas incluem os exemplares da sessão. |
+| POST /collectibles/redeem | `{qr}` com prefixo `CDG-CARD:` e UUIDv4. Retorna `{card,alreadyOwned,firstOfEdition,collected,released}`. `firstOfEdition` só é verdadeiro no primeiro resgate do titular naquela edição. |
+| GET /collectibles/:edition/art/:side | WebP privado. `side` aceita `front` ou `back`. Frente exige titularidade e ambas exigem lançamento. `v` é a revisão de cache da URL, não um parâmetro para seleção de arquivo. |
+| GET /admin/collectibles?before= | `{editions,next}`, até 12 tiragens emitidas, com encontro, artes, tiragem, contagem resgatada e `releasedAt`. |
+| GET /admin/collectibles/preview?path= | Prévia de WebP instalado, sob o prefixo de artes. Até 350 KiB. |
+| POST /admin/collectibles | `{edition,title,game,meeting,printRun,front,back}`. Emissão e auditoria atômicas. Retorna 201 e `{edition}`. |
+| PATCH /admin/collectibles/:edition | `{title,game,front,back}`. Corrige metadados e audita. |
+| POST /admin/collectibles/:edition/release | Revalida as artes e publica a tiragem definitivamente. |
+| GET /admin/collectibles/:edition/copies | `[{serial,claimedAt,owner,reservedBy,recipient}]`. Não contém QR. |
+| PUT /admin/collectibles/:edition/copies/:serial/recipient | `{member,expected}`. Valores nulos representam ausência de vínculo. O vínculo atual deve corresponder a `expected`; o novo destinatário deve estar ativo. Resgate ou alteração concorrente retorna 409. |
+| POST /admin/collectibles/:edition/export | `[{serial,qr}]`. Consulta original auditada em lote. O navegador monta CSV e SVGs a partir da mesma resposta. |
+
+Carimbos de tempo usam segundos Unix. O resgate retorna 400 para formato inválido, 404 genérico para código desconhecido ou indisponível à conta, 429 ao atingir os limites e 503 quando a cota não pode ser verificada. Valem os 401 e 403 da autorização do Clube dos Gamers.

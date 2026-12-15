@@ -6,6 +6,8 @@
 
 O conteúdo continua sendo o UUIDv4 original, com a mesma caixa e os mesmos hífens. O leitor compara o texto exato. A carteirinha e o SVG usam preto sobre branco, quatro módulos livres ao redor do código e correção de erros M. O arquivo vetorial tem área quadrada de 512 unidades. Nome, e-mail, número, nível e data ficam fora do conteúdo codificado.
 
+Em **Meu perfil → Apresentar QR da carteirinha**, o código aparece acima dos dados do integrante, ocupa quase toda a largura do celular em retrato e se adapta à altura da tela. A ampliação é feita no navegador com os recursos existentes e tem impacto zero nas franquias compartilhadas, conforme a política de custo zero.
+
 A compatibilidade foi verificada com dados sintéticos e SVGs baixados no Chromium. A versão em produção e as impressões físicas ainda precisam de conferência. Antes da tiragem, comparar em ambiente privado os códigos decodificados dos exemplares existentes com o vínculo de cada integrante no D1. Suspender a impressão dos casos divergentes até recuperar evidência histórica confiável.
 
 ## Caminhos auditados

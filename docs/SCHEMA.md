@@ -53,3 +53,10 @@ A migration `0039_player_manual_v4.sql` preserva `nominations` e `votes` das rod
 A tabela `member_credentials` conserva `number` autoincremental, `member` exclusivo e `joined` em segundos Unix. O QR é um UUIDv4 exclusivo. A emissão grava `issued` em segundos Unix. O valor nulo indica data histórica desconhecida ou emissão pendente de uma conta inativa legada. Somente essas contas podem continuar com QR nulo até a ativação.
 
 O identificador interno fica reservado mesmo após exclusão física da conta. A tabela histórica independe da cascata de `members`. Os gatilhos bloqueiam exclusão, substituição, transferência e reutilização do ID por outra conta. A aprovação consome o UUID de `credential_seed` dentro do mesmo lote D1. A visão `credential_uuid` atende também a ativações feitas por SQL e à migração. Consultas usam o QR armazenado na tabela histórica.
+
+## Cartas colecionáveis · 0047
+
+- `collectible_editions` associa edição, encontro, tiragem e artes. A emissão é selada em `issued_at` após verificar todas as séries; `released_at` é gravado uma vez. Podem ser corrigidos título, jogo e caminhos de arte.
+- `collectible_copies` usa a chave `(edition,serial)` e índice único de token UUIDv4. Gatilhos impedem ampliação, remoção, troca de identidade, `REPLACE` e transferência. Inserções só são permitidas durante a emissão. O resgate preserva `claimed_by` e `claimed_at` após a exclusão física. O FK de `reserved_by` é apagado na exclusão e a reserva é liberada no resgate.
+- O índice parcial por titular e edição reduz as leituras do álbum e da autorização de arte. Os contadores `collectible_catalog_total` e `collectible_progress` são atualizados por gatilhos no lançamento e no primeiro resgate por edição, respectivamente. O contador pessoal segue a conta e é removido em cascata na exclusão.
+- `collectible_quota` guarda um contador ponderado com renovação atômica na virada do dia UTC. Os limites por tentativa usam a tabela `limits` existente. O lote da operação mantém emissão, lançamento, correção, distribuição e exportação consistentes com os registros de `club_admin_audit`.

@@ -7,6 +7,7 @@ import { digest, fail, isMeetingSync, lobbySyncVerified, router, stmt } from "./
 import { feed } from "./feed";
 import { games } from "./games";
 import { collection } from "./collection";
+import { collectibles } from "./collectibles";
 import { catalog } from "./catalog";
 import { meetings } from "./meetings";
 import { nominations } from "./nominations";
@@ -71,7 +72,8 @@ app.use("*", async (c, next) => {
 app.use(
   "*",
   (c, next) => bodyLimit({
-    maxSize: c.req.path === "/api/images" ? imageLimit : 98304,
+    maxSize: c.req.path === "/api/images" ? imageLimit :
+      c.req.path === "/api/collectibles/redeem" ? 256 : 98304,
     onError: (c) => c.json({ error: "Corpo muito grande" }, 413),
   })(c, next),
 );
@@ -114,6 +116,7 @@ app.use("*", async (c, next) => {
   if (feature && disabled?.includes(feature)) fail(503, "Este recurso está pausado no clube");
   await next();
 
+  if (/^\/api\/(?:admin\/)?collectibles(?:\/|$)/.test(path)) return;
   const write = ["PUT", "POST", "PATCH"].includes(c.req.method);
   const progressionAction = write && /^\/api\/(cycles\/\d+\/(progress|rating)|polls\/\d+\/vote|catalog\/games\/\d+\/(state|rating|reviews)|admin\/contributions\/\d+\/validate)$/.test(path);
   const maySendPush = Boolean(c.env.WEB_PUSH_PRIVATE_JWK && (write || path === "/api/notifications"));
@@ -124,7 +127,7 @@ app.use("*", async (c, next) => {
     if (maySendPush && !flags.includes("webPush")) await deliverPush(c);
   })().catch((error) => console.error("Falha em atualização do clube", error.name)));
 });
-for (const module of [feed, games, catalog, collection, meetings, members, nominations, lifecycle, scores, media, progression, achievements, onboarding, gameLists, recommendations, push, retrospective, memories, calendar, appearance, governance, social])
+for (const module of [feed, games, catalog, collection, collectibles, meetings, members, nominations, lifecycle, scores, media, progression, achievements, onboarding, gameLists, recommendations, push, retrospective, memories, calendar, appearance, governance, social])
   app.route("/", module);
 app.notFound((c) => c.json({ error: "Rota ausente" }, 404));
 app.onError((err, c) => {
@@ -152,6 +155,8 @@ export default {
     const url = new URL(request.url);
     const headers = { "X-Robots-Tag": "noindex, nofollow, noarchive", "Cache-Control": "private, no-store" };
     if (url.origin !== env.ORIGIN) return new Response("Origem indisponível", { status: 404, headers });
+    if (url.pathname.startsWith("/assets/collectibles/"))
+      return new Response("Arte indisponível", { status: 404, headers });
     if (["/sitemap.xml", "/sitemap_index.xml", "/sitemap-index.xml"].includes(url.pathname))
       return new Response("Aplicativo privado, sem sitemap", { status: 410, headers });
     const result = await app.fetch(request, env, ctx);

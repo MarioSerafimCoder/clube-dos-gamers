@@ -1,0 +1,316 @@
+import { test, expect, type Page } from "@playwright/test";
+import { mkdir, readFile } from "node:fs/promises";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { QRCodeSVG } from "qrcode.react";
+import jsQR from "jsqr";
+import { consoleThemes, defaultAppearance, legacyThemes, type Appearance } from "../../shared/appearance";
+import type { CollectibleAlbumPage, CollectedCard } from "../../shared/collectibles";
+
+test.use({ serviceWorkers: "block", actionTimeout: 10_000 });
+
+const qr = "CDG-CARD:379732a8-05c9-4ed6-b5f7-9f37fbde40b0";
+const image = (side: string) => "/api/collectibles/87/art/" + side;
+const owned: CollectedCard = {
+  edition: 87, title: "Luma", game: "Atlas do Crepúsculo", serial: 3,
+  printRun: 10, back: image("back"), front: image("front"), claimedAt: 1797350400,
+};
+const locked = { ...owned, front: null, serial: null, claimedAt: null };
+const other = { ...locked, edition: 86, back: "/api/collectibles/86/art/back" };
+const captures = ".local/collectibles-screenshots";
+const front = await readFile("tests/fixtures/collectible-front.webp");
+const back = await readFile("tests/fixtures/collectible-back.webp");
+
+async function capture(page: Page, name: string) {
+  if (page.context().browser()?.browserType().name() !== "chromium") return;
+  await mkdir(captures, { recursive: true });
+  await page.screenshot({ path: captures + "/" + name + ".png" });
+}
+async function album(page: Page) {
+  await page.goto("/#/perfil/cards-qa/acervo");
+  await page.getByRole("button", { name: "Minha coleção de cartas" }).click();
+  return page.getByRole("dialog", { name: "Minha coleção de cartas" });
+}
+async function fixture(page: Page, appearance: Partial<Appearance> = {}) {
+  const state = {
+    appearance: { ...defaultAppearance, ...appearance },
+    page: { cards: [locked, other], collected: 0, released: 2, next: null } as CollectibleAlbumPage,
+    requests: 0, reads: 0, held: false, release: () => {}, offline: false, alreadyOwned: false, expired: false,
+  };
+  await page.route("**/api/**", async route => {
+    const { pathname } = new URL(route.request().url());
+    if (pathname === "/api/me") return route.fulfill({ json: {
+      id: "cards-qa", name: "Perfil de teste", status: "active", role: "member", appearance: state.appearance, profile: "{}",
+    } });
+    if (pathname === "/api/collection") return route.fulfill({ json: { items: [], next: null, counts: { all: 0 } } });
+    if (pathname === "/api/game-lists") return route.fulfill({ json: { items: [], next: null } });
+    if (pathname === "/api/posts") return route.fulfill({ json: { items: [], next: null, revision: 1 } });
+    if (pathname === "/api/polls/monthly") return route.fulfill({ json: null });
+    if (pathname === "/api/collectibles") { state.reads++; return route.fulfill({ json: state.page }); }
+    if (/^\/api\/collectibles\/\d+\/art\//.test(pathname)) return route.fulfill({
+      body: pathname.endsWith("front") ? front : back, contentType: "image/webp",
+    });
+    if (pathname === "/api/collectibles/redeem") {
+      state.requests++;
+      expect(route.request().postDataJSON()).toEqual({ qr });
+      if (state.offline) return route.abort("internetdisconnected");
+      if (state.expired) return route.fulfill({ status: 401, json: { error: "Entre para continuar" } });
+      if (state.held) await new Promise<void>(resolve => { state.release = resolve; });
+      return route.fulfill({ json: { card: owned, alreadyOwned: state.alreadyOwned, firstOfEdition: !state.alreadyOwned, collected: 1, released: 2 } });
+    }
+    if (/progress-summary$/.test(pathname)) return route.fulfill({ json: { xp: 0, level: 1 } });
+    if (/^\/api\/members\/[^/]+$/.test(pathname)) return route.fulfill({ json: { id: "cards-qa", name: "Perfil de teste" } });
+    return route.fulfill({ json: [] });
+  });
+  return state;
+}
+
+async function manual(page: Page) {
+  await page.getByRole("button", { name: "Digitar código manualmente" }).click();
+  await page.getByLabel("Código da carta").fill(qr);
+  await page.getByRole("button", { name: "Resgatar", exact: true }).click();
+}
+
+async function simulatedCamera(page: Page) {
+  const markup = renderToStaticMarkup(createElement(QRCodeSVG, {
+    value: qr, size: 420, marginSize: 4, xmlns: "http://www.w3.org/2000/svg",
+  }));
+  await page.addInitScript(markup => {
+    const qa = { stopped: 0, opens: 0, denied: false, acquired: false, shouldRead: false, rear: false, tones: 0 };
+    Object.assign(window, { cardQa: qa });
+    if ("AudioContext" in window) {
+      const original = AudioContext.prototype.createOscillator;
+      AudioContext.prototype.createOscillator = function () {
+        qa.tones++;
+        return original.call(this);
+      };
+    }
+    const qrImage = new Image();
+    qrImage.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(markup);
+    Object.defineProperty(navigator, "mediaDevices", { value: {
+      getUserMedia: async (constraints: MediaStreamConstraints) => {
+        qa.opens++;
+        qa.rear = typeof constraints.video === "object" &&
+          (constraints.video.facingMode as ConstrainDOMStringParameters).ideal === "environment" && constraints.audio === false;
+        if (qa.denied) throw new DOMException("Denied", "NotAllowedError");
+        await qrImage.decode();
+        qa.acquired = true;
+        return { getTracks: () => [Object.assign(new EventTarget(), { stop: () => { qa.stopped++; } })] };
+      },
+    } });
+    const video = HTMLVideoElement.prototype;
+    Object.defineProperties(video, {
+      srcObject: { configurable: true, get: () => null, set: () => {} },
+      readyState: { configurable: true, get: () => qa.shouldRead ? 4 : 1 },
+      videoWidth: { configurable: true, get: () => 420 },
+      videoHeight: { configurable: true, get: () => 420 },
+      play: { configurable: true, value: async () => {} },
+    });
+    const original = CanvasRenderingContext2D.prototype.drawImage;
+    CanvasRenderingContext2D.prototype.drawImage = function (this: CanvasRenderingContext2D, ...args: [CanvasImageSource, ...number[]]) {
+      const frame = args[0] instanceof HTMLVideoElement ? [qrImage, ...args.slice(1)] : args;
+      Reflect.apply(original, this, frame);
+    };
+  }, markup);
+}
+type CameraQA = { stopped: number; opens: number; denied: boolean; acquired: boolean; shouldRead: boolean; rear: boolean; tones: number };
+declare global { interface Window { cardQa: CameraQA } }
+
+test("álbum vazio e bloqueado em 320, 390 e 430 px nos temas existentes", async ({ page }) => {
+  const state = await fixture(page);
+  const initial = state.page;
+  state.page = { cards: [], released: 0, collected: 0, next: null };
+  await page.setViewportSize({ width: 390, height: 844 });
+  await album(page);
+  await expect(page.getByText("O álbum está pronto")).toBeVisible();
+  await capture(page, "01-album-vazio");
+  state.page = initial;
+  const variants: Partial<Appearance>[] = [
+    ...Object.keys(legacyThemes).map(theme => ({ theme: theme as Appearance["theme"], consoleTheme: null })),
+    ...Object.keys(consoleThemes).map(consoleTheme => ({ consoleTheme: consoleTheme as Appearance["consoleTheme"] })),
+  ];
+  for (const appearance of variants) {
+    state.appearance = { ...defaultAppearance, ...appearance };
+    await page.reload();
+    await page.getByRole("button", { name: "Minha coleção de cartas" }).click();
+    await expect(page.getByText("Bloqueada", { exact: true })).toHaveCount(2);
+    for (const width of [320, 390, 430]) {
+      await page.setViewportSize({ width, height: 844 });
+      await expect.poll(() => page.evaluate(() => {
+        const panel = document.querySelector(".collectible-album")!;
+        return Math.max(document.documentElement.scrollWidth - innerWidth, panel.scrollWidth - panel.clientWidth);
+      })).toBe(0);
+    }
+  }
+});
+
+test("câmera simulada decodifica o QR, encerra a captura e executa a revelação confirmada", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const state = await fixture(page, { sound: true, volume: 30 });
+  state.held = true;
+  await simulatedCamera(page);
+  await album(page);
+  const button = page.getByRole("button", { name: "Escanear QR da carta" });
+  await button.click();
+  await expect(page.getByText("Centralize o QR Code no visor.")).toBeVisible();
+  await capture(page, "02-camera-simulada");
+  expect(await page.evaluate(() => window.cardQa.rear)).toBe(true);
+  const before = await page.evaluate(() => window.cardQa.tones);
+  await page.evaluate(() => { window.cardQa.shouldRead = true; });
+  await expect(page.getByText("Validando sua carta…")).toBeVisible();
+  await expect.poll(() => state.requests).toBe(1);
+  expect(await page.evaluate(() => window.cardQa.stopped)).toBe(1);
+  await expect(page.getByText("Nova carta desbloqueada!")).toHaveCount(0);
+  state.release();
+  await expect(page.locator(".collectible-reveal")).toHaveAttribute("data-phase", /playing|summary|done/);
+  await expect(page.getByRole("button", { name: "Pular animação" })).toBeVisible();
+  await expect(page.getByText("Nova carta desbloqueada!")).toBeVisible({ timeout: 6500 });
+  await expect(page.getByText("Exemplar 003/010")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Guardar no álbum" })).toBeVisible();
+  await capture(page, "03-revelacao");
+  // Algumas configurações do WebKit de automação suspendem áudio sem um dispositivo de saída.
+  if (page.context().browser()?.browserType().name() === "chromium")
+    expect(await page.evaluate(() => window.cardQa.tones)).toBeGreaterThanOrEqual(before + 5);
+  await page.getByRole("button", { name: "Guardar no álbum" }).click();
+  await expect(page.getByText("1 de 2 edições colecionadas")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Luma/ })).toBeFocused();
+  expect(state.requests).toBe(1);
+  expect(state.reads).toBe(1);
+  await capture(page, "04-album-preenchido");
+  await page.getByRole("button", { name: /Luma/ }).click();
+  await page.getByRole("button", { name: "Ver verso", exact: true }).click();
+  await expect(page.getByRole("button", { name: /Verso da carta/ })).toBeVisible();
+  await page.getByRole("button", { name: "Ampliar arte" }).click();
+  await expect(page.getByRole("button", { name: "Reduzir arte" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: /Verso da carta/ }).click();
+  await expect(page.getByRole("button", { name: /Frente da carta/ })).toBeVisible();
+  await capture(page, "05-detalhe");
+});
+
+test("negação, fechamento, navegação e ocultação encerram a câmera simulada", async ({ page }) => {
+  await fixture(page);
+  await simulatedCamera(page);
+  await album(page);
+  const open = page.getByRole("button", { name: "Escanear QR da carta" });
+  await page.evaluate(() => { window.cardQa.denied = true; });
+  await open.click();
+  await expect(page.getByText(/Permissão de câmera negada/)).toBeVisible();
+  await page.evaluate(() => { window.cardQa.denied = false; });
+  await open.click();
+  await expect(page.getByText("Centralize o QR Code no visor.")).toBeVisible();
+  await page.getByRole("button", { name: "Fechar câmera" }).click();
+  expect(await page.evaluate(() => window.cardQa.stopped)).toBe(1);
+  await open.click();
+  await expect(page.getByText("Centralize o QR Code no visor.")).toBeVisible();
+  await page.evaluate(() => {
+    Object.defineProperty(document, "hidden", { configurable: true, value: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect(page.getByText(/Câmera fechada/)).toBeVisible();
+  expect(await page.evaluate(() => window.cardQa.stopped)).toBe(2);
+  await page.evaluate(() => Object.defineProperty(document, "hidden", { configurable: true, value: false }));
+  await open.click();
+  await expect(page.getByText("Centralize o QR Code no visor.")).toBeVisible();
+  await page.evaluate(() => { location.hash = "/"; });
+  await expect(page.locator(".collectible-camera")).toBeHidden();
+  await expect.poll(() => page.evaluate(() => window.cardQa.stopped)).toBe(3);
+  await page.evaluate(() => { location.hash = "/perfil/cards-qa/acervo"; });
+  await expect(page.getByRole("dialog", { name: "Minha coleção de cartas" })).toBeVisible();
+  await expect(open).toBeVisible();
+  expect(await page.evaluate(() => window.cardQa.opens)).toBe(4);
+});
+
+test("entrada manual recupera conexão, reduz movimento, respeita som desativado e abre idempotente", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const state = await fixture(page, { sound: false, volume: 0 });
+  await simulatedCamera(page);
+  state.offline = true;
+  await album(page);
+  await manual(page);
+  await expect(page.getByText(/A conexão foi interrompida/)).toBeVisible();
+  state.offline = false;
+  await page.getByRole("button", { name: "Resgatar", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Guardar no álbum" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Pular animação" })).toHaveCount(0);
+  expect(await page.evaluate(() => window.cardQa.tones)).toBe(0);
+  await page.getByRole("button", { name: "Guardar no álbum" }).click();
+  state.alreadyOwned = true;
+  await manual(page);
+  await expect(page.getByRole("button", { name: "Ver verso", exact: true })).toBeVisible();
+  await expect(page.getByText("Nova carta desbloqueada!")).toHaveCount(0);
+  await page.getByRole("button", { name: "Voltar ao álbum" }).click();
+  await expect(page.getByText("1 de 2 edições colecionadas")).toBeVisible();
+});
+
+test("sessão expirada encerra o álbum e volta à autenticação", async ({ page }) => {
+  const state = await fixture(page);
+  state.expired = true;
+  await album(page);
+  await manual(page);
+  await expect(page.getByRole("dialog", { name: "Minha coleção de cartas" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Entrar no clube", exact: true })).toBeVisible();
+});
+
+test("administração real do D1 local emite, exporta e lança sem expor as artes brutas", async ({ page, baseURL }) => {
+  test.skip(process.env.CLUB_TEST_COLLECTIBLES !== "1", "O cenário requer os ativos do D1 local isolado.");
+  const registration = await page.request.post("/api/register", {
+    headers: { Origin: baseURL! },
+    data: { email: "collectibles-admin@example.test", name: "Administração QA", password: "fixture-account-889911!" },
+  });
+  expect(registration.ok()).toBeTruthy();
+  for (const url of ["/assets/collectibles/fixture-front.webp", "/assets/%63ollectibles/fixture-front.webp",
+    "/assets/collectibles/%66ixture-front.webp", "/assets//collectibles/fixture-front.webp"]) {
+    const raw = await page.request.get(url);
+    expect(raw.headers()["content-type"] ?? "").not.toContain("image/webp");
+  }
+  await page.setViewportSize({ width: 430, height: 900 });
+  await page.goto("/#/admin");
+  await page.getByRole("button", { name: "Cartas", exact: true }).click();
+  await page.getByLabel("Número da edição").fill("87");
+  await page.getByLabel("Personagem").fill("Luma");
+  await page.getByLabel("Jogo", { exact: true }).fill("Atlas do Crepúsculo");
+  await page.getByRole("combobox", { name: "Encontro", exact: true }).selectOption({ index: 1 });
+  await page.getByLabel("Tiragem definitiva").fill("3");
+  await page.getByLabel("Arquivo da frente").fill("/assets/collectibles/fixture-front.webp");
+  await page.getByLabel("Arquivo do verso").fill("/assets/collectibles/fixture-back.webp");
+  await page.getByRole("button", { name: "Pré-visualizar edição" }).click();
+  await page.getByLabel(/Conferi as artes/).check();
+  await expect(page.getByRole("button", { name: "Confirmar e gerar tiragem" })).toBeEnabled();
+  await capture(page, "06-previa-administrativa");
+  await page.getByRole("button", { name: "Confirmar e gerar tiragem" }).click();
+  await page.getByRole("button", { name: "Exemplares", exact: true }).click();
+  await page.getByRole("combobox", { name: "Destinatário do exemplar 001", exact: true }).selectOption({ label: "Administração QA" });
+  await page.getByRole("button", { name: "Salvar vínculo" }).first().click();
+  await expect(page.getByText("Reservado para Administração QA")).toBeVisible();
+  await capture(page, "07-distribuicao");
+  await page.getByRole("button", { name: "Preparar arquivos de impressão" }).click();
+  async function download(name: string) {
+    const result = page.waitForEvent("download");
+    await page.getByRole("button", { name, exact: true }).click();
+    return readFile(await (await result).path());
+  }
+  const svg = (await download("Baixar SVG do exemplar 001")).toString();
+  const csv = (await download("Baixar CSV")).toString();
+  const zip = await download("Baixar lote de SVGs");
+  expect(csv.split("\r\n")).toHaveLength(5);
+  expect(csv).toMatch(/^edicao,exemplar,qr/);
+  expect(zip.readUInt32LE(0)).toBe(0x04034b50);
+  expect(zip.readUInt16LE(zip.length - 12)).toBe(3);
+  expect(zip.includes(Buffer.from(svg))).toBe(true);
+  expect(svg).toContain("Edição 087 · Exemplar 001");
+  const pixels = await page.evaluate(async svg => {
+    const image = new Image();
+    image.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = 320; canvas.height = 350;
+    const ctx = canvas.getContext("2d")!;
+    ctx.drawImage(image, 0, 0);
+    return [...ctx.getImageData(0, 0, 320, 350).data];
+  }, svg);
+  expect(jsQR(new Uint8ClampedArray(pixels), 320, 350)?.data).toBe(csv.split("\r\n")[1].split(",")[2]);
+  await page.getByRole("button", { name: "Fechar arquivos" }).click();
+  await page.getByRole("button", { name: "Lançar edição" }).click();
+  await page.getByRole("button", { name: "Confirmar lançamento da edição" }).click();
+  await expect(page.getByText(/0\/3 resgatadas · Lançada/)).toBeVisible();
+});

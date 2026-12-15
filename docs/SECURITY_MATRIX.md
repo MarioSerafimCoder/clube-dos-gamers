@@ -8,9 +8,13 @@
 | Diário, listas e preferências | Sem acesso | Sem acesso | Próprios e conteúdo compartilhado | Mesmas regras de leitura |
 | Imagens | Sem acesso | Sem acesso | Titular ou integrante autorizado pelo vínculo | Mesmas regras de leitura com moderação da origem |
 | Conquistas e credencial | Sem acesso | Sem acesso | Lê conquistas de perfis ativos e o próprio QR | Valida credenciais e exporta QRs ativos com auditoria |
+| Álbum de cartas | Sem acesso | Sem acesso | Vê versos lançados e as próprias cartas. Resgata com presença confirmada e vínculo compatível | Mesmas regras no álbum |
+| Tiragens, distribuição e QR de cartas | Sem acesso | Sem acesso | Sem acesso | Emite, corrige, lança, vincula, consulta titularidade e exporta com auditoria |
 | Governança, diagnóstico e alteração de membros | Sem acesso | Sem acesso | Sem acesso | Conforme autoridade no servidor, com titularidade protegida |
 
 
 As rotas `/api/*` exigem sessão válida, exceto autenticação e configuração pública dos provedores. Integrantes bloqueados não acessam dados do clube. Escritas exigem `Origin` igual ao domínio configurado, recebem limites de corpo e taxa e usam parâmetros SQL vinculados. A rota de capa usa apenas a CDN IGDB com identificador e tamanho validados. Uploads validam estrutura JPEG/WebP, dimensões e tamanho. O service worker não armazena respostas da API.
 
 Esta matriz descreve o contrato de acesso. Os testes de integração cobrem negações em administração, conteúdo privado, listas, diário, imagens, credenciais, sessões e recuperação. Uma revisão manual de cada rota e um teste de penetração independente ainda não foram concluídos.
+
+As artes das cartas passam pelo Worker. Um integrante ativo recebe apenas a frente da edição que possui, e o verso depende do lançamento. O resgate usa escrita condicional e leitura da posse no mesmo lote D1. O QR sai do servidor somente na exportação administrativa auditada. O registro de auditoria não inclui o token. A câmera não envia vídeo ou imagens ao servidor. O cache do álbum é descartado na troca ou no encerramento da sessão.

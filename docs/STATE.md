@@ -1,5 +1,9 @@
 # Estado do Clube dos Gamers
 
+## Cartas colecionáveis · 15/12/2026 · homologação local
+
+O álbum conecta exemplares físicos a uma posse permanente que exige conta ativa e presença verificada. A administração emite e sela a tiragem, pode reservar exemplares antes da entrega, exporta os QRs originais e lança a edição no álbum em uma etapa separada. A migration 0047 e o Worker são locais. A ativação de produção depende de atestação da franquia compartilhada, autorização e homologação de artes, aparelhos e impressão. [Contrato](COLLECTIBLES.md) · [Relatório de entrega](RELATORIO-CARTAS-COLECIONAVEIS.md)
+
 ## Revisão de interface de 15/12/2026
 
 Conquistas reúne a progressão da conta, Salvas fica em Publicações e Jogos e encontros apresenta a participação. A revisão corrige os controles dos seis temas, abrevia Configurações e preserva os links legados. O Worker e o D1 dedicados permanecem os mesmos, com custo adicional de R$ 0,00 e sem migrations neste pacote. [Relatório da revisão](AUDITORIA-UI-UX-CORRECOES-2026-12-15.md)

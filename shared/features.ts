@@ -15,7 +15,7 @@ export function apiFeature(path: string, method = "GET"): Feature | undefined {
       /^\/api\/catalog\/(?:games\/\d+\/(?:state|rating|reviews|experiences)(?:\/|$)|reviews\/)/.test(path)) return "personal";
   if (!["GET", "HEAD"].includes(method) && /^\/api\/games\/\d+\/preferences$/.test(path)) return "personal";
   if (path === "/api/recommendations/share") return "social";
-  if (["collection", "game-lists", "recommendations", "onboarding"].includes(segment)) return "personal";
+  if (["collection", "collectibles", "game-lists", "recommendations", "onboarding"].includes(segment)) return "personal";
   if (["memories", "retrospective", "calendar"].includes(segment) || /^\/api\/admin\/calendar\b/.test(path)) return "memories";
   if (segment === "push" && path !== "/api/push/unsubscribe") return "webPush";
 }

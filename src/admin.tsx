@@ -1,6 +1,6 @@
 import "./admin.css";
 import { MoreGames } from "./game-options";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import {
   game as gameSchema,
   meeting as meetingSchema,
@@ -30,6 +30,7 @@ import { CyclePicker } from "./meetings";
 import { AdminSocial } from "./admin-social";
 import { AdminDiagnostics } from "./admin-diagnostics";
 import { AdminCredentialExport } from "./admin-credential-export";
+const AdminCollectibles = lazy(() => import("./admin-collectibles"));
 const seconds = (value: FormDataEntryValue | null) =>
   Math.floor(Date.parse(String(value) + "-03:00") / 1000);
 const localDate = (s: number) => {
@@ -82,13 +83,16 @@ export default function Admin() {
       <h1>Cuidar do clube</h1>
       <p className="muted">Integrantes, encontros e escolhas compartilhadas.</p>
       <div className="tabs admin-tabs" role="group" aria-label="Seções administrativas">
-        {["membros", "jogos", "encontros", "avisos", "imagens", "recursos", "diagnóstico"].map((t) => (
+        {["membros", "jogos", "encontros", "avisos", "imagens", "cartas", "recursos", "diagnóstico"].map((t) => (
           <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)}>
             {t[0].toUpperCase() + t.slice(1)}
           </button>
         ))}
       </div>
       {tab === "recursos" && <AdminSocial />}
+      {tab === "cartas" && <Suspense fallback={<Loading />}>
+        <AdminCollectibles meetings={meetings} members={members.data ?? []} />
+      </Suspense>}
       {tab === "diagnóstico" && <AdminDiagnostics />}
       {tab === "imagens" && <section className="card">
         <h2>Armazenamento de imagens</h2>

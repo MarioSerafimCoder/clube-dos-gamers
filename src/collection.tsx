@@ -1,4 +1,5 @@
 import { useNavigationState } from "./navigation-state";
+import { lazy, Suspense, useState } from "react";
 import type { CollectionItem, CollectionPage } from "../shared/collection";
 import type { GameList } from "../shared/game-lists";
 import { useQuery, type CatalogGame } from "./api";
@@ -8,10 +9,12 @@ import { Empty, ErrorBox, GameCover, Loading } from "./ui";
 import { MonthlyNominations, NominateGame } from "./nomination";
 import { GameQuickActions } from "./game-quick-actions";
 
+const CollectibleAlbum = lazy(() => import("./collectible-album"));
 const filters = { all: "Todos", want: "Quero jogar", favorite: "Favoritos" };
 export default function Collection({ memberId }: { memberId: string }) {
   const { member } = useClub();
   const own = memberId === member.id;
+  const [cardsOpen, setCardsOpen] = useState(false);
   const [filter, setFilter] = useNavigationState("collection:" + memberId + ":filter", "all"),
     [pages, setPages] = useNavigationState<number[]>("collection:" + memberId + ":pages", []);
   const first = useQuery<CollectionPage>(own ? "/collection?filter=all" : null);
@@ -32,6 +35,8 @@ export default function Collection({ memberId }: { memberId: string }) {
       {own && <a className="text-button" href="#/listas">Listas de jogos</a>}
     </div>
     {own && <>
+      <button className="secondary" onClick={() => setCardsOpen(true)}>Minha coleção de cartas</button>
+      {cardsOpen && <Suspense fallback={<Loading />}><CollectibleAlbum close={() => setCardsOpen(false)} /></Suspense>}
       <div className="tabs collection-filters" role="group" aria-label="Filtros do acervo">{Object.entries(filters).map(([value, label]) => <button key={value} aria-pressed={filter === value} onClick={() => { setFilter(value); setPages([]); }}>{label}{first.data?.counts ? " " + (first.data.counts[value] ?? 0) : ""}</button>)}</div>
       <ErrorBox error={query.error ?? first.error} retry={query.retry} />{query.loading && <Loading />}
       <MonthlyNominations><div className="game-grid collection-grid">{query.data?.items.map((game) => <CollectionCard key={game.provider + ":" + game.id} game={game}

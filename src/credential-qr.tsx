@@ -20,18 +20,16 @@ export function CredentialQR({name, number}: {name: string; number?: number}) {
           {query.loading && <Loading />}
           {query.data && (
             <div id="personal-qr" className="credential-qr-panel">
-              <span className="brand-logo" aria-hidden="true" />
-              <h3>{name}</h3>
-              {number != null && <p className="muted">Membro #{String(number).padStart(4, "0")}</p>}
               <Suspense fallback={<Loading />}>
                 <Code
                   value={query.data.qr}
                   marginSize={4}
-                  size={240}
+                  size={400}
                   level="M"
                   title="QR de presença"
-                  style={{ display: "block", margin: "auto", maxWidth: "100%", height: "auto" }}
                 />
+                <h3>{name}</h3>
+                {number != null && <p className="muted">Membro #{String(number).padStart(4, "0")}</p>}
                 <p>Mostre este código à administração para validar sua presença.</p>
                 <button className="secondary" onClick={() => downloadQR("personal-qr", number)}>
                   Baixar SVG
