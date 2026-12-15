@@ -33,6 +33,10 @@ Na preparação para publicação, o painel autenticado confirmou Workers Free. 
 
 O [comparativo visual local](../.local/ui-audit/comparativo.html) usa as imagens originais da auditoria e novas capturas em Chromium. Para cada tema, a grade compara Jogos em 320 px no escuro e em 390 px no claro, com capturas adicionais das demais superfícies. Os testes medem a dimensão interna dos controles e o espaço entre os elementos da barra. Os seletores de contraste usam as cores CSS calculadas pelo navegador.
 
+## Publicação
+
+Publicado em 15/12/2026 às 09:54 (horário de Brasília), no commit `1e2c7c7948ba441ab6c3e4503601933842b06979` da `main`. A versão ativa do Worker é `40bd0305-7d2c-45ee-a03e-aae5d731298c`, em [clubedosgamers.marioserafim.com.br](https://clubedosgamers.marioserafim.com.br). GitHub Actions concluiu com sucesso e `pnpm deploy` terminou sem migration. Home, JavaScript, CSS e service worker responderam 200 e coincidiram com os arquivos locais. As cinco rotas privadas verificadas responderam 401 com `private, no-store` sem sessão. O painel da conta confirmou Workers Free antes do deploy; não foram adicionados serviços nem recursos.
+
 O alvo de 44 × 44 px é uma meta deste projeto. A verificação de texto normal usa 4,5∶1, além de verificar foco visível, acesso por teclado e a apresentação na largura de 320 px. As medições cobrem os componentes exercitados nos testes. [WCAG 2.2, recomendação do W3C](https://www.w3.org/TR/WCAG22/)
 
 | Componente | Auditoria inicial | Revisão |
@@ -47,6 +51,8 @@ O alvo de 44 × 44 px é uma meta deste projeto. A verificação de texto normal
 
 - `pnpm typecheck` aprovado.
 - `pnpm test` aprovado com 89 testes de unidade e integração.
+- `pnpm test:ui` aprovado com 121 cenários Chromium.
+- Build de produção e deploy aprovado; GitHub Actions concluiu com sucesso.
 - A matriz de interface percorre os seis temas em claro e escuro, com 320, 360, 375, 390, 412, 768, 1024, 1366 e 1920 px, além de 844 × 390 px na horizontal. As combinações de tema passaram em Chromium e WebKit. As verificações focadas de redirecionamento, privacidade, compositor e fila de celebrações passaram nos dois navegadores.
 - A emulação de zoom a 200% em Jogos e Configurações confirmou que as ações examinadas cabem no equivalente a 320 px, em Chromium e WebKit. O corpus visual inclui nome e título longos, contagem de três dígitos, ausência de capas, feed vazio e movimento reduzido.
 - O relatório HTML local abre 96 imagens, com as 36 capturas da auditoria e 60 novas capturas.
