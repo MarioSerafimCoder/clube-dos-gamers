@@ -63,7 +63,7 @@ export function CardCamera({ onRead, onError }: {
               context!.drawImage(player, (player.videoWidth - size) / 2, (player.videoHeight - size) / 2,
                 size, size, 0, 0, output, output);
               const qr = decode(context!.getImageData(0, 0, output, output).data, output, output, {
-                inversionAttempts: "dontInvert",
+                inversionAttempts: "attemptBoth",
               });
               if (qr?.data) {
                 stop();

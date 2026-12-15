@@ -71,9 +71,10 @@ async function manual(page: Page) {
   await page.getByRole("button", { name: "Resgatar", exact: true }).click();
 }
 
-async function simulatedCamera(page: Page) {
+async function simulatedCamera(page: Page, inverted = false) {
   const markup = renderToStaticMarkup(createElement(QRCodeSVG, {
     value: qr, size: 420, marginSize: 4, xmlns: "http://www.w3.org/2000/svg",
+    fgColor: inverted ? "#FFFFFF" : "#000000", bgColor: inverted ? "#000000" : "#FFFFFF",
   }));
   await page.addInitScript(markup => {
     const qa = { stopped: 0, opens: 0, denied: false, acquired: false, shouldRead: false, rear: false, tones: 0 };
@@ -185,6 +186,21 @@ test("câmera simulada decodifica o QR, encerra a captura e executa a revelaçã
   await page.getByRole("button", { name: /Verso da carta/ }).click();
   await expect(page.getByRole("button", { name: /Frente da carta/ })).toBeVisible();
   await capture(page, "05-detalhe");
+});
+
+test("QR branco em fundo escuro é reconhecido e resgatado pela câmera simulada", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const state = await fixture(page, { sound: false, volume: 0 });
+  await simulatedCamera(page, true);
+  await album(page);
+  await page.getByRole("button", { name: "Escanear QR da carta" }).click();
+  await expect(page.getByText("Centralize o QR Code no visor.")).toBeVisible();
+  await page.evaluate(() => { window.cardQa.shouldRead = true; });
+  await expect(page.getByRole("button", { name: "Guardar no álbum" })).toBeVisible();
+  expect(state.requests).toBe(1);
+  expect(await page.evaluate(() => window.cardQa.stopped)).toBe(1);
+  await page.getByRole("button", { name: "Guardar no álbum" }).click();
+  await expect(page.getByText("1 de 2 edições colecionadas")).toBeVisible();
 });
 
 test("negação, fechamento, navegação e ocultação encerram a câmera simulada", async ({ page }) => {

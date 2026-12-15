@@ -12,7 +12,7 @@ O álbum fica em **Meu perfil → Acervo → Minha coleção de cartas**. A admi
 
 ## Resgate e privacidade
 
-A câmera tenta abrir a traseira. O jsQR examina o visor no dispositivo. O código pode ser digitado manualmente. O servidor exige conta ativa, presença verificada no encontro, edição lançada e respeito ao vínculo. O primeiro resgate grava o titular e o horário. Ao ler o mesmo exemplar, o titular abre a carta existente. Falhas para códigos válidos em formato recebem uma resposta genérica.
+A câmera tenta abrir a traseira. O jsQR examina o visor no dispositivo e tenta ambas as polaridades (QR escuro sobre fundo claro ou branco sobre fundo escuro). A impressão invertida ainda exige prova óptica nos aparelhos reais. O código pode ser digitado manualmente. O servidor exige conta ativa, presença verificada no encontro, edição lançada e respeito ao vínculo. O primeiro resgate grava o titular e o horário. Ao ler o mesmo exemplar, o titular abre a carta existente. Falhas para códigos válidos em formato recebem uma resposta genérica.
 
 A conta bloqueada perde acesso. Se a conta for excluída pelo procedimento de governança, os resgates preservam data e um identificador interno histórico e o painel mostra **Conta removida**. Uma reserva ainda aberta é desvinculada. Um novo cadastro tem outra identidade, mesmo que use o mesmo e-mail.
 

@@ -35,8 +35,10 @@ function present(card: Collectible) {
 }
 
 function verifyQuota(c: C) {
-  if (!c.env.READ_LIMITER || !freeAttestation(c.env.COLLECTIBLES_FREE_VERIFIED_UNTIL, c.env.COLLECTIBLES_FREE_VERIFIED_AT))
-    fail(503, "Cartas temporariamente indisponíveis. A franquia gratuita precisa ser verificada.");
+  if (!c.env.READ_LIMITER || !freeAttestation(c.env.COLLECTIBLES_FREE_VERIFIED_UNTIL, c.env.COLLECTIBLES_FREE_VERIFIED_AT)) {
+    console.warn(JSON.stringify({ event: "collectibles_unavailable", reason: !c.env.READ_LIMITER ? "limiter_missing" : "free_attestation_invalid" }));
+    fail(503, "Cartas temporariamente indisponíveis. Tente novamente mais tarde.");
+  }
 }
 
 async function reserve(c: C, units: number) {
@@ -44,8 +46,14 @@ async function reserve(c: C, units: number) {
     VALUES(1,unixepoch()/86400,?) ON CONFLICT(singleton) DO UPDATE SET
     used=CASE WHEN day=excluded.day THEN used+excluded.used ELSE excluded.used END,day=excluded.day
     WHERE excluded.day>day OR (excluded.day=day AND used+excluded.used<=768) RETURNING used`, units).first()
-    .catch(() => fail(503, "O limite gratuito de cartas está temporariamente indisponível."));
-  if (!reservation) fail(429, "Limite diário de cartas alcançado. Tente novamente após a virada do dia UTC.");
+    .catch(() => {
+      console.warn(JSON.stringify({ event: "collectibles_unavailable", reason: "quota_reservation_failed" }));
+      return fail(503, "Cartas temporariamente indisponíveis. Tente novamente mais tarde.");
+    });
+  if (!reservation) {
+    console.warn(JSON.stringify({ event: "collectibles_unavailable", reason: "daily_quota_reached" }));
+    fail(429, "Limite diário de cartas alcançado. Tente novamente amanhã.");
+  }
 }
 
 collectibles.use(player + "/*", async (c, next) => {
