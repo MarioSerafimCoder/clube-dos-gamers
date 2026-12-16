@@ -48,6 +48,18 @@ for (const theme of Object.keys(gifs) as Array<keyof typeof gifs>) {
     await expect.poll(() => [...assets.keys()].sort()).toEqual([...gifs[theme]].sort());
     expect([...assets.values()].every(type => type.startsWith("image/gif"))).toBe(true);
     await page.evaluate(() => document.fonts.ready);
+    if (theme === "gameboy") {
+      const stage = page.locator("#main-content .console-stage");
+      await expect(stage).toBeVisible();
+      const stageImage = await stage.evaluate(el => getComputedStyle(el, "::after").backgroundImage);
+      expect(stageImage).toContain("gb-landscape.gif");
+      await page.waitForTimeout(600);
+      const firstFrame = await stage.screenshot();
+      await expect.poll(async () => !(await stage.screenshot()).equals(firstFrame), { timeout: 6000 }).toBe(true);
+      const nav = page.locator(".bottom-nav");
+      await expect(nav).toHaveCSS("position", "fixed");
+      await expect(nav.getByRole("button", { name: "Criar" })).toHaveCSS("background-color", "rgb(139, 40, 80)");
+    }
     for (const width of [390, 320]) {
       await page.setViewportSize({ width, height: 844 });
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

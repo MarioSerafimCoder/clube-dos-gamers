@@ -55,3 +55,11 @@ Os perfis móveis de PlayStation e Mega Drive usam molduras, controles e bases i
 As seis aparências têm GIFs decorativos no cabeçalho ou na marca do console, na carteirinha e na navegação móvel. Os dois Game Boys usam LEDs pulsantes e uma camada de cenário. A preferência do sistema ou do clube por movimento reduzido mantém a versão estática. O navegador baixa apenas os GIFs usados pela aparência ativa. Os arquivos são servidos como Static Assets, sem novas chamadas de API, consultas D1 ou dependências em produção.
 
 O cabeçalho móvel PlayStation mantém as marcas em alto contraste abaixo da tampa e da área segura. No modo escuro do Game Boy, um aro verde fosco separa o LCD da carcaça e a faixa superior dá contraste à marca do console.
+
+## Sincronização e publicação de temas
+
+A branch `main` do GitHub é a referência do código em produção. Antes de editar, confirme a branch atual, faça fetch de `origin` e compare HEAD com `origin/main`. Se houver alterações locais, preserve-as e integre-as sem sobrescrever o trabalho existente; não publique a partir de uma branch antiga.
+
+O comando `pnpm themes:check` verifica os tokens e os 20 GIFs originais (presença, referências CSS e múltiplos quadros). O comando `pnpm build` incorpora essa checagem. Execute `CLUB_MOBILE=webkit pnpm exec playwright test tests/browser/theme-gifs.spec.ts` em ambiente compatível para validar as seis aparências e a animação do Game Boy.
+
+O menu móvel do Game Boy mantém a base compacta com margens, a seleção verde LCD, o botão Criar vinho e o indicador animado. Publique a revisão validada com `pnpm deploy` e confirme o CSS e os GIFs no domínio de produção. Artes privadas de colecionáveis permanecem fora do Git público.
