@@ -64,6 +64,7 @@ import "./game-boy.css";
 import "./motion.css";
 import "./accessibility.css";
 import "./game-boy-color.css";
+import "./console-hardware.css";
 const Admin = lazy(() => import("./admin"));
 const Onboarding = lazy(() => import("./onboarding"));
 const GameLists = lazy(() => import("./game-lists"));

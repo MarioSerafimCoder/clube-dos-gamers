@@ -1,0 +1,321 @@
+/* Console shells. Keep compact credentials and user media independent of the scenery. */
+.console-stage { display: none; }
+
+:root[data-console-theme="snes"] {
+  --shell: linear-gradient(150deg,#e8dff6,#76618a 46%,#422854 52%,#c5aadd);
+  --screen: linear-gradient(#192b9e,#2166ef);
+  --scene: url("/design/console/snes-stage.webp");
+  --key: linear-gradient(#9857cd,#62259a 75%,#40196f);
+  --select: linear-gradient(#8033d4,#4a1198);
+  --qr: linear-gradient(#cf147d,#89074e);
+  --rail: linear-gradient(#f5edf9,#c6b6d8);
+  --legend: #251444;
+  --console-accent: #ffcc26;
+  --response: cartridge-jump;
+  --first: "L";
+  --second: "R";
+  & .topbar::before {
+    display: block;
+    min-width: 0;
+    flex: 1 1 120px;
+    max-width: 150px;
+    height: 36px;
+    margin: auto;
+    border: none;
+    background: url("/design/console/snes.webp") center / contain no-repeat;
+  }
+  & .credential-border::before {
+    content: "";
+    display: block;
+    height: 24px;
+    margin-bottom: 5px;
+    background: url("/design/snes-vent.svg") 9% center / 17% 14px no-repeat,
+      url("/design/snes-vent.svg") 91% center / 17% 14px no-repeat,
+      url("/design/console/snes.webp") center top / 108px auto no-repeat;
+    filter: grayscale(1) contrast(.7);
+  }
+  & .credential-actions > button:not(.credential-present)::before {
+    color: #311a55;
+    background: linear-gradient(white,#c9ace9);
+    width: 2.3em;
+  }
+  & .credential-actions .credential-present::after { content: ""; border: 6px solid transparent; border-left-color: gold; }
+}
+:root[data-console-theme="megadrive"] {
+  --shell: linear-gradient(135deg,#161822 3%,#a3a3ae 9%,#191a20 15% 45%,#646573 54%,#08080b 75%,#50515a);
+  --screen: repeating-linear-gradient(125deg,#ffffff03 0 1px,transparent 1px 3px),linear-gradient(#16161a,#050608);
+  --key: linear-gradient(#464e6b,#1c2238 60%,#101426);
+  --select: linear-gradient(#1568eb,#0038b7 70%,#001d74);
+  --qr: linear-gradient(#57080c,#190203);
+  --rail: var(--key);
+  --legend: white;
+  --console-accent: #50dfff;
+  --response: turbo-dash;
+  --first: "A";
+  --second: "B";
+  & .topbar { border-bottom: 2px solid #ff1627; }
+  & .topbar::before {
+    display: block;
+    min-width: 0;
+    border: none;
+    flex: 1 1 120px;
+    max-width: 190px;
+    margin: auto;
+    height: 34px;
+    background: url("/design/console/megadrive.png") center / contain no-repeat;
+  }
+  & .credential-border { --cut: 24px; }
+  & .credential-border::after {
+    content: "16-BIT";
+    display: block;
+    font: italic 900 13px/18px system-ui;
+    text-align: center;
+    color: #ffd179;
+    text-shadow: 1px 2px #000;
+    background: linear-gradient(132deg,transparent 86%,red 86% 87%,transparent 87% 88%,red 88% 90%,transparent 90%),#0a0b10;
+  }
+  & .credential-actions > button:not(.credential-present)::before { background: linear-gradient(#ff2527,#970008); color: white; }
+  &[data-appearance-mode=dark] .bottom-nav .nav-publish { background: linear-gradient(#af0814,#680008); }
+  &[data-appearance-mode=light] .bottom-nav .nav-publish { background: linear-gradient(#ffeaea,#ffbcc3); border-color: #cf1221; }
+  & .profile-credential .credential-actions button.secondary.credential-present { border-color: #ff3232; box-shadow: inset 0 0 6px red,0 2px #680000; }
+}
+:root[data-console-theme="playstation"] {
+  --shell: linear-gradient(145deg,#d7ced5,#504956 49%,#322d39 52%,#bab2bd);
+  --screen: radial-gradient(ellipse at 85% 50%,#34327b,transparent 75%),linear-gradient(#080828,#101344);
+  --scene: url("/design/console/playstation-stage.webp");
+  --key: linear-gradient(#655d6e,#302e3a);
+  --select: linear-gradient(#514866,#201e32);
+  --qr: linear-gradient(#50649c,#313653);
+  --rail: linear-gradient(#e5dddf,#aaa5b1);
+  --legend: #1e1b29;
+  --console-accent: #68caff;
+  --response: disc-lock;
+  --first: "✕";
+  --second: "□";
+  & .playstation-controls {
+    display: flex;
+    min-width: 0;
+    flex: 1 1 48px;
+    height: 38px;
+    border: 0;
+    box-shadow: none;
+    background: url("/design/console/playstation.webp") center / contain no-repeat;
+  }
+  & .playstation-controls i { display: none; }
+  & .credential-outline { border-radius: 6% / 10%; padding: 7px; }
+  & .credential-paper { border-radius: 6% / 9%; box-shadow: inset 0 0 18px #010116; }
+  & .credential-paper .credential-avatar > .avatar.large { background: linear-gradient(#736ba7,#312e59); }
+  & .credential-paper .credential-level {
+    color: white;
+    border: 1px solid #cec2ff;
+    border-radius: 5px;
+    width: clamp(44px,14cqi,72px);
+    padding: 4px 0;
+    background: #09092499;
+  }
+  & .credential-level img { display: none; }
+  & .credential-level-value { position: static; }
+  & .credential-paper .credential-meter > span { background: linear-gradient(white,#9972ed); }
+  & .credential-actions > button:not(.credential-present)::before {
+    background: #191722; color: #76aaff; font: bold 17px/1 Arial;
+  }
+  & .credential-actions > button:nth-child(2)::before { color: #ff85c8; }
+  & .profile-credential .credential-actions button.secondary.credential-present { border-color: #96adff; }
+  & .bottom-nav .nav-publish svg {
+    color: transparent;
+    background: #007354;
+    clip-path: polygon(50% 0,100% 94%,0 94%,50% 0,50% 30%,24% 80%,76% 80%,50% 30%);
+  }
+}
+:root[data-console-theme="gameboy"] {
+  --shell: linear-gradient(125deg,#142f22,#284731 60%,#10261c);
+  --screen: linear-gradient(#e0ec76,#d5e56a);
+  --scene: url("/design/console/gameboy-stage.webp");
+  --key: linear-gradient(#daed96,#b1d269);
+  --key-ink: #102e19;
+  --select: linear-gradient(#a6224d,#751133);
+  --rail: linear-gradient(#f7efc1,#cedb90);
+  --legend: #102e19;
+  --console-accent: #ffd296;
+  --response: lcd-step;
+  & .profile-credential {
+    --credential-ink: #102e19;
+    --credential-muted: #24451e;
+  }
+  & .profile-credential .credential-border {
+    position: relative;
+    padding: 12px clamp(15px,5cqi,26px);
+    clip-path: none;
+    border-radius: 12px 12px 26px 12px;
+  }
+  & .credential-border::before {
+    content: "";
+    position: absolute;
+    left: clamp(4px,1.35cqi,9px);
+    top: 25%;
+    width: clamp(7px,2.4cqi,10px);
+    aspect-ratio: 1;
+    background: radial-gradient(circle at 40% 40%,white,#ffb000 20%,red 50%,#590000);
+    border-radius: 50%;
+    box-shadow: 0 0 0 2px #152619,0 0 6px 1px #ff3919;
+  }
+  & .profile-credential .credential-paper {
+    box-shadow: inset 0 0 7px #435c16;
+    color-scheme: light;
+    text-shadow: 1px 1px #63792233;
+  }
+  & .profile-credential .credential-outline { background: #506823; }
+  & .credential-paper .credential-avatar > .avatar.large { background: #abc64b; border-color: #325021; color: #18341b; }
+  & .credential-level img { opacity: .16; }
+  & .credential-level-value { color: #143718; }
+  & .credential-paper .credential-meter { border-color: #1a3816; background: #a5b74a; box-shadow:none; }
+  & .credential-paper .credential-meter > span { background: #29471a; }
+  & .credential-paper .credential-achievements { background: #bdcf54; }
+  & .credential-paper .credential-badge-more { color: #142d19; background: transparent; }
+  & .profile-credential:not(.profile-credential-compact)::before {
+    content: "Nintendo";
+    display: block;
+    text-align: center;
+    font: bold 12px/1 Arial;
+    height: 34px;
+    margin-bottom: 6px;
+    background: url("/design/console/gameboy.webp") center bottom / 108px auto no-repeat,
+      repeating-linear-gradient(currentColor 0 2px,transparent 2px 5px) left center / 24% 17px no-repeat,
+      repeating-linear-gradient(currentColor 0 2px,transparent 2px 5px) right center / 24% 17px no-repeat;
+  }
+  &[data-appearance-mode="dark"] .profile-credential::before { color: #171918; filter: invert(1); }
+  & .bottom-nav .nav-publish { color: white; background: var(--select); }
+}
+
+:root:is([data-console-theme=snes],[data-console-theme=megadrive],[data-console-theme=playstation],[data-console-theme=gameboy]) {
+  --display: "Pixelify Sans Variable", "Pixelify Sans", monospace;
+  & .credential-border { padding: 7px; background: var(--shell); }
+  & .credential-outline { background: #100e19; padding: 3px; }
+  & .credential-paper {
+    padding: 12px 3cqi 0;
+    background-image: var(--screen);
+    color: var(--credential-ink);
+    text-shadow: 1px 2px #0006;
+    gap: 6px;
+  }
+  & .credential-paper::before, & .credential-stripes { display: none; }
+  & .credential-paper::after {
+    content: "";
+    display: block;
+    inset: 0;
+    width: auto;
+    height: auto;
+    background: repeating-linear-gradient(0deg,#0001 0 1px,transparent 1px 3px);
+  }
+  & .profile-credential-compact .credential-paper { padding-bottom: 12px; }
+  &:is([data-console-theme=snes],[data-console-theme=megadrive]) .credential-paper .credential-avatar > .avatar.large {
+    background: linear-gradient(135deg,#fc202a,#80040e);
+    border-color: #fff9;
+  }
+  & .credential-progress, & .credential-help::before { border-color: currentColor; }
+  & .credential-meter { background: #1a1833; box-shadow: inset 0 0 0 1px #fff9; }
+  & .credential-meter > span { background: linear-gradient(#fff892,#ffb200); }
+  & .credential-achievements {
+    margin: 0 -3cqi;
+    background: #09052188;
+    border-color: #fff6;
+    color: var(--credential-ink);
+  }
+  & .credential-badges { justify-content: space-evenly; }
+  & .profile-credential .credential-actions > button.secondary, & .profile-navigation a, & .publication-tabs a {
+    font: 700 clamp(12px,3.4vw,15px)/1.15 var(--display);
+    border: 2px solid #21172e;
+    color: var(--legend);
+    background: var(--rail);
+    border-radius: 9px;
+    corner-shape: bevel;
+    box-shadow: inset 0 2px #fff8,inset 0 -3px #0003,0 2px #0a031886;
+    text-decoration: none;
+    min-height: 44px;
+    justify-content: center;
+    align-items: center;
+  }
+  & .profile-credential .credential-actions > button.secondary {
+    background: var(--key);
+    color: var(--key-ink,white);
+    font-size: clamp(11px,3.5cqi,15px);
+  }
+  & .credential-actions > button:not(.credential-present)::before {
+    content: var(--first,none);
+    display: grid;
+    place-items: center;
+    width: 1.5em;
+    height: 1.5em;
+    border-radius: 99px;
+    box-shadow: inset 0 2px #fff6,0 2px 2px #0009;
+  }
+  & .credential-actions > button:nth-child(2)::before { content: var(--second,none); }
+  & .profile-credential .credential-actions button.secondary.credential-present { background: var(--qr,var(--select)); color: white; gap: 10px; }
+  & .credential-present::before {
+    content: "";
+    width: 18px;
+    height: 18px;
+    background: currentColor;
+    mask: url("/design/console/qr.svg") center / contain no-repeat;
+  }
+  & .profile-navigation .profile-tabs, & .publication-tabs { padding: 0; gap: 3px; border: none; background: none; }
+  & .profile-navigation .profile-tabs a { flex-direction: column; gap: 3px; padding: 6px 0; }
+  & .profile-navigation .profile-tabs svg { width: 21px; height: 21px; }
+  & .profile-navigation { border: 0; margin-block: 12px; padding: 0; }
+  & .profile-navigation .profile-history-link { display: flex; margin-top: 10px; justify-content: space-between; padding-inline: 14px; }
+  & :is(.profile-navigation .tabs,.tabs.publication-tabs,.profile-navigation) a[aria-current=page]:not(.danger) {
+    background: var(--select);
+    color: white;
+    box-shadow: inset 0 2px #fff7,inset 0 -3px var(--console-accent),0 2px #1118;
+  }
+  & :is(.credential-actions,.profile-navigation,.publication-tabs) :focus-visible {
+    outline: 2px solid var(--focus); outline-offset: 2px;
+  }
+  & .credential-paper :focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
+}
+:root:is([data-console-theme=snes],[data-console-theme=megadrive],[data-console-theme=playstation]) {
+  & .profile-credential { --credential-ink: white; --credential-muted: #eeeaff; }
+  & .credential-actions button > svg { display: none; }
+  & .mobile-brand .brand-logo { width: clamp(88px,28vw,116px); }
+}
+:root[data-console-theme=snes] .profile-credential .credential-paper {
+  background: var(--screen) center / cover no-repeat var(--snes-panel);
+}
+:root[data-console-theme=playstation] .profile-credential .credential-paper { background-color: #101344; }
+:root:is([data-console-theme=snes],[data-console-theme=gameboy],[data-console-theme=playstation]) .console-stage {
+  display: block;
+  margin: -3px -3cqi -6px;
+  aspect-ratio: 5;
+  image-rendering: pixelated;
+  background: var(--scene) center / cover;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-console-theme=gameboy]:not([data-reduced-motion=true]) .credential-border::before {
+    background: url("/design/console/power.gif") center / cover;
+  }
+  :root:not([data-reduced-motion=true]) {
+    &[data-console-theme=gameboy] .credential-paper { animation: lcd-start .38s steps(5); }
+    &[data-console-theme=playstation] .credential-paper { animation: crt-start .42s ease-out; }
+    &[data-console-theme=megadrive] .credential-border::after { animation: turbo-dash .42s ease-out; }
+    &[data-console-theme=snes] .console-stage { animation: stage-in .44s steps(8); }
+  }
+  :root:not([data-reduced-motion=true]):is([data-console-theme=snes],[data-console-theme=megadrive],[data-console-theme=playstation],[data-console-theme=gameboy]) {
+    & :is(.tabs,.bottom-nav,.side-nav) :is([aria-current=page],[aria-pressed=true],[aria-expanded=true]),
+    & :is(.credential-actions button,.credential-achievements,.profile-history-link,.quick-action):is(:hover,:focus-visible) {
+      animation: var(--response) .32s ease-out;
+    }
+    & :is(.secondary,.primary,.tabs a,.bottom-nav a,.nav-publish,.profile-history-link):not(:disabled):active {
+      translate: 0 2px;
+      filter: brightness(.88);
+    }
+    & .credential-badge { transition: translate .16s; }
+    & .credential-badge:hover { translate: 0 -3px; }
+  }
+}
+@keyframes cartridge-jump { 40% { translate: 0 -4px; } 75% { translate: 0 1px; } }
+@keyframes turbo-dash { 35% { transform: skewX(-6deg); filter: brightness(1.55); } }
+@keyframes disc-lock { 40% { box-shadow: inset 0 -3px #66cfff,0 0 10px #5aaaff; scale: .97; } }
+@keyframes lcd-step { 40% { filter: contrast(1.35); translate: 0 2px; animation-timing-function: steps(2); } }
+@keyframes lcd-start { from { opacity: .45; filter: contrast(.3); } }
+@keyframes crt-start { from { clip-path: inset(48% 0); } 60% { filter: brightness(1.4); } }
+@keyframes stage-in { from { clip-path: inset(100% 0 0); } }

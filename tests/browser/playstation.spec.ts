@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import { contrastRatio, defaultAppearance } from "../../shared/appearance";
 
@@ -18,6 +19,20 @@ test("PlayStation exibe os controles e a seleção azul nos dois modos", async (
   });
   expect(appearance.ok()).toBeTruthy();
 
+  const photo = await page.request.post("/api/images", {
+    headers: { ...headers, "Content-Type": "image/jpeg" },
+    data: await readFile("tests/fixtures/photo.jpg"),
+  });
+  expect(photo.ok()).toBeTruthy();
+  const { id: photoId } = await photo.json();
+  await page.route(url => url.pathname === "/api/images/" + photoId, route =>
+    route.fulfill({ path: "tests/fixtures/gameplay.png", contentType: "image/png" })
+  );
+  const post = await page.request.post("/api/posts", {
+    headers, data: { body: "Foto do clube", spoiler: false, images: [photoId] },
+  });
+  expect(post.ok()).toBeTruthy();
+
   await page.goto("/");
   const root = page.locator("html");
   await expect(root).toHaveAttribute("data-console-theme", "playstation");
@@ -31,19 +46,59 @@ test("PlayStation exibe os controles e a seleção azul nos dois modos", async (
   for (const colorScheme of ["dark", "light"] as const) {
     await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
     await expect(root).toHaveAttribute("data-appearance-mode", colorScheme);
-    const { color, backgroundImage } = await games.evaluate(element => {
+    await expect(games).toHaveCSS("background-image", /radial-gradient/);
+    const { color, backgroundColor } = await games.evaluate(element => {
       const style = getComputedStyle(element);
-      return { color: style.color, backgroundImage: style.backgroundImage };
+      return { color: style.color, backgroundColor: style.backgroundColor };
     });
-    const colors = (color + " " + backgroundImage).match(/rgb\([^)]*\)/g) ?? [];
-    const [text, ...gradient] = colors.map(rgb => "#" + rgb.match(/\d+/g)!.map(value => Number(value).toString(16).padStart(2, "0")).join(""));
-    expect(gradient).toHaveLength(2);
-    for (const background of gradient) expect(contrastRatio(text, background)).toBeGreaterThanOrEqual(4.5);
+    const toHex = (rgb: string) => "#" + rgb.match(/\d+/g)!.map(value => Number(value).toString(16).padStart(2, "0")).join("");
+    expect(contrastRatio(toHex(color), toHex(backgroundColor))).toBeGreaterThanOrEqual(4.5);
     await page.screenshot({ path: testInfo.outputPath("playstation-" + colorScheme + ".png") });
   }
 
   await page.keyboard.press("Tab");
   await expect(page.locator(":focus-visible")).toHaveCSS("outline-width", "2px");
   await page.setViewportSize({ width: 320, height: 740 });
+  await expect(page.locator(".playstation-controls")).toHaveCSS("background-image", /playstation-logo/);
+  const create = nav.getByRole("button", { name: "Criar" });
+  await create.click();
+  const menu = page.getByRole("dialog", { name: "Criar no clube" });
+  await expect(menu.getByRole("button", { name: /Publicar no feed/ })).toBeInViewport();
+  await expect(menu.getByRole("button", { name: /Compartilhar foto/ })).toBeInViewport();
+  await expect(menu.getByRole("link", { name: /Avaliar jogo/ })).toBeInViewport();
+  await menu.getByRole("button", { name: "Fechar" }).click();
+  await expect(create).toBeFocused();
+  expect((await nav.boundingBox())!.x).toBeGreaterThan(0);
+
+  await nav.getByRole("link", { name: "Perfil" }).click();
+  await expect(page.getByRole("heading", { name: "Lia Prado" })).toBeVisible();
+  await expect(page.getByRole("progressbar", { name: "Experiência neste nível" })).toBeVisible();
+  const screen = page.locator(".credential-paper");
+  await expect(screen).toHaveCSS("animation-name", "none");
+  await expect(screen).toHaveCSS("background-image", /playstation-night/);
+  const frame = page.locator(".credential-border");
+  expect(await frame.evaluate(element => getComputedStyle(element, "::after").backgroundImage)).toContain("playstation-recess");
+  await page.evaluate(async () => {
+    for (const name of ["playstation-night", "playstation-recess"]) {
+      const image = new Image();
+      image.src = "/design/" + name + ".webp";
+      await image.decode();
+    }
+  });
+  const qr = page.getByRole("button", { name: "Apresentar QR da carteirinha" });
+  await expect(qr).toHaveCSS("color", "rgb(250, 247, 255)");
+  await qr.click();
+  await expect(page.getByRole("img", { name: "QR de presença" })).toBeVisible();
+  await page.getByRole("dialog", { name: "Sua carteirinha" }).getByRole("button", { name: "Fechar" }).click();
+  const tile = page.locator(".profile-post-tile").first();
+  await expect(tile.locator("img")).toBeVisible();
+  await expect(tile).toHaveCSS("border-top-width", "2px");
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.emulateMedia({ colorScheme: width === 320 ? "dark" : "light", reducedMotion: "reduce" });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+    await page.screenshot({ path: testInfo.outputPath("playstation-perfil-" + width + ".png") });
+  }
+
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });

@@ -96,6 +96,7 @@ export function ProfileCredential({ person, bio, progress, loading, compact, sho
             {bio && <p className="credential-bio">{bio}</p>}
             {person.cover && <img className="credential-cover" src={imageUrl(person.cover)} alt="Foto de capa" loading="lazy" />}
           </div>}
+          {!compact && <div className="console-stage" aria-hidden="true" />}
           {!compact && <a className="credential-achievements" href={`#/perfil/${person.id}/conquistas`} aria-label="Ver todas as conquistas">
             {badgeCodes.length ? <span className="credential-badges">
               {badgeCodes.map((code) => <span className="credential-badge" key={code}><AchievementSprite code={code} size={31} /></span>)}

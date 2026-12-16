@@ -28,13 +28,17 @@ O fundo claro do Game Boy é creme, e os cartões de conteúdo usam grafite esve
 
 O Game Boy original usa botões pixelados em relevo, seleção em verde LCD e um direcional com botões vinho no cabeçalho. O tema reutiliza o bundle e a fonte local, sem novas requisições ou operações no D1.
 
-O Super Nintendo usa as referências dos cinco frames de Início, Jogos, Criar, Clube e Perfil. A paleta cinza-lilás com violeta, as molduras de cartucho e os detalhes do controle são aplicados aos componentes dinâmicos. A navegação móvel usa ícones cinza-violeta nos itens inativos e violeta sobre lavanda no item selecionado. O tema reaproveita fontes, ícones e fluxos existentes e adiciona somente um SVG decorativo estático. A mudança não requer integrações, chamadas ao Worker ou operações no D1 adicionais.
+O Super Nintendo usa carcaça cinza-lilás, logo do console no cabeçalho móvel, comandos L/R em relevo e ação de QR em magenta. A carteirinha tem fundo violeta sólido. A navegação flutuante tem base escura e realce amarelo na aba selecionada. A resposta dos botões respeita a redução de movimento. O tema usa o logo fornecido como arquivo estático, sem operações adicionais no Worker ou no D1.
 
 O Mega Drive usa a grade de perspectiva da prévia do Início, superfícies grafite e molduras azuis. A moldura do jogo do mês inclui o botão “Ver detalhes”. No modo escuro, a navegação usa ícones claros e seleciona em amarelo. O modo claro conserva a geometria e usa texto escuro para contraste. A ilustração é estática e decorativa. O jogo do mês, o feed e as demais áreas exibem os dados do clube pelas rotas existentes.
 
-O PlayStation remete à primeira geração com controles cinza-lilás em relevo, texto pixelado e seleção azul com contorno ciano. O cabeçalho traz as quatro formas coloridas do controle e o cartão do jogo do mês tem um detalhe circular inspirado na tampa do disco. O tema reaproveita a fonte local.
+O PlayStation usa uma moldura CRT fotorealista e quatro botões gerados com GPT. Cruz e quadrado identificam as ações do perfil, triângulo identifica Criar e círculo fecha o menu ou o QR. O visor embutido combina linhas de varredura com uma paisagem noturna original em pixel art. A moldura do visor e a textura da carcaça vêm da mesma imagem gerada. O cabeçalho tem tampa circular, as abas compartilham uma base metálica e o realce azul fica na borda inferior da seleção. As miniaturas do perfil usam molduras chanfradas. A abertura do visor e as microinterações respeitam a redução de movimento. Os arquivos WebP são estáticos e não acrescentam chamadas de API.
 
 O Game Boy Color usa moldura violeta texturizada, tela LCD verde na carteirinha, comandos A/B, ação de QR em verde-lima e painéis de perfil claros ou escuros conforme a preferência. O acabamento vem de CSS e dos ícones, da marca e das artes que o aplicativo já carrega.
+
+## Elementos de hardware e interação
+
+Os quatro temas de console usam molduras de perfil, botões e cenas em arquivos locais. A navegação móvel continua flutuante e o menu Criar mantém Publicar no feed, Compartilhar foto e Avaliar jogo em todas as seis aparências. Cada tema dá resposta própria aos botões e respeita a preferência de movimento reduzido.
 
 ## Persistência e compatibilidade
 

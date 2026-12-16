@@ -39,8 +39,9 @@ test("Super Nintendo aplica os cinco frames às telas do clube", async ({ page }
 
   const root = page.locator("html");
   const nav = page.getByRole("navigation", { name: "Navegação principal móvel" });
-  const inactive = "rgb(94, 85, 108)";
-  const active = "rgb(100, 60, 176)";
+  const createInk = "rgb(48, 27, 70)";
+  const inactive = "rgb(241, 231, 251)";
+  const active = "rgb(255, 220, 85)";
   const panel = "rgb(53, 41, 77)";
   const capture = async (name: string) => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
@@ -54,10 +55,12 @@ test("Super Nintendo aplica os cinco frames às telas do clube", async ({ page }
   await expect(page.locator(".month-card.compact")).toHaveCSS("background-color", panel);
   await expect(page.locator(".home-route .post").first()).toContainText("Conversas sobre jogos de 16 bits");
   const home = nav.getByRole("link", { name: "Início" });
+  await expect(nav).toHaveCSS("position", "fixed");
+  expect((await nav.boundingBox())!.x).toBeGreaterThan(0);
   await expect(home).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   expect(await home.evaluate(link => getComputedStyle(link, "::before").clipPath)).toContain("polygon(");
   await expect(home.locator("svg")).toHaveCSS("color", active);
-  await expect(nav.getByRole("button", { name: "Criar" }).locator("svg")).toHaveCSS("color", inactive);
+  await expect(nav.getByRole("button", { name: "Criar" }).locator("svg")).toHaveCSS("color", createInk);
   await capture("01-inicio");
 
   const games = nav.getByRole("link", { name: "Jogos" });
@@ -71,7 +74,9 @@ test("Super Nintendo aplica os cinco frames às telas do clube", async ({ page }
   await nav.getByRole("button", { name: "Criar" }).click();
   const actions = page.getByRole("dialog", { name: "Criar no clube" });
   await expect(actions).toBeVisible();
-  await expect(page.locator(".bottom-nav .nav-publish svg")).toHaveCSS("color", active);
+  await expect(actions.getByRole("button", { name: /Compartilhar foto/ })).toBeVisible();
+  await expect(actions.getByRole("link", { name: /Avaliar jogo/ })).toBeVisible();
+  await expect(page.locator(".bottom-nav .nav-publish svg")).toHaveCSS("color", createInk);
   await actions.getByRole("button", { name: /Publicar no feed/ }).click();
   const composer = page.getByRole("dialog", { name: "Nova publicação" });
   await expect(composer).toBeVisible();
@@ -97,6 +102,9 @@ test("Super Nintendo aplica os cinco frames às telas do clube", async ({ page }
   await expect(page.getByRole("heading", { name: "Jogadora do Clube" })).toBeVisible();
   await expect(page.locator(".credential-paper")).toHaveCSS("background-color", panel);
   await expect(profile.locator("svg")).toHaveCSS("color", active);
+  await expect(page.locator(".credential-paper")).toHaveCSS("background-image", "none");
+  await expect(page.locator(".credential-present svg")).toBeVisible();
+  await expect(page.getByRole("progressbar", { name: "Experiência neste nível" })).toBeVisible();
   await capture("05-perfil");
 
   await page.setViewportSize({ width: 320, height: 700 });
@@ -104,6 +112,6 @@ test("Super Nintendo aplica os cinco frames às telas do clube", async ({ page }
   await expect(root).toHaveAttribute("data-appearance-mode", "dark");
   await expect(page.locator("body")).toHaveCSS("background-color", "rgb(32, 26, 52)");
   await expect(profile.locator("svg")).toHaveCSS("color", active);
-  await expect(club.locator("svg")).toHaveCSS("color", "rgb(200, 192, 214)");
+  await expect(club.locator("svg")).toHaveCSS("color", "rgb(241, 231, 251)");
   await capture("06-perfil-escuro");
 });

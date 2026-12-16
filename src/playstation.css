@@ -123,3 +123,379 @@
     border-color: Highlight;
   }
 }
+
+:root[data-console-theme="playstation"] {
+  --ps-grain: url("/design/playstation-chassis.webp");
+  --ps-chassis: linear-gradient(145deg, #d4cdd7, #9f96a7 70%, #bdb5c1);
+  --ps-control-edge: inset 0 0 0 1px #d9d1dd, inset 0 0 0 3px #564d5d, inset 0 -4px #23202b, 0 3px 2px #1b16246b;
+  --ps-key: linear-gradient(#55515f, #34313d);
+  --ps-seat: inset 0 2px #fff5, inset 0 -3px #17151f, 0 2px #17141d;
+  --ps-metal-grain: repeating-linear-gradient(115deg, #ffffff09 0 1px, #08061008 1px 3px);
+  --ps-led-strip: radial-gradient(ellipse at bottom, #effbff 0, #7dc9ff 36%, #347dfa 62%, transparent 75%) center bottom 2px / 76% 4px no-repeat;
+
+  &[data-appearance-mode="light"] :is(body, .workspace) {
+    background: var(--ps-grain), var(--ps-chassis);
+    background-blend-mode: soft-light, normal;
+  }
+
+  & .topbar {
+    background: var(--ps-grain), linear-gradient(170deg, #36313e, #221e2a);
+    background-blend-mode: soft-light, normal;
+    color: #f7f4fc;
+    border-bottom: 2px solid #8b829a;
+  }
+
+  & .topbar .brand-logo {
+    width: clamp(112px, 36vw, 162px);
+    mask: url("/brand/horizontal.svg") center / contain no-repeat;
+    background: #f9f6ed;
+  }
+
+  & .topbar .notification-button { color: #f7f4fc; }
+  & .topbar .avatar {
+    color: #272238;
+    background: #e9e4f0;
+    border: 2px solid #a8a0bc;
+  }
+
+  & .playstation-controls {
+    display: block;
+    flex: 1 1 48px;
+    min-width: 0;
+    height: 37px;
+    border: 0;
+    border-inline: 1px solid #a29bb44d;
+    border-radius: 0;
+    background: url("/design/playstation-logo.webp") center / contain no-repeat;
+    box-shadow: none;
+  }
+
+  & .playstation-controls i { display: none; }
+
+  & .profile-credential {
+    --credential-ink: #faf8ff;
+    --credential-muted: #d1cff2;
+  }
+
+  & .profile-credential .credential-border {
+    position: relative;
+    isolation: isolate;
+    padding: 4.8% 4.9% 5%;
+    border: 0;
+    border-radius: 0;
+    clip-path: none;
+    background: transparent;
+  }
+
+  & .profile-credential .credential-border::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: url("/design/playstation-recess.webp") center / 100% 100% no-repeat;
+    border-radius: inherit;
+    pointer-events: none;
+  }
+
+  & .credential-outline {
+    padding: 0;
+    border: 0;
+    border-radius: 6% / 10%;
+    clip-path: none;
+    background: #090911;
+  }
+
+  & .profile-credential .credential-paper {
+    display: flex;
+    flex-direction: column;
+    padding: clamp(14px, 5cqi, 30px) clamp(14px, 5cqi, 32px) clamp(14px, 4cqi, 26px);
+    border-radius: 5% / 8%;
+    clip-path: none;
+    color-scheme: dark;
+    background:
+      repeating-linear-gradient(0deg, #08091745 0 1px, transparent 1px 4px),
+      radial-gradient(ellipse at 50% 38%, #353679, #151633 78%);
+    box-shadow: inset 0 0 14px #050611;
+  }
+
+  & .profile-credential:not(.profile-credential-compact) .credential-paper {
+    min-height: clamp(169px, 48cqi, 350px);
+    background:
+      repeating-linear-gradient(0deg, #05071b5c 0 1px, #7b84fb0f 1px 2px, transparent 2px 4px),
+      linear-gradient(115deg, #05071b2b 5%, transparent 72%),
+      url("/design/playstation-night.webp") right bottom / cover no-repeat #111331;
+  }
+
+  & .credential-paper :is(.credential-stripes, .credential-level img),
+  & .credential-paper::before,
+  & .credential-paper::after { display: none; }
+  & .credential-info h1 {
+    font-family: var(--display);
+    font-size: clamp(21px, 6.8cqi, 46px);
+    text-shadow: 0 0 7px #a6adff49;
+  }
+
+  & .credential-paper .credential-avatar { --cut: 4px; }
+
+  & .credential-avatar > .avatar.large {
+    color: #faf8ff;
+    border-color: #d2c7f0;
+    background: linear-gradient(#696291, #302951);
+  }
+
+  & .credential-level {
+    width: clamp(42px, 15cqi, 62px);
+    padding: 5px 2px;
+    border: 1px solid #aba6db;
+    border-radius: 4px;
+    color: #faf8ff;
+    background: #0c0c23;
+  }
+
+  & .credential-level-value { position: static; }
+  & .credential-progress, & .credential-achievements { border-color: #b3adf27d; }
+  & .credential-achievements {
+    align-self: flex-start;
+    max-width: 100%;
+    width: max-content;
+    margin: auto 0 0;
+    padding: 3px 5px;
+    border: 1px solid #b5b5eb45;
+    border-radius: 4px;
+    color: var(--credential-muted);
+    background: #0a0b25dc;
+  }
+  & .credential-badges {
+    width: auto;
+    gap: 0;
+    justify-content: flex-start;
+  }
+
+  & .credential-badge {
+    flex: 0 0 clamp(26px, 8cqi, 44px);
+    border-inline-end: 1px solid #aea6e465;
+  }
+  & .credential-badge:last-child { border-inline-end: 0; }
+  & .credential-badge-more { color: #f4efff; background: transparent; }
+  & .credential-paper .credential-meter {
+    background: #101027;
+    border-color: #0b0c1b;
+    box-shadow: inset 0 0 0 1px #aaa4e0;
+  }
+  & .credential-paper .credential-meter > span { background: linear-gradient(#f2ddff, #967ee9); }
+
+  & :is(.profile-credential .credential-actions > button, .profile-navigation .profile-tabs > a, .publication-tabs > a, .profile-navigation > .profile-history-link) {
+    min-height: 44px;
+    border: 2px solid #77717f;
+    border-radius: 9px;
+    corner-shape: bevel;
+    background: var(--ps-metal);
+    color: #1e1b28;
+    box-shadow: var(--ps-control-edge);
+    font: 700 clamp(12px, 3.5vw, 17px)/1.18 var(--display);
+    text-decoration: none;
+  }
+
+  & .profile-credential .credential-actions > button.secondary {
+    border-color: #b8b1bf;
+    background: var(--ps-grain), var(--ps-key);
+    background-blend-mode: soft-light, normal;
+    color: #faf7ff;
+  }
+
+  & .credential-actions > button:not(.credential-present) > svg { display: none; }
+
+  & .credential-actions > button:not(.credential-present)::before {
+    content: "";
+    flex: 0 0 clamp(28px, 9cqi, 38px);
+    aspect-ratio: 1;
+    background: url("/design/playstation-key-cross.webp") center / contain no-repeat;
+  }
+
+  & .credential-actions > button:nth-child(2)::before {
+    background-image: url("/design/playstation-key-square.webp");
+  }
+
+  & :is(.quick-actions-dialog, .credential-dialog) header > .icon-button {
+    background: url("/design/playstation-key-circle.webp") center / 27px no-repeat;
+  }
+
+  & :is(.quick-actions-dialog, .credential-dialog) header > .icon-button > svg {
+    visibility: hidden;
+  }
+
+  & .profile-credential .credential-actions > button.secondary.credential-present {
+    background: linear-gradient(#81bcff, #81bcff) center bottom 2px / 97% 2px no-repeat, linear-gradient(#505a89, #30354e);
+    border-color: #9eaddf;
+    box-shadow: var(--ps-control-edge), 0 2px 4px #154aac99;
+  }
+
+  & .credential-present > svg {
+    box-sizing: content-box;
+    padding-inline-end: 11px;
+    margin-inline-end: 6px;
+    border-inline-end: 1px solid #b5b9db;
+  }
+
+  & .profile-navigation {
+    border: 0;
+    padding: 0;
+    margin-block: 14px;
+  }
+
+  & :is(.profile-navigation .profile-tabs, .publication-tabs) {
+    border: 1px solid #756b81;
+    gap: 2px;
+    padding: 3px;
+    border-radius: 8px;
+    background: var(--ps-metal-grain), linear-gradient(#bdb6c5, #827a8b);
+    box-shadow: inset 0 1px #fff8, 0 2px #201b2b66;
+  }
+
+  & .profile-navigation .profile-tabs > a {
+    flex-direction: column;
+    padding: 7px 1px;
+  }
+
+  & .profile-navigation > .profile-history-link {
+    display: flex;
+    justify-content: flex-start;
+    gap: 10px;
+    margin-top: 9px;
+    padding-inline: 12px;
+  }
+
+  & .profile-history-link .profile-history-icon { display: block; width: 19px; height: 19px; }
+  & .profile-history-link > svg:last-child { margin-inline-start: auto; }
+
+  & .profile-navigation .profile-tabs > a[aria-current="page"]:not(.danger),
+  & .publication-tabs.tabs > a[aria-current="page"]:not(.danger),
+  & .profile-navigation > .profile-history-link[aria-current="page"] {
+    background: var(--ps-led-strip), var(--ps-key);
+    border-color: #9c96ae;
+    color: #faf7ff;
+    box-shadow: var(--ps-seat);
+  }
+}
+
+@media (max-width: 767px) {
+  :root[data-theme][data-console-theme="playstation"] {
+    & .content-grid.single-page:has(.route-content:not([hidden]) .profile-credential) {
+      padding-top: 0;
+      padding-inline: max(5px, env(safe-area-inset-left)) max(5px, env(safe-area-inset-right));
+    }
+
+    & .profile-credential .credential-border {
+      margin-inline: -5px;
+    }
+
+    & .credential-actions { gap: 9px; margin-top: 3px; }
+    & .credential-actions > button.secondary { min-height: 44px; }
+    & .profile-navigation { margin-block: 10px; }
+
+    & .topbar {
+      isolation: isolate;
+      padding-top: calc(18px + env(safe-area-inset-top));
+      height: calc(76px + env(safe-area-inset-top));
+    }
+
+    & .topbar::after {
+      content: "";
+      position: absolute;
+      z-index: -1;
+      inset: 0 auto auto 50%;
+      translate: -50% 0;
+      width: min(31vw, 127px);
+      height: 22px;
+      border: 1px solid #746b7c;
+      border-top: 0;
+      border-radius: 0 0 52% 52% / 0 0 100% 100%;
+      background: var(--ps-metal-grain), linear-gradient(#676170, #47414f);
+      box-shadow: 0 2px 3px #131019;
+      pointer-events: none;
+    }
+
+    & .bottom-nav {
+      border: 1px solid #aaa1b4;
+      border-radius: 16px;
+      background: var(--ps-grain), linear-gradient(#4c4656, #2b2734);
+      background-blend-mode: soft-light, normal;
+      color: #f6f1fc;
+      box-shadow: inset 0 0 0 2px #17121f, inset 0 0 0 3px #b7adc075, 0 5px #18141f, 0 8px 17px #1b142958;
+      grid-template-columns: repeat(2, minmax(44px, 1fr)) minmax(61px, 1.12fr) repeat(2, minmax(44px, 1fr));
+    }
+
+    & .bottom-nav > :is(a, button) {
+      color: #f6f1fc;
+      font: 700 clamp(11px, 3.4vw, 15px)/1.1 var(--display);
+    }
+
+    & .bottom-nav > a > svg { width: 23px; height: 23px; }
+
+    & .bottom-nav > a[aria-current="page"]:not(.danger) {
+      background: var(--ps-led-strip) #302c39;
+      border-color: transparent;
+      box-shadow: none;
+    }
+
+    & .bottom-nav > .nav-publish {
+      color: #201a2c;
+      background: var(--ps-metal);
+      border: 2px solid #a99fb4;
+      min-height: 62px;
+      margin-top: -5px;
+      border-radius: 10px;
+      box-shadow: var(--ps-seat);
+    }
+
+    & .bottom-nav > .nav-publish[aria-expanded="true"] { background: #eee8f6; }
+    & .bottom-nav > .nav-publish > svg { display: none; }
+
+    & .bottom-nav > .nav-publish::before {
+      content: "";
+      width: 30px;
+      height: 30px;
+      background: url("/design/playstation-key-triangle.webp") center / contain no-repeat;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-console-theme="playstation"]:not([data-reduced-motion="true"]) {
+    & .profile-credential:not(.profile-credential-compact) .credential-paper {
+      animation: ps-crt-start 330ms ease-out;
+    }
+
+    & :is(.credential-actions button, .profile-navigation a, .publication-tabs a, .nav-publish, .quick-action):active {
+      translate: 0 2px;
+      animation: ps-key-press 150ms ease-out;
+    }
+  }
+}
+
+@keyframes ps-crt-start {
+  from { clip-path: inset(42% 0 round 10px); opacity: .65; }
+  to { clip-path: inset(0 round 10px); opacity: 1; }
+}
+
+@keyframes ps-key-press {
+  to { box-shadow: inset 0 2px 5px #14112099, inset 0 -2px #84b7ff; }
+}
+
+:root[data-console-theme="playstation"] {
+  & .profile-post-grid { gap: 7px; }
+
+  & .profile-post-tile {
+    border: 2px solid #91899d;
+    border-radius: 9px;
+    corner-shape: bevel;
+    background: #292634;
+    color: #f8f3ff;
+    box-shadow: 0 2px #15121c, inset 0 1px #ded6e566;
+  }
+
+  & .profile-post-tile > img {
+    border: 2px solid #16121f;
+    border-radius: 5px;
+    corner-shape: bevel;
+  }
+}
