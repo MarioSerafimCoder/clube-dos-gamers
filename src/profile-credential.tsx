@@ -62,6 +62,7 @@ export function ProfileCredential({ person, bio, progress, loading, compact, sho
 
   return <section className={"profile-credential" + (compact ? " profile-credential-compact" : "")} aria-label={"Perfil de " + person.name}>
     <div className="profile-card credential-border">
+      {!compact && <span className="theme-credential-gif" aria-hidden="true" />}
       <div className="credential-console-label" aria-hidden="true">GAME BOY <span><i>C</i><i>O</i><i>L</i><i>O</i><i>R</i></span></div>
       <div className="credential-outline">
         <div className="credential-paper">

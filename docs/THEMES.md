@@ -49,3 +49,7 @@ A migration `0041_arcade_moderno.sql` torna Arcade Moderno automático para nova
 ## Validação
 
 `tests/appearance.test.mjs` checa as cinco paletas, o padrão de novos integrantes, a compatibilidade de entradas legadas, os dez conjuntos de tokens e contraste mínimo WCAG AA. `tests/browser/frontend.spec.ts` cobre prévia sem chamada de feed, aplicação, modo automático, troca entre abas, recarregamento e capturas do feed, perfil, jogos, Avatar Studio, conquistas e seletor para cada console. `tests/browser/super-nintendo.spec.ts` verifica as cinco áreas principais do tema e o contraste visual da navegação nos dois modos. `tests/browser/mega-drive.spec.ts` percorre as mesmas áreas, verifica o visual do jogo do mês e testa os controles de publicação a 320 px.
+
+Os perfis móveis de PlayStation e Mega Drive usam molduras, controles e bases inspirados nas referências fornecidas, com avatar, progresso e publicações vindos dos dados do clube.
+
+As seis aparências têm GIFs decorativos no cabeçalho ou na marca do console, na carteirinha e na navegação móvel. Os dois Game Boys usam LEDs pulsantes e uma camada de cenário. A preferência do sistema ou do clube por movimento reduzido mantém a versão estática. O navegador baixa apenas os GIFs usados pela aparência ativa. Os arquivos são servidos como Static Assets, sem novas chamadas de API, consultas D1 ou dependências em produção.

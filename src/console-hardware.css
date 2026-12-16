@@ -290,9 +290,6 @@
   background: var(--scene) center / cover;
 }
 @media (prefers-reduced-motion: no-preference) {
-  :root[data-console-theme=gameboy]:not([data-reduced-motion=true]) .credential-border::before {
-    background: url("/design/console/power.gif") center / cover;
-  }
   :root:not([data-reduced-motion=true]) {
     &[data-console-theme=gameboy] .credential-paper { animation: lcd-start .38s steps(5); }
     &[data-console-theme=playstation] .credential-paper { animation: crt-start .42s ease-out; }
@@ -319,3 +316,345 @@
 @keyframes lcd-start { from { opacity: .45; filter: contrast(.3); } }
 @keyframes crt-start { from { clip-path: inset(48% 0); } 60% { filter: brightness(1.4); } }
 @keyframes stage-in { from { clip-path: inset(100% 0 0); } }
+
+/* Mobile console shell. All labels, links and member information stay live. */
+@media (max-width: 767px) {
+  :root[data-console-theme=playstation] .workspace:has(.profile-navigation) {
+    --ps-face: url("/design/console/ps-profile/rail.webp");
+    background: #a59da9 url("/design/console/ps-profile/metal.webp") repeat;
+    & .content-grid { padding: 0 0 calc(23vw + env(safe-area-inset-bottom)); }
+    & .topbar {
+      background: #23202c url("/design/console/ps-profile/header.webp") center / 100% 100%;
+      min-height: max(52px,13.5vw);
+      padding: 0 2vw;
+      border: 0;
+      color: white;
+    }
+    & .mobile-brand { width: 39%; }
+    & .mobile-brand .brand { display: block; width: 100%; min-height: 44px; }
+    & .mobile-brand .brand-logo { opacity: 0; }
+    & .playstation-controls { display: flex; background: none; }
+    & .topbar .row { gap: 4vw; }
+    & .notification-button { color: #eeeaf1; }
+    & .credential-border { background: url("/design/console/ps-profile/monitor.webp") center / 100% 100%; padding: 10% 9% 6%; }
+    & :is(.credential-border,.credential-outline,.credential-paper) { border: 0; border-radius: 0; clip-path: none; box-shadow: none; }
+    & .credential-outline, & .credential-paper { background: transparent; padding: 0; }
+    & .credential-paper { gap: 0; }
+    & .credential-paper::after, & .console-stage { display: none; }
+    & .credential-identity { grid-template-columns: 29% minmax(0,1fr); gap: 5%; }
+    & .credential-info h1 { font-size: clamp(17px,5.15vw,32px); }
+    & .credential-avatar { aspect-ratio: .94; }
+    & .credential-level { width: 11vw; }
+    & .credential-achievements {
+      margin: 7vw 0 0;
+      justify-self: start;
+      max-width: 65%;
+      padding: 2px 5px;
+      min-height: 32px;
+      color: white;
+      background: #090819bc;
+      border: 1px solid #777086;
+      border-radius: 4px;
+    }
+    & .credential-badges { gap: 1vw; }
+    & .credential-badge { width: clamp(16px,5vw,28px); flex: none; }
+    & .credential-badge-more { background: transparent; color: white; }
+    & .profile-credential-compact .credential-border { background-color: #16152c; }
+    & .credential-actions { margin: 0; gap: clamp(3px,1vw,6px) 2vw; }
+    & :is(.profile-navigation,.publication-tabs) { padding: 0; margin: 1vw 0; border: 0; background: transparent; }
+    & .profile-navigation .profile-tabs { gap: 2px; }
+    & .profile-navigation .profile-history-link { margin-top: 1vw; justify-content: flex-start; gap: 3vw; }
+    & .profile-history-link .profile-history-icon { display: none; }
+    & .profile-history-link svg:last-child { margin-left: auto; }
+    & .profile-history-link::before {
+      content: ""; width: 6vw; height: 6vw;
+      background: url("/design/console/ps-profile/calendar.webp") center / contain no-repeat;
+    }
+    & .publication-tabs { display: grid; grid-template-columns: minmax(0,1.3fr) minmax(0,1fr); gap: 2px; }
+    & :is(.credential-actions button.secondary,.profile-navigation a,.publication-tabs a):not(.danger) {
+      background: var(--ps-face) center / 100% 100%;
+      border: none;
+      border-radius: 0;
+      box-shadow: none;
+      color: #201b25;
+      font: 600 clamp(14px,4vw,21px)/1.15 var(--display);
+      min-height: max(44px,10vw);
+      padding: 6px clamp(6px,2.4vw,15px) 8px;
+      text-align: center;
+      text-decoration: none;
+      transform: none;
+      translate: none;
+      animation: none;
+    }
+    & .credential-actions button.secondary:not(.danger) {
+      --ps-face: url("/design/console/ps-profile/key.webp");
+      color: white;
+      gap: clamp(5px,1.8vw,10px);
+      text-shadow: 0 1px 2px #15111e;
+    }
+    & .credential-actions > button:not(.credential-present)::before {
+      flex: none;
+      width: clamp(24px,6.8vw,34px);
+      height: clamp(24px,6.8vw,34px);
+      font-size: clamp(17px,4.8vw,23px);
+    }
+    & .credential-actions button.secondary.credential-present {
+      --ps-face: url("/design/console/ps-profile/qr.webp");
+      min-height: max(47px,12vw);
+      gap: clamp(10px,3vw,18px);
+    }
+    & .credential-present::before { flex: none; width: clamp(20px,5.8vw,28px); height: clamp(20px,5.8vw,28px); }
+    & .profile-navigation .profile-tabs a {
+      min-height: clamp(54px,15vw,76px);
+      gap: 4px;
+      padding-inline: 3px;
+    }
+    & :is(.profile-navigation,.publication-tabs) a[aria-current=page]:not(.danger) {
+      --ps-face: url("/design/console/ps-profile/selected.webp");
+      color: white;
+      text-shadow: 0 1px 2px #15111e;
+      box-shadow: none;
+    }
+    & .profile-post-grid { gap: 1vw; }
+    & .profile-post-tile { border: 2px ridge #c4bdcb; border-radius: 4px; }
+  }
+  :root[data-console-theme=playstation]:has(.profile-navigation) .bottom-nav {
+    inset: auto 0 0;
+    width: 100%;
+    max-width: none;
+    transform: none;
+    margin: 0;
+    display: grid;
+    grid-template-columns: repeat(5,minmax(0,1fr));
+    height: calc(clamp(68px,21vw,96px) + env(safe-area-inset-bottom));
+    gap: 0;
+    padding: 0 0 env(safe-area-inset-bottom);
+    border: 0;
+    border-radius: 0;
+    background: #635e6a url("/design/console/ps-profile/dock.webp") top / 100% clamp(68px,21vw,96px) no-repeat;
+    box-shadow: none;
+    & :is(a,button.nav-publish):not(.danger) {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      padding: 0 0 clamp(13px,4.7vw,22px);
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      box-shadow: none;
+      color: white;
+      text-shadow: 0 1px 2px black;
+      font: 600 clamp(13px,3.7vw,18px)/1 var(--display);
+      animation: none;
+      translate: none;
+    }
+    & :is(a,button) svg { display: none; }
+    & a[aria-current=page]::after {
+      content: ""; position: absolute; inset: auto 12% 11%; height: 2px;
+      background: #c6eaff; box-shadow: 0 0 3px 2px #007fff;
+    }
+  }
+  :root[data-console-theme=playstation]:has(.profile-navigation) {
+    & :is(.credential-actions button.secondary,.profile-navigation a,.publication-tabs a,.bottom-nav a,.bottom-nav .nav-publish):not(.danger):focus-visible {
+      outline: 2px solid #aee1ff;
+      outline-offset: -5px;
+      box-shadow: inset 0 0 0 7px #201a37;
+    }
+    & :is(.credential-actions button.secondary,.profile-navigation a,.publication-tabs a,.bottom-nav a,.bottom-nav .nav-publish):not(.danger,:disabled):active {
+      filter: brightness(.8);
+    }
+  }
+}
+
+/* Mega Drive mobile profile. The top and bottom of the case keep their proportions
+   while the side panels extend for longer names, bios and larger text. */
+@media (max-width: 767px) {
+  :root[data-console-theme=megadrive]:has(#main-content .profile-navigation) {
+    --md-dock: clamp(108px,33.8vw,160px);
+    --md-lines: repeating-linear-gradient(#0002 0 1px, transparent 1px 3px);
+    --md-button: linear-gradient(#303b59,#161b30);
+    --md-blue: linear-gradient(#0076ff,#002bc4 74%,#00197a);
+    --md-surface: #101012 url("/design/console/md-profile/grain.webp");
+    & .workspace {
+      background: linear-gradient(#08163280 1px,transparent 1px) 0 0 / 9px 9px,
+        linear-gradient(90deg,#08163280 1px,transparent 1px) 0 0 / 9px 9px, #020207;
+    }
+    & .content-grid { padding: 0 0 calc(var(--md-dock) + env(safe-area-inset-bottom) + 8px); }
+    & :is(.celebration-toast,.toast) { bottom: calc(var(--md-dock) + env(safe-area-inset-bottom) + 8px); }
+    & #main-content { padding-inline: 5%; }
+    & .topbar {
+      background: url("/design/console/md-profile/header.webp") left / 74.32% 100% no-repeat,
+        url("/design/console/md-profile/vent.webp") right / 5.5% 100% no-repeat, var(--md-surface);
+      height: max(44px,10vw);
+      min-height: 0;
+      padding: 0 6%;
+      border: 0;
+      box-shadow: none;
+    }
+    & .topbar::before { display: none; }
+    & .mobile-brand .brand-logo { opacity: 0; }
+    & .topbar .row { gap: 1vw; margin-left: auto; }
+    & .topbar .notification-button { color: white; background: transparent; border: 0; }
+    & .notification-dot { background: #ff1313; box-shadow: 0 0 0 1px black; }
+    & .topbar .avatar { border: 2px ridge #a8aab2; }
+    & .profile-credential { margin-inline: -5.5556%; }
+    & .credential-border {
+      padding: 10vw 11vw 7.55vw;
+      background: url("/design/console/md-profile/panel.webp") top / 100% 10vw no-repeat,
+        url("/design/console/md-profile/base.webp") bottom / 100% 7.55vw no-repeat,
+        url("/design/console/md-profile/left.webp") left 0 top 10vw / 10.3% calc(100% - 17.55vw) no-repeat,
+        url("/design/console/md-profile/right.webp") right 0 top 10vw / 10.2% calc(100% - 17.55vw) no-repeat,
+        var(--md-surface);
+    }
+    & :is(.credential-border,.credential-outline,.credential-paper) { border: 0; clip-path: none; box-shadow: none; }
+    & .credential-border::after, & .credential-paper::after { display: none; }
+    & .credential-outline { padding: 0; background: transparent; }
+    & .profile-credential .credential-paper { background: linear-gradient(#12121530,#01010590); padding: 0; gap: 1vw; }
+    & .credential-identity { grid-template-columns: 27% minmax(0,1fr); gap: 4%; align-items: center; }
+    & .credential-avatar { aspect-ratio: .92; background: linear-gradient(135deg,#fff,#555,#aaa); }
+    & .credential-paper .credential-avatar > .avatar.large {
+      background: repeating-conic-gradient(#ef0000 0 25%,#bc0000 0 50%) 0 0 / 7px 7px;
+      border: 2px solid #09090d;
+    }
+    & .credential-info h1 { font-size: clamp(18px,5.5vw,34px); text-shadow: 1px 2px black; }
+    & .credential-member { font: 600 clamp(9px,2.45vw,15px)/1.25 var(--font); letter-spacing: .05em; }
+    & .credential-progress { border-color: #aaa; margin-top: 3px; padding-top: 3px; }
+    & .credential-level { width: clamp(55px,17.5vw,100px); }
+    & .credential-xp-count { font-family: var(--display); margin-bottom: 1vw; }
+    & .credential-meter { background: linear-gradient(#454853,#9ca1aa); border: 2px solid #e5e7ed; box-shadow: inset 0 0 0 1px #000; padding: 1px; }
+    & .credential-paper .credential-achievements {
+      margin: 0 3%; padding: 2px 5%; background: transparent;
+      border-block: 1px solid #8e8f92; min-height: max(38px,9vw);
+    }
+    & .credential-badge-more { background: linear-gradient(#fff1cd,#bb9561); color: #510910; }
+    & .credential-actions {
+      margin: 1.6vw 5% 0; padding-top: 2.4vw; border-top: 2px solid #0074cb;
+      gap: 1.7vw 2.3vw;
+    }
+    & .profile-navigation { margin: 4vw 0 2vw; }
+    & .profile-navigation .profile-tabs { gap: 1vw; border-bottom: 3px solid #008aff; }
+    & .publication-tabs { display: grid; grid-template-columns: 1.17fr 1fr; gap: 1vw; margin: 0 0 2vw; }
+    & :is(.credential-actions button.secondary,.profile-navigation a,.publication-tabs a):not(.danger) {
+      --frame: url("/design/console/md-profile/key.webp");
+      --face: var(--md-button);
+      color: white;
+      background: var(--md-lines),var(--face);
+      background-clip: padding-box;
+      border: clamp(7px,2vw,12px) solid transparent;
+      border-image: var(--frame) 15 29 16 29 stretch;
+      border-radius: 0;
+      box-shadow: none;
+      min-height: clamp(44px,10.5vw,64px);
+      padding: 0;
+      text-transform: uppercase;
+      text-decoration: none;
+      text-shadow: 1px 2px #020313;
+      font: 700 clamp(12px,3.75vw,21px)/1.08 var(--display);
+      gap: 1.5vw;
+    }
+    & .credential-actions button.secondary::before {
+      content: "";
+      flex: none;
+      width: clamp(21px,6vw,36px);
+      height: clamp(21px,6vw,36px);
+      background: url("/design/console/md-profile/a.webp") center / contain no-repeat;
+      box-shadow: none;
+    }
+    & .credential-actions button.secondary:nth-child(2)::before { background-image: url("/design/console/md-profile/b.webp"); }
+    & .profile-credential .credential-actions button.secondary.credential-present {
+      --frame: url("/design/console/md-profile/qr.webp");
+      --face: linear-gradient(#220203,#0c0305);
+      border-image-slice: 17 32 17 32;
+      border-color: transparent;
+      box-shadow: none;
+      gap: 4vw;
+    }
+    & .credential-actions button.secondary.credential-present::before {
+      mask: none;
+      background-image: url("/design/console/md-profile/code.webp");
+    }
+    & .profile-navigation .profile-tabs a:not(.danger) {
+      --frame: url("/design/console/md-profile/tab.webp");
+      min-height: clamp(49px,12.7vw,77px);
+      border-image-slice: 13 25 10 25;
+      gap: 2px;
+      font-size: clamp(11px,3.55vw,20px);
+    }
+    & .profile-navigation .profile-tabs a[aria-current=page] {
+      --frame: url("/design/console/md-profile/active.webp");
+      --face: var(--md-blue);
+    }
+    & .profile-tabs a::before {
+      content: "";
+      width: clamp(22px,7vw,42px);
+      height: clamp(17px,5vw,30px);
+      background: var(--symbol) center / contain no-repeat;
+    }
+    & .profile-tabs a:first-child { --symbol: url("/design/console/md-profile/list.webp"); }
+    & .profile-tabs a:nth-child(2) { --symbol: url("/design/console/md-profile/games.webp"); }
+    & .profile-tabs a:nth-child(3) { --symbol: url("/design/console/md-profile/cup.webp"); }
+    & .profile-tabs svg { display: none; }
+    & .profile-navigation .profile-history-link:not(.danger) {
+      --frame: url("/design/console/md-profile/history.webp");
+      --face: linear-gradient(#0b1327,#040813);
+      margin-top: 2vw;
+      justify-content: flex-start;
+      padding-inline: 3vw;
+    }
+    & .profile-history-link::before { content: ""; border: 6px solid transparent; border-left: 9px solid red; }
+    & .profile-history-link .profile-history-icon { display: none; }
+    & .profile-history-link svg:last-child { margin-left: auto; }
+    & .publication-tabs a:not(.danger) { --frame: url("/design/console/md-profile/filter.webp"); border-image-slice: 14 26 15 26; }
+    & :is(.publication-tabs a,.profile-history-link)[aria-current=page]:not(.danger) {
+      --frame: url("/design/console/md-profile/chosen.webp");
+      --face: var(--md-blue);
+    }
+    & .profile-post-grid { gap: 2vw; }
+    & .profile-post-tile { aspect-ratio: 1.44; border: 2px solid #485275; clip-path: var(--md-chamfer); }
+    & .bottom-nav {
+      inset: auto 0 0;
+      width: 100%;
+      padding: 0 4% calc(3vw + env(safe-area-inset-bottom));
+      height: calc(var(--md-dock) + env(safe-area-inset-bottom));
+      align-items: end;
+      background: url("/design/console/md-profile/deck.webp") center top / 96% 43% no-repeat,#000;
+      border: 0;
+      box-shadow: inset 0 -3px #162447;
+    }
+    & .bottom-nav :is(a,button.nav-publish) {
+      height: 54%;
+      min-height: 48px;
+      gap: 4px;
+      padding: 3px;
+      color: white;
+      background: black;
+      font: 700 clamp(11px,3.15vw,16px)/1 var(--display);
+      text-transform: uppercase;
+      clip-path: var(--md-chamfer);
+    }
+    & .bottom-nav :is(a,button)::before {
+      position: static; content: ""; width: 9vw; height: clamp(19px,6vw,32px);
+      background: var(--symbol) center / contain no-repeat;
+      border: none; box-shadow: none;
+    }
+    & .bottom-nav svg { display: none; }
+    & .bottom-nav a:first-child { --symbol: url("/design/console/md-profile/home.webp"); }
+    & .bottom-nav a:nth-child(2) { --symbol: url("/design/console/md-profile/pad.webp"); }
+    & .bottom-nav button.nav-publish {
+      --symbol: url("/design/console/md-profile/plus.webp");
+      background: var(--md-lines),linear-gradient(#ff1717,#b40000);
+      box-shadow: inset 0 0 0 2px red,inset 0 3px white,inset 0 -4px #7e0000;
+    }
+    & .bottom-nav a:nth-child(4) { --symbol: url("/design/console/md-profile/club.webp"); }
+    & .bottom-nav a:last-child {
+      --symbol: url("/design/console/md-profile/person.webp");
+      background: var(--md-lines),var(--md-blue);
+      box-shadow: inset 0 0 0 2px #0071ff,inset 0 -4px white;
+    }
+    & :is(.credential-actions,.profile-navigation,.publication-tabs,.bottom-nav) :focus-visible {
+      outline: 2px solid #ffdb63;
+      outline-offset: -5px;
+    }
+  }
+}

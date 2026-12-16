@@ -1,0 +1,188 @@
+.theme-header-gif,
+.theme-credential-gif,
+.theme-navigation-gif { display: none; }
+
+:root[data-console-theme=gameboy-color] .console-stage {
+  display: block;
+  aspect-ratio: 5;
+  image-rendering: pixelated;
+  background: url("/design/console/motion/gbc-water.webp") center / cover;
+}
+
+/* Decorations follow both the device preference and the club's motion setting. */
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-reduced-motion=true]) {
+    & :is(.theme-header-gif,.theme-credential-gif,.theme-navigation-gif) {
+      position: absolute;
+      z-index: 1;
+      pointer-events: none;
+      image-rendering: pixelated;
+    }
+
+    &[data-console-theme=gameboy] {
+      --theme-nav-gif: url("/design/console/motion/gb-cursor.gif");
+      --theme-stage-gif: url("/design/console/motion/gb-landscape.gif");
+      & .credential-border::before { background: url("/design/console/motion/gb-led.gif") center / cover; }
+      & .profile-credential:not(.profile-credential-compact) { position: relative; }
+      & .theme-credential-gif {
+        display: block;
+        inset: 11px auto auto 50%;
+        translate: -50% 0;
+        width: 106px;
+        height: 18px;
+        background: url("/design/console/motion/gb-logo.gif") center / 100% 100% no-repeat;
+        mix-blend-mode: screen;
+        opacity: .72;
+      }
+      & .bottom-nav [aria-current=page] .theme-navigation-gif {
+        inset: 5px auto auto 5px;
+        width: 7px;
+        height: 8px;
+      }
+    }
+
+    &[data-console-theme=gameboy-color] {
+      --theme-nav-gif: url("/design/console/motion/gbc-reflex.gif");
+      & .credential-border::before { background: url("/design/console/motion/gbc-led.gif") center / cover; }
+      & .credential-console-label span { position: relative; }
+      & .credential-console-label span::after {
+        content: "";
+        position: absolute;
+        inset: -3px 0 -1px;
+        background: url("/design/console/motion/gbc-color.gif") center / 100% 100% no-repeat;
+        pointer-events: none;
+      }
+      & .console-stage { background-image: url("/design/console/motion/gbc-water.gif"); }
+    }
+
+    &[data-console-theme=playstation] {
+      --theme-nav-gif: url("/design/console/motion/ps-blue.gif");
+      --theme-stage-gif: url("/design/console/motion/ps-crt.gif");
+      --theme-stage-opacity: .40;
+      --theme-header-gif: url("/design/console/motion/ps-disc.gif");
+      & .theme-header-gif {
+        display: block;
+        inset: 4px auto auto 50%;
+        translate: -50% 0;
+        width: clamp(38px,13vw,62px);
+        height: 11px;
+        border-radius: 45%;
+        mix-blend-mode: screen;
+      }
+    }
+
+    &[data-console-theme=megadrive] {
+      --theme-header-gif: url("/design/console/motion/md-chrome.gif");
+      & .theme-header-gif {
+        display: block;
+        inset: 50% auto auto 57%;
+        translate: -50% -50%;
+        width: clamp(42px,15vw,90px);
+        height: 11px;
+        opacity: .65;
+        mix-blend-mode: screen;
+      }
+      & .theme-credential-gif {
+        display: block;
+        inset: auto auto 4px 50%;
+        translate: -50% 0;
+        width: 49px;
+        height: 11px;
+        background: url("/design/console/motion/md-gold.gif") center / 100% 100% no-repeat;
+        mix-blend-mode: screen;
+        opacity: .75;
+      }
+      & .credential-border { position: relative; }
+    }
+
+    &[data-console-theme=snes] {
+      --theme-nav-gif: url("/design/console/motion/snes-selection.gif");
+      --theme-stage-gif: url("/design/console/motion/snes-coins.gif");
+      --theme-header-gif: url("/design/console/motion/snes-buttons.gif");
+      & .theme-header-gif {
+        display: block;
+        inset: 50% 25% auto auto;
+        translate: 0 -50%;
+        width: 20px;
+        height: 20px;
+      }
+    }
+
+    &[data-console-theme=modern] {
+      --theme-header-gif: url("/design/console/motion/arcade-flame.gif");
+      & .theme-header-gif {
+        display: block;
+        inset: 5px auto auto clamp(10px,5.5vw,23px);
+        width: 14px;
+        height: 15px;
+      }
+      & .credential-border { position: relative; }
+      & .theme-credential-gif {
+        display: block;
+        inset: auto 9% 7px;
+        height: 13px;
+        background: url("/design/console/motion/arcade-neon.gif") center / 100% 100% no-repeat;
+        opacity: .72;
+      }
+    }
+
+    & .theme-header-gif { background: var(--theme-header-gif) center / 100% 100% no-repeat; }
+
+    &:is([data-console-theme=gameboy],[data-console-theme=playstation],[data-console-theme=snes]) .console-stage { position: relative; }
+    &:is([data-console-theme=gameboy],[data-console-theme=playstation],[data-console-theme=snes]) .console-stage::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: var(--theme-stage-gif) center / 100% 100% no-repeat;
+      opacity: var(--theme-stage-opacity,.62);
+    }
+
+    @media (max-width: 767px) {
+      & :is(.bottom-nav a,.bottom-nav .nav-publish) { position: relative; }
+      &:is([data-console-theme=gameboy],[data-console-theme=gameboy-color],[data-console-theme=playstation],[data-console-theme=snes]) .bottom-nav [aria-current=page] .theme-navigation-gif {
+        display: block;
+        inset: auto 16% 3px;
+        height: 3px;
+        background: var(--theme-nav-gif) center / 100% 100% no-repeat;
+      }
+      &[data-console-theme=gameboy] .bottom-nav [aria-current=page] .theme-navigation-gif { inset: 5px auto auto 5px; height: 8px; }
+      &[data-console-theme=modern] .bottom-nav .nav-publish .theme-navigation-gif {
+        display: block;
+        inset: auto 28% 3px;
+        height: 4px;
+        background: url("/design/console/motion/arcade-create.gif") center / 100% 100% no-repeat;
+      }
+
+      &[data-console-theme=playstation]:has(.workspace #main-content .profile-navigation) {
+        & .credential-paper .console-stage {
+          position: absolute;
+          display: block;
+          inset: 54% 0 0;
+          margin: 0;
+          aspect-ratio: auto;
+          background: none;
+          pointer-events: none;
+        }
+      }
+
+      &[data-console-theme=megadrive]:has(#main-content .profile-navigation) .bottom-nav {
+        &::after {
+          content: "";
+          position: absolute;
+          inset: 29% auto auto 50%;
+          translate: -50% 0;
+          width: 13px;
+          height: 5px;
+          pointer-events: none;
+          background: url("/design/console/motion/md-led.gif") center / 100% 100% no-repeat;
+          border-radius: 3px;
+        }
+      }
+      &[data-console-theme=megadrive]:has(#main-content .profile-navigation) {
+        & .theme-header-gif { inset: auto auto -5.7vw 50%; }
+        & .theme-credential-gif { bottom: 2.6vw; }
+      }
+    }
+  }
+}

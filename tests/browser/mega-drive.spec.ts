@@ -83,11 +83,15 @@ test("Mega Drive preserva o conteúdo e aplica o visual aprovado nas cinco área
   await profile.click();
   await expect(page.getByRole("heading", { name: "Lia Monteiro" })).toBeVisible();
   await expect(page.locator(".credential-paper")).toHaveCSS("background-image", /linear-gradient/);
-  await expect(profile.locator("svg")).toHaveCSS("color", selected);
+  await expect(profile).toHaveAttribute("aria-current", "page");
+  await expect(profile).toHaveCSS("color", "rgb(255, 255, 255)");
+  await expect(nav).toHaveCSS("background-image", /md-profile\/deck\.webp/);
+  await expect(page.locator(".credential-border")).toHaveCSS("background-image", /md-profile\/panel\.webp/);
 
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
   await expect(root).toHaveAttribute("data-appearance-mode", "light");
-  await expect(profile.locator("svg")).toHaveCSS("color", "rgb(103, 71, 7)");
+  await expect(profile).toHaveCSS("color", "rgb(255, 255, 255)");
+  await expect(profile).toHaveCSS("background-image", /rgb\(0, 118, 255\)/);
   await home.click();
   await expect(game.getByRole("heading")).toHaveText("Horizonte de Aço");
   await expectDetailsWithinFrame();

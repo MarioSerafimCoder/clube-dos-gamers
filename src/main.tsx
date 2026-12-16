@@ -65,6 +65,7 @@ import "./motion.css";
 import "./accessibility.css";
 import "./game-boy-color.css";
 import "./console-hardware.css";
+import "./theme-gifs.css";
 const Admin = lazy(() => import("./admin"));
 const Onboarding = lazy(() => import("./onboarding"));
 const GameLists = lazy(() => import("./game-lists"));
@@ -517,6 +518,7 @@ function App() {
           >
             <Icon name={icon} />
             <span>{label}</span>
+            {mobile && <span className="theme-navigation-gif" aria-hidden="true" />}
           </button>
         ) : (
           <a
@@ -539,6 +541,7 @@ function App() {
           >
             <Icon name={icon} />
             <span>{label}</span>
+            {mobile && <span className="theme-navigation-gif" aria-hidden="true" />}
           </a>
         ),
       )}
@@ -590,6 +593,7 @@ function App() {
         </aside>
         <div className="workspace">
           <header className="topbar">
+            <span className="theme-header-gif" aria-hidden="true" />
             <div className="mobile-brand">
               <Brand />
             </div>

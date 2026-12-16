@@ -32,7 +32,7 @@ for (const consoleTheme of ["gameboy", "snes", "playstation", "megadrive"] as co
       await page.evaluate(() => document.fonts.ready);
       if (consoleTheme === "gameboy") {
         const led = await card.evaluate(el => getComputedStyle(el, "::before").backgroundImage);
-        expect(led.includes("power.gif")).toBe(width === 390);
+        expect(led.includes("gb-led.gif")).toBe(width === 390);
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       if (consoleTheme === "playstation") await expect(page.locator(".playstation-controls")).toBeVisible();
