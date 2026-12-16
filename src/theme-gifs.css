@@ -26,7 +26,7 @@
       & .profile-credential:not(.profile-credential-compact) { position: relative; }
       & .theme-credential-gif {
         display: block;
-        inset: 11px auto auto 50%;
+        inset: -24px auto auto 50%;
         translate: -50% 0;
         width: 106px;
         height: 18px;
@@ -62,7 +62,7 @@
       --theme-header-gif: url("/design/console/motion/ps-disc.gif");
       & .theme-header-gif {
         display: block;
-        inset: 4px auto auto 50%;
+        inset: calc(4px + env(safe-area-inset-top)) auto auto 50%;
         translate: -50% 0;
         width: clamp(38px,13vw,62px);
         height: 11px;

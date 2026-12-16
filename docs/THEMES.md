@@ -53,3 +53,5 @@ A migration `0041_arcade_moderno.sql` torna Arcade Moderno automático para nova
 Os perfis móveis de PlayStation e Mega Drive usam molduras, controles e bases inspirados nas referências fornecidas, com avatar, progresso e publicações vindos dos dados do clube.
 
 As seis aparências têm GIFs decorativos no cabeçalho ou na marca do console, na carteirinha e na navegação móvel. Os dois Game Boys usam LEDs pulsantes e uma camada de cenário. A preferência do sistema ou do clube por movimento reduzido mantém a versão estática. O navegador baixa apenas os GIFs usados pela aparência ativa. Os arquivos são servidos como Static Assets, sem novas chamadas de API, consultas D1 ou dependências em produção.
+
+O cabeçalho móvel PlayStation mantém as marcas em alto contraste abaixo da tampa e da área segura. No modo escuro do Game Boy, um aro verde fosco separa o LCD da carcaça e a faixa superior dá contraste à marca do console.

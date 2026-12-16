@@ -394,18 +394,28 @@
 
     & .topbar {
       isolation: isolate;
-      padding-top: calc(18px + env(safe-area-inset-top));
-      height: calc(76px + env(safe-area-inset-top));
+      gap: clamp(5px, 2vw, 12px);
+      padding-top: calc(22px + env(safe-area-inset-top));
+      height: calc(74px + env(safe-area-inset-top));
     }
+
+    & .topbar .brand-logo { width: clamp(108px, 34vw, 160px); }
+    & .topbar .playstation-controls {
+      flex: 1 1 48px;
+      min-width: 42px;
+      height: 34px;
+      background-size: auto 100%;
+    }
+    & .topbar .row { flex-shrink: 0; gap: clamp(3px, 1.5vw, 9px); }
 
     & .topbar::after {
       content: "";
       position: absolute;
       z-index: -1;
-      inset: 0 auto auto 50%;
+      inset: env(safe-area-inset-top) auto auto 50%;
       translate: -50% 0;
       width: min(31vw, 127px);
-      height: 22px;
+      height: 17px;
       border: 1px solid #746b7c;
       border-top: 0;
       border-radius: 0 0 52% 52% / 0 0 100% 100%;

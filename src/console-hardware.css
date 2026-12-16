@@ -92,16 +92,6 @@
   --response: disc-lock;
   --first: "✕";
   --second: "□";
-  & .playstation-controls {
-    display: flex;
-    min-width: 0;
-    flex: 1 1 48px;
-    height: 38px;
-    border: 0;
-    box-shadow: none;
-    background: url("/design/console/playstation.webp") center / contain no-repeat;
-  }
-  & .playstation-controls i { display: none; }
   & .credential-outline { border-radius: 6% / 10%; padding: 7px; }
   & .credential-paper { border-radius: 6% / 9%; box-shadow: inset 0 0 18px #010116; }
   & .credential-paper .credential-avatar > .avatar.large { background: linear-gradient(#736ba7,#312e59); }
@@ -183,7 +173,28 @@
       repeating-linear-gradient(currentColor 0 2px,transparent 2px 5px) left center / 24% 17px no-repeat,
       repeating-linear-gradient(currentColor 0 2px,transparent 2px 5px) right center / 24% 17px no-repeat;
   }
-  &[data-appearance-mode="dark"] .profile-credential::before { color: #171918; filter: invert(1); }
+  &[data-appearance-mode="dark"] {
+    & .profile-credential:not(.profile-credential-compact)::before {
+      background-color: #c1c5b4;
+      color: #383e33;
+      border: 1px solid #d6dbcc;
+      border-radius: 12px 12px 0 0;
+      box-shadow: inset 0 -2px #777e6c;
+      margin-bottom: 0;
+      padding-top: 3px;
+    }
+    & .profile-credential .credential-border {
+      border: 1px solid #a4ae9a;
+      border-radius: 0 0 26px 12px;
+      background: linear-gradient(160deg,#576450,#394839 44%,#27372c);
+      box-shadow: inset 0 0 0 2px #263529, inset 0 0 0 3px #74816c, 0 3px 5px #1420199c;
+    }
+    & .profile-credential-compact .credential-border { border-radius: 12px 12px 26px 12px; }
+    & .profile-credential .credential-outline {
+      background: #1b251a;
+      box-shadow: inset 0 0 0 1px #8c9b68;
+    }
+  }
   & .bottom-nav .nav-publish { color: white; background: var(--select); }
 }
 
@@ -322,20 +333,7 @@
   :root[data-console-theme=playstation] .workspace:has(.profile-navigation) {
     --ps-face: url("/design/console/ps-profile/rail.webp");
     background: #a59da9 url("/design/console/ps-profile/metal.webp") repeat;
-    & .content-grid { padding: 0 0 calc(23vw + env(safe-area-inset-bottom)); }
-    & .topbar {
-      background: #23202c url("/design/console/ps-profile/header.webp") center / 100% 100%;
-      min-height: max(52px,13.5vw);
-      padding: 0 2vw;
-      border: 0;
-      color: white;
-    }
-    & .mobile-brand { width: 39%; }
-    & .mobile-brand .brand { display: block; width: 100%; min-height: 44px; }
-    & .mobile-brand .brand-logo { opacity: 0; }
-    & .playstation-controls { display: flex; background: none; }
-    & .topbar .row { gap: 4vw; }
-    & .notification-button { color: #eeeaf1; }
+    & .content-grid { padding: 0 0 calc(clamp(68px,21vw,96px) + var(--mobile-nav-bottom) + 8px); }
     & .credential-border { background: url("/design/console/ps-profile/monitor.webp") center / 100% 100%; padding: 10% 9% 6%; }
     & :is(.credential-border,.credential-outline,.credential-paper) { border: 0; border-radius: 0; clip-path: none; box-shadow: none; }
     & .credential-outline, & .credential-paper { background: transparent; padding: 0; }
@@ -419,18 +417,15 @@
     & .profile-post-tile { border: 2px ridge #c4bdcb; border-radius: 4px; }
   }
   :root[data-console-theme=playstation]:has(.profile-navigation) .bottom-nav {
-    inset: auto 0 0;
-    width: 100%;
     max-width: none;
     transform: none;
     margin: 0;
     display: grid;
     grid-template-columns: repeat(5,minmax(0,1fr));
-    height: calc(clamp(68px,21vw,96px) + env(safe-area-inset-bottom));
+    height: clamp(68px,21vw,96px);
     gap: 0;
-    padding: 0 0 env(safe-area-inset-bottom);
+    padding: 0;
     border: 0;
-    border-radius: 0;
     background: #635e6a url("/design/console/ps-profile/dock.webp") top / 100% clamp(68px,21vw,96px) no-repeat;
     box-shadow: none;
     & :is(a,button.nav-publish):not(.danger) {
@@ -480,8 +475,8 @@
       background: linear-gradient(#08163280 1px,transparent 1px) 0 0 / 9px 9px,
         linear-gradient(90deg,#08163280 1px,transparent 1px) 0 0 / 9px 9px, #020207;
     }
-    & .content-grid { padding: 0 0 calc(var(--md-dock) + env(safe-area-inset-bottom) + 8px); }
-    & :is(.celebration-toast,.toast) { bottom: calc(var(--md-dock) + env(safe-area-inset-bottom) + 8px); }
+    & .content-grid { padding: 0 0 calc(var(--md-dock) + var(--mobile-nav-bottom) + 8px); }
+    & :is(.celebration-toast,.toast) { bottom: calc(var(--md-dock) + var(--mobile-nav-bottom) + 8px); }
     & #main-content { padding-inline: 5%; }
     & .topbar {
       background: url("/design/console/md-profile/header.webp") left / 74.32% 100% no-repeat,
@@ -613,10 +608,8 @@
     & .profile-post-grid { gap: 2vw; }
     & .profile-post-tile { aspect-ratio: 1.44; border: 2px solid #485275; clip-path: var(--md-chamfer); }
     & .bottom-nav {
-      inset: auto 0 0;
-      width: 100%;
-      padding: 0 4% calc(3vw + env(safe-area-inset-bottom));
-      height: calc(var(--md-dock) + env(safe-area-inset-bottom));
+      padding: 0 3% 3vw;
+      height: var(--md-dock);
       align-items: end;
       background: url("/design/console/md-profile/deck.webp") center top / 96% 43% no-repeat,#000;
       border: 0;
