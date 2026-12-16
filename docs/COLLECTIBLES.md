@@ -13,6 +13,8 @@ O álbum fica em **Meu perfil → Acervo → Minha coleção de cartas**. O cada
 
 Qualquer integrante ativo que tenha acesso ao QR pode desbloquear a carta. Não há limite de titulares por carta, encontro ou presença exigidos. O banco registra uma posse permanente por par carta/conta. Repetir o QR abre a carta existente sem duplicar a posse nem a animação. Os titulares anteriores permanecem registrados. Conta bloqueada não pode resgatar; a exclusão preserva a identidade histórica da posse.
 
+A troca de tema e de luminosidade preserva a coleção da conta. O resgate fica disponível quando a página do álbum carrega. A confirmação atualiza a carta e os totais nas páginas em memória, inclusive se a edição foi lançada enquanto o álbum estava aberto. Essa atualização usa a resposta do resgate, sem consultas adicionais.
+
 A câmera usa jsQR local, com as duas polaridades e entrada manual alternativa. As artes privadas e APIs ficam fora do cache do service worker. Frente acessível somente a quem desbloqueou a carta; verso acessível a integrantes ativos. A exportação administrativa é auditada e não registra o token nos logs.
 
 ## Custo

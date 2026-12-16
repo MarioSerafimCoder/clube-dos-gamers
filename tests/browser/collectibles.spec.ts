@@ -307,8 +307,42 @@ test("sessão expirada encerra o álbum e volta à autenticação", async ({ pag
   await expect(page.getByRole("button", { name: "Entrar no clube", exact: true })).toBeVisible();
 });
 
-test("administração real do D1 local emite, exporta e lança sem expor as artes brutas", async ({ page, baseURL }) => {
+test("resgate de edição lançada com o álbum aberto atualiza a grade sem nova consulta", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const state = await fixture(page);
+  state.page = { cards: [other], released: 1, collected: 0, next: null };
+  const dialog = await album(page);
+  await expect(dialog.getByText("Bloqueada")).toBeVisible();
+  await manual(page);
+  await dialog.getByRole("button", { name: "Guardar no álbum" }).click();
+  await expect(dialog.locator("button.collectible-tile")).toHaveText("LumaEdição 087");
+  expect(state.reads).toBe(1);
+});
+
+test("resgate atualiza também a página de edições anteriores em memória após reabrir o álbum", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const state = await fixture(page);
+  state.page = { cards: [{ ...other, edition: 88 }], released: 2, collected: 0, next: 88 };
+  await page.route("**/api/collectibles?before=88", route => route.fulfill({
+    json: { cards: [locked], released: 2, collected: 0, next: null },
+  }));
+  const dialog = await album(page);
+  const older = dialog.getByRole("button", { name: "Edições anteriores" });
+  await older.click();
+  await expect(dialog.getByText("Edição 087")).toBeVisible();
+  await dialog.getByLabel("Fechar", { exact: true }).click();
+  await page.getByRole("button", { name: "Minha coleção de cartas" }).click();
+  await manual(page);
+  await dialog.getByRole("button", { name: "Guardar no álbum" }).click();
+  await expect(dialog.locator("button.collectible-tile")).toHaveCount(0);
+  await older.click();
+  await expect(dialog.locator("button.collectible-tile")).toHaveText("LumaEdição 087");
+  await expect(dialog.getByText("1 de 2 edições colecionadas")).toBeVisible();
+});
+
+test("administração real do D1 local emite, exporta, resgata e mantém a carta nos seis temas", async ({ page, baseURL }) => {
   test.skip(process.env.CLUB_TEST_COLLECTIBLES !== "1", "O cenário requer os ativos do D1 local isolado.");
+  test.setTimeout(120_000);
   const registration = await page.request.post("/api/register", {
     headers: { Origin: baseURL! },
     data: { email: "collectibles-admin@example.test", name: "Administração QA", password: "fixture-account-889911!" },
@@ -361,4 +395,34 @@ test("administração real do D1 local emite, exporta e lança sem expor as arte
   expect(jsQR(new Uint8ClampedArray(pixels), 320, 350)?.data).toBe(csv.split("\r\n")[1].split(",")[1]);
   await page.getByRole("button", { name: "Fechar arquivos" }).click();
   await expect(page.getByText(/0 resgates · Lançada/)).toBeVisible();
+
+  const { id } = await (await page.request.get("/api/me")).json();
+  const profile = "/#/perfil/" + id;
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto(profile + "/acervo");
+  const open = page.getByRole("button", { name: "Minha coleção de cartas" });
+  await open.click();
+  await expect(page.locator(".collectible-locked")).toHaveCount(1);
+  await page.getByRole("button", { name: "Digitar código manualmente" }).click();
+  await page.getByLabel("Código da carta").fill(csv.split("\r\n")[1].split(",")[1]);
+  await page.getByRole("button", { name: "Resgatar", exact: true }).click();
+  await page.getByRole("button", { name: "Guardar no álbum" }).click();
+  for (const theme of [...Object.keys(consoleThemes), "modern"]) {
+    await page.getByRole("dialog").getByLabel("Fechar", { exact: true }).click();
+    await page.goto(profile + "/temas");
+    await page.locator('[aria-describedby="theme-description-' + theme + '"]').click();
+    await page.getByRole("button", { name: "Aplicar tema" }).click();
+    await expect(page.getByText("Tema aplicado.", { exact: true })).toBeVisible();
+    await page.goto(profile + "/acervo");
+    await page.reload();
+    await open.click();
+    await expect(page.locator("html")).toHaveAttribute("data-console-theme", theme);
+    await expect(page.getByText("1 de 1 edições colecionadas")).toBeVisible();
+    const tile = page.locator("button.collectible-tile");
+    await expect(tile).toHaveText("LumaEdição 087");
+    await expect(tile.locator("img")).toBeVisible();
+    await expect.poll(() => tile.locator("img").evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+    await tile.click();
+    await expect(page.getByText("Carta desbloqueada")).toBeVisible();
+  }
 });

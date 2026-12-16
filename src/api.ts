@@ -74,6 +74,12 @@ export function setQueryData<T>(path: string, update: (previous: T | undefined) 
   if (value === undefined || value === previous) return;
   cancelQuery(path); cached.set(path, value); notifyQuery(path);
 }
+export function updateQueryPages<T>(route: string, update: (page: T, key: string) => T) {
+  // setQueryData changes the cache's LRU order. Snapshot keys before iterating.
+  for (const key of [...cached.entries.keys()]) {
+    if (matchesQuery(key, route)) setQueryData<T>(key, page => page === undefined ? undefined : update(page, key));
+  }
+}
 export function prefetchQuery(path: string) {
   const entry = cached.get(path);
   if (entry && !entry.removed && entry.expires > Date.now()) {

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ApiError, api, setQueryData, useQuery } from "./api";
+import { ApiError, api, updateQueryPages, useQuery } from "./api";
 import { ErrorBox, Loading, Modal } from "./ui";
 import {
   collectibleNumber, collectibleToken, type Collectible, type CollectibleAlbumPage,
@@ -37,10 +37,8 @@ export default function CollectibleAlbum({ close }: { close: () => void }) {
   const [showManual, setShowManual] = useState(false);
   const active = useRef(true);
   const pending = useRef(false);
-  const visited = useRef(new Set<string>());
   const arrivalButton = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLInputElement>(null);
-  useLayoutEffect(() => { visited.current.add(currentPath); }, [currentPath]);
   useLayoutEffect(() => {
     active.current = true;
     return () => {
@@ -65,12 +63,13 @@ export default function CollectibleAlbum({ close }: { close: () => void }) {
     setError("");
     try {
       const result = await api<CollectibleClaim>(path + "/redeem", "POST", { qr });
-      for (const key of visited.current) setQueryData<CollectibleAlbumPage>(key, page => {
-        if (!page) return page;
-        const inPage = page.cards.some(card => card.edition === result.card.edition);
-        const cards = inPage ? page.cards.filter(card =>
-          card.edition !== result.card.edition || (card.serial !== null && card.serial !== result.card.serial))
-          .concat(result.card).sort((a, b) => b.edition - a.edition || (a.serial ?? 0) - (b.serial ?? 0)) : page.cards;
+      updateQueryPages<CollectibleAlbumPage>(path, (page, key) => {
+        // Uma edição pode ter sido lançada depois da leitura. Preserve os cursores já visitados.
+        const before = new URLSearchParams(key.split("?")[1]).get("before");
+        const edition = result.card.edition;
+        const inPage = (!before || edition < Number(before)) && (page.next === null || edition >= page.next);
+        const cards = inPage ? page.cards.filter(card => card.edition !== edition)
+          .concat(result.card).sort((a, b) => b.edition - a.edition) : page.cards;
         return { ...page, cards, collected: result.collected, released: result.released };
       });
       if (!active.current) return;
@@ -85,7 +84,7 @@ export default function CollectibleAlbum({ close }: { close: () => void }) {
       playFeedback("error");
     } finally {
       pending.current = false;
-      if (active.current) setBusy(false);
+      setBusy(false);
     }
   }
 
@@ -103,9 +102,9 @@ export default function CollectibleAlbum({ close }: { close: () => void }) {
       setReveal(undefined);
     }} /> : detail ? <CardDetail card={detail} close={() => setDetail(undefined)} /> : <>
       <div className="collectible-actions">
-        {!scan && <button className="primary" type="button" disabled={busy || (Boolean(query.error) && !query.data)}
+        {!scan && <button className="primary" type="button" disabled={busy || !query.data}
           onClick={() => { setError(""); setShowManual(false); setScan(true); }}>Escanear QR da carta</button>}
-        <button className="text-button" type="button" disabled={busy} aria-expanded={showManual}
+        <button className="text-button" type="button" disabled={busy || !query.data} aria-expanded={showManual}
           onClick={() => { setScan(false); setShowManual(!showManual); }}>Digitar código manualmente</button>
       </div>
       {scan && <>
@@ -119,7 +118,7 @@ export default function CollectibleAlbum({ close }: { close: () => void }) {
         <label htmlFor="collectible-code">Código da carta</label>
         <input id="collectible-code" ref={input} value={manual} onChange={e => setManual(e.target.value)}
           autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={64} required disabled={busy} />
-        <button className="secondary" disabled={busy} type="submit">Resgatar</button>
+        <button className="secondary" disabled={busy || !query.data} type="submit">Resgatar</button>
       </form>}
       {error && <ErrorBox error={error} />}
       <ErrorBox error={query.error} retry={query.retry} />
