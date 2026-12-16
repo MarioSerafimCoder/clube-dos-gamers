@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { readCollectiblesQuota } from "./lobby-quota";
 import { admin, body, fail, freeAttestation, me, router, stmt, type C } from "./core";
 import {
   collectibleArtPath, collectibleArtUrl, collectiblePrefix, collectibleToken,
@@ -33,8 +34,9 @@ function present(card: Collectible) {
   };
 }
 
-function verifyQuota(c: C) {
-  if (!c.env.READ_LIMITER || !freeAttestation(c.env.COLLECTIBLES_FREE_VERIFIED_UNTIL, c.env.COLLECTIBLES_FREE_VERIFIED_AT)) {
+async function verifyQuota(c: C) {
+  const automated = await readCollectiblesQuota(c.env);
+  if (!c.env.READ_LIMITER || !(automated ?? freeAttestation(c.env.COLLECTIBLES_FREE_VERIFIED_UNTIL, c.env.COLLECTIBLES_FREE_VERIFIED_AT))) {
     console.warn(JSON.stringify({ event: "collectibles_unavailable", reason: !c.env.READ_LIMITER ? "limiter_missing" : "free_attestation_invalid" }));
     fail(503, "Cartas temporariamente indisponíveis. Tente novamente mais tarde.");
   }
@@ -56,13 +58,13 @@ async function reserve(c: C, units: number) {
 }
 
 collectibles.use(player + "/*", async (c, next) => {
-  verifyQuota(c);
+  await verifyQuota(c);
   await reserve(c, 1);
   await next();
 });
 collectibles.use(manage + "/*", async (c, next) => {
   admin(c);
-  verifyQuota(c);
+  await verifyQuota(c);
   await reserve(c, c.req.path === "/api" + manage && c.req.method === "POST" ? 4 : 1);
   await next();
 });

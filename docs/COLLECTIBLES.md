@@ -19,7 +19,7 @@ A câmera usa jsQR local, com as duas polaridades e entrada manual alternativa. 
 
 ## Custo
 
-O modelo não impõe limite de resgates por carta nem o antigo limite específico de seis tentativas por minuto. Permanecem os limites gerais de proteção de infraestrutura, o teto agregado de 768 unidades/dia UTC e a atestação de franquia de até 24h (4 unidades por cadastro, 1 por demais operações). Isso não restringe a quantidade total de pessoas que podem ter a carta. Nenhum serviço pago novo autorizado.
+O teto agregado é de 768 unidades por dia UTC, com 4 unidades por cadastro e 1 por demais operações. O cron existente consulta a assinatura Workers Free e as métricas agregadas de Workers e D1 a cada 15 minutos. O álbum reutiliza essa comprovação por até 18 minutos, limitada ao dia UTC verificado. Uma falha na consulta permite usar uma comprovação manual independente de até 24 horas enquanto estiver válida. Plano gratuito não comprovado pela resposta de assinatura ou consumo acima da margem bloqueia o álbum. A rotina acrescenta uma leitura D1 por operação do álbum e reutiliza as consultas e a gravação do cron existente.
 
 ## Experiência de revelação e inspeção 3D
 

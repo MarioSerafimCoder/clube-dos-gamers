@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { verifyLobbyQuota, readLobbyQuota } from "../server/lobby-quota.ts";
+import { verifyLobbyQuota, readLobbyQuota, readCollectiblesQuota } from "../server/lobby-quota.ts";
 
 test("O cron só libera o Lobby com plano gratuito explícito e métricas completas", async () => {
   let proof;
@@ -27,26 +27,32 @@ test("O cron só libera o Lobby com plano gratuito explícito e métricas comple
   const free = [{state:"Provisioned",price:0,rate_plan:{id:"free",public_name:"Workers Free",sets:["workers"]}}];
   await run(free);
   assert.equal(await readLobbyQuota(env),true);
+  assert.equal(await readCollectiblesQuota(env),true);
   assert.equal(JSON.parse(proof).reason,"verified");
   assert.equal(calls,2);
   for (let i=1;i<256;i++) assert.equal(await readLobbyQuota(env),true);
   assert.equal(reserved,256);
   assert.equal(await readLobbyQuota(env),false);
+  assert.equal(await readCollectiblesQuota(env),true);
   env.LOBBY_QUOTA_ACCOUNT_ID="b".repeat(32);
+  assert.equal(await readCollectiblesQuota(env),undefined);
   assert.equal(await readLobbyQuota(env),false);
   env.LOBBY_QUOTA_ACCOUNT_ID="a".repeat(32);
   await run(free,36_000);
   assert.equal(await readLobbyQuota(env),false);
   assert.equal(JSON.parse(proof).reason,"quota_reserve_exceeded");
+  assert.equal(await readCollectiblesQuota(env),false);
   await run([{state:"Provisioned",price:0,rate_plan:{id:"free",public_name:"Free Plan",sets:["pages"]}}]);
   assert.equal(await readLobbyQuota(env),false);
   assert.equal(JSON.parse(proof).reason,"workers_free_plan_not_proven");
+  assert.equal(await readCollectiblesQuota(env),false);
   await run([{state:"Provisioned",price:0,rate_plan:{id:"lite",public_name:"Workers Free",sets:["workers"]}}]);
   assert.equal(await readLobbyQuota(env),false);
   await run(free);
   await run(free,1000,403);
   assert.equal(await readLobbyQuota(env),false);
   assert.equal(JSON.parse(proof).reason,"subscriptions_http_403");
+  assert.equal(await readCollectiblesQuota(env),undefined);
   await run([]);
   assert.equal(await readLobbyQuota(env),false);
   await run(free,1000,429);
@@ -55,6 +61,7 @@ test("O cron só libera o Lobby com plano gratuito explícito e métricas comple
   await verifyLobbyQuota(env,Date.now(),async()=>{throw new DOMException("fixture","TimeoutError");});
   assert.equal(JSON.parse(proof).reason,"subscriptions_timeout");
   const checked = Date.now()-20*60_000;
-  proof=JSON.stringify({checked,until:checked+18*60_000});
+  proof=JSON.stringify({account:env.LOBBY_QUOTA_ACCOUNT_ID,checked,until:checked+18*60_000,reason:"verified"});
   assert.equal(await readLobbyQuota(env),false);
+  assert.equal(await readCollectiblesQuota(env),undefined);
 });

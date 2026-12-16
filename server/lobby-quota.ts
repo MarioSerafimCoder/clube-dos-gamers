@@ -87,12 +87,31 @@ export async function verifyLobbyQuota(env:Bindings, time:number, request = fetc
 
 const permits = new Map<string, { checked: number; remaining: number }>();
 
+async function readQuotaProof(env:Bindings) {
+  const value = await env.DB.prepare("SELECT value FROM settings WHERE key=?").bind(key).first<string>("value");
+  return z.object({account:z.string(),checked:count,until:count,reason:z.string().optional()})
+    .parse(JSON.parse(value ?? "null"));
+}
+
+export async function readCollectiblesQuota(env:Bindings) {
+  if (!env.LOBBY_QUOTA_ACCOUNT_ID || !env.LOBBY_QUOTA_API_TOKEN || !env.READ_LIMITER) return;
+  try {
+    const proof = await readQuotaProof(env);
+    const now = Date.now();
+    if (proof.account !== env.LOBBY_QUOTA_ACCOUNT_ID || proof.checked > now) return;
+    if (proof.reason === "workers_free_plan_not_proven" || proof.reason === "quota_reserve_exceeded") return false;
+    if (proof.reason === "verified" && proof.until > now && proof.until <= proof.checked + lifetime &&
+        dayStart(now) === dayStart(proof.checked)) return true;
+  } catch {
+    // A prova manual ainda pode ser válida durante a implantação.
+  }
+}
+
 export async function readLobbyQuota(env:Bindings) {
   if (!env.LOBBY_QUOTA_API_TOKEN) return undefined;
   if (!env.LOBBY_QUOTA_ACCOUNT_ID || !env.LOBBY_QUOTA_API_TOKEN || !env.READ_LIMITER) return false;
   try {
-    const value = await env.DB.prepare("SELECT value FROM settings WHERE key=?").bind(key).first<string>("value");
-    const proof = z.object({account:z.string(),checked:count,until:count}).parse(JSON.parse(value ?? "null"));
+    const proof = await readQuotaProof(env);
     const now = Date.now();
     if (proof.account !== env.LOBBY_QUOTA_ACCOUNT_ID || proof.checked > now || proof.until <= now ||
         proof.until > proof.checked + lifetime || dayStart(now) !== dayStart(proof.checked)) return false;
