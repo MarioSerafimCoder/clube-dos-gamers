@@ -18,6 +18,7 @@ const owned: CollectedCard = {
 const locked = { ...owned, front: null, serial: null, claimedAt: null };
 const other = { ...locked, edition: 86, back: "/api/collectibles/86/art/back" };
 const captures = ".local/collectibles-screenshots";
+const motionButton = "Ativar movimento do aparelho";
 const front = await readFile("tests/fixtures/collectible-front.webp");
 const back = await readFile("tests/fixtures/collectible-back.webp");
 
@@ -150,7 +151,7 @@ test("câmera simulada decodifica o QR, encerra a captura e executa a revelaçã
   const state = await fixture(page, { sound: true, volume: 30 });
   state.held = true;
   await simulatedCamera(page);
-  await album(page);
+  const dialog = await album(page);
   const button = page.getByRole("button", { name: "Escanear QR da carta" });
   await button.click();
   await expect(page.getByText("Centralize o QR Code no visor.")).toBeVisible();
@@ -186,13 +187,18 @@ test("câmera simulada decodifica o QR, encerra a captura e executa a revelaçã
   expect(state.reads).toBe(1);
   await capture(page, "04-album-preenchido");
   await page.getByRole("button", { name: /Luma/ }).click();
-  await page.getByRole("button", { name: "Ver verso", exact: true }).click();
+  const inspection = page.getByRole("dialog", { name: "Carta colecionável" });
+  await expect(inspection.getByText("No seu álbum")).toBeVisible();
+  await expect(inspection.getByRole("button", { name: "Frente", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await capture(page, "05-detalhe");
+  await inspection.getByRole("button", { name: "Verso", exact: true }).click();
   await expect(page.getByRole("button", { name: /Verso da carta/ })).toBeVisible();
   await page.getByRole("button", { name: "Ampliar arte" }).click();
   await expect(page.getByRole("button", { name: "Reduzir arte" })).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: /Verso da carta/ }).click();
   await expect(page.getByRole("button", { name: /Frente da carta/ })).toBeVisible();
-  await capture(page, "05-detalhe");
+  await inspection.getByRole("button", { name: "Voltar ao álbum" }).click();
+  await expect(dialog.getByRole("button", { name: /Luma/ })).toBeVisible();
 });
 
 test("QR branco em fundo escuro é reconhecido e resgatado pela câmera simulada", async ({ page }) => {
@@ -255,33 +261,32 @@ test("entrada manual recupera conexão, reduz movimento, respeita som desativado
   await page.getByRole("button", { name: "Resgatar", exact: true }).click();
   await expect(page.getByRole("button", { name: "Guardar no álbum" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Pular animação" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Ativar perspectiva 3D" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: motionButton })).toHaveCount(0);
   await page.getByRole("button", { name: /Frente da carta/ }).click();
   await expect(page.getByRole("button", { name: /Verso da carta/ })).toHaveAttribute("data-side", "back");
   expect(await page.evaluate(() => window.cardQa.tones)).toBe(0);
   await page.getByRole("button", { name: "Guardar no álbum" }).click();
   state.alreadyOwned = true;
   await manual(page);
-  await expect(page.getByRole("button", { name: "Ver verso", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Verso", exact: true })).toBeVisible();
   await expect(page.getByText("Nova carta desbloqueada!")).toHaveCount(0);
   await page.getByRole("button", { name: "Voltar ao álbum" }).click();
   await expect(page.getByText("1 de 2 edições colecionadas")).toBeVisible();
 });
 
-test("perspectiva por sensor autorizado, virada e redução de movimento", async ({ page }) => {
-  await page.addInitScript(() => {
+async function mockMotionPermission(page: Page, permission: "granted" | "denied") {
+  await page.addInitScript(result => {
     if (!window.DeviceOrientationEvent) {
       Object.defineProperty(window, "DeviceOrientationEvent", { configurable: true, value: class extends Event {} });
     }
-    Object.defineProperty(window.DeviceOrientationEvent, "requestPermission", { configurable: true, value: async () => "granted" });
-  });
-  await fixture(page, { sound: false, volume: 0 });
-  await album(page);
-  await manual(page);
-  const card = page.getByRole("button", { name: /Frente da carta/ });
-  await expect(card).toBeEnabled({ timeout: 10000 });
-  await page.getByRole("button", { name: "Ativar perspectiva 3D" }).click();
-  await expect(page.getByRole("button", { name: "Ativar perspectiva 3D" })).toHaveCount(0);
+    Object.defineProperty(window.DeviceOrientationEvent, "requestPermission", { configurable: true, value: async () => {
+      sessionStorage.setItem("motion-requests", String(Number(sessionStorage.getItem("motion-requests")) + 1));
+      return result;
+    } });
+  }, permission);
+}
+
+async function tiltDevice(page: Page) {
   await page.evaluate(() => {
     for (const [beta, gamma] of [[30, 0], [65, 30]]) {
       const event = new Event("deviceorientation");
@@ -289,13 +294,68 @@ test("perspectiva por sensor autorizado, virada e redução de movimento", async
       window.dispatchEvent(event);
     }
   });
+}
+
+test("perspectiva autorizada continua ativa após recarregar e respeita movimento reduzido", async ({ page }) => {
+  await mockMotionPermission(page, "granted");
+  const state = await fixture(page, { sound: false, volume: 0 });
+  await album(page);
+  await manual(page);
+  const card = page.getByRole("button", { name: /Frente da carta/ });
+  await expect(card).toBeEnabled({ timeout: 10000 });
+  await page.getByRole("button", { name: motionButton }).click();
+  await expect(page.getByRole("button", { name: motionButton })).toHaveCount(0);
+  await tiltDevice(page);
   await expect.poll(() => card.evaluate(el => el.style.getPropertyValue("--tilt-x"))).toBe("9.00deg");
   await card.click();
   await expect(page.getByRole("button", { name: /Verso da carta/ })).toHaveAttribute("data-side", "back");
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await expect.poll(() => page.locator(".collectible-tilt").evaluate(el => getComputedStyle(el).transform)).toBe("none");
   await page.getByRole("button", { name: "Guardar no álbum" }).click();
   await expect(page.getByText("1 de 2 edições colecionadas")).toBeVisible();
+  state.page = { ...state.page, cards: [owned, other], collected: 1 };
+  await page.reload();
+  await page.getByRole("button", { name: "Minha coleção de cartas" }).click();
+  await page.getByRole("button", { name: /Luma/ }).click();
+  await expect(card).toBeVisible();
+  await expect(page.getByRole("button", { name: motionButton })).toHaveCount(0);
+  await tiltDevice(page);
+  await expect.poll(() => card.evaluate(el => el.style.getPropertyValue("--tilt-x"))).toBe("9.00deg");
+  expect(await page.evaluate(() => sessionStorage.getItem("motion-requests"))).toBe("1");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect.poll(() => page.locator(".collectible-tilt").evaluate(el => getComputedStyle(el).transform)).toBe("none");
+});
+
+test("arrastar inclina sem virar e o toque breve vira com sensor recusado", async ({ page }) => {
+  await mockMotionPermission(page, "denied");
+  const state = await fixture(page);
+  state.page = { cards: [owned], collected: 1, released: 1, next: null };
+  await album(page);
+  await page.getByRole("button", { name: /Luma/ }).click();
+  await page.getByRole("button", { name: motionButton }).click();
+  await expect(page.getByRole("button", { name: motionButton })).toHaveCount(0);
+  await page.reload();
+  await page.getByRole("button", { name: "Minha coleção de cartas" }).click();
+  await page.getByRole("button", { name: /Luma/ }).click();
+  const card = page.getByRole("button", { name: /da carta Luma/ });
+  await expect(card).toBeVisible();
+  await expect(page.getByRole("button", { name: motionButton })).toHaveCount(0);
+  expect(await page.evaluate(() => sessionStorage.getItem("motion-requests"))).toBe("1");
+
+  const rect = (await card.boundingBox())!;
+  const clientY = rect.y + rect.height / 2;
+  const center = rect.x + rect.width / 2;
+  const pointer = { pointerId: 1, pointerType: "touch", isPrimary: true, button: 0, clientY };
+  await card.dispatchEvent("pointerdown", { ...pointer, clientX: center });
+  await card.dispatchEvent("pointermove", { ...pointer, clientX: center + rect.width / 3 });
+  await expect.poll(() => card.evaluate(el => el.style.getPropertyValue("--tilt-y"))).toBe("6.00deg");
+  await card.dispatchEvent("pointerup", { ...pointer, clientX: center + rect.width / 3 });
+  await card.dispatchEvent("click", { detail: 1 });
+  await expect(card).toHaveAttribute("data-side", "front");
+  await expect.poll(() => card.evaluate(el => el.style.getPropertyValue("--tilt-y"))).toBe("0.00deg");
+  if (await page.evaluate(() => navigator.maxTouchPoints > 0)) await card.tap();
+  else await card.click();
+  await expect(card).toHaveAttribute("data-side", "back");
+  await card.press("Enter");
+  await expect(card).toHaveAttribute("data-side", "front");
 });
 
 test("sessão expirada encerra o álbum e volta à autenticação", async ({ page }) => {
@@ -423,6 +483,8 @@ test("administração real do D1 local emite, exporta, resgata e mantém a carta
     await expect(tile.locator("img")).toBeVisible();
     await expect.poll(() => tile.locator("img").evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
     await tile.click();
-    await expect(page.getByText("Carta desbloqueada")).toBeVisible();
+    const inspection = page.getByRole("dialog", { name: "Carta colecionável" });
+    await expect(inspection.getByText("No seu álbum")).toBeVisible();
+    await inspection.getByRole("button", { name: "Voltar ao álbum" }).click();
   }
 });

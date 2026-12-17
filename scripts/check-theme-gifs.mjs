@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const groups = {
-  modern: ["arcade-flame", "arcade-neon", "arcade-create"],
+  modern: ["arcade-logo-light", "arcade-logo-dark", "arcade-neon", "arcade-create"],
   gameboy: ["gb-logo", "gb-led", "gb-cursor", "gb-landscape"],
   "gameboy-color": ["gbc-color", "gbc-led", "gbc-reflex", "gbc-water"],
   playstation: ["ps-disc", "ps-crt", "ps-blue"],
@@ -31,11 +31,12 @@ function frameCount(b) {
   }
   throw Error("Missing GIF trailer");
 }
-for (const name of Object.values(groups).flat()) {
+const gifs = Object.values(groups).flat();
+for (const name of gifs) {
   const path = join("public", "design", "console", "motion", name + ".gif");
   if (!css.includes("/design/console/motion/" + name + ".gif")) throw Error("Missing CSS reference: " + name);
   const frames = frameCount(readFileSync(path));
   if (frames < 2) throw Error("Not animated: " + name);
   console.log(name + ": " + frames + " frames");
 }
-console.log("All 20 theme GIFs validated.");
+console.log(`All ${gifs.length} theme GIFs validated.`);

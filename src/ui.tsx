@@ -30,6 +30,9 @@ export const paths = {
   share: "M8 12 18 6M8 12l10 6M7 12h.01M19 5h.01M19 19h.01",
   close: "m5 5 14 14M5 19 19 5",
   arrow: "m9 5 7 7-7 7",
+  expand: "M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6",
+  shrink: "M3 9h6V3m12 6h-6V3M3 15h6v6m12-6h-6v6",
+  touch: "M8 12V7a2 2 0 1 1 4 0v5l1-1 6 2v5a4 4 0 0 1-4 4h-3a4 4 0 0 1-3-1.5L4 15a2 2 0 0 1 3-2l1 1M4 8H2m3-4L3 2m12 2 2-2",
   check: "m4 12 5 5L20 6",
   photo: "M3 4h18v16H3zM3 16l6-6 6 7 3-4 3 4M15 8h.01",
   gear: "M12 3v4m0 10v4M3 12h4m10 0h4M6 6l3 3m6 6 3 3M6 18l3-3m6-6 3-3M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z",
@@ -154,6 +157,7 @@ export function Modal({
   close,
   className,
   headerAction,
+  backLabel,
   footer,
   swipeToClose = true,
   locked = false,
@@ -163,11 +167,20 @@ export function Modal({
   close: () => void;
   className?: string;
   headerAction?: ReactNode;
+  backLabel?: string;
   footer?: ReactNode;
   swipeToClose?: boolean;
   locked?: boolean;
 }) {
   const { ref, dismiss, drag } = usePanel<HTMLDialogElement>(close);
+  const dismissButton = <button
+    type="button"
+    className="icon-button"
+    aria-label={backLabel ?? "Fechar"} disabled={locked}
+    autoFocus={Boolean(backLabel)} onClick={dismiss}
+  >
+    {backLabel ? <Icon name="arrow" transform="rotate(180)" /> : <Icon name="close" />}
+  </button>;
   return (
     <dialog
       ref={ref}
@@ -181,15 +194,9 @@ export function Modal({
       <div className="modal-inner">
         <header className={"row between" + (swipeToClose ? " modal-swipe-header" : "")}
           {...(swipeToClose && !locked ? drag : {})}>
-          <div className="row composer-modal-heading"><h2>{title}</h2>{headerAction}</div>
-          <button
-            type="button"
-            className="icon-button"
-            aria-label="Fechar" disabled={locked}
-            onClick={dismiss}
-          >
-            <Icon name="close" />
-          </button>
+          {backLabel && dismissButton}
+          <div className="row composer-modal-heading"><h2>{title}</h2>{!backLabel && headerAction}</div>
+          {backLabel ? headerAction : dismissButton}
         </header>
         {footer ? <><div className="dialog-scroll">{children}</div><footer className="dialog-footer">{footer}</footer></> : children}
       </div>

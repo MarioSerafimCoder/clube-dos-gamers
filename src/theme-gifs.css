@@ -109,20 +109,18 @@
     }
 
     &[data-console-theme=modern] {
-      --theme-header-gif: url("/design/console/motion/arcade-flame.gif");
-      & .theme-header-gif {
-        display: block;
-        inset: 5px auto auto clamp(10px,5.5vw,23px);
-        width: 14px;
-        height: 15px;
+      & .brand-logo {
+        background-image: url("/design/console/motion/arcade-logo-light.gif");
       }
-      & .credential-border { position: relative; }
+      &[data-appearance-mode=dark] .brand-logo {
+        background-image: url("/design/console/motion/arcade-logo-dark.gif");
+      }
       & .theme-credential-gif {
         display: block;
-        inset: auto 9% 7px;
-        height: 13px;
+        inset: auto 3% 2px 31%;
+        height: 3px;
         background: url("/design/console/motion/arcade-neon.gif") center / 100% 100% no-repeat;
-        opacity: .72;
+        opacity: .5;
       }
     }
 

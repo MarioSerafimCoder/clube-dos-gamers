@@ -41,7 +41,7 @@
   background: var(--surface-2, var(--surface));
   box-shadow: 0 5px 13px #08061038;
 }
-.collectible-tile-art img, .collectible-detail-art img, .collectible-face img {
+.collectible-tile-art img, .collectible-face img {
   display: block;
   width: 100%;
   height: 100%;
@@ -106,20 +106,6 @@ button.collectible-tile:hover .collectible-tile-art { box-shadow: 0 0 0 2px var(
   box-shadow: 0 0 10px #e8a94f;
   animation: collectible-read 2.6s ease-in-out infinite alternate;
 }
-.collectible-detail { display: grid; justify-items: center; gap: 12px; text-align: center; }
-.collectible-detail .collectible-actions { justify-content: center; }
-.collectible-detail-art {
-  width: min(100%, 215px);
-  padding: 0;
-  aspect-ratio: var(--card-proportion);
-  border: 0;
-  border-radius: 9px;
-  overflow: hidden;
-  background: #1b1827;
-  transition: width 200ms ease;
-}
-.collectible-detail-art[data-zoom="true"] { width: min(100%, 430px); }
-.collectible-detail-art img { animation: collectible-side 200ms ease-out both; }
 .collectible-card-information :is(p, h3) { margin: 0; }
 .collectible-cinematic::backdrop { background: #090816dd; }
 .collectible-reveal {
@@ -195,7 +181,6 @@ button.collectible-tile:hover .collectible-tile-art { box-shadow: 0 0 0 2px var(
   from { scale: .88; opacity: .62; box-shadow: 0 0 25px color-mix(in srgb, var(--accent) 65%, transparent); }
   to { scale: 1; opacity: 1; }
 }
-@keyframes collectible-side { from { opacity: .45; } }
 @keyframes collectible-night { from { opacity: .2; } }
 @keyframes collectible-float {
   0%, 12% { opacity: 0; transform: translateY(23px) scale(.8); }
@@ -257,7 +242,7 @@ button.collectible-tile:hover .collectible-tile-art { box-shadow: 0 0 0 2px var(
 .collectible-album:is(.collectible-cinematic,.collectible-inspection) .modal-inner {
   padding: clamp(12px, 3.4vw, 22px);
 }
-.collectible-album:is(.collectible-cinematic,.collectible-inspection) .modal-inner > header {
+.collectible-cinematic .modal-inner > header {
   background: #1b1421;
   position: relative;
   top: auto;
@@ -265,7 +250,7 @@ button.collectible-tile:hover .collectible-tile-art { box-shadow: 0 0 0 2px var(
   margin: 0 0 8px;
   border-radius: 10px;
 }
-.collectible-album:is(.collectible-cinematic,.collectible-inspection) .modal-inner > header .composer-modal-heading {
+.collectible-cinematic .modal-inner > header .composer-modal-heading {
   position: relative;
   justify-content: center;
   flex: 1;
@@ -273,7 +258,7 @@ button.collectible-tile:hover .collectible-tile-art { box-shadow: 0 0 0 2px var(
   height: 42px;
   background: url("/brand/arcade-dark.svg") center / 116px auto no-repeat;
 }
-.collectible-album:is(.collectible-cinematic,.collectible-inspection) .modal-inner > header h2 {
+.collectible-cinematic .modal-inner > header h2 {
   position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
 }
 .collectible-album:is(.collectible-cinematic,.collectible-inspection) .modal-inner > header .icon-button {
@@ -285,7 +270,7 @@ button.collectible-tile:hover .collectible-tile-art { box-shadow: 0 0 0 2px var(
   padding: 0 4px 4px; overflow: visible; text-align: center;
   background: transparent; color: var(--reward-ink);
 }
-.collectible-reveal-heading, .collectible-detail-heading { display: grid; justify-items: center; gap: 8px; width: 100%; }
+.collectible-reveal-heading { display: grid; justify-items: center; gap: 8px; width: 100%; }
 .collectible-status-tag {
   display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px; line-height: 1.2;
   font-size: .68rem; font-weight: 800; letter-spacing: .09em; color: var(--reward-gold);
@@ -293,7 +278,7 @@ button.collectible-tile:hover .collectible-tile-art { box-shadow: 0 0 0 2px var(
   background: linear-gradient(90deg,#3e202b,#58272e,#3e202b);
   box-shadow: 0 0 14px #fa634a2b;
 }
-.collectible-reveal-heading h3,.collectible-detail-heading h3 { margin: 0; font-size: clamp(1.1rem, 5vw, 1.55rem); line-height: 1.15; color: var(--reward-ink); }
+.collectible-reveal-heading h3 { margin: 0; font-size: clamp(1.1rem, 5vw, 1.55rem); line-height: 1.15; color: var(--reward-ink); }
 .collectible-stage { isolation: isolate; padding: 12px 0 0; gap: 10px; }
 .collectible-stage .collectible-aura { pointer-events: none; inset: 0 0 5%; opacity: .86; background: radial-gradient(ellipse at 50% 39%, #ff9b5c54, #f75d3823 44%, transparent 73%); }
 .collectible-rays { pointer-events: none; position: absolute; inset: 0 -5% 12%; z-index: -1; opacity: .36;
@@ -302,16 +287,17 @@ button.collectible-tile:hover .collectible-tile-art { box-shadow: 0 0 0 2px var(
 .collectible-stage .collectible-pixels { pointer-events: none; opacity: .65; z-index: -1; }
 .collectible-reveal[data-phase="done"] .collectible-pixels { opacity: .75; }
 .collectible-float { position: relative; z-index: 1; width: min(71%, 232px, 34dvh); }
-.collectible-float[data-zoom="true"] { width: min(95%, 350px, 44dvh); }
 .collectible-turn {
   display: block; position: relative; width: 100%; height: 100%; padding: 0; border: 0;
   background: transparent; color: inherit; border-radius: 9px; cursor: pointer;
   perspective: 900px; touch-action: manipulation;
 }
 .collectible-turn:disabled { opacity: 1; cursor: default; }
+.collectible-turn[data-tilt="true"] { touch-action: none; }
 .collectible-turn:focus-visible { outline: 2px solid var(--reward-gold); outline-offset: 5px; }
 .collectible-tilt { display: block; width: 100%; height: 100%; transform-style: preserve-3d;
   transform: rotateX(var(--tilt-x,0deg)) rotateY(var(--tilt-y,0deg)); transition: transform 170ms ease-out; }
+.collectible-turn[data-touching="true"] .collectible-tilt { transition: none; }
 .collectible-flip { display: block; transition: transform 580ms cubic-bezier(.22,.7,.22,1); }
 .collectible-flip[data-side="back"] { transform: rotateY(180deg); }
 .collectible-face { display: block; box-shadow: 0 0 0 1px #ffdc9ab3, 0 0 0 3px #f76b4e7a, 0 0 22px #ff8a4670, 0 12px 28px #07040b9c; }
@@ -319,19 +305,17 @@ button.collectible-tile:hover .collectible-tile-art { box-shadow: 0 0 0 2px var(
   background: radial-gradient(ellipse at var(--shine-x,50%) var(--shine-y,50%), #fff7c42a, transparent 55%);
   mix-blend-mode: screen; opacity: .7; }
 .collectible-interaction { z-index: 1; display: grid; justify-items: center; gap: 4px; color: var(--reward-muted); font-size: .72rem; line-height: 1.35; }
-.collectible-flip-hint { display: flex; align-items: center; gap: 5px; }
-.collectible-flip-hint > span { font-size: 1rem; color: var(--reward-gold); }
+.collectible-flip-hint { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.collectible-flip-hint > svg { flex: none; width: 18px; height: 18px; color: var(--reward-gold); }
 .collectible-motion-option { border: 1px solid #edaf7960; border-radius: 20px; background: #301e2c; color: var(--reward-gold); min-height: 36px; padding: 5px 12px; font-size: .72rem; }
-.collectible-motion-note { color: var(--reward-muted); font-size: .68rem; }
-.collectible-reveal .collectible-card-information,.collectible-detail .collectible-card-information { display: grid; gap: 5px; justify-items: center; width: 100%; }
+.collectible-reveal .collectible-card-information { display: grid; gap: 5px; justify-items: center; width: 100%; }
 .collectible-reveal .collectible-card-information strong { font-size: clamp(1.15rem,5.5vw,1.55rem); line-height: 1.15; color: var(--reward-ink); }
-.collectible-reveal .collectible-card-information p,.collectible-detail .collectible-card-information p { color: var(--reward-muted); font-size: .84rem; }
+.collectible-reveal .collectible-card-information p { color: var(--reward-muted); font-size: .84rem; }
 .collectible-reveal .collectible-card-information .collectible-confirmed { color: var(--reward-gold); padding: 8px 10px; border: 1px solid #e9605d45; background: #45222c60; border-radius: 9px; margin-top: 3px; font-size: .77rem; }
 .collectible-confirmed span { color: var(--reward-red); margin-right: 4px; font-weight: 800; }
 .collectible-reveal-controls { display: grid; width: 100%; gap: 6px; }
 .collectible-reveal .primary { min-height: 49px; width: 100%; color: #fff; background: linear-gradient(180deg,#e94852,#bc233c); border: 1px solid #ff6d75; border-radius: 12px; font-size: 1rem; font-weight: 750; box-shadow: 0 5px 18px #dc254645; }
-.collectible-reveal .secondary,.collectible-detail .secondary { min-height: 44px; color: var(--reward-ink); background: #2d1e30; border: 1px solid #a75f745e; }
-.collectible-detail .text-button { min-height: 44px; color: var(--reward-gold); }
+.collectible-reveal .secondary { min-height: 44px; color: var(--reward-ink); background: #2d1e30; border: 1px solid #a75f745e; }
 @media (max-height: 680px) {
   .collectible-album:is(.collectible-cinematic,.collectible-inspection) .modal-inner { padding: 10px; }
   .collectible-float { width: min(64%, 200px, 30dvh); }
@@ -346,9 +330,9 @@ button.collectible-tile:hover .collectible-tile-art { box-shadow: 0 0 0 2px var(
    scoped surface override stronger than the global theme's dialog rules. */
 :root[data-console-theme] dialog.collectible-album:is(.collectible-cinematic,.collectible-inspection),
 dialog.collectible-album:is(.collectible-cinematic,.collectible-inspection) {
-  background: radial-gradient(ellipse at 50% 38%, #49252b 0%, #231723 42%, #141019 83%) !important;
+  background: var(--collectible-background, radial-gradient(ellipse at 50% 38%, #49252b 0%, #231723 42%, #141019 83%)) !important;
   color: #fff2dd !important;
-  border: 1px solid #f2606978 !important;
+  border: var(--collectible-panel-border, 1px solid #f2606978) !important;
 }
 :root[data-console-theme] dialog.collectible-album:is(.collectible-cinematic,.collectible-inspection) > .modal-inner,
 dialog.collectible-album:is(.collectible-cinematic,.collectible-inspection) > .modal-inner {
@@ -358,4 +342,133 @@ dialog.collectible-album:is(.collectible-cinematic,.collectible-inspection) > .m
 }
 :root[data-console-theme] dialog.collectible-album:is(.collectible-cinematic,.collectible-inspection)::backdrop {
   background: #0a080dd9 !important;
+}
+
+.collectible-album.collectible-inspection {
+  --collectible-background: radial-gradient(ellipse at 50% 43%, #4b221b 0%, #211016 49%, #150d14 77%);
+  width: min(540px, calc(100% - 32px));
+  max-height: 96dvh;
+  overscroll-behavior: contain;
+}
+.collectible-album.collectible-inspection .modal-inner { padding: 0; }
+.collectible-inspection .modal-inner > header {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  gap: 4px;
+  min-height: 62px;
+  padding: env(safe-area-inset-top) max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left));
+  margin: 0;
+  top: 0;
+  border-bottom: 1px solid #ffab8414;
+  background: #1a0e16;
+}
+.collectible-inspection .composer-modal-heading { justify-content: center; text-align: center; }
+.collectible-inspection .modal-inner > header h2 {
+  color: var(--reward-ink);
+  font-family: inherit;
+  font-size: clamp(1.05rem, 4.7vw, 1.35rem);
+  font-weight: 750;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.collectible-inspection header .icon-button { justify-self: center; color: var(--reward-ink); }
+.collectible-inspection header .icon-button svg { stroke-linecap: round; stroke-linejoin: round; }
+.collectible-detail {
+  gap: 0;
+  padding: 0 max(16px, env(safe-area-inset-right)) calc(28px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+.collectible-detail-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 7px 12px;
+  width: 100%;
+  padding-block: clamp(14px, 3dvh, 24px) 10px;
+  color: var(--reward-muted);
+  line-height: 1.2;
+  font-size: .88rem;
+}
+.collectible-edition {
+  color: var(--reward-ink);
+  font-size: .7rem;
+  font-weight: 800;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.collectible-game { border-inline-start: 1px solid #d45c59a0; padding-inline-start: 12px; overflow-wrap: anywhere; }
+.collectible-owned {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border: 1px solid #709653;
+  border-radius: 999px;
+  color: #c6f3a2;
+  background: #2b3c21;
+  font-size: .73rem;
+  font-weight: 700;
+}
+.collectible-owned svg { width: 14px; height: 14px; }
+.collectible-detail .collectible-stage { gap: 0; padding-top: clamp(20px, 5dvh, 48px); }
+.collectible-detail .collectible-aura {
+  inset: 0 -4% 12%;
+  background: radial-gradient(ellipse, #ff73345c 0%, #f4602b2b 46%, transparent 73%);
+}
+.collectible-detail .collectible-float { width: min(81%, 358px, 42dvh); }
+.collectible-detail .collectible-float[data-zoom="true"] { width: min(96%, 468px, 52dvh); }
+.collectible-detail .collectible-face {
+  padding: clamp(4px, 1.15vw, 7px);
+  background: #190e11;
+  border: 1px solid #ffddb1;
+  border-radius: 10px;
+  box-shadow: 0 0 0 2px #cd5c38, 0 0 0 3px #ffad6d, 0 0 28px #ff7e4599, 0 12px 36px #070406c2;
+}
+.collectible-detail .collectible-face img { border-radius: 4px; }
+.collectible-side-controls {
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 30px minmax(0, 1fr);
+  align-items: center;
+  justify-items: center;
+  gap: 2px;
+  width: min(78%, 342px);
+  margin-top: clamp(24px, 5.8dvh, 54px);
+  padding: 3px;
+  border: 1px solid #b75251;
+  border-radius: 999px;
+  background: #200f14dc;
+  color: var(--reward-ink);
+}
+.collectible-side-controls > svg { color: var(--reward-gold); stroke-linecap: round; stroke-linejoin: round; }
+.collectible-side-controls button {
+  min-width: 0;
+  width: 100%;
+  min-height: 44px;
+  padding: 4px;
+  border: 1px solid transparent;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  font-weight: 750;
+}
+.collectible-side-controls button[aria-pressed="true"] {
+  border-color: #e3897a;
+  background: linear-gradient(155deg, #97362f, #742527);
+}
+.collectible-detail button:focus-visible, .collectible-inspection header button:focus-visible { outline-color: var(--reward-gold); }
+.collectible-detail .collectible-interaction { gap: 8px; margin-top: 14px; font-size: .82rem; }
+
+@media (max-width: 640px) {
+  dialog.collectible-album.collectible-inspection {
+    --collectible-panel-border: 0;
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100dvh;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    border-radius: 0;
+  }
 }

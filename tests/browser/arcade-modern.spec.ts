@@ -94,6 +94,31 @@ test("Início V4 segue o modo do dispositivo e mantém apenas o jogo e o feed", 
     await expect(page.getByRole("heading", {name:heading, exact:true}).first()).toBeVisible();
     await page.screenshot({path:testInfo.outputPath(file + ".png")});
   }
+
+  await page.goto("/#/perfil/" + member.id);
+  const credential = page.locator(".profile-credential");
+  await expect(credential.getByRole("heading", {name:"Integrante V4", exact:true})).toBeVisible();
+  await expect(credential.locator(".credential-member")).toContainText(/ID #\d{4}Desde \p{L}{3,4}\/\d{4}/u);
+  await expect(credential.locator(".credential-avatar .avatar")).toBeVisible();
+  await expect(credential.getByRole("progressbar", {name:"Experiência neste nível"})).toBeVisible();
+  for (const [mode, width] of [["light", 320], ["dark", 1280]] as const) {
+    await page.setViewportSize({width, height:844});
+    await page.emulateMedia({colorScheme:mode,reducedMotion:"reduce"});
+    await expect(root).toHaveAttribute("data-appearance-mode", mode);
+    await expect(credential.locator(".credential-paper")).toHaveCSS("color-scheme", "dark");
+    await expect(credential.locator(".credential-stripes")).toBeVisible();
+    await expect(credential.getByRole("button", {name:"Apresentar QR da carteirinha"})).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await credential.screenshot({path:testInfo.outputPath(`perfil-arcade-${mode}-${width}.png`)});
+  }
+
+  await credential.getByRole("link", {name:"Ver todas as conquistas"}).click();
+  await expect(credential).toHaveClass(/profile-credential-compact/);
+  await expect(credential.getByRole("heading", {name:"Integrante V4", exact:true})).toBeVisible();
+  await expect(credential.getByRole("button", {name:"Apresentar QR da carteirinha"})).toBeVisible();
+
+  await page.setViewportSize({width:390,height:844});
+  await page.emulateMedia({colorScheme:"light",reducedMotion:"reduce"});
   const mobile = page.getByRole("navigation", {name:"Navegação principal móvel"});
   await mobile.getByRole("button", {name:"Criar",exact:true}).click();
   await page.getByRole("button", {name:/Publicar no feed/}).click();

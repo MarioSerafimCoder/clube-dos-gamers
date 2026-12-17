@@ -76,7 +76,7 @@ function MeetingAdministration({ meeting }: { meeting: MeetingFull }) {
       <ErrorBox error={absences.error} retry={absences.retry} />
       {absences.loading && <Loading />}
       {absences.data?.map(row => <div key={row.member} className="list-row">
-        <span><strong>{row.name}</strong><small>{absenceLabels[row.result]} · {row.total} ausências acumuladas
+        <span><strong className="member-display-name">{row.name}</strong><small>{absenceLabels[row.result]} · {row.total} ausências acumuladas
           {row.total >= 3 && " · Revisar desligamento"}</small></span>
         <button className="secondary" onClick={() => setCorrection(row)}>Corrigir</button>
       </div>)}

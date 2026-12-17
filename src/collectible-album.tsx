@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ApiError, api, updateQueryPages, useQuery } from "./api";
-import { ErrorBox, Loading, Modal } from "./ui";
+import { ErrorBox, Icon, Loading, Modal } from "./ui";
 import {
   collectibleNumber, collectibleToken, type Collectible, type CollectibleAlbumPage,
   type CollectibleClaim, type CollectedCard,
@@ -15,9 +15,6 @@ import "./collectibles.css";
 
 const path = "/collectibles";
 const cardKey = (card: Collectible) => card.edition + ":" + card.serial;
-function copyLabel(_card: CollectedCard) {
-  return "Carta desbloqueada";
-}
 function isOwned(card: Collectible): card is CollectedCard {
   return card.serial !== null && card.claimedAt !== null && card.front !== null;
 }
@@ -30,6 +27,7 @@ export default function CollectibleAlbum({ close }: { close: () => void }) {
   const [scan, setScan] = useState(false);
   const [reveal, setReveal] = useState<CollectedCard>();
   const [detail, setDetail] = useState<CollectedCard>();
+  const [zoom, setZoom] = useState(false);
   const [arrival, setArrival] = useState<CollectedCard>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -94,13 +92,19 @@ export default function CollectibleAlbum({ close }: { close: () => void }) {
     setScan(false);
     close();
   }
-  return <Modal title={detail ? detail.title : "Minha coleção de cartas"} close={closeAlbum}
+  function closeDetail() {
+    setDetail(undefined);
+    setZoom(false);
+  }
+  return <Modal title={detail ? "Carta colecionável" : "Minha coleção de cartas"} close={detail ? closeDetail : closeAlbum}
     className={`collectible-album${scan ? " collectible-scanning" : ""}${reveal ? " collectible-cinematic" : detail ? " collectible-inspection" : ""}`}
-    swipeToClose={!scan && !reveal}>
+    swipeToClose={!scan && !reveal && !detail} backLabel={detail && "Voltar ao álbum"}
+    headerAction={detail && <button className="icon-button" type="button" aria-label={zoom ? "Reduzir arte" : "Ampliar arte"}
+      aria-pressed={zoom} onClick={() => setZoom(value => !value)}><Icon name={zoom ? "shrink" : "expand"} /></button>}>
     {reveal ? <CardReveal card={reveal} onSound={() => playFeedback("card")} onFinish={() => {
       setArrival(reveal);
       setReveal(undefined);
-    }} /> : detail ? <CardDetail card={detail} close={() => setDetail(undefined)} /> : <>
+    }} /> : detail ? <CardDetail card={detail} zoom={zoom} /> : <>
       <div className="collectible-actions">
         {!scan && <button className="primary" type="button" disabled={busy || !query.data}
           onClick={() => { setError(""); setShowManual(false); setScan(true); }}>Escanear QR da carta</button>}
@@ -164,24 +168,18 @@ export default function CollectibleAlbum({ close }: { close: () => void }) {
   </Modal>;
 }
 
-function CardDetail({ card, close }: { card: CollectedCard; close: () => void }) {
+function CardDetail({ card, zoom }: { card: CollectedCard; zoom: boolean }) {
   const [back, setBack] = useState(false);
-  const [zoom, setZoom] = useState(false);
   return <div className="collectible-detail">
-    <div className="collectible-detail-heading"><span className="collectible-status-tag">NO SEU ÁLBUM</span><h3>{card.title}</h3></div>
+    <div className="collectible-detail-heading">
+      <span className="collectible-edition">Edição {collectibleNumber(card.edition)}</span>
+      <span className="collectible-game">{card.game}</span>
+      <span className="collectible-owned"><Icon name="check" />No seu álbum</span>
+    </div>
     <div className="collectible-stage">
       <div className="collectible-aura" aria-hidden="true" />
-      <CardTurn card={card} back={back} onTurn={() => setBack(value => !value)} zoom={zoom} />
+      <CardTurn card={card} back={back} onSideChange={setBack} zoom={zoom} sideControls />
     </div>
-    <div className="collectible-card-information">
-      <p>{card.game} · Edição {collectibleNumber(card.edition)}</p>
-      <p>{copyLabel(card)}</p>
-    </div>
-    <div className="collectible-actions">
-      <button className="secondary" onClick={() => setBack(!back)}>Ver {back ? "frente" : "verso"}</button>
-      <button className="secondary" aria-pressed={zoom} onClick={() => setZoom(!zoom)}>{zoom ? "Reduzir arte" : "Ampliar arte"}</button>
-    </div>
-    <button className="text-button" onClick={close}>Voltar ao álbum</button>
   </div>;
 }
 
@@ -239,7 +237,7 @@ function CardReveal({ card, onSound, onFinish }: { card: CollectedCard; onSound:
       <div className="collectible-aura" aria-hidden="true" />
       <div className="collectible-rays" aria-hidden="true" />
       <div className="collectible-pixels" aria-hidden="true"><i /><i /><i /><i /><i /><i /><i /><i /></div>
-      <CardTurn card={card} enabled={phase === "done"} back={turned} onTurn={() => setTurned(value => !value)} frontRef={front} backRef={back} />
+      <CardTurn card={card} enabled={phase === "done"} back={turned} onSideChange={setTurned} frontRef={front} backRef={back} />
     </div>
     {revealed && <div className="collectible-card-information">
       <strong>{card.title}</strong>

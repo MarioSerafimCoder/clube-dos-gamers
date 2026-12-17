@@ -66,6 +66,7 @@ import "./accessibility.css";
 import "./game-boy-color.css";
 import "./console-hardware.css";
 import "./theme-gifs.css";
+import "./title-font.css";
 const Admin = lazy(() => import("./admin"));
 const Onboarding = lazy(() => import("./onboarding"));
 const GameLists = lazy(() => import("./game-lists"));
@@ -568,7 +569,7 @@ function App() {
             <a className="row" href={"#/perfil/" + member.id}>
               <Avatar person={person} />
               <span>
-                <strong>{person?.name ?? "Meu perfil"}</strong>
+                <strong className="member-display-name">{person?.name ?? "Meu perfil"}</strong>
               </span>
             </a>
             <a className="row" href="#/configuracoes">

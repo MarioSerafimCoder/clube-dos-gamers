@@ -4,7 +4,7 @@ import { defaultAppearance } from "../../shared/appearance";
 test.use({ serviceWorkers: "block" });
 
 const gifs = {
-  modern: ["arcade-flame", "arcade-neon", "arcade-create"],
+  modern: ["arcade-logo-dark", "arcade-neon", "arcade-create"],
   gameboy: ["gb-logo", "gb-led", "gb-cursor", "gb-landscape"],
   "gameboy-color": ["gbc-color", "gbc-led", "gbc-reflex", "gbc-water"],
   playstation: ["ps-disc", "ps-crt", "ps-blue"],
@@ -42,12 +42,24 @@ for (const theme of Object.keys(gifs) as Array<keyof typeof gifs>) {
     await page.locator(".bottom-nav").getByRole("link", { name: "Perfil" }).click();
     await expect(page.locator("#main-content .credential-present")).toBeVisible();
     await expect(page.locator(".theme-header-gif")).toBeHidden();
+    const logo = page.locator(".mobile-brand .brand-logo");
+    if (theme === "modern") await expect(logo).toHaveCSS("background-image", /arcade-dark\.svg/);
     expect(assets.size).toBe(0);
 
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await expect.poll(() => [...assets.keys()].sort()).toEqual([...gifs[theme]].sort());
     expect([...assets.values()].every(type => type.startsWith("image/gif"))).toBe(true);
     await page.evaluate(() => document.fonts.ready);
+    if (theme === "modern") {
+      await expect(page.locator(".theme-header-gif")).toBeHidden();
+      await expect(logo).toHaveCSS("background-image", /arcade-logo-dark\.gif/);
+      const firstFrame = await logo.screenshot();
+      await expect.poll(async () => !(await logo.screenshot()).equals(firstFrame)).toBe(true);
+      await page.emulateMedia({ colorScheme: "light" });
+      await expect(logo).toHaveCSS("background-image", /arcade-logo-light\.gif/);
+      await expect.poll(() => assets.get("arcade-logo-light")).toMatch(/^image\/gif/);
+      await page.emulateMedia({ colorScheme: "dark" });
+    }
     if (theme === "gameboy") {
       const stage = page.locator("#main-content .console-stage");
       await expect(stage).toBeVisible();
@@ -79,6 +91,7 @@ for (const theme of Object.keys(gifs) as Array<keyof typeof gifs>) {
     await expect(page.locator("html")).toHaveAttribute("data-reduced-motion", "true");
     await expect(page.locator("#main-content .credential-present")).toBeVisible();
     await expect(page.locator(".theme-header-gif")).toBeHidden();
+    if (theme === "modern") await expect(logo).toHaveCSS("background-image", /arcade-dark\.svg/);
     expect(assets.size).toBe(0);
   });
 }

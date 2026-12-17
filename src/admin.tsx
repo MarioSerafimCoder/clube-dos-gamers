@@ -119,7 +119,7 @@ export default function Admin() {
             {members.data?.map((p) => (
               <div className="list-row member-admin" key={p.id}>
                 <div>
-                  <strong>{p.name}</strong>
+                  <strong className="member-display-name">{p.name}</strong>
                   <small>{p.email}</small>
                   {absences.data?.find(row => row.member === p.id && row.total > 0) && <small>
                     {absences.data.find(row => row.member === p.id)?.total} ausências

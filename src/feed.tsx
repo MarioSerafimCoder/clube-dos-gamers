@@ -182,7 +182,7 @@ function Comments({ postId, focusComment, onClose, onCommentCount }: { postId: n
     <Avatar person={{ id: comment.author, name: comment.authorName ?? "Integrante", nickname: comment.authorNickname ?? null,
       profile: "{}", avatar: comment.authorAvatar ?? null, cover: null }} />
     <div>
-      <strong>{comment.authorName ?? "Integrante"}</strong>
+      <strong className="member-display-name">{comment.authorName ?? "Integrante"}</strong>
       <p>{comment.body}</p>
       <small>{comment.id < 0 ? "Enviando…" : date(comment.created)}</small>
       {comment.id > 0 && !nested && <button className="text-button" onClick={() => setReplyTo(comment)}>Responder</button>}
@@ -358,7 +358,7 @@ const PostCard = memo(function PostCard({ priority = false, post: p, focusCommen
         <a href={"#/perfil/" + p.author} className="row author">
           <Avatar person={person} />
           <span>
-            <strong>{person?.name ?? "Integrante"}</strong>
+            <strong className="member-display-name">{person?.name ?? "Integrante"}</strong>
             <small>
               <time dateTime={new Date(p.created * 1000).toISOString()} aria-label={date(p.created)} title={date(p.created)}>
                 {relativeDate(p.created)}

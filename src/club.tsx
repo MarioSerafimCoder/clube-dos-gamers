@@ -35,7 +35,7 @@ export function ClubPage() {
   const members = (items: typeof people) => <div className="club-members-grid">{items.map((person) =>
     <a className="club-member" href={"#/perfil/" + person.id} key={person.id}>
       <Avatar person={person} />
-      <span><strong>{person.name}</strong>{person.nickname && <small>@{person.nickname}</small>}</span>
+      <span><strong className="member-display-name">{person.name}</strong>{person.nickname && <small>@{person.nickname}</small>}</span>
       <Icon name="arrow" width="14" height="14" />
     </a>)}</div>;
 

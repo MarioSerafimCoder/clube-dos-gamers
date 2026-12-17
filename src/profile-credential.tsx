@@ -75,8 +75,14 @@ export function ProfileCredential({ person, bio, progress, loading, compact, sho
               <h1>{person.name}</h1>
               {person.nickname && <p className="credential-nickname">@{person.nickname}</p>}
               {credential && <p className="credential-member">
-                <span aria-label={`Número de membro ${credential.number}`}>ID <strong>#{String(credential.number).padStart(4, "0")}</strong></span>
-                <span>Desde {joined}</span>
+                <span aria-label={`Número de membro ${credential.number}`}>
+                  <Icon name="user" className="credential-arcade-icon" />
+                  <small>ID </small><strong>#{String(credential.number).padStart(4, "0")}</strong>
+                </span>
+                <span>
+                  <Icon name="calendar" className="credential-arcade-icon" />
+                  <small>Desde </small><span className="credential-joined">{joined}</span>
+                </span>
               </p>}
               {showProgress && !compact && (progress ? <div className="credential-progress">
                 <LevelShield level={progress.level} title={progress.title} />

@@ -36,6 +36,8 @@ O PlayStation usa uma moldura CRT fotorealista e quatro botões gerados com GPT.
 
 O Game Boy Color usa moldura violeta texturizada, tela LCD verde na carteirinha, comandos A/B, ação de QR em verde-lima e painéis de perfil claros ou escuros conforme a preferência. O acabamento vem de CSS e dos ícones, da marca e das artes que o aplicativo já carrega.
 
+O card de perfil do Arcade Moderno segue a carteirinha do Clube dos Gamers nos modos claro e escuro. A tipografia pixelada e as faixas angulares vermelhas e amarelas aparecem sobre fundo escuro texturizado. O card mantém avatar, nome, apelido, registro, ingresso, XP, biografia, capa e conquistas quando disponíveis.
+
 ## Elementos de hardware e interação
 
 Os quatro temas de console usam molduras de perfil, botões e cenas em arquivos locais. A navegação móvel continua flutuante e o menu Criar mantém Publicar no feed, Compartilhar foto e Avaliar jogo em todas as seis aparências. Cada tema dá resposta própria aos botões e respeita a preferência de movimento reduzido.
@@ -54,12 +56,14 @@ Os perfis móveis de PlayStation e Mega Drive usam molduras, controles e bases i
 
 As seis aparências têm GIFs decorativos no cabeçalho ou na marca do console, na carteirinha e na navegação móvel. Os dois Game Boys usam LEDs pulsantes e uma camada de cenário. A preferência do sistema ou do clube por movimento reduzido mantém a versão estática. O navegador baixa apenas os GIFs usados pela aparência ativa. Os arquivos são servidos como Static Assets, sem novas chamadas de API, consultas D1 ou dependências em produção.
 
+No Arcade Moderno, apenas as pontas da chama da logo se movem no cabeçalho. A caveira e o texto ficam fixos, com contraste para os modos claro e escuro. Cada modo carrega um único GIF para a marca quando a animação está ativa e usa o SVG correspondente com movimento reduzido.
+
 O cabeçalho móvel PlayStation mantém as marcas em alto contraste abaixo da tampa e da área segura. No modo escuro do Game Boy, um aro verde fosco separa o LCD da carcaça e a faixa superior dá contraste à marca do console.
 
 ## Sincronização e publicação de temas
 
 A branch `main` do GitHub é a referência do código em produção. Antes de editar, confirme a branch atual, faça fetch de `origin` e compare HEAD com `origin/main`. Se houver alterações locais, preserve-as e integre-as sem sobrescrever o trabalho existente; não publique a partir de uma branch antiga.
 
-O comando `pnpm themes:check` verifica os tokens e os 20 GIFs originais (presença, referências CSS e múltiplos quadros). O comando `pnpm build` incorpora essa checagem. Execute `CLUB_MOBILE=webkit pnpm exec playwright test tests/browser/theme-gifs.spec.ts` em ambiente compatível para validar as seis aparências e a animação do Game Boy.
+O comando `pnpm themes:check` verifica os tokens e os GIFs dos temas (presença, referências CSS e múltiplos quadros). O comando `pnpm build` incorpora essa checagem. Execute `CLUB_MOBILE=webkit pnpm exec playwright test tests/browser/theme-gifs.spec.ts` em ambiente compatível para validar as seis aparências e as animações do Arcade Moderno e do Game Boy.
 
 O menu móvel do Game Boy mantém a base compacta com margens, a seleção verde LCD, o botão Criar vinho e o indicador animado. Publique a revisão validada com `pnpm deploy` e confirme o CSS e os GIFs no domínio de produção. Artes privadas de colecionáveis permanecem fora do Git público.

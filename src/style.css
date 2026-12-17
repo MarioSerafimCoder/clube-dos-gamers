@@ -1,3 +1,4 @@
+@font-face { font-family: "Upheaval"; src: url("/fonts/upheavtt.ttf") format("truetype"); font-weight: 400; font-style: normal; font-display: swap; }
 @font-face {
   font-family: "Inter Variable";
   font-style: normal;
@@ -97,14 +98,14 @@ h3 {
   line-height: 1.2;
 }
 h1 {
-  font: 600 clamp(28px, 3.4vw, 36px)/1.12 var(--display);
+  font: 600 clamp(28px, 3.4vw, 36px)/1.12 "Upheaval", var(--display);
   letter-spacing: -0.02em;
 }
 h2 {
-  font: 600 23px/1.2 var(--display);
+  font: 600 23px/1.2 "Upheaval", var(--display);
 }
 h3 {
-  font: 600 17px/1.2 var(--display);
+  font: 600 17px/1.2 "Upheaval", var(--display);
 }
 small,
 .small {
