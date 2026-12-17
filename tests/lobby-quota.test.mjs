@@ -39,6 +39,20 @@ test("O cron só libera o Lobby com plano gratuito explícito e métricas comple
   assert.equal(await readCollectiblesQuota(env),undefined);
   assert.equal(await readLobbyQuota(env),false);
   env.LOBBY_QUOTA_ACCOUNT_ID="a".repeat(32);
+  const other = {state:null, price:null, rate_plan:{id:"other", public_name:null, sets:null}};
+  await run([other, ...free]);
+  assert.equal(await readCollectiblesQuota(env),true);
+  await run([{...free[0],rate_plan:{id:"free",public_name:"Workers Free",sets:null}}]);
+  assert.equal(await readCollectiblesQuota(env),true);
+  for (const invalid of [
+    [...free, ...free],
+    [{...free[0],price:null}],
+    [{...free[0],state:"Expired"}],
+    [{...free[0],rate_plan:{id:"free",public_name:"Workers Paid",sets:["workers"]}}],
+  ]) {
+    await run(invalid);
+    assert.equal(await readCollectiblesQuota(env),false);
+  }
   await run(free,1000,302);
   assert.equal(JSON.parse(proof).reason,"subscriptions_http_302");
   assert.equal(await readCollectiblesQuota(env),undefined);

@@ -6,11 +6,24 @@ const key = "lobby_quota_proof";
 const lifetime = 18 * 60_000;
 const api = "https://api.cloudflare.com/client/v4";
 const count = z.number().int().nonnegative();
-const plans = z.object({success:z.literal(true),result:z.array(z.object({
-  state:z.string(), price:z.number().optional(), rate_plan:z.object({
-    id:z.string(), public_name:z.string().optional(), sets:z.array(z.string()).optional(),
-  }),
-}))});
+// Other products can have null metadata. Only Workers must prove an active zero-price plan.
+const plans = z.object({
+  success: z.literal(true),
+  result: z.array(z.object({
+    state: z.unknown(),
+    price: z.unknown(),
+    rate_plan: z.object({
+      id: z.unknown(),
+      public_name: z.string().nullish(),
+      sets: z.array(z.string()).nullish(),
+    }).nullish(),
+  })),
+});
+const workersFree = z.object({
+  state: z.string().regex(/^(paid|provisioned)$/i),
+  price: z.literal(0),
+  rate_plan: z.object({ id: z.string().regex(/^free$/i) }),
+});
 const usage = z.object({errors:z.array(z.unknown()).length(0).nullish(),data:z.object({
   viewer:z.object({accounts:z.tuple([z.object({
     workers:z.tuple([z.object({sum:z.object({requests:count})})]),
@@ -50,10 +63,11 @@ export async function verifyLobbyQuota(env:Bindings, time:number, request = fetc
     const {result} = subscriptionData.data;
     // The API uses the generic rate-plan ID "free". Identify Workers by product set/name.
     // Empty, unrelated, or unrecognized billing data grants no proof.
-    const workers = result.filter(row => row.rate_plan.sets?.some(set => /^workers$/i.test(set)) ||
-      /^workers free(?: plan)?$/i.test(row.rate_plan.public_name ?? ""));
-    if (workers.length !== 1 || !/^free$/i.test(workers[0].rate_plan.id) || workers[0].price !== 0 ||
-        !/^(paid|provisioned)$/i.test(workers[0].state)) {
+    const workers = result.filter(({ rate_plan: plan }) =>
+      plan?.sets?.some(set => /^workers$/i.test(set)) ||
+      /^workers (free|paid|standard|bundled|unbound)(?: plan)?$/i.test(plan?.public_name ?? ""));
+    if (workers.length !== 1 || !workersFree.safeParse(workers[0]).success ||
+        /^workers (paid|standard|bundled|unbound)\b/i.test(workers[0].rate_plan?.public_name ?? "")) {
       reason = "workers_free_plan_not_proven";
       throw Error();
     }
