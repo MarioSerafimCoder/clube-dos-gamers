@@ -45,6 +45,7 @@ export async function verifyLobbyQuota(env:Bindings, time:number, request = fetc
   const start = dayStart(time);
   let until = 0;
   let reason = "verification_failed";
+  let planCheck: { matches: number; freeId?: boolean; zeroPrice?: boolean; active?: boolean; paidName?: boolean } | undefined;
   try {
     // Workers aceita "manual" e "follow". Rejeite 3xx via response.ok sem encaminhar o token.
     let subscriptions:Response;
@@ -66,6 +67,17 @@ export async function verifyLobbyQuota(env:Bindings, time:number, request = fetc
     const workers = result.filter(({ rate_plan: plan }) =>
       plan?.sets?.some(set => /^workers$/i.test(set)) ||
       /^workers (free|paid|standard|bundled|unbound)(?: plan)?$/i.test(plan?.public_name ?? ""));
+    planCheck = { matches: workers.length };
+    if (workers.length === 1) {
+      const worker = workers[0];
+      planCheck = {
+        matches: 1,
+        freeId: typeof worker.rate_plan?.id === "string" && /^free$/i.test(worker.rate_plan.id),
+        zeroPrice: worker.price === 0,
+        active: typeof worker.state === "string" && /^(paid|provisioned)$/i.test(worker.state),
+        paidName: /^workers (paid|standard|bundled|unbound)\b/i.test(worker.rate_plan?.public_name ?? ""),
+      };
+    }
     if (workers.length !== 1 || !workersFree.safeParse(workers[0]).success ||
         /^workers (paid|standard|bundled|unbound)\b/i.test(workers[0].rate_plan?.public_name ?? "")) {
       reason = "workers_free_plan_not_proven";
@@ -97,7 +109,7 @@ export async function verifyLobbyQuota(env:Bindings, time:number, request = fetc
   await env.DB.prepare(`INSERT INTO settings(key,value) VALUES(?,?)
     ON CONFLICT(key) DO UPDATE SET value=excluded.value
     WHERE coalesce(json_extract(CASE WHEN json_valid(settings.value) THEN settings.value ELSE '{}' END,'$.checked'),0) < ?`)
-    .bind(key, JSON.stringify({account,checked:time,until,reason}), time).run();
+    .bind(key, JSON.stringify({account,checked:time,until,reason,planCheck}), time).run();
 }
 
 const permits = new Map<string, { checked: number; remaining: number }>();
