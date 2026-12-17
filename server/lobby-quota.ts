@@ -33,10 +33,11 @@ export async function verifyLobbyQuota(env:Bindings, time:number, request = fetc
   let until = 0;
   let reason = "verification_failed";
   try {
+    // Workers aceita "manual" e "follow". Rejeite 3xx via response.ok sem encaminhar o token.
     let subscriptions:Response;
     try {
       subscriptions = await request(api + "/accounts/" + account + "/subscriptions", {
-        headers, redirect:"error", signal:AbortSignal.timeout(4500),
+        headers, redirect:"manual", signal:AbortSignal.timeout(4500),
       });
     } catch (error) {
       reason = error instanceof DOMException && error.name === "TimeoutError" ?
@@ -59,7 +60,7 @@ export async function verifyLobbyQuota(env:Bindings, time:number, request = fetc
     let response:Response;
     try {
       response = await request(api + "/graphql", {
-        method:"POST", headers, redirect:"error", signal:AbortSignal.timeout(4500),
+        method:"POST", headers, redirect:"manual", signal:AbortSignal.timeout(4500),
         body:JSON.stringify({query,variables:{id:account,start:new Date(start).toISOString(),end:new Date(time).toISOString()}}),
       });
     } catch (error) {

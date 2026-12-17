@@ -21,6 +21,8 @@ A câmera usa jsQR local, com as duas polaridades e entrada manual alternativa. 
 
 O teto agregado é de 768 unidades por dia UTC, com 4 unidades por cadastro e 1 por demais operações. O cron existente consulta a assinatura Workers Free e as métricas agregadas de Workers e D1 a cada 15 minutos. O álbum reutiliza essa comprovação por até 18 minutos, limitada ao dia UTC verificado. Uma falha na consulta permite usar uma comprovação manual independente de até 24 horas enquanto estiver válida. Plano gratuito não comprovado pela resposta de assinatura ou consumo acima da margem bloqueia o álbum. A rotina acrescenta uma leitura D1 por operação do álbum e reutiliza as consultas e a gravação do cron existente.
 
+O Worker consulta os endereços de assinatura e métricas diretamente. Usa `redirect: "manual"` nas duas chamadas e rejeita respostas 3xx. Um redirecionamento interrompe a renovação antes que o token possa ser encaminhado a outro destino.
+
 ## Experiência de revelação e inspeção 3D
 
 A revelação usa a arte original e apresenta um painel de recompensa com brilho e partículas decorativas. A inspeção ocupa a tela do celular e oferece ampliação no cabeçalho e controles **Frente** e **Verso**. Um toque breve vira a carta. Ao arrastar o dedo, a carta e o brilho acompanham o toque, com inclinação de até 9 graus. O efeito também responde ao mouse e à orientação relativa do aparelho, calibrada na primeira leitura.

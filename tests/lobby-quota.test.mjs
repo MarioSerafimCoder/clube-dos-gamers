@@ -17,12 +17,13 @@ test("O cron só libera o Lobby com plano gratuito explícito e métricas comple
       },
     })})},
   };
-  const run = (plan, requests=1000, status=200) => verifyLobbyQuota(env, Date.now(), async url => {
+  const run = (plan, requests=1000, status=200, analyticsStatus=200) => verifyLobbyQuota(env, Date.now(), async (url, init) => {
     calls++;
+    assert.equal(init.redirect, "manual");
     if (url.endsWith("/subscriptions")) return Response.json({success:true,result:plan},{status});
     return Response.json({data:{viewer:{accounts:[{
       workers:[{sum:{requests}}],d1:[{sum:{rowsRead:1200,rowsWritten:100}}],
-    }]}}});
+    }]}}}, {status:analyticsStatus});
   });
   const free = [{state:"Provisioned",price:0,rate_plan:{id:"free",public_name:"Workers Free",sets:["workers"]}}];
   await run(free);
@@ -38,6 +39,12 @@ test("O cron só libera o Lobby com plano gratuito explícito e métricas comple
   assert.equal(await readCollectiblesQuota(env),undefined);
   assert.equal(await readLobbyQuota(env),false);
   env.LOBBY_QUOTA_ACCOUNT_ID="a".repeat(32);
+  await run(free,1000,302);
+  assert.equal(JSON.parse(proof).reason,"subscriptions_http_302");
+  assert.equal(await readCollectiblesQuota(env),undefined);
+  await run(free,1000,200,307);
+  assert.equal(JSON.parse(proof).reason,"analytics_http_307");
+  assert.equal(await readCollectiblesQuota(env),undefined);
   await run(free,36_000);
   assert.equal(await readLobbyQuota(env),false);
   assert.equal(JSON.parse(proof).reason,"quota_reserve_exceeded");
