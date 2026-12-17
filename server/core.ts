@@ -26,6 +26,7 @@ export type Env = {
     LOBBY_SYNC_VERIFIED_UNTIL?: string;
     LOBBY_QUOTA_API_TOKEN?: string;
     LOBBY_QUOTA_ACCOUNT_ID?: string;
+    COLLECTIBLES_FREE_BASELINE?: string;
     COLLECTIBLES_FREE_VERIFIED_AT?: string;
     COLLECTIBLES_FREE_VERIFIED_UNTIL?: string;
     RESEND_API_KEY?: string;

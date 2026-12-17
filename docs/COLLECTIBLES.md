@@ -19,7 +19,11 @@ A câmera usa jsQR local, com as duas polaridades e entrada manual alternativa. 
 
 ## Custo
 
-O teto agregado é de 768 unidades por dia UTC, com 4 unidades por cadastro e 1 por demais operações. O cron existente consulta a assinatura Workers Free e as métricas agregadas de Workers e D1 a cada 15 minutos. O álbum reutiliza essa comprovação por até 18 minutos, limitada ao dia UTC verificado. Uma falha na consulta de assinaturas permite usar uma comprovação manual independente de até 24 horas enquanto estiver válida. Se a lista omitir Workers, o cron exige essa comprovação e métricas atuais dentro da margem. Nesse caso, `album_usage_verified` vale apenas para o álbum até o primeiro vencimento, sem prorrogar a confirmação do painel nem liberar o Lobby. Plano Workers ambíguo ou pago e consumo acima da margem bloqueiam o álbum. A rotina acrescenta uma leitura D1 por operação do álbum e reutiliza as consultas e a gravação do cron existente.
+O teto agregado é de 768 unidades por dia UTC, com 4 unidades por cadastro e 1 por demais operações. O cron existente verifica o plano e as métricas agregadas de Workers e D1 a cada 15 minutos. A prova dura até 18 minutos ou até a virada UTC. O álbum mantém uma leitura indexada por operação e reutiliza as duas consultas e a gravação do cron. A margem de 70% inclui reservas de 35 mil requisições, 650 mil leituras e 3.500 escritas.
+
+O [Workers Free é o plano padrão](https://developers.cloudflare.com/workers/platform/pricing/). Quando a [lista de assinaturas da conta](https://developers.cloudflare.com/api/accounts/subscriptions/methods/get/) omite Workers, o álbum compara a configuração atual com a que foi conferida no painel com Workers Free. O segredo `COLLECTIBLES_FREE_BASELINE` contém o SHA-256 vinculado à conta e às assinaturas ordenadas. A comparação exige a lista inteira, com identificadores distintos. Uma mudança exige nova conferência da configuração. O cron nunca substitui a referência automaticamente. A prova `album_usage_verified` é exclusiva do álbum.
+
+Em produção, erros de API, prova vencida, plano ambíguo ou pago e consumo acima da margem bloqueiam o álbum. As datas manuais são usadas apenas nos testes locais com cadastro por senha e sem conta Cloudflare configurada.
 
 O Worker consulta os endereços de assinatura e métricas diretamente. Usa `redirect: "manual"` nas duas chamadas e rejeita respostas 3xx. Um redirecionamento interrompe a renovação antes que o token possa ser encaminhado a outro destino.
 

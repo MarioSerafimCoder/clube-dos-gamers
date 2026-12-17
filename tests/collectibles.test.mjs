@@ -4,6 +4,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import test from "node:test";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import { applyLocalMigrations } from "../scripts/local-d1-fixture.mjs";
+import { subscriptionSnapshot, verifyLobbyQuota } from "../server/lobby-quota.ts";
 
 const origin = "http://club.test";
 const album = "/collectibles";
@@ -26,13 +27,16 @@ test("Cartas colecionáveis no Worker e D1 local", async t => {
     },
     bindings: { ORIGIN: origin, ALLOW_PASSWORD_SIGNUP: "true", BETTER_AUTH_SECRET: secret },
   };
-  const mf = new Miniflare(convertV4MiniflareOptions({
-    ...settings,
-    bindings: {
-      ...settings.bindings, COLLECTIBLES_FREE_VERIFIED_AT: new Date().toISOString(),
-      COLLECTIBLES_FREE_VERIFIED_UNTIL: new Date(Date.now() + 3600_000).toISOString(),
-    },
-  }));
+  const account = "b".repeat(32);
+  const subscriptions = {
+    success:true, result_info:{page:1,count:1,total_count:1,per_page:25},
+    result:[{id:"fixture",state:"Provisioned",price:0,rate_plan:{id:"pages"}}],
+  };
+  const bindings = {
+    ...settings.bindings, LOBBY_QUOTA_ACCOUNT_ID:account, LOBBY_QUOTA_API_TOKEN:"fixture",
+    COLLECTIBLES_FREE_BASELINE:(await subscriptionSnapshot(account,subscriptions)).digest,
+  };
+  const mf = new Miniflare(convertV4MiniflareOptions({...settings, bindings}));
   t.after(() => mf.dispose());
   const db = await mf.getD1Database("DB");
   await applyLocalMigrations(db);
@@ -72,6 +76,15 @@ test("Cartas colecionáveis no Worker e D1 local", async t => {
   const exportCards = (edition = 801) => call(adminPath + "/" + edition + "/export", "POST", admin.cookie);
   const redeem = (person, qr, status) => call(album + "/redeem", "POST", person?.cookie, { qr }, status);
   const original = "CDG-CARD:" + randomUUID();
+
+  await t.test("o cron libera o álbum autenticado sem confirmação manual", async () => {
+    await call(album, "GET", a.cookie, undefined, 503);
+    await verifyLobbyQuota({...bindings,DB:db,READ_LIMITER:{}},Date.now(),async url =>
+      Response.json(url.endsWith("/subscriptions") ? subscriptions : {data:{viewer:{accounts:[{
+        workers:[{sum:{requests:10}}],d1:[{sum:{rowsRead:100,rowsWritten:5}}],
+      }]}}}));
+    await call(album, "GET", a.cookie);
+  });
 
   await t.test("autorização, emissão de um QR e lançamento automático", async () => {
     await call(album, "GET", "", undefined, 401);

@@ -35,8 +35,11 @@ function present(card: Collectible) {
 }
 
 async function verifyQuota(c: C) {
-  const automated = await readCollectiblesQuota(c.env);
-  if (!c.env.READ_LIMITER || !(automated ?? freeAttestation(c.env.COLLECTIBLES_FREE_VERIFIED_UNTIL, c.env.COLLECTIBLES_FREE_VERIFIED_AT))) {
+  const local = c.env.ALLOW_PASSWORD_SIGNUP === "true" && !c.env.LOBBY_QUOTA_ACCOUNT_ID;
+  const allowed = local
+    ? freeAttestation(c.env.COLLECTIBLES_FREE_VERIFIED_UNTIL, c.env.COLLECTIBLES_FREE_VERIFIED_AT)
+    : await readCollectiblesQuota(c.env);
+  if (!c.env.READ_LIMITER || !allowed) {
     console.warn(JSON.stringify({ event: "collectibles_unavailable", reason: !c.env.READ_LIMITER ? "limiter_missing" : "free_attestation_invalid" }));
     fail(503, "Cartas temporariamente indisponíveis. Tente novamente mais tarde.");
   }
