@@ -492,6 +492,7 @@ function App() {
     focusComment = Number(routeParams.get("comment")) || undefined;
   const feature = pageFeature(route);
   const paused = feature && member.disabled?.includes(feature);
+  const profileRoute = section === "perfil" && parts[2] !== "temas" && !paused;
   const navigationHref = (href: string) => {
     const destination = "/" + href, slot = retainedSection(destination, member.id);
     return "#" + (slot ? readNavigation<string>("destination:" + slot) ?? destination : destination);
@@ -506,6 +507,7 @@ function App() {
   const navigation = (mobile = false) => (
     <nav
       className={mobile ? "bottom-nav" : "side-nav"}
+      data-profile-route={mobile && profileRoute ? "" : undefined}
       onClickCapture={() => playFeedback("select")}
       aria-label={mobile ? "Navegação principal móvel" : "Navegação principal"}
     >
@@ -593,7 +595,7 @@ function App() {
             </button>
           </div>
         </aside>
-        <div className="workspace">
+        <div className="workspace" data-profile-route={profileRoute ? "" : undefined}>
           <header className="topbar">
             <span className="theme-header-gif" aria-hidden="true" />
             <div className="mobile-brand">

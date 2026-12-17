@@ -2,7 +2,7 @@
 
 Na interface social, Pixelify Sans compõe títulos e Inter compõe texto e controles. O cabeçalho mede 56 px no celular e 62 px no desktop. A Home usa uma coluna para jogo do mês e publicações. A central usa cards com ações próximas ao status. Indicação e criação usam o estilo primário, ícones de ação usam o secundário, e links auxiliares usam o estilo discreto. Diálogos de atividades tornam-se folhas inferiores até 767 px e respeitam as áreas seguras. Na grade compacta do perfil, o texto da miniatura usa `--color-surface-text` sobre `--color-surface`. As duas cores mudam juntas ao trocar o tema. Os cinco temas usam os mesmos componentes e estados de foco, com animações vinculadas à preferência de movimento reduzido.
 
-Os controles usam o conjunto minimalista e monocromático aprovado, com geometria de 32 × 32, traço uniforme e passos discretos de pixel em `src/icon-paths.ts`. `Icon` aplica o mesmo desenho nos seis temas, herdando a cor do controle, inclusive quando selecionado. Os símbolos de hardware que substituíam ícones do perfil e da navegação deram lugar ao conjunto comum. O monitor CRT permanece em `public/design/`. A referência mobile de 390 × 844 orienta a identidade e as cinco ações na navegação inferior. Dados e imagens ilustrativos da referência são exclusivos dos testes.
+O conjunto de ícones comum tem geometria de 32 × 32, traço uniforme e passos discretos de pixel em `src/icon-paths.ts`. `Icon` herda a cor do controle. PlayStation e Mega Drive usam símbolos próprios de hardware nos controles temáticos do celular, com os mesmos rótulos e estados acessíveis. As artes ficam em `public/design/`. A referência móvel de 390 × 844 orienta a identidade e as cinco ações da navegação inferior.
 
 ## Marca oficial
 

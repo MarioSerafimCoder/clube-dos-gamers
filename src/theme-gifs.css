@@ -99,12 +99,8 @@
       --theme-nav-gif: url("/design/console/motion/snes-selection.gif");
       --theme-stage-gif: url("/design/console/motion/snes-coins.gif");
       --theme-header-gif: url("/design/console/motion/snes-buttons.gif");
-      & .theme-header-gif {
-        display: block;
-        inset: 50% 25% auto auto;
-        translate: 0 -50%;
-        width: 20px;
-        height: 20px;
+      @media (max-width: 767px) {
+        &[data-theme] .topbar::after { background: var(--theme-header-gif) center / contain no-repeat; }
       }
     }
 
@@ -135,6 +131,10 @@
       background: var(--theme-stage-gif) center / 100% 100% no-repeat;
       opacity: var(--theme-stage-opacity,.62);
     }
+    &[data-console-theme=snes] .console-stage::after {
+      background-size: auto 92%;
+      background-position: 26% center;
+    }
 
     @media (max-width: 767px) {
       & :is(.bottom-nav a,.bottom-nav .nav-publish) { position: relative; }
@@ -152,8 +152,8 @@
         background: url("/design/console/motion/arcade-create.gif") center / 100% 100% no-repeat;
       }
 
-      &[data-console-theme=playstation]:has(.workspace #main-content .profile-navigation) {
-        & .credential-paper .console-stage {
+      &[data-console-theme=playstation] {
+        & .workspace[data-profile-route] .credential-paper .console-stage {
           position: absolute;
           display: block;
           inset: 54% 0 0;
@@ -164,7 +164,7 @@
         }
       }
 
-      &[data-console-theme=megadrive]:has(#main-content .profile-navigation) .bottom-nav {
+      &[data-console-theme=megadrive] .bottom-nav[data-profile-route] {
         &::after {
           content: "";
           position: absolute;
@@ -177,7 +177,7 @@
           border-radius: 3px;
         }
       }
-      &[data-console-theme=megadrive]:has(#main-content .profile-navigation) {
+      &[data-console-theme=megadrive] .workspace[data-profile-route] {
         & .theme-header-gif { inset: auto auto -5.7vw 50%; }
         & .theme-credential-gif { bottom: 2.6vw; }
       }

@@ -102,7 +102,7 @@
   box-shadow: none;
 }
 
-:root[data-console-theme="playstation"] :focus-visible {
+:root[data-console-theme="playstation"] :focus-visible:not(main.route-content) {
   outline: 2px solid var(--color-accent-text);
   outline-offset: 3px;
 }
@@ -304,14 +304,16 @@
 
   & .credential-actions > button:not(.credential-present) > svg { display: none; }
 
-  & .credential-actions > button:not(.credential-present)::before {
+  & .credential-actions > button.secondary:not(.credential-present)::before {
     content: "";
     flex: 0 0 clamp(28px, 9cqi, 38px);
     aspect-ratio: 1;
+    border-radius: 0;
+    box-shadow: none;
     background: url("/design/playstation-key-cross.webp") center / contain no-repeat;
   }
 
-  & .credential-actions > button:nth-child(2)::before {
+  & .credential-actions > button.secondary:nth-child(2)::before {
     background-image: url("/design/playstation-key-square.webp");
   }
 
@@ -327,13 +329,6 @@
     background: linear-gradient(#81bcff, #81bcff) center bottom 2px / 97% 2px no-repeat, linear-gradient(#505a89, #30354e);
     border-color: #9eaddf;
     box-shadow: var(--ps-control-edge), 0 2px 4px #154aac99;
-  }
-
-  & .credential-present > svg {
-    box-sizing: content-box;
-    padding-inline-end: 11px;
-    margin-inline-end: 6px;
-    border-inline-end: 1px solid #b5b9db;
   }
 
   & .profile-navigation {
@@ -379,7 +374,7 @@
 
 @media (max-width: 767px) {
   :root[data-theme][data-console-theme="playstation"] {
-    & .content-grid.single-page:has(.route-content:not([hidden]) .profile-credential) {
+    & .workspace[data-profile-route] .content-grid.single-page {
       padding-top: 0;
       padding-inline: max(5px, env(safe-area-inset-left)) max(5px, env(safe-area-inset-right));
     }

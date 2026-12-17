@@ -134,9 +134,11 @@ export function ProfilePage({ id, section = "", focus, focusComment }: {
       </Modal>}
       <nav className="profile-navigation" aria-label="Seções do perfil">
         <div className="tabs profile-tabs">
-          {([["posts", "Publicações", "photo"], ["collection", "Acervo", "game"], ["achievements", "Conquistas", "trophy"]] as const)
-            .map(([value, label, icon]) => <a key={value} aria-current={tab === value || (value === "posts" && tab === "saved") ? "page" : undefined}
-              href={"#/perfil/" + id + (profileSections[value] ? "/" + profileSections[value] : "")}><Icon name={icon} />{label}</a>)}
+          {([["posts", "Publicações", "photo", "Y"], ["collection", "Acervo", "game", "X"], ["achievements", "Conquistas", "trophy", "B"]] as const)
+            .map(([value, label, icon, key]) => <a key={value} aria-current={tab === value || (value === "posts" && tab === "saved") ? "page" : undefined}
+                href={"#/perfil/" + id + (profileSections[value] ? "/" + profileSections[value] : "")}>
+                <Icon name={icon} /><span className="snes-tab-key" aria-hidden="true">{key}</span>{label}
+              </a>)}
         </div>
         <a className="profile-history-link" aria-current={tab === "history" ? "page" : undefined}
           href={"#/perfil/" + id + "/historico"}><Icon name="calendar" className="profile-history-icon" />Jogos e encontros <Icon name="arrow" /></a>

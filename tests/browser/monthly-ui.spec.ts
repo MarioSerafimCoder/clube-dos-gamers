@@ -36,7 +36,12 @@ test("Jogo do mês e ícones aprovados em seis temas, dois modos e telas estreit
       const screen = page.locator(".monthly-game-page");
       await expect(screen.getByRole("heading", { name: "Chrono Trigger" })).toBeVisible();
       await expect(screen.locator(".platform-media")).toHaveAttribute("data-media", "snes");
-      for (const icon of await page.locator(".bottom-nav .cg-icon").all()) {
+      const navIcons = page.locator(theme === "playstation" ? ".bottom-nav a .cg-icon" : ".bottom-nav .cg-icon");
+      for (const icon of await navIcons.all()) {
+        if (theme === "megadrive") {
+          await expect(icon).toBeHidden();
+          continue;
+        }
         await expect(icon).toBeVisible();
         await expect(icon).toHaveAttribute("viewBox", "0 0 32 32");
         await expect(icon).toHaveCSS("clip-path", "none");
@@ -50,8 +55,12 @@ test("Jogo do mês e ícones aprovados em seis temas, dois modos e telas estreit
       await page.setViewportSize({ width: 320, height: 740 });
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
       await page.locator(".bottom-nav").getByRole("link", { name: "Perfil" }).click();
-      await expect(page.locator("#main-content .credential-actions .cg-icon").first()).toBeVisible();
-      for (const icon of await page.locator("#main-content .credential-actions .cg-icon").all()) await expect(icon).toBeVisible();
+      const credentialActions = page.locator("#main-content .credential-actions");
+      await expect(credentialActions).toBeVisible();
+      for (const icon of await credentialActions.locator(".cg-icon").all()) {
+        if (theme === "playstation" || theme === "megadrive") await expect(icon).toBeHidden();
+        else await expect(icon).toBeVisible();
+      }
     }
   }
   await page.goto("/#/ciclo/" + cycle);

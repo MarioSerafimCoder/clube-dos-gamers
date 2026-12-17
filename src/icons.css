@@ -16,18 +16,19 @@
   box-shadow: none;
   border-radius: 0;
 }
-:root[data-console-theme] #root :is(.bottom-nav, .credential-actions, .profile-tabs, .profile-history-link) .cg-icon {
+/* PlayStation and Mega Drive provide their own hardware controls. */
+:root[data-console-theme]:not(:is([data-console-theme="playstation"], [data-console-theme="megadrive"])) #root :is(.bottom-nav, .credential-actions, .profile-tabs, .profile-history-link) .cg-icon:not([data-console-theme="snes"] .profile-tabs .cg-icon) {
   display: inline-block;
   visibility: visible;
 }
-:root[data-console-theme] #root :is(.bottom-nav, .credential-actions, .profile-tabs, .profile-navigation) :is(a,button):has(> .cg-icon)::before {
+:root[data-console-theme]:not(:is([data-console-theme="playstation"], [data-console-theme="megadrive"])) #root :is(.bottom-nav, .credential-actions, .profile-tabs, .profile-navigation) :is(a,button):has(> .cg-icon)::before {
   content: none;
   display: none;
 }
 :root[data-console-theme] #root .credential-game-key { display: none; }
-:root[data-console-theme] #root :is(.quick-actions-dialog, .credential-dialog) header > .icon-button:has(> .cg-icon) {
+:root[data-console-theme]:not([data-console-theme="playstation"]) #root :is(.quick-actions-dialog, .credential-dialog) header > .icon-button:has(> .cg-icon) {
   background-image: none;
 }
-:root[data-console-theme] #root :is(.quick-actions-dialog, .credential-dialog) header > .icon-button > .cg-icon {
+:root[data-console-theme]:not([data-console-theme="playstation"]) #root :is(.quick-actions-dialog, .credential-dialog) header > .icon-button > .cg-icon {
   visibility: visible;
 }

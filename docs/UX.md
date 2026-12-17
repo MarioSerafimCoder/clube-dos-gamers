@@ -84,4 +84,4 @@ A introdução reúne identidade, preferências de jogos e jogo do mês. Continu
 
 A ficha do ciclo destaca jogo, plataforma, mês e mídia física correspondente. O estado do ciclo tem três etapas resumidas e mantém o estado detalhado em texto. Participação usa opções com ícone, rótulo e indicação semântica da seleção; avaliação e recusa permanecem disponíveis. As ações de lista e compartilhamento têm nomes visíveis. A confirmação com motivo da administração é preservada. A estrutura é comum aos seis temas, com cores e contraste pelos tokens claros e escuros.
 
-Ícones de navegação, controles, perfil e reações seguem o conjunto monocromático aprovado; estados selecionados continuam identificados pela semântica e pelas cores do controle. Marcas, fotos, artes de conquistas e QR Codes reais mantêm suas representações próprias.
+A navegação, os controles, o perfil e as reações seguem o conjunto monocromático comum. PlayStation e Mega Drive têm símbolos próprios em controles de hardware no celular. Rótulos, estados selecionados e foco continuam disponíveis nessas variações.

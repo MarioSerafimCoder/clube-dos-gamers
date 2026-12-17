@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 import { defaultAppearance } from "../../shared/appearance";
 
 test.use({ serviceWorkers: "block" });
@@ -30,8 +30,17 @@ test("Mega Drive preserva o conteúdo e aplica o visual aprovado nas cinco área
   const root = page.locator("html");
   const nav = page.getByRole("navigation", { name: "Navegação principal móvel" });
   const selected = "rgb(255, 219, 99)";
-  const neutral = "rgb(203, 217, 244)";
   const home = nav.getByRole("link", { name: "Início" });
+  const create = nav.getByRole("button", { name: "Criar" });
+  const expectSymbol = async (button: Locator, symbol: string) => {
+    await expect(button.locator("svg")).toBeHidden();
+    const before = await button.evaluate(element => {
+      const style = getComputedStyle(element, "::before");
+      return { image: style.backgroundImage, content: style.content };
+    });
+    expect(before.image).toContain(`md-profile/${symbol}.webp`);
+    expect(before.content).toBe('""');
+  };
   const game = page.locator(".month-card.compact");
   const details = game.getByRole("link", { name: /Ver detalhes/ });
   const expectDetailsWithinFrame = async () => {
@@ -49,8 +58,10 @@ test("Mega Drive preserva o conteúdo e aplica o visual aprovado nas cinco área
   await expect(page.getByRole("heading", { name: "Feed do clube", level: 2 })).toBeVisible();
   await expect(game.getByRole("heading")).toHaveText("Horizonte de Aço");
   await expect(page.locator(".home-route .post").first()).toContainText("finalmente passei");
-  await expect(home.locator("svg")).toHaveCSS("color", selected);
-  await expect(nav.getByRole("button", { name: "Criar" }).locator("svg")).toHaveCSS("color", neutral);
+  await expect(home).toHaveCSS("color", selected);
+  await expectSymbol(home, "home");
+  await expectSymbol(create, "plus");
+  await expect(page.locator(".topbar")).toHaveCSS("background-image", /md-profile\/header/);
   expect(await game.evaluate(card => getComputedStyle(card, "::before").backgroundImage)).toContain("/design/mega-drive-grid.svg");
   await expectDetailsWithinFrame();
   await page.screenshot({ path: testInfo.outputPath("mega-drive-inicio-escuro.png") });
@@ -58,11 +69,12 @@ test("Mega Drive preserva o conteúdo e aplica o visual aprovado nas cinco área
   const games = nav.getByRole("link", { name: "Jogos" });
   await games.click();
   await expect(page.getByRole("heading", { name: "Jogos", exact: true })).toBeVisible();
-  await expect(games.locator("svg")).toHaveCSS("color", selected);
+  await expect(games).toHaveCSS("color", selected);
+  await expectSymbol(games, "pad");
 
-  await nav.getByRole("button", { name: "Criar" }).click();
+  await create.click();
   const actions = page.getByRole("dialog", { name: "Criar no clube" });
-  await expect(page.locator(".bottom-nav .nav-publish svg")).toHaveCSS("color", selected);
+  await expect(create).toHaveAttribute("aria-expanded", "true");
   await actions.getByRole("button", { name: /Publicar no feed/ }).click();
   const composer = page.getByRole("dialog", { name: "Nova publicação" });
   await expect(composer.locator("textarea")).toHaveCSS("background-color", "rgb(10, 19, 40)");
@@ -77,23 +89,34 @@ test("Mega Drive preserva o conteúdo e aplica o visual aprovado nas cinco área
   const club = nav.getByRole("link", { name: "Clube" });
   await club.click();
   await expect(page.getByRole("region", { name: "Encontro do mês" })).toBeVisible();
-  await expect(club.locator("svg")).toHaveCSS("color", selected);
+  await expect(club).toHaveCSS("color", selected);
+  await expectSymbol(club, "club");
 
   const profile = nav.getByRole("link", { name: "Perfil" });
   await profile.click();
   await expect(page.getByRole("heading", { name: "Lia Monteiro" })).toBeVisible();
   await expect(page.locator(".credential-paper")).toHaveCSS("background-image", /linear-gradient/);
   await expect(profile).toHaveAttribute("aria-current", "page");
-  await expect(profile).toHaveCSS("color", "rgb(255, 255, 255)");
+  await expect(profile).toHaveCSS("color", selected);
   await expect(nav).toHaveCSS("background-image", /md-profile\/deck\.webp/);
   await expect(page.locator(".credential-border")).toHaveCSS("background-image", /md-profile\/panel\.webp/);
+  for (const [button, symbol] of [[home, "home"], [games, "pad"], [create, "plus"], [club, "club"], [profile, "person"]] as const) {
+    await expectSymbol(button, symbol);
+  }
+  await expectSymbol(page.getByRole("button", { name: "Editar perfil" }), "a");
+  await expectSymbol(page.getByRole("button", { name: "Configurações do perfil" }), "b");
+  await expectSymbol(page.getByRole("button", { name: "Apresentar QR da carteirinha" }), "code");
+  await expectSymbol(page.locator(".profile-tabs").getByRole("link", { name: "Acervo" }), "games");
+  await page.screenshot({ path: testInfo.outputPath("mega-drive-perfil-320.png") });
 
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
   await expect(root).toHaveAttribute("data-appearance-mode", "light");
-  await expect(profile).toHaveCSS("color", "rgb(255, 255, 255)");
-  await expect(profile).toHaveCSS("background-image", /rgb\(0, 118, 255\)/);
+  await expect(profile).toHaveCSS("color", selected);
+  await expect(create).toHaveCSS("background-image", /rgb\(184, 0, 16\)/);
   await home.click();
   await expect(game.getByRole("heading")).toHaveText("Horizonte de Aço");
+  await expect(nav).not.toHaveCSS("background-image", /md-profile\/deck\.webp/);
+  await expectSymbol(home, "home");
   await expectDetailsWithinFrame();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: testInfo.outputPath("mega-drive-inicio-claro.png") });

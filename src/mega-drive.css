@@ -226,30 +226,117 @@
 }
 
 @media (max-width: 767px) {
-  :root[data-console-theme="megadrive"] .bottom-nav {
-    gap: 4px;
-    padding-inline: 7px;
+  :root[data-theme][data-console-theme="megadrive"] {
+    --md-dock: clamp(108px, 33.8vw, 160px);
+    --md-lines: repeating-linear-gradient(#0002 0 1px, transparent 1px 3px);
+    --md-button: linear-gradient(#303b59, #161b30);
+    --md-blue: linear-gradient(#205bd0, #002bc4 74%, #00197a);
+    --md-surface: #101012 url("/design/console/md-profile/grain.webp");
+    --md-grid: #568bff18;
+
+    &[data-appearance-mode="light"] {
+      --md-grid: #2454ba12;
+    }
+
+    & .workspace {
+      min-height: 100dvh;
+      background-image:
+        linear-gradient(var(--md-grid) 1px, transparent 1px),
+        linear-gradient(90deg, var(--md-grid) 1px, transparent 1px);
+      background-size: 9px 9px;
+    }
+
+    & .topbar {
+      height: calc(max(48px, 10vw) + env(safe-area-inset-top));
+      padding: env(safe-area-inset-top) max(6%, env(safe-area-inset-right)) 0 max(6%, env(safe-area-inset-left));
+      border: 0;
+      background:
+        url("/design/console/md-profile/header.webp") left bottom / 74.32% max(48px, 10vw) no-repeat,
+        url("/design/console/md-profile/vent.webp") right bottom / 5.5% max(48px, 10vw) no-repeat,
+        var(--md-surface);
+      box-shadow: inset 0 -2px #16305d;
+    }
+    & .topbar .mobile-brand { flex: 0 0 min(31vw, 156px); }
+    & .mobile-brand .brand-logo { opacity: 0; }
+    & .topbar::before { flex: 1 1 100px; margin-inline: 0 4px; }
+    & .topbar .row { flex: none; gap: 1vw; }
+    & .topbar .notification-button { color: white; background: transparent; border: 0; }
+    & .notification-dot { background: #ff1313; box-shadow: 0 0 0 1px black; }
+    & .topbar .avatar { border: 2px ridge #a8aab2; }
+
+    & .workspace:not([data-profile-route]) :is(.tabs > a, .tabs > button, .secondary):not(.danger) {
+      border: 1px solid var(--color-border);
+      border-radius: 4px;
+      corner-shape: bevel;
+      box-shadow: inset 0 2px #568bff50, inset 0 -2px #10162540;
+    }
+    & .workspace:not([data-profile-route]) .tabs > :is([aria-current="page"], [aria-pressed="true"], [aria-selected="true"]):not(.danger) {
+      background: var(--md-lines), var(--md-blue);
+      color: white;
+      border-color: #789fff;
+    }
+    & .workspace:not([data-profile-route]) :is(.tabs > a, .tabs > button, .secondary):focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: -4px;
+    }
+
+    & .bottom-nav {
+      gap: clamp(2px, 1vw, 6px);
+      padding: 5px 6px;
+      border: 1px solid #3b5385;
+      border-radius: 12px;
+      background: var(--md-surface);
+      box-shadow: inset 0 1px #516da2, inset 0 -3px #162447, 0 4px 12px #0008;
+    }
+    & .bottom-nav[data-profile-route] {
+      height: var(--md-dock);
+      padding: 0 3% 3vw;
+      align-items: end;
+      border: 0;
+      background: url("/design/console/md-profile/deck.webp") center top / 96% 43% no-repeat, #000;
+    }
+    & .bottom-nav > :is(a, .nav-publish) {
+      min-width: 44px;
+      min-height: 52px;
+      gap: 4px;
+      padding: 3px;
+      color: white;
+      background: var(--md-lines), var(--md-button);
+      font: 700 clamp(11px, 3.15vw, 16px)/1.15 var(--display);
+      text-decoration: none;
+      clip-path: var(--md-chamfer);
+    }
+    & .bottom-nav[data-profile-route] > :is(a, .nav-publish) { height: 54%; }
+    & .bottom-nav > a[aria-current="page"] {
+      color: var(--md-yellow);
+      background: var(--md-lines), var(--md-blue);
+      box-shadow: inset 0 0 0 2px #568bff;
+    }
+    & .bottom-nav > .nav-publish {
+      background: var(--md-lines), linear-gradient(#b80010, #780008);
+      box-shadow: inset 0 2px #ff8089, inset 0 -3px #430009;
+    }
+    & .bottom-nav > .nav-publish[aria-expanded="true"] { box-shadow: inset 0 0 0 2px var(--md-yellow); }
+    & .bottom-nav > :is(a, .nav-publish):focus-visible {
+      outline: 2px solid var(--md-yellow);
+      outline-offset: -4px;
+    }
+    & .bottom-nav > :is(a, .nav-publish)::before {
+      content: "";
+      width: 28px;
+      height: 22px;
+      flex: none;
+      background: var(--md-nav-symbol) center / contain no-repeat;
+    }
+    & .bottom-nav > :is(a, .nav-publish) > svg { display: none; }
+    & .bottom-nav a:first-child { --md-nav-symbol: url("/design/console/md-profile/home.webp"); }
+    & .bottom-nav a:nth-child(2) { --md-nav-symbol: url("/design/console/md-profile/pad.webp"); }
+    & .bottom-nav .nav-publish { --md-nav-symbol: url("/design/console/md-profile/plus.webp"); }
+    & .bottom-nav a:nth-child(4) { --md-nav-symbol: url("/design/console/md-profile/club.webp"); }
+    & .bottom-nav a:last-child { --md-nav-symbol: url("/design/console/md-profile/person.webp"); }
+
+    &:has(.bottom-nav[data-profile-route]) :is(.celebration-toast, .toast) {
+      bottom: calc(var(--md-dock) + var(--mobile-nav-bottom) + 8px);
+    }
   }
-  :root[data-console-theme="megadrive"] .bottom-nav :is(a, button) {
-    position: relative;
-    z-index: 0;
-    min-height: 52px;
-    font: 600 10px var(--font);
-    text-transform: none;
-  }
-  :root[data-console-theme="megadrive"] .bottom-nav :is([aria-current="page"], [aria-expanded="true"]) {
-    background: transparent;
-    color: var(--color-navigation-active-text);
-  }
-  :root[data-console-theme="megadrive"] .bottom-nav :is([aria-current="page"], [aria-expanded="true"])::before {
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    content: "";
-    clip-path: var(--md-chamfer);
-    border: 1px solid currentColor;
-    background: var(--color-navigation-active);
-    box-shadow: inset 0 2px currentColor;
-  }
-  :root[data-console-theme="megadrive"] .bottom-nav .nav-publish svg { width: 22px; height: 22px; padding: 0; }
 }

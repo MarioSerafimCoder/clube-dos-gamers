@@ -1,5 +1,9 @@
 # Estado do Clube dos Gamers
 
+## Controles e identidade dos temas no celular
+
+O Super Nintendo usa carcaça cinza-lilás, visor azul e paisagem original em PNG transparente. Os controles em relevo e a navegação prateada aparecem também fora do perfil. PlayStation e Mega Drive recuperam os símbolos próprios, e a moldura ampliada de cada perfil fica restrita à sua tela. O Mega Drive compartilha o cabeçalho e os cinco ícones de navegação entre as telas. Sem novas dependências, integrações, migrations ou chamadas às APIs do clube. [Contrato dos temas](THEMES.md)
+
 ## Galeria de temas para celular · 17/12/2026
 
 A galeria abre com exemplos do Início e da carteirinha, prévia ampliável e seis opções de tema. O rodapé móvel mantém “Aplicar tema” visível e permite desfazer a última aplicação. A navegação distingue a prévia do tema em uso e retorna à origem. A prévia usa dados de exemplo e recursos locais. A gravação e o desfazer explícito usam a rota de aparência existente. Sem novas dependências, migrations ou serviços. [Contrato dos temas](THEMES.md)

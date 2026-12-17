@@ -1,46 +1,6 @@
 /* Console shells. Keep compact credentials and user media independent of the scenery. */
 .console-stage { display: none; }
 
-:root[data-console-theme="snes"] {
-  --shell: linear-gradient(150deg,#e8dff6,#76618a 46%,#422854 52%,#c5aadd);
-  --screen: linear-gradient(#192b9e,#2166ef);
-  --scene: url("/design/console/snes-stage.webp");
-  --key: linear-gradient(#9857cd,#62259a 75%,#40196f);
-  --select: linear-gradient(#8033d4,#4a1198);
-  --qr: linear-gradient(#cf147d,#89074e);
-  --rail: linear-gradient(#f5edf9,#c6b6d8);
-  --legend: #251444;
-  --console-accent: #ffcc26;
-  --response: cartridge-jump;
-  --first: "L";
-  --second: "R";
-  & .topbar::before {
-    display: block;
-    min-width: 0;
-    flex: 1 1 120px;
-    max-width: 150px;
-    height: 36px;
-    margin: auto;
-    border: none;
-    background: url("/design/console/snes.webp") center / contain no-repeat;
-  }
-  & .credential-border::before {
-    content: "";
-    display: block;
-    height: 24px;
-    margin-bottom: 5px;
-    background: url("/design/snes-vent.svg") 9% center / 17% 14px no-repeat,
-      url("/design/snes-vent.svg") 91% center / 17% 14px no-repeat,
-      url("/design/console/snes.webp") center top / 108px auto no-repeat;
-    filter: grayscale(1) contrast(.7);
-  }
-  & .credential-actions > button:not(.credential-present)::before {
-    color: #311a55;
-    background: linear-gradient(white,#c9ace9);
-    width: 2.3em;
-  }
-  & .credential-actions .credential-present::after { content: ""; border: 6px solid transparent; border-left-color: gold; }
-}
 :root[data-console-theme="megadrive"] {
   --shell: linear-gradient(135deg,#161822 3%,#a3a3ae 9%,#191a20 15% 45%,#646573 54%,#08080b 75%,#50515a);
   --screen: repeating-linear-gradient(125deg,#ffffff03 0 1px,transparent 1px 3px),linear-gradient(#16161a,#050608);
@@ -75,8 +35,6 @@
     background: linear-gradient(132deg,transparent 86%,red 86% 87%,transparent 87% 88%,red 88% 90%,transparent 90%),#0a0b10;
   }
   & .credential-actions > button:not(.credential-present)::before { background: linear-gradient(#ff2527,#970008); color: white; }
-  &[data-appearance-mode=dark] .bottom-nav .nav-publish { background: linear-gradient(#af0814,#680008); }
-  &[data-appearance-mode=light] .bottom-nav .nav-publish { background: linear-gradient(#ffeaea,#ffbcc3); border-color: #cf1221; }
   & .profile-credential .credential-actions button.secondary.credential-present { border-color: #ff3232; box-shadow: inset 0 0 6px red,0 2px #680000; }
 }
 :root[data-console-theme="playstation"] {
@@ -90,8 +48,6 @@
   --legend: #1e1b29;
   --console-accent: #68caff;
   --response: disc-lock;
-  --first: "✕";
-  --second: "□";
   & .credential-outline { border-radius: 6% / 10%; padding: 7px; }
   & .credential-paper { border-radius: 6% / 9%; box-shadow: inset 0 0 18px #010116; }
   & .credential-paper .credential-avatar > .avatar.large { background: linear-gradient(#736ba7,#312e59); }
@@ -106,16 +62,7 @@
   & .credential-level img { display: none; }
   & .credential-level-value { position: static; }
   & .credential-paper .credential-meter > span { background: linear-gradient(white,#9972ed); }
-  & .credential-actions > button:not(.credential-present)::before {
-    background: #191722; color: #76aaff; font: bold 17px/1 Arial;
-  }
-  & .credential-actions > button:nth-child(2)::before { color: #ff85c8; }
   & .profile-credential .credential-actions button.secondary.credential-present { border-color: #96adff; }
-  & .bottom-nav .nav-publish svg {
-    color: transparent;
-    background: #007354;
-    clip-path: polygon(50% 0,100% 94%,0 94%,50% 0,50% 30%,24% 80%,76% 80%,50% 30%);
-  }
 }
 :root[data-console-theme="gameboy"] {
   --shell: linear-gradient(125deg,#142f22,#284731 60%,#10261c);
@@ -198,7 +145,7 @@
   & .bottom-nav .nav-publish { color: white; background: var(--select); }
 }
 
-:root:is([data-console-theme=snes],[data-console-theme=megadrive],[data-console-theme=playstation],[data-console-theme=gameboy]) {
+:root:is([data-console-theme=megadrive],[data-console-theme=playstation],[data-console-theme=gameboy]) {
   --display: "Pixelify Sans Variable", "Pixelify Sans", monospace;
   & .credential-border { padding: 7px; background: var(--shell); }
   & .credential-outline { background: #100e19; padding: 3px; }
@@ -219,7 +166,7 @@
     background: repeating-linear-gradient(0deg,#0001 0 1px,transparent 1px 3px);
   }
   & .profile-credential-compact .credential-paper { padding-bottom: 12px; }
-  &:is([data-console-theme=snes],[data-console-theme=megadrive]) .credential-paper .credential-avatar > .avatar.large {
+  &[data-console-theme=megadrive] .credential-paper .credential-avatar > .avatar.large {
     background: linear-gradient(135deg,#fc202a,#80040e);
     border-color: #fff9;
   }
@@ -284,16 +231,13 @@
   }
   & .credential-paper :focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
 }
-:root:is([data-console-theme=snes],[data-console-theme=megadrive],[data-console-theme=playstation]) {
+:root:is([data-console-theme=megadrive],[data-console-theme=playstation]) {
   & .profile-credential { --credential-ink: white; --credential-muted: #eeeaff; }
   & .credential-actions button > svg { display: none; }
   & .mobile-brand .brand-logo { width: clamp(88px,28vw,116px); }
 }
-:root[data-console-theme=snes] .profile-credential .credential-paper {
-  background: var(--screen) center / cover no-repeat var(--snes-panel);
-}
 :root[data-console-theme=playstation] .profile-credential .credential-paper { background-color: #101344; }
-:root:is([data-console-theme=snes],[data-console-theme=gameboy],[data-console-theme=playstation]) .console-stage {
+:root:is([data-console-theme=gameboy],[data-console-theme=playstation]) .console-stage {
   display: block;
   margin: -3px -3cqi -6px;
   aspect-ratio: 5;
@@ -305,9 +249,8 @@
     &[data-console-theme=gameboy] .credential-paper { animation: lcd-start .38s steps(5); }
     &[data-console-theme=playstation] .credential-paper { animation: crt-start .42s ease-out; }
     &[data-console-theme=megadrive] .credential-border::after { animation: turbo-dash .42s ease-out; }
-    &[data-console-theme=snes] .console-stage { animation: stage-in .44s steps(8); }
   }
-  :root:not([data-reduced-motion=true]):is([data-console-theme=snes],[data-console-theme=megadrive],[data-console-theme=playstation],[data-console-theme=gameboy]) {
+  :root:not([data-reduced-motion=true]):is([data-console-theme=megadrive],[data-console-theme=playstation],[data-console-theme=gameboy]) {
     & :is(.tabs,.bottom-nav,.side-nav) :is([aria-current=page],[aria-pressed=true],[aria-expanded=true]),
     & :is(.credential-actions button,.credential-achievements,.profile-history-link,.quick-action):is(:hover,:focus-visible) {
       animation: var(--response) .32s ease-out;
@@ -326,11 +269,10 @@
 @keyframes lcd-step { 40% { filter: contrast(1.35); translate: 0 2px; animation-timing-function: steps(2); } }
 @keyframes lcd-start { from { opacity: .45; filter: contrast(.3); } }
 @keyframes crt-start { from { clip-path: inset(48% 0); } 60% { filter: brightness(1.4); } }
-@keyframes stage-in { from { clip-path: inset(100% 0 0); } }
 
 /* Mobile console shell. All labels, links and member information stay live. */
 @media (max-width: 767px) {
-  :root[data-console-theme=playstation] .workspace:has(.profile-navigation) {
+  :root[data-console-theme=playstation] .workspace[data-profile-route] {
     --ps-face: url("/design/console/ps-profile/rail.webp");
     background: #a59da9 url("/design/console/ps-profile/metal.webp") repeat;
     & .content-grid { padding: 0 0 calc(clamp(68px,21vw,96px) + var(--mobile-nav-bottom) + 8px); }
@@ -390,11 +332,10 @@
       gap: clamp(5px,1.8vw,10px);
       text-shadow: 0 1px 2px #15111e;
     }
-    & .credential-actions > button:not(.credential-present)::before {
+    & .credential-actions > button.secondary:not(.credential-present)::before {
       flex: none;
       width: clamp(24px,6.8vw,34px);
       height: clamp(24px,6.8vw,34px);
-      font-size: clamp(17px,4.8vw,23px);
     }
     & .credential-actions button.secondary.credential-present {
       --ps-face: url("/design/console/ps-profile/qr.webp");
@@ -416,7 +357,7 @@
     & .profile-post-grid { gap: 1vw; }
     & .profile-post-tile { border: 2px ridge #c4bdcb; border-radius: 4px; }
   }
-  :root[data-console-theme=playstation]:has(.profile-navigation) .bottom-nav {
+  :root[data-console-theme=playstation] .bottom-nav[data-profile-route] {
     max-width: none;
     transform: none;
     margin: 0;
@@ -433,6 +374,8 @@
       display: flex;
       align-items: center;
       justify-content: flex-end;
+      min-height: 44px;
+      margin: 0;
       padding: 0 0 clamp(13px,4.7vw,22px);
       border: 0;
       border-radius: 0;
@@ -440,23 +383,28 @@
       box-shadow: none;
       color: white;
       text-shadow: 0 1px 2px black;
+      text-decoration: none;
       font: 600 clamp(13px,3.7vw,18px)/1 var(--display);
       animation: none;
       translate: none;
     }
     & :is(a,button) svg { display: none; }
+    & .nav-publish::before { content: none; }
     & a[aria-current=page]::after {
       content: ""; position: absolute; inset: auto 12% 11%; height: 2px;
       background: #c6eaff; box-shadow: 0 0 3px 2px #007fff;
     }
   }
-  :root[data-console-theme=playstation]:has(.profile-navigation) {
-    & :is(.credential-actions button.secondary,.profile-navigation a,.publication-tabs a,.bottom-nav a,.bottom-nav .nav-publish):not(.danger):focus-visible {
+  :root[data-console-theme=playstation] :is(
+    .workspace[data-profile-route] :is(.credential-actions button.secondary,.profile-navigation a,.publication-tabs a),
+    .bottom-nav[data-profile-route] :is(a,.nav-publish)
+  ):not(.danger) {
+    &:focus-visible {
       outline: 2px solid #aee1ff;
       outline-offset: -5px;
       box-shadow: inset 0 0 0 7px #201a37;
     }
-    & :is(.credential-actions button.secondary,.profile-navigation a,.publication-tabs a,.bottom-nav a,.bottom-nav .nav-publish):not(.danger,:disabled):active {
+    &:not(:disabled):active {
       filter: brightness(.8);
     }
   }
@@ -465,34 +413,11 @@
 /* Mega Drive mobile profile. The top and bottom of the case keep their proportions
    while the side panels extend for longer names, bios and larger text. */
 @media (max-width: 767px) {
-  :root[data-console-theme=megadrive]:has(#main-content .profile-navigation) {
-    --md-dock: clamp(108px,33.8vw,160px);
-    --md-lines: repeating-linear-gradient(#0002 0 1px, transparent 1px 3px);
-    --md-button: linear-gradient(#303b59,#161b30);
-    --md-blue: linear-gradient(#0076ff,#002bc4 74%,#00197a);
-    --md-surface: #101012 url("/design/console/md-profile/grain.webp");
-    & .workspace {
-      background: linear-gradient(#08163280 1px,transparent 1px) 0 0 / 9px 9px,
-        linear-gradient(90deg,#08163280 1px,transparent 1px) 0 0 / 9px 9px, #020207;
-    }
+  :root[data-console-theme=megadrive] .workspace[data-profile-route] {
+    --md-grid: #18305680;
+    background-color: #020207;
     & .content-grid { padding: 0 0 calc(var(--md-dock) + var(--mobile-nav-bottom) + 8px); }
-    & :is(.celebration-toast,.toast) { bottom: calc(var(--md-dock) + var(--mobile-nav-bottom) + 8px); }
     & #main-content { padding-inline: 5%; }
-    & .topbar {
-      background: url("/design/console/md-profile/header.webp") left / 74.32% 100% no-repeat,
-        url("/design/console/md-profile/vent.webp") right / 5.5% 100% no-repeat, var(--md-surface);
-      height: max(44px,10vw);
-      min-height: 0;
-      padding: 0 6%;
-      border: 0;
-      box-shadow: none;
-    }
-    & .topbar::before { display: none; }
-    & .mobile-brand .brand-logo { opacity: 0; }
-    & .topbar .row { gap: 1vw; margin-left: auto; }
-    & .topbar .notification-button { color: white; background: transparent; border: 0; }
-    & .notification-dot { background: #ff1313; box-shadow: 0 0 0 1px black; }
-    & .topbar .avatar { border: 2px ridge #a8aab2; }
     & .profile-credential { margin-inline: -5.5556%; }
     & .credential-border {
       padding: 10vw 11vw 7.55vw;
@@ -530,6 +455,14 @@
     & .profile-navigation { margin: 4vw 0 2vw; }
     & .profile-navigation .profile-tabs { gap: 1vw; border-bottom: 3px solid #008aff; }
     & .publication-tabs { display: grid; grid-template-columns: 1.17fr 1fr; gap: 1vw; margin: 0 0 2vw; }
+    & .profile-publications {
+      --color-surface: #131d35;
+      --color-surface-text: #edf4ff;
+      --color-surface-muted: #b7c6e2;
+      --color-border: #4266a4;
+      --color-input: #0a1328;
+      --color-accent-text: #b4cdff;
+    }
     & :is(.credential-actions button.secondary,.profile-navigation a,.publication-tabs a):not(.danger) {
       --frame: url("/design/console/md-profile/key.webp");
       --face: var(--md-button);
@@ -607,45 +540,7 @@
     }
     & .profile-post-grid { gap: 2vw; }
     & .profile-post-tile { aspect-ratio: 1.44; border: 2px solid #485275; clip-path: var(--md-chamfer); }
-    & .bottom-nav {
-      padding: 0 3% 3vw;
-      height: var(--md-dock);
-      align-items: end;
-      background: url("/design/console/md-profile/deck.webp") center top / 96% 43% no-repeat,#000;
-      border: 0;
-      box-shadow: inset 0 -3px #162447;
-    }
-    & .bottom-nav :is(a,button.nav-publish) {
-      height: 54%;
-      min-height: 48px;
-      gap: 4px;
-      padding: 3px;
-      color: white;
-      background: black;
-      font: 700 clamp(11px,3.15vw,16px)/1 var(--display);
-      text-transform: uppercase;
-      clip-path: var(--md-chamfer);
-    }
-    & .bottom-nav :is(a,button)::before {
-      position: static; content: ""; width: 9vw; height: clamp(19px,6vw,32px);
-      background: var(--symbol) center / contain no-repeat;
-      border: none; box-shadow: none;
-    }
-    & .bottom-nav svg { display: none; }
-    & .bottom-nav a:first-child { --symbol: url("/design/console/md-profile/home.webp"); }
-    & .bottom-nav a:nth-child(2) { --symbol: url("/design/console/md-profile/pad.webp"); }
-    & .bottom-nav button.nav-publish {
-      --symbol: url("/design/console/md-profile/plus.webp");
-      background: var(--md-lines),linear-gradient(#ff1717,#b40000);
-      box-shadow: inset 0 0 0 2px red,inset 0 3px white,inset 0 -4px #7e0000;
-    }
-    & .bottom-nav a:nth-child(4) { --symbol: url("/design/console/md-profile/club.webp"); }
-    & .bottom-nav a:last-child {
-      --symbol: url("/design/console/md-profile/person.webp");
-      background: var(--md-lines),var(--md-blue);
-      box-shadow: inset 0 0 0 2px #0071ff,inset 0 -4px white;
-    }
-    & :is(.credential-actions,.profile-navigation,.publication-tabs,.bottom-nav) :focus-visible {
+    & :is(.credential-actions,.profile-navigation,.publication-tabs) :focus-visible {
       outline: 2px solid #ffdb63;
       outline-offset: -5px;
     }

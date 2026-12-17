@@ -61,35 +61,50 @@ test("PlayStation exibe os controles e a seleção azul nos dois modos", async (
   await page.setViewportSize({ width: 320, height: 740 });
   await expect(page.locator(".playstation-controls")).toHaveCSS("background-image", /playstation-logo/);
   const create = nav.getByRole("button", { name: "Criar" });
+  await expect(create.locator("svg")).toBeHidden();
+  expect(await create.evaluate(button => getComputedStyle(button, "::before").backgroundImage)).toContain("playstation-key-triangle.webp");
   await create.click();
   const menu = page.getByRole("dialog", { name: "Criar no clube" });
   await expect(menu.getByRole("button", { name: /Publicar no feed/ })).toBeInViewport();
   await expect(menu.getByRole("button", { name: /Compartilhar foto/ })).toBeInViewport();
   await expect(menu.getByRole("link", { name: /Avaliar jogo/ })).toBeInViewport();
-  await menu.getByRole("button", { name: "Fechar" }).click();
+  const close = menu.getByRole("button", { name: "Fechar" });
+  await expect(close).toHaveCSS("background-image", /playstation-key-circle/);
+  await expect(close.locator("svg")).toHaveCSS("visibility", "hidden");
+  await close.click();
   await expect(create).toBeFocused();
   expect((await nav.boundingBox())!.x).toBeGreaterThan(0);
 
   await nav.getByRole("link", { name: "Perfil" }).click();
   await expect(page.getByRole("heading", { name: "Lia Prado" })).toBeVisible();
+  await expect(nav).toHaveCSS("background-image", /ps-profile\/dock/);
+  for (const icon of await nav.locator("svg").all()) await expect(icon).toBeHidden();
+  expect(await create.evaluate(button => getComputedStyle(button, "::before").content)).toBe("none");
+  for (const [label, key] of [["Editar perfil", "cross"], ["Configurações do perfil", "square"]]) {
+    const button = page.getByRole("button", { name: label, exact: true });
+    await expect(button.locator("svg")).toBeHidden();
+    expect(await button.evaluate(element => getComputedStyle(element, "::before").backgroundImage)).toContain("playstation-key-" + key);
+  }
   await expect(page.getByRole("progressbar", { name: "Experiência neste nível" })).toBeVisible();
   const screen = page.locator(".credential-paper");
   await expect(screen).toHaveCSS("animation-name", "none");
-  await expect(screen).toHaveCSS("background-image", /playstation-night/);
   const frame = page.locator(".credential-border");
+  await expect(frame).toHaveCSS("background-image", /ps-profile\/monitor/);
   expect(await frame.evaluate(element => getComputedStyle(element, "::after").backgroundImage)).toContain("playstation-recess");
   await page.evaluate(async () => {
-    for (const name of ["playstation-night", "playstation-recess"]) {
+    for (const path of ["/design/console/ps-profile/monitor.webp", "/design/playstation-recess.webp"]) {
       const image = new Image();
-      image.src = "/design/" + name + ".webp";
+      image.src = path;
       await image.decode();
     }
   });
   const qr = page.getByRole("button", { name: "Apresentar QR da carteirinha" });
-  await expect(qr).toHaveCSS("color", "rgb(250, 247, 255)");
+  await expect(qr).toHaveCSS("background-image", /ps-profile\/qr/);
   await qr.click();
   await expect(page.getByRole("img", { name: "QR de presença" })).toBeVisible();
-  await page.getByRole("dialog", { name: "Sua carteirinha" }).getByRole("button", { name: "Fechar" }).click();
+  const qrClose = page.getByRole("dialog", { name: "Sua carteirinha" }).getByRole("button", { name: "Fechar" });
+  await expect(qrClose).toHaveCSS("background-image", /playstation-key-circle/);
+  await qrClose.click();
   const tile = page.locator(".profile-post-tile").first();
   await expect(tile.locator("img")).toBeVisible();
   await expect(tile).toHaveCSS("border-top-width", "2px");
@@ -100,5 +115,10 @@ test("PlayStation exibe os controles e a seleção azul nos dois modos", async (
     await page.screenshot({ path: testInfo.outputPath("playstation-perfil-" + width + ".png") });
   }
 
+  await games.click();
+  await expect(page.getByRole("heading", { name: "Jogos", exact: true })).toBeVisible();
+  await expect(nav).not.toHaveCSS("background-image", /ps-profile\/dock/);
+  await expect(page.locator(".content-grid")).toHaveCSS("padding-inline-start", "12px");
+  await expect(page.locator('#main-content[data-retained-section="games"]')).toHaveCSS("outline-style", "none");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
