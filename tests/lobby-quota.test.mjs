@@ -76,6 +76,24 @@ test("O cron só libera o Lobby com plano gratuito explícito e métricas comple
   assert.equal(await readCollectiblesQuota(env),undefined);
   await run([]);
   assert.equal(await readLobbyQuota(env),false);
+  env.COLLECTIBLES_FREE_VERIFIED_AT = new Date(Date.now()-1000).toISOString();
+  env.COLLECTIBLES_FREE_VERIFIED_UNTIL = new Date(Date.now()+60_000).toISOString();
+  await run([other]);
+  assert.equal(JSON.parse(proof).reason,"album_usage_verified");
+  assert.ok(JSON.parse(proof).albumUntil <= Date.parse(env.COLLECTIBLES_FREE_VERIFIED_UNTIL));
+  assert.equal(await readCollectiblesQuota(env),true);
+  assert.equal(await readLobbyQuota(env),false);
+  await run([],1000,200,429);
+  assert.equal(await readCollectiblesQuota(env),false);
+  await run([],36_000);
+  assert.equal(await readCollectiblesQuota(env),false);
+  for (const public_name of ["Workers Paid","Cloudflare Workers Enterprise"]) {
+    await run([{...free[0],rate_plan:{id:"free",public_name}}]);
+    assert.equal(await readCollectiblesQuota(env),false);
+  }
+  await run([]);
+  delete env.COLLECTIBLES_FREE_VERIFIED_UNTIL;
+  assert.equal(await readCollectiblesQuota(env),false);
   await run(free,1000,429);
   assert.equal(await readLobbyQuota(env),false);
   assert.equal(JSON.parse(proof).reason,"subscriptions_http_429");

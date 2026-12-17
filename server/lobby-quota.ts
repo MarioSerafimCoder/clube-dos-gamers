@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Env } from "./core";
+import { freeAttestation, type Env } from "./core.ts";
 
 type Bindings = Env["Bindings"];
 const key = "lobby_quota_proof";
@@ -45,7 +45,9 @@ export async function verifyLobbyQuota(env:Bindings, time:number, request = fetc
   const start = dayStart(time);
   let until = 0;
   let reason = "verification_failed";
-  let planCheck: { matches: number; freeId?: boolean; zeroPrice?: boolean; active?: boolean; paidName?: boolean } | undefined;
+  let albumUntil = 0;
+  let panel = false;
+  let planCheck: { matches: number; total?: number; workerHint?: boolean; freeId?: boolean; zeroPrice?: boolean; active?: boolean; paidName?: boolean } | undefined;
   try {
     // Workers aceita "manual" e "follow". Rejeite 3xx via response.ok sem encaminhar o token.
     let subscriptions:Response;
@@ -67,7 +69,11 @@ export async function verifyLobbyQuota(env:Bindings, time:number, request = fetc
     const workers = result.filter(({ rate_plan: plan }) =>
       plan?.sets?.some(set => /^workers$/i.test(set)) ||
       /^workers (free|paid|standard|bundled|unbound)(?: plan)?$/i.test(plan?.public_name ?? ""));
-    planCheck = { matches: workers.length };
+    const workerHint = result.some(({rate_plan:p}) =>
+      [p?.id,p?.public_name,...(p?.sets ?? [])].some(v => typeof v === "string" && /worker/i.test(v)));
+    planCheck = { matches: workers.length, total:result.length, workerHint };
+    panel = !workers.length && !workerHint &&
+      freeAttestation(env.COLLECTIBLES_FREE_VERIFIED_UNTIL, env.COLLECTIBLES_FREE_VERIFIED_AT, time);
     if (workers.length === 1) {
       const worker = workers[0];
       planCheck = {
@@ -78,8 +84,8 @@ export async function verifyLobbyQuota(env:Bindings, time:number, request = fetc
         paidName: /^workers (paid|standard|bundled|unbound)\b/i.test(worker.rate_plan?.public_name ?? ""),
       };
     }
-    if (workers.length !== 1 || !workersFree.safeParse(workers[0]).success ||
-        /^workers (paid|standard|bundled|unbound)\b/i.test(workers[0].rate_plan?.public_name ?? "")) {
+    if (!panel && (workers.length !== 1 || !workersFree.safeParse(workers[0]).success ||
+        /^workers (paid|standard|bundled|unbound)\b/i.test(workers[0].rate_plan?.public_name ?? ""))) {
       reason = "workers_free_plan_not_proven";
       throw Error();
     }
@@ -100,8 +106,13 @@ export async function verifyLobbyQuota(env:Bindings, time:number, request = fetc
     const [current] = usageData.data.data.viewer.accounts;
     const {rowsRead,rowsWritten} = current.d1[0].sum;
     if (current.workers[0].sum.requests + 35_000 <= 70_000 &&
-        rowsRead + 650_000 <= 3_500_000 && rowsWritten + 3500 <= 70_000)
-      { until = Math.min(time + lifetime, start + 86_400_000); reason = "verified"; }
+        rowsRead + 650_000 <= 3_500_000 && rowsWritten + 3500 <= 70_000) {
+      const expiry = Math.min(time + lifetime, start + 86_400_000);
+      if (panel) {
+        albumUntil = Math.min(expiry, Date.parse(env.COLLECTIBLES_FREE_VERIFIED_UNTIL!));
+        reason = "album_usage_verified";
+      } else { until = expiry; reason = "verified"; }
+    }
     else reason = "quota_reserve_exceeded";
   } catch {
     console.warn("Verificação do Player Lobby:", reason);
@@ -109,14 +120,15 @@ export async function verifyLobbyQuota(env:Bindings, time:number, request = fetc
   await env.DB.prepare(`INSERT INTO settings(key,value) VALUES(?,?)
     ON CONFLICT(key) DO UPDATE SET value=excluded.value
     WHERE coalesce(json_extract(CASE WHEN json_valid(settings.value) THEN settings.value ELSE '{}' END,'$.checked'),0) < ?`)
-    .bind(key, JSON.stringify({account,checked:time,until,reason,planCheck}), time).run();
+    .bind(key, JSON.stringify({account,checked:time,until,reason,planCheck,panel,albumUntil}), time).run();
 }
 
 const permits = new Map<string, { checked: number; remaining: number }>();
 
 async function readQuotaProof(env:Bindings) {
   const value = await env.DB.prepare("SELECT value FROM settings WHERE key=?").bind(key).first<string>("value");
-  return z.object({account:z.string(),checked:count,until:count,reason:z.string().optional()})
+  return z.object({account:z.string(),checked:count,until:count,reason:z.string().optional(),
+    panel:z.boolean().optional(),albumUntil:count.optional()})
     .parse(JSON.parse(value ?? "null"));
 }
 
@@ -126,6 +138,10 @@ export async function readCollectiblesQuota(env:Bindings) {
     const proof = await readQuotaProof(env);
     const now = Date.now();
     if (proof.account !== env.LOBBY_QUOTA_ACCOUNT_ID || proof.checked > now) return;
+    if (proof.panel) return proof.reason === "album_usage_verified" &&
+      !!proof.albumUntil && proof.albumUntil > now && proof.albumUntil <= proof.checked + lifetime &&
+      dayStart(now) === dayStart(proof.checked) &&
+      freeAttestation(env.COLLECTIBLES_FREE_VERIFIED_UNTIL, env.COLLECTIBLES_FREE_VERIFIED_AT, now);
     if (proof.reason === "workers_free_plan_not_proven" || proof.reason === "quota_reserve_exceeded") return false;
     if (proof.reason === "verified" && proof.until > now && proof.until <= proof.checked + lifetime &&
         dayStart(now) === dayStart(proof.checked)) return true;
