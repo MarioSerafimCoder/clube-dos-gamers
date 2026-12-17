@@ -174,13 +174,12 @@
   }
 
   & .credential-identity {
-    grid-template-columns: minmax(0, 1fr) clamp(56px, 21cqi, 142px);
+    grid-template-columns: clamp(56px, 21cqi, 142px) minmax(0, 1fr);
   }
   &.profile-credential-compact .credential-identity {
-    grid-template-columns: minmax(0, 1fr) clamp(50px, 16cqi, 76px);
+    grid-template-columns: clamp(50px, 16cqi, 76px) minmax(0, 1fr);
     align-items: center;
   }
-  & .credential-info { grid-area: 1 / 1; }
   & .credential-info h1 {
     font-size: clamp(21px, 6.8cqi, 48px);
     line-height: 1.04;
@@ -188,7 +187,6 @@
   }
   &.profile-credential-compact .credential-info h1 { font-size: clamp(20px, 5.7cqi, 34px); }
   & .credential-avatar {
-    grid-area: 1 / 2;
     aspect-ratio: 1;
     background: var(--credential-avatar-border, var(--credential-gold));
   }
