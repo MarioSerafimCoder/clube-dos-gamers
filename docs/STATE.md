@@ -1,5 +1,12 @@
 # Estado do Clube dos Gamers
 
+## Jogo do mês e ícones monocromáticos · 17/12/2026 · validação local
+
+A ficha do jogo do mês segue a composição aprovada, com bordas e sombras leves e cores adaptadas aos seis temas nos modos claro e escuro. Mídias locais correspondem à plataforma do título; plataformas desconhecidas ou múltiplas mantêm capa neutra. Os 35 ícones minimalistas aprovados compartilham grade de 32 × 32 e uma única cor em navegação, perfil, ações e reações. Foram retiradas as substituições que ocultavam ou recortavam os desenhos nos temas de console. Participação, nota, confirmação administrativa e autorização do servidor preservam seus contratos.
+
+`pnpm typecheck`, build e 97 testes passaram. O cenário Chromium autenticado local cobre as 12 combinações de tema/modo, participação, compartilhamento, ícones do perfil e largura de 320 px. Capturas e estado de teste permanecem em `.local/`, fora do Git. A revisão utiliza apenas o bundle e os Static Assets existentes, sem migrations, novas chamadas externas, consultas D1 adicionais ou dependências. Publicação na main e no domínio oficial autorizada pelo proprietário; nenhuma verificação de plano solicitada nesta entrega. [Design system](DESIGN_SYSTEM.md) · [Experiência](UX.md) · [Temas](THEMES.md)
+
+
 ## Game Boy Color, navegação flutuante e cartas 3D · 15/12/2026 · publicado
 
 O tema Game Boy Color usa carcaça violeta, carteirinha em LCD verde, comandos A/B e QR em verde-lima. A navegação móvel e o menu Criar flutuam com folga nas bordas em todos os temas. A revelação e a inspeção 3D das cartas incluem frente e verso, controle de movimento opcional e alternativa com movimento reduzido. [Temas](THEMES.md) · [Experiência](UX.md) · [Colecionáveis](COLLECTIBLES.md)

@@ -79,3 +79,9 @@ Conquistas, missões, desafios e mudanças de nível são enfileirados no servid
 Testes automatizados cobrem opt-in, deduplicação, fila/reivindicação em múltiplas sessões, reações, salvos, respostas, menções, notificação contextual e Jogando agora. O áudio/vibração do navegador em aparelho real ainda precisa de homologação.
 
 A introdução reúne identidade, preferências de jogos e jogo do mês. Continuar mais tarde preserva o último bloco salvo, inclusive para quem iniciou a versão de dez etapas. Configurações reúne conta, aparência e acessibilidade, privacidade e notificações disponíveis no dispositivo.
+
+## Jogo do mês e ícones · 17/12/2026
+
+A ficha do ciclo destaca jogo, plataforma, mês e mídia física correspondente. O estado do ciclo tem três etapas resumidas e mantém o estado detalhado em texto. Participação usa opções com ícone, rótulo e indicação semântica da seleção; avaliação e recusa permanecem disponíveis. As ações de lista e compartilhamento têm nomes visíveis. A confirmação com motivo da administração é preservada. A estrutura é comum aos seis temas, com cores e contraste pelos tokens claros e escuros.
+
+Ícones de navegação, controles, perfil e reações seguem o conjunto monocromático aprovado; estados selecionados continuam identificados pela semântica e pelas cores do controle. Marcas, fotos, artes de conquistas e QR Codes reais mantêm suas representações próprias.

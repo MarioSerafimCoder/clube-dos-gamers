@@ -118,9 +118,7 @@ export function ProfileCredential({ person, bio, progress, loading, compact, sho
     {(onEdit || onSettings) && <div className="credential-actions">
       {onEdit && <button className="secondary" type="button" onClick={onEdit}><Icon name="edit" /><span className="credential-game-key" aria-hidden="true">A</span>Editar perfil</button>}
       {onSettings && <button className="secondary" type="button" onClick={onSettings} aria-label="Configurações do perfil">
-        <svg viewBox="0 0 24 24" fill="currentColor" shapeRendering="crispEdges" aria-hidden="true">
-          <path fillRule="evenodd" d="M10 2h4v3h3V4h3v3h-1v3h3v4h-3v3h1v3h-3v-1h-3v3h-4v-3H7v1H4v-3h1v-3H2v-4h3V7H4V4h3v1h3zm0 7v1H9v4h1v1h4v-1h1v-4h-1V9z" />
-        </svg>
+        <Icon name="gear" />
         <span className="credential-game-key" aria-hidden="true">B</span>Configurações
       </button>}
       <CredentialQR name={person.name} number={credential?.number} />

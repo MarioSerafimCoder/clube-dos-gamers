@@ -27,7 +27,7 @@ export function GameQuickActions({ id, personal, rating = false, ratingDialog = 
   const picker = <div className="star-picker collection-stars" role="group" aria-label="Sua avaliação">
     {[1,2,3,4,5].map((score) => <button key={score} type="button" aria-busy={busy("rating")} disabled={!state || busy("rating")}
       aria-label={"Avaliar com " + score + (score === 1 ? " estrela" : " estrelas")} aria-pressed={state?.rating === score}
-      className={score <= (state?.rating ?? 0) ? "star active" : "star"} onClick={() => void rate(score)}>★</button>)}
+      className={score <= (state?.rating ?? 0) ? "star active" : "star"} onClick={() => void rate(score)}><Icon name="star" /></button>)}
   </div>;
   return <><div className="game-icon-actions" aria-busy={busy("favorite") || busy("library")}>
     <button className="icon-button game-favorite-action" aria-label="Favoritar jogo" aria-pressed={!!state?.favorite} aria-busy={busy("favorite")} disabled={!state || busy("favorite")} onClick={() => void change("favorite")}><Icon name="heart" /></button>
@@ -36,7 +36,7 @@ export function GameQuickActions({ id, personal, rating = false, ratingDialog = 
   {rating && (ratingDialog ? <button className="collection-rating" disabled={!state} aria-haspopup="dialog"
     aria-label={state?.rating ? "Sua avaliação: " + state.rating + " de 5. Alterar avaliação" : "Avaliar jogo"}
     onClick={(event) => { event.currentTarget.focus({ preventScroll: true }); setRatingOpen(true); }}>
-    <span className={state?.rating ? "collection-rating-star rated" : "collection-rating-star"} aria-hidden="true">★</span>
+    <span className={state?.rating ? "collection-rating-star rated" : "collection-rating-star"} aria-hidden="true"><Icon name="star" /></span>
     <span>{state?.rating ? <><strong>{state.rating}<small>/5</small></strong><small>Sua nota</small></> : "Avaliar"}</span>
     <Icon name="arrow" width="14" height="14" />
   </button> : picker)}

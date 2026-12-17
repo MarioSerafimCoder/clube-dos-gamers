@@ -2,7 +2,7 @@
 
 Na interface social, Pixelify Sans compõe títulos e Inter compõe texto e controles. O cabeçalho mede 56 px no celular e 62 px no desktop. A Home usa uma coluna para jogo do mês e publicações. A central usa cards com ações próximas ao status. Indicação e criação usam o estilo primário, ícones de ação usam o secundário, e links auxiliares usam o estilo discreto. Diálogos de atividades tornam-se folhas inferiores até 767 px e respeitam as áreas seguras. Na grade compacta do perfil, o texto da miniatura usa `--color-surface-text` sobre `--color-surface`. As duas cores mudam juntas ao trocar o tema. Os cinco temas usam os mesmos componentes e estados de foco, com animações vinculadas à preferência de movimento reduzido.
 
-Os ícones pixelados e o monitor CRT vieram do kit de design fornecido pelo clube e estão em `public/design/`. A referência mobile de 390 × 844 orienta a identidade e as cinco ações na navegação inferior. Dados e imagens ilustrativos da referência são exclusivos dos testes.
+Os controles usam o conjunto minimalista e monocromático aprovado, com geometria de 32 × 32, traço uniforme e passos discretos de pixel em `src/icon-paths.ts`. `Icon` aplica o mesmo desenho nos seis temas, herdando a cor do controle, inclusive quando selecionado. Os símbolos de hardware que substituíam ícones do perfil e da navegação deram lugar ao conjunto comum. O monitor CRT permanece em `public/design/`. A referência mobile de 390 × 844 orienta a identidade e as cinco ações na navegação inferior. Dados e imagens ilustrativos da referência são exclusivos dos testes.
 
 ## Marca oficial
 
@@ -29,3 +29,11 @@ Controles de navegação e botões usam áreas de toque de 44 px. As ações com
 O kit original fornecido pelo usuário é a fonte dos sprites do personagem. As peças mantêm a mesma origem e vêm de um atlas de 64 px por célula. O avatar é composto em canvas com interpolação desativada e usa os mesmos enquadramentos do avatar do clube. O editor divide os controles em Corpo, Rosto, Roupas e Acessórios, com prévia e restauração da seleção salva. O kit fornece oito variações de tom de pele sobre um corpo, 12 penteados com seis cores, além da opção sem cabelo. Sobrancelhas independentes não estão incluídas no material fornecido.
 
 A respiração e o balanço usam transformações no canvas. As piscadas são desacopladas por tempos variáveis. O aplicativo interrompe a animação fora da área visível ou com a aba em segundo plano. A configuração do dispositivo e `prefers-reduced-motion` suspendem a animação.
+
+## Ficha do jogo do mês
+
+A ficha de ciclo usa faixa de mês, mídia da plataforma, sinopse, ações com rótulo, etapas do ciclo e participação em grade. As bordas são finas e as sombras discretas. Superfícies, texto, foco e seleção vêm dos tokens de cada tema nos modos claro e escuro. Progresso, nota e confirmação administrativa preservam seus contratos; a opção de não participar continua disponível.
+
+A mídia usa a capa já recebida dentro de uma moldura local de cartucho, disco ou UMD. Super Nintendo tem cartucho cinza horizontal; Game Boy, NES, Nintendo 64, Advance, DS, Switch, Mega Drive e outras plataformas reconhecidas usam formatos próprios. GameCube usa disco menor. A identificação depende da plataforma do jogo, não do tema. Plataformas desconhecidas, digitais ou múltiplas mantêm capa neutra. Não há resolução externa adicional.
+
+Impacto nas franquias: R$ 0,00 adicional. Geometrias e molduras fazem parte do bundle estático existente; nenhuma nova API, consulta D1, dependência ou recurso de infraestrutura.

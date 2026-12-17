@@ -1,3 +1,5 @@
+import "./monthly-game.css";
+import { GameMedia } from "./game-media";
 import { lazy, Suspense, useState, useEffect, useRef } from "react";
 import { Hall, GameResult } from "./verdict";
 import { CatalogExplorer } from "./catalog";
@@ -23,6 +25,7 @@ import {
   ErrorBox,
   Field,
   GameCover,
+  Icon,
   Loading,
 } from "./ui";
 import { Feed } from "./feed";
@@ -192,17 +195,31 @@ function LocalGamePage({
   const d = json<GameDetails>(g.details, {}),
     my = participants.data?.find((p) => p.member === member.id);
   const localId = cycle ? g.game : g.id;
+  const selectedProgress = pending.status ?? g.myProgress ?? my?.status ?? "new";
+  const stage = !g.phase || g.phase === "playing" ? 0 : g.phase === "closed" ? 2 : 1;
+  const progressIcons = { new: "bookmark", playing: "game", tried: "dpad", finished: "flag", skip: "close" } as const;
   return (
-    <>
+    <div className={cycle ? "monthly-game-page" : undefined}>
       <a className="back" href="#/jogos">
         ← Todos os jogos
       </a>
+      {cycle ? <section className="card monthly-hero">
+        <header className="monthly-label"><span>Jogo do mês</span><time dateTime={g.month}>{formatCycleMonth(g.month)}</time></header>
+        <ErrorBox error={query.error} retry={query.retry} />
+        <div className="monthly-hero-body">
+          <GameMedia platform={g.platform} cover={d.cover} title={g.title} />
+          <div className="monthly-heading"><h1>{g.title}</h1><p>{[g.platform, g.year].filter(Boolean).join(" · ")}</p>
+            <div className="monthly-tags">{g.genre && <span>{g.genre}</span>}{d.developer && <small>{d.developer}</small>}</div>
+          </div>
+        </div>
+        {d.synopsis && <p className="monthly-synopsis">{d.synopsis}</p>}
+      </section> : <>
       <section className="card game-detail">
         <ErrorBox error={query.error} retry={query.retry} />
         <GameCover cover={d.cover} title={g.title} />
         <div>
           <small className="eyebrow">
-            {cycle ? g.month : "CATÁLOGO DO CLUBE"}
+            {"CATÁLOGO DO CLUBE"}
           </small>
           <h1>{g.title}</h1>
           <p>
@@ -214,26 +231,31 @@ function LocalGamePage({
         </div>
       </section>
       {d.synopsis && <p className="game-brief prose">{d.synopsis}</p>}
+      </>}
       <div className="game-action-toolbar">
-        {cycle ? <p className="muted">Este jogo já fez parte de um ciclo do Clube dos Gamers.</p> : <NominateGame game={{ provider: "club", id: localId }} status={g.nomination} />}
+        {!cycle && <NominateGame game={{ provider: "club", id: localId }} status={g.nomination} />}
         <div className="game-icon-actions">
           {!cycle && <GameQuickActions id={localId} provider="club" personal={{ status: null, rating: null, favorite: !!g.favorite, wishlist: !!g.wishlist }} />}
           <Suspense fallback={null}>
-            <AddToGameList iconOnly game={{ provider: "club", game: localId, title: g.title, cover: d.cover ?? null }} />
+            <AddToGameList iconOnly={!cycle} game={{ provider: "club", game: localId, title: g.title, cover: d.cover ?? null }} />
           </Suspense>
-          <GameShare inCycle={cycle} game={{ provider: "club", id: localId, title: g.title }} />
+          <GameShare inCycle={cycle} showLabel={cycle} game={{ provider: "club", id: localId, title: g.title }} />
         </div>
       </div>
       {cycle && <>
-        {g.phase && <section className="card">
-          <h2>Estado do ciclo</h2><p>{cyclePhaseLabels[g.phase]}</p>
+        {g.phase && <section className="card monthly-cycle">
+          <h2>Estado do ciclo</h2><p className="cycle-status"><span aria-hidden="true" />{cyclePhaseLabels[g.phase]}</p>
+          <ol className="cycle-track" aria-label="Etapas do ciclo">
+            {["Jogando", "Encontro e veredito", "Concluído"].map((label, index) => <li key={label} data-complete={index <= stage} aria-current={index === stage ? "step" : undefined}><span aria-hidden="true" />{label}</li>)}
+          </ol>
           {g.meeting && <a href={"#/encontro/" + g.meeting}>Ver encontro deste ciclo</a>}
           {member.role === "admin" && <CycleAdministration id={id} phase={g.phase} />}
         </section>}
       </>}
       {cycle && (
-        <section className="card">
-          <h2>Sua participação</h2>
+        <section className="card monthly-participation">
+          <h2><Icon name="game" /> Sua participação</h2>
+          <p>Como está sua aventura?</p>
           <ErrorBox error={participants.error} retry={participants.retry} />
           <ErrorBox error={error} />
           <div className="game-progress-options" role="group" aria-label="Seu progresso">
@@ -241,15 +263,17 @@ function LocalGamePage({
             {(Object.entries(progressNames) as [keyof typeof progressNames,string][]).map(([status, label]) => (
               <button key={status} type="button" disabled={saving || participants.loading || g.phase === "closed" || g.phase === "awaiting_close"}
                 aria-pressed={(pending.status ?? g.myProgress ?? my?.status ?? "new") === status}
-                onClick={() => void register({ status })}>{label}</button>
+                onClick={() => void register({ status })}><Icon name={progressIcons[status]} /><span>{label}</span>{selectedProgress === status && <Icon name="check" className="progress-check" />}</button>
             ))}
           </div>
+          <p className="monthly-progress-caption" role="status">Seu progresso: <strong>{progressNames[selectedProgress]}</strong></p>
+          <p className="monthly-rating-label">Sua avaliação no ciclo</p>
           <div className="star-picker" role="group" aria-label="Sua avaliação no ciclo">
             {[1,2,3,4,5].map((score) => <button key={score} type="button" disabled={saving || participants.loading || g.phase === "closed"}
               aria-label={"Avaliar ciclo com " + score + (score === 1 ? " estrela" : " estrelas")}
               aria-pressed={(pending.score ?? my?.score) === score}
               className={score <= (pending.score ?? g.myRating ?? my?.score ?? 0) ? "star active" : "star"}
-              onClick={() => void register({ score })}>★</button>)}
+              onClick={() => void register({ score })}><Icon name="star" /></button>)}
           </div>
         </section>
       )}
@@ -284,7 +308,7 @@ function LocalGamePage({
       <GameResult provider="club" id={localId}/>
       <h2>Conversas sobre o jogo</h2>
       <Feed filter={"game=" + (cycle ? g.game : g.id)} />
-    </>
+    </div>
   );
 }
 export function Polls() {
@@ -322,6 +346,13 @@ export function Polls() {
 }
 
 
+function formatCycleMonth(month: string) {
+  const [year, number] = month.split("-").map(Number);
+  if (!year || !number || number > 12) return month;
+  return new Intl.DateTimeFormat("pt-BR", { month: "short", year: "numeric", timeZone: "UTC" })
+    .format(new Date(Date.UTC(year, number - 1, 1))).replace(" de ", " / ").replace(".", "");
+}
+
 function CycleAdministration({ id, phase }: { id: string; phase: keyof typeof cyclePhaseLabels }) {
   const { notify } = useClub();
   const next = phase === "playing" ? ["awaiting_meeting", "Marcar como aguardando encontro"] :
@@ -331,7 +362,7 @@ function CycleAdministration({ id, phase }: { id: string; phase: keyof typeof cy
     <ActionForm label="Confirmar" submit={data => api("/admin/cycles/" + id + "/phase", "PUT", {
       phase: next[0], reason: data.get("reason"),
     })} done={() => {
-      invalidateQueries("/cycles", "/archive", "/club/month");
+      invalidateQueries("/cycles", "/cycles/" + id, "/cycles/current", "/archive", "/club/month");
       notify("Ciclo atualizado");
     }}>
       <Field name="reason" label="Motivo" required />

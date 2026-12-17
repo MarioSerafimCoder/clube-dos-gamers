@@ -1,0 +1,33 @@
+/* Keep the approved outline visible even in selected controls and console skins. */
+:root .cg-icon > path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: square;
+  stroke-linejoin: miter;
+}
+.cg-icon { flex-shrink: 0; }
+:root[data-console-theme] #root :is(.bottom-nav, .side-nav) .cg-icon {
+  background: none;
+  color: inherit;
+  clip-path: none;
+  mask: none;
+  padding: 0;
+  box-shadow: none;
+  border-radius: 0;
+}
+:root[data-console-theme] #root :is(.bottom-nav, .credential-actions, .profile-tabs, .profile-history-link) .cg-icon {
+  display: inline-block;
+  visibility: visible;
+}
+:root[data-console-theme] #root :is(.bottom-nav, .credential-actions, .profile-tabs, .profile-navigation) :is(a,button):has(> .cg-icon)::before {
+  content: none;
+  display: none;
+}
+:root[data-console-theme] #root .credential-game-key { display: none; }
+:root[data-console-theme] #root :is(.quick-actions-dialog, .credential-dialog) header > .icon-button:has(> .cg-icon) {
+  background-image: none;
+}
+:root[data-console-theme] #root :is(.quick-actions-dialog, .credential-dialog) header > .icon-button > .cg-icon {
+  visibility: visible;
+}
