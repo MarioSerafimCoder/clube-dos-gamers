@@ -688,7 +688,8 @@ function App() {
                 <Suspense fallback={<Loading />}><MeetingPage key={route} id={parts[1]}
                   showAvailability={routeParams.get("disponibilidade") === "1"} /></Suspense>
               ) : section === "perfil" && parts[2] === "temas" ? (
-                parts[1] === member.id ? <Suspense fallback={<Loading />}><ConsoleThemeSettings appearance={appearance} update={updateAppearance} /></Suspense>
+                parts[1] === member.id ? <Suspense fallback={<Loading />}><ConsoleThemeSettings appearance={appearance}
+                  update={updateAppearance} fromSettings={routeParams.get("origem") === "configuracoes"} /></Suspense>
                   : <Empty>As preferências de aparência são privadas. <a href={"#/perfil/" + member.id}>Voltar ao meu perfil</a></Empty>
               ) : section === "perfil" ? (
                 <Suspense fallback={<Loading />}><ProfilePage key={parts[1] ?? member.id} id={parts[1] ?? member.id}
@@ -1058,7 +1059,7 @@ function Settings({
           {member.role === "admin" && <a className="button secondary" href="#/admin">Administração do clube</a>}
         </div>
       </SettingsGroup>
-      <SettingsGroup title="Aparência e temas"><ThemeEntry appearance={appearance} memberId={member.id} /></SettingsGroup>
+      <SettingsGroup title="Aparência e temas"><ThemeEntry appearance={appearance} memberId={member.id} fromSettings /></SettingsGroup>
       <SettingsGroup title="Acessibilidade">
         <Suspense fallback={<Loading />}><AppearanceSettings appearance={appearance} update={updateAppearance} /></Suspense>
       </SettingsGroup>

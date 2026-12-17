@@ -1,11 +1,13 @@
 import { arcadePalette, consoleThemes, themes, type Appearance } from "../shared/appearance";
 import { Icon } from "./ui";
 
-export function ThemeEntry({ appearance, memberId }: { appearance: Appearance; memberId: string }) {
+export function ThemeEntry({ appearance, memberId, fromSettings = false }: {
+  appearance: Appearance; memberId: string; fromSettings?: boolean;
+}) {
   const selected = appearance.consoleTheme && consoleThemes[appearance.consoleTheme];
   const palette = selected?.palette ?? (appearance.theme === "modern" ? arcadePalette :
     ["var(--bg)", "var(--surface)", "var(--focus)", "var(--text)"]);
-  return <a className="theme-entry" href={"#/perfil/" + encodeURIComponent(memberId) + "/temas"}>
+  return <a className="theme-entry" href={"#/perfil/" + encodeURIComponent(memberId) + "/temas" + (fromSettings ? "?origem=configuracoes" : "")}>
     <span className="theme-entry-copy">
       <span className="theme-entry-icon"><Icon name="palette" /></span>
       <span className="theme-entry-label"><strong>Temas</strong><small>{selected?.name ?? themes[appearance.theme]}</small></span>

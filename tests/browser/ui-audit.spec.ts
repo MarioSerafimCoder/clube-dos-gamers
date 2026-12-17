@@ -145,6 +145,51 @@ for (const theme of themes) for (const mode of ["light", "dark"] as const) {
   });
 }
 
+test("seleção móvel aplica e desfaz sem rolar, com prévia separada da escolha em uso", async ({ page }) => {
+  await prepare(page, "modern", "light");
+  const writes: string[] = [];
+  await page.route("**/api/appearance", async route => {
+    if (route.request().method() !== "PUT") return route.fallback();
+    const { consoleTheme } = route.request().postDataJSON();
+    writes.push(consoleTheme ?? "modern");
+    await route.fulfill({ json: { ...defaultAppearance, consoleTheme, mode: "light" } });
+  });
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto("/#/configuracoes");
+  await page.getByText("Aparência e temas", { exact: true }).click();
+  await page.locator(".theme-entry").click();
+  await expect(page.getByRole("heading", { name: "Temas", exact: true })).toBeVisible();
+  const apply = page.getByRole("button", { name: "Aplicar tema" });
+  await expect(apply).toBeInViewport({ ratio: 1 });
+  await expect(apply).toBeDisabled();
+  await expect(page.getByRole("navigation", { name: "Navegação principal móvel" })).toBeHidden();
+
+  await page.getByRole("button", { name: "Super Nintendo", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Arcade Moderno, em uso" })).toBeVisible();
+  await expect(page.getByText("Prévia · Ainda não aplicada")).toBeVisible();
+  expect(writes).toEqual([]);
+  await expect(apply).toBeInViewport({ ratio: 1 });
+  await apply.click();
+  await expect(page.getByText("Tema aplicado.", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Super Nintendo, em uso" })).toBeVisible();
+  expect(writes).toEqual(["snes"]);
+
+  await page.getByRole("button", { name: "Desfazer" }).click();
+  await expect(page.getByText("Tema anterior restaurado.")).toBeVisible();
+  expect(writes).toEqual(["snes", "modern"]);
+  await page.getByRole("button", { name: "Perfil", exact: true }).click();
+  await page.getByRole("button", { name: "Ampliar prévia" }).click();
+  await expect(page.getByRole("dialog", { name: "Arcade Moderno · Perfil" })).toBeVisible();
+  await page.getByRole("button", { name: "Fechar", exact: true }).click();
+  await page.getByRole("button", { name: "Mega Drive", exact: true }).click();
+  await expect(page.getByText("Tema anterior restaurado.")).toHaveCount(0);
+  await expect(apply).toBeInViewport({ ratio: 1 });
+  await page.getByRole("button", { name: "Cancelar" }).click();
+  await expect(page).toHaveURL(/#\/configuracoes$/);
+  await expect(page.locator("html")).toHaveAttribute("data-console-theme", "modern");
+  expect(writes).toEqual(["snes", "modern"]);
+});
+
 test("preserva links legados, seções privadas, filtros e o compositor", async ({ page }) => {
   const calls = await prepare(page, "modern", "dark");
   await page.setViewportSize({ width: 320, height: 844 });

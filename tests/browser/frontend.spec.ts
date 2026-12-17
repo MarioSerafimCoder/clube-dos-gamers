@@ -816,23 +816,23 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
   const currentMemberId = await page.evaluate(async () => ((await (await fetch("/api/me")).json()) as { id: string }).id);
   chronoPreviewEnabled = true;
   const consoleThemes = [
-    { id: "snes", name: "Super Nintendo", year: "1990" },
-    { id: "playstation", name: "PlayStation", year: "1994" },
-    { id: "gameboy", name: "Game Boy", year: "1989" },
-    { id: "gameboy-color", name: "Game Boy Color", year: "1998" },
-    { id: "megadrive", name: "Mega Drive", year: "1988" },
+    { id: "snes", name: "Super Nintendo" },
+    { id: "playstation", name: "PlayStation" },
+    { id: "gameboy", name: "Game Boy" },
+    { id: "gameboy-color", name: "Game Boy Color" },
+    { id: "megadrive", name: "Mega Drive" },
   ];
   await page.goto("/#/perfil/" + currentMemberId);
   if (!await page.locator(".theme-entry").isVisible()) await page.getByRole("button", { name: "Configurações do perfil" }).click();
   await expect(page.locator(".theme-entry")).toBeVisible();
   await page.locator(".theme-entry").click();
-  await expect(page.getByRole("heading", { name: "Escolha seu tema" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Temas" })).toBeVisible();
   await page.reload();
-  await expect(page.getByRole("heading", { name: "Escolha seu tema" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Temas" })).toBeVisible();
   for (const theme of consoleThemes) {
     await page.goto("/#/perfil/" + currentMemberId + "/temas");
-    await expect(page.getByRole("heading", { name: "Escolha seu tema" })).toBeVisible();
-    const card = page.getByRole("button", { name: new RegExp(theme.name + ", " + theme.year) });
+    await expect(page.getByRole("heading", { name: "Temas" })).toBeVisible();
+    const card = page.getByRole("button", { name: new RegExp("^" + theme.name + "(, em uso)?$") });
     requests = [];
     await card.click();
     await expect(page.locator("html")).toHaveAttribute("data-console-theme", theme.id);
@@ -853,7 +853,7 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
       await page.screenshot({ path: screenshots + "/theme-" + theme.id + "-" + mode + "-preview.png" });
     }
     await page.getByRole("button", { name: "Aplicar tema" }).click();
-    await expect(page.getByRole("button", { name: "✓ Tema aplicado" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Desfazer" })).toBeVisible();
     expect(requests.filter((request) => request.includes("/api/posts"))).toEqual([]);
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.evaluate(() => window.scrollTo(0, 0));
@@ -893,7 +893,7 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
     await page.goto("/#/perfil/" + currentMemberId + "/temas");
     await page.getByRole("button", { name: "Escuro", exact: true }).click();
     await page.getByRole("button", { name: "Aplicar tema" }).click();
-    await expect(page.getByRole("button", { name: "✓ Tema aplicado" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Desfazer" })).toBeVisible();
     await page.goto("/#/perfil/" + currentMemberId);
     await page.getByRole("button", { name: "Configurações do perfil" }).click();
     await expect(page.locator(".theme-entry")).toBeVisible();
@@ -911,7 +911,7 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
   for (const width of [320, 360, 375, 390, 430, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: width >= 768 ? 900 : 844 });
     await page.goto("/#/perfil/" + currentMemberId + "/temas");
-    await expect(page.getByRole("heading", { name: "Escolha seu tema" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Temas" })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
     if (width === 320) {
       const entryWidth = await page.locator("#main-content").evaluate((main: HTMLElement) => {
@@ -937,8 +937,8 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
 
   const otherTab = await context.newPage();
   await otherTab.goto("/#/perfil/" + currentMemberId + "/temas");
-  await expect(otherTab.getByRole("heading", { name: "Escolha seu tema" })).toBeVisible();
-  await otherTab.getByRole("button", { name: /PlayStation, 1994/ }).click();
+  await expect(otherTab.getByRole("heading", { name: "Temas" })).toBeVisible();
+  await otherTab.getByRole("button", { name: /^PlayStation/ }).click();
   await otherTab.getByRole("button", { name: "Aplicar tema" }).click();
   await expect(otherTab.locator("html")).toHaveAttribute("data-console-theme", "playstation");
   await expect(page.locator("html")).toHaveAttribute("data-console-theme", "playstation");
@@ -951,9 +951,9 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
   await expect(page.locator("html")).toHaveAttribute("data-console-theme", "playstation");
 
   await page.goto("/#/perfil/" + currentMemberId + "/temas");
-  await expect(page.getByRole("heading", { name: "Escolha seu tema" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Temas" })).toBeVisible();
   await context.setOffline(true);
-  await page.getByRole("button", { name: /Game Boy, 1989/ }).click();
+  await page.getByRole("button", { name: /^Game Boy(, em uso)?$/ }).click();
   await page.getByRole("button", { name: "Aplicar tema" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-console-theme", "gameboy");
   await expect.poll(() => page.evaluate((id) => localStorage.getItem("clube-appearance-pending:" + id), currentMemberId)).not.toBeNull();

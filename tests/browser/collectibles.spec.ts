@@ -470,7 +470,8 @@ test("administração real do D1 local emite, exporta, resgata e mantém a carta
   for (const theme of [...Object.keys(consoleThemes), "modern"]) {
     await page.getByRole("dialog").getByLabel("Fechar", { exact: true }).click();
     await page.goto(profile + "/temas");
-    await page.locator('[aria-describedby="theme-description-' + theme + '"]').click();
+    const label = theme === "modern" ? "Arcade Moderno" : consoleThemes[theme as keyof typeof consoleThemes].name;
+    await page.getByRole("button", { name: new RegExp("^" + label + "(, em uso)?$") }).click();
     await page.getByRole("button", { name: "Aplicar tema" }).click();
     await expect(page.getByText("Tema aplicado.", { exact: true })).toBeVisible();
     await page.goto(profile + "/acervo");

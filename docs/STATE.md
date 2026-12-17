@@ -1,5 +1,9 @@
 # Estado do Clube dos Gamers
 
+## Galeria de temas para celular · 17/12/2026
+
+A galeria abre com exemplos do Início e da carteirinha, prévia ampliável e seis opções de tema. O rodapé móvel mantém “Aplicar tema” visível e permite desfazer a última aplicação. A navegação distingue a prévia do tema em uso e retorna à origem. A prévia usa dados de exemplo e recursos locais. A gravação e o desfazer explícito usam a rota de aparência existente. Sem novas dependências, migrations ou serviços. [Contrato dos temas](THEMES.md)
+
 ## Jogo do mês e ícones monocromáticos · 17/12/2026 · validação local
 
 A ficha do jogo do mês segue a composição aprovada, com bordas e sombras leves e cores adaptadas aos seis temas nos modos claro e escuro. Mídias locais correspondem à plataforma do título; plataformas desconhecidas ou múltiplas mantêm capa neutra. Os 35 ícones minimalistas aprovados compartilham grade de 32 × 32 e uma única cor em navegação, perfil, ações e reações. Foram retiradas as substituições que ocultavam ou recortavam os desenhos nos temas de console. Participação, nota, confirmação administrativa e autorização do servidor preservam seus contratos.

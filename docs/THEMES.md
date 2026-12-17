@@ -1,10 +1,10 @@
 # Temas do Clube dos Gamers
 
-O seletor fica no perfil da própria conta em `#/perfil/:id/temas`, com atalho em Aparência e temas nas Configurações. A grade de duas colunas reúne o Arcade Moderno e cinco identidades de console com ilustrações em pixel art, amostras de cores e ano de lançamento. O contorno e o selo identificam a seleção. A prévia usa o fundo, o texto, as ações e a aba selecionada do tema e da luminosidade em edição. A escolha é gravada depois de “Aplicar tema”. Cancelar restaura a preferência aplicada.
+O seletor fica no perfil da própria conta em `#/perfil/:id/temas`, com atalho em Aparência e temas nas Configurações. A galeria reúne o Arcade Moderno e cinco identidades de console com ilustrações em pixel art. A prévia mostra exemplos do Início e da carteirinha com o tema e a luminosidade escolhidos. É possível ampliar a prévia e deslizar sobre ela para alternar entre temas. O selo “Em uso” indica o tema salvo.
 
-A prévia em modo automático acompanha a luminosidade do sistema enquanto o seletor está aberto. Sair da página restaura a última escolha confirmada. Uma escolha salva com conexão descarta a pendência offline anterior do mesmo dispositivo.
+A prévia em modo automático acompanha a luminosidade do sistema. “Aplicar tema” grava a escolha e oferece “Desfazer”. Voltar leva à origem e restaura a escolha salva. Uma escolha salva com conexão descarta a pendência offline anterior do mesmo dispositivo.
 
-Em telas móveis, o seletor abre com uma transição de opacidade. A largura permanece dentro da tela desde o primeiro quadro, inclusive a 320 px.
+No celular, o rodapé da galeria ocupa o lugar da navegação inferior e mantém “Aplicar tema” visível durante a rolagem, inclusive a 320 px.
 
 As cinco ilustrações fornecidas pelo clube foram recortadas em WebP transparente e somam 57.494 bytes. Elas carregam ao abrir o seletor pelos Static Assets existentes. O mascote usa a marca do Arcade Moderno. A atualização visual não acrescenta consumo das franquias do Worker e do D1 ou chamadas a serviços externos. [Política de custo zero](../ZERO_COST_POLICY.md)
 

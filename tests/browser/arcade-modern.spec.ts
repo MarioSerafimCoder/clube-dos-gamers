@@ -87,7 +87,7 @@ test("Início V4 segue o modo do dispositivo e mantém apenas o jogo e o feed", 
     ["/ciclo/" + cycleId, "Aventura V4", "04-detalhe"],
     ["/clube", "Clube", "05-central"],
     ["/perfil/" + member.id, "Integrante V4", "17-perfil"],
-    ["/perfil/" + member.id + "/temas", "Escolha seu tema", "25-aparencia"],
+    ["/perfil/" + member.id + "/temas", "Temas", "25-aparencia"],
   ];
   for (const [route, heading, file] of pages) {
     await page.goto("/#" + route);

@@ -1,91 +1,135 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { arcadePalette, appearanceModes, consoleThemes, themes, type Appearance, type AppearanceMode, type ConsoleTheme } from "../shared/appearance";
+import { useEffect, useLayoutEffect, useRef, useState, type TouchEvent } from "react";
+import { appearanceModes, consoleThemes, themes, type Appearance, type AppearanceMode, type ConsoleTheme } from "../shared/appearance";
 import { api, invalidateQueries } from "./api";
 import { useClub } from "./context";
 import { appearanceChange, applyAppearance, clearQueuedAppearance, queueAppearance, readQueuedAppearance } from "./appearance-client";
-import { ErrorBox, Icon } from "./ui";
+import { ProfileCredential } from "./profile-credential";
+import { Icon, Modal } from "./ui";
 import "./console-theme-settings.css";
 
-const themeIds = Object.keys(consoleThemes) as ConsoleTheme[];
-const summaries: Record<ConsoleTheme, string> = {
-  snes: "16 bits · Cinza-lilás e violeta, com detalhes do controle.",
-  playstation: "32 bits · Cinza de console e seleção azul.",
-  gameboy: "LCD portátil · Oliva e creme com o visual clássico.",
-  "gameboy-color": "8 bits portátil · A evolução colorida em violeta.",
-  megadrive: "16 bits · Grafite, azul elétrico e seleção amarela.",
-};
+type ThemeChoice = ConsoleTheme | "modern";
+type ThemePreference = Pick<Appearance, "consoleTheme" | "theme" | "mode">;
+type PreviewScreen = "home" | "profile";
+const themeIds: ThemeChoice[] = ["modern", ...Object.keys(consoleThemes) as ConsoleTheme[]];
+const exampleMember = { id: "exemplo", name: "Jogador do Clube", nickname: null, avatar: null };
+const exampleProgress = { level: 3, title: "Jogador", xp: 78, played: 3, credential: { number: 12, joined: 1796428800 }, badgeCodes: ["registered-1"], badgeCount: 1 };
 
-function ThemeChoice({ id, selected, disabled, onClick }: {
-  id: ConsoleTheme | "modern"; selected: boolean; disabled: boolean; onClick: () => void;
-}) {
-  const theme = id === "modern" ? null : consoleThemes[id];
-  const name = theme?.name ?? "Arcade Moderno";
-  const palette = theme?.palette ?? arcadePalette;
-  const descriptionId = "theme-description-" + id;
-  return <button type="button" className="theme-choice" disabled={disabled} aria-pressed={selected}
-    aria-label={theme ? `${name}, ${theme.year}, ${theme.generation}` : name}
-    aria-describedby={descriptionId} onClick={onClick}>
-    <span className="theme-choice-heading">
-      <span>{name}</span>
-      {selected
-        ? <span className="theme-choice-check"><Icon name="check" /></span>
-        : theme && <span className="theme-choice-year" aria-hidden="true">{theme.year}</span>}
-    </span>
-    <span className="theme-choice-body">
-      <span className="theme-choice-art">
-        {theme
-          ? <img src={`/design/theme-consoles/${id}.webp`} alt="" width="136" height="114" decoding="async" />
-          : <span className="theme-arcade-mascot" aria-hidden="true" />}
-      </span>
-      <span className="theme-choice-details">
-        <span className="theme-swatches" aria-hidden="true">
-          {palette.map((color) => <i key={color} style={{ backgroundColor: color }} />)}
-        </span>
-        <span className="theme-choice-description" id={descriptionId}>
-          {id === "modern" ? "Tema oficial · Claro e escuro." : summaries[id]}
-        </span>
-      </span>
-    </span>
-  </button>;
+function themeName(preference: ThemePreference) {
+  return preference.consoleTheme ? consoleThemes[preference.consoleTheme].name : themes[preference.theme];
 }
 
-export default function ConsoleThemeSettings({ appearance, update }: { appearance: Appearance; update: (next: Appearance) => void }) {
+function samePreference(a: ThemePreference, b: ThemePreference) {
+  return a.consoleTheme === b.consoleTheme && a.theme === b.theme && a.mode === b.mode;
+}
+
+function ThemeArtwork({ id }: { id: ThemeChoice }) {
+  return id === "modern"
+    ? <span className="theme-arcade-mascot" aria-hidden="true" />
+    : <img src={`/design/theme-consoles/${id}.webp`} alt="" width="136" height="114" decoding="async" />;
+}
+
+function PreviewScreenContent({ screen, selectScreen }: { screen: PreviewScreen; selectScreen?: (screen: PreviewScreen) => void }) {
+  return <div className="theme-preview-screen">
+    <div className="theme-preview-brand" aria-hidden="true">
+      <span className="brand-logo" />
+      <Icon name="bell" />
+    </div>
+    <div className="theme-preview-page" aria-hidden="true" inert>
+      {screen === "home" ? <div className="month-card compact">
+        <div className="month-content">
+          <small className="eyebrow">Jogo do mês</small>
+          <h2>Chrono Trigger</h2>
+          <p className="muted">1995 · Super Nintendo</p>
+          <span className="button cream">Ver detalhes</span>
+        </div>
+        <div className="game-cover theme-preview-cover"><ThemeArtwork id="snes" /></div>
+      </div> : <ProfileCredential person={exampleMember} progress={exampleProgress}
+        loading={false} showProgress onXpGuide={() => {}} />}
+    </div>
+    <div className="theme-preview-nav" role={selectScreen ? "group" : undefined}
+      aria-label={selectScreen ? "Tela da prévia" : undefined} aria-hidden={!selectScreen}>
+      {([["home", "Início"], ["game", "Jogos"], ["plus", "Criar"], ["people", "Clube"], ["user", "Perfil"]] as const)
+        .map(([icon, label]) => {
+          const destination = icon === "home" ? "home" : icon === "user" ? "profile" : null;
+          return destination && selectScreen
+            ? <button key={icon} type="button" aria-pressed={screen === destination}
+                onClick={() => selectScreen(destination)}><Icon name={icon} />{label}</button>
+            : <span key={icon} aria-hidden="true" data-active={screen === destination}><Icon name={icon} />{label}</span>;
+        })}
+    </div>
+  </div>;
+}
+
+export default function ConsoleThemeSettings({ appearance, update, fromSettings }: {
+  appearance: Appearance; update: (next: Appearance) => void; fromSettings: boolean;
+}) {
   const { member, playFeedback } = useClub();
-  const [draftTheme, setDraftTheme] = useState<ConsoleTheme | null>(appearance.consoleTheme);
-  const [draftBase, setDraftBase] = useState(appearance.theme);
-  const [draftMode, setDraftMode] = useState<AppearanceMode>(appearance.mode);
+  const [draft, setDraft] = useState<ThemePreference>(() => ({
+    consoleTheme: appearance.consoleTheme, theme: appearance.theme, mode: appearance.mode,
+  }));
+  const [screen, setScreen] = useState<PreviewScreen>("home");
+  const [expanded, setExpanded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
-  const [confirmation, setConfirmation] = useState(false);
-  const changed = appearance.consoleTheme !== draftTheme || appearance.theme !== draftBase || appearance.mode !== draftMode;
+  const [lastSave, setLastSave] = useState<{ previous: ThemePreference; saved: ThemePreference } | null>(null);
   const confirmed = useRef(appearance);
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
+  const changed = !samePreference(appearance, draft);
+  const canUndo = !changed && lastSave && samePreference(appearance, lastSave.saved);
+  const selectedId = draft.consoleTheme ?? (draft.theme === "modern" ? "modern" : null);
+  const savedId = appearance.consoleTheme ?? (appearance.theme === "modern" ? "modern" : null);
+  const name = themeName(draft);
+  const back = fromSettings ? "/configuracoes" : "/perfil/" + encodeURIComponent(member.id);
 
   useLayoutEffect(() => { confirmed.current = appearance; }, [appearance]);
-  useEffect(() => { setDraftTheme(appearance.consoleTheme); setDraftBase(appearance.theme); setDraftMode(appearance.mode); }, [appearance.consoleTheme, appearance.theme, appearance.mode]);
+  const { consoleTheme, theme, mode } = appearance;
+  useEffect(() => { setDraft({ consoleTheme, theme, mode }); }, [consoleTheme, theme, mode]);
   useEffect(() => {
-    const draft = { ...appearance, theme: draftBase, consoleTheme: draftTheme, mode: draftMode };
+    const preview = () => applyAppearance(member.id, { ...appearance, ...draft });
     const system = matchMedia("(prefers-color-scheme: dark)");
-    const preview = () => applyAppearance(member.id, draft);
     preview();
     system.addEventListener("change", preview);
     return () => system.removeEventListener("change", preview);
-  }, [member.id, appearance, draftBase, draftTheme, draftMode]);
+  }, [member.id, appearance, draft]);
   useEffect(() => () => { applyAppearance(member.id, confirmed.current); }, [member.id]);
 
-  function selectTheme(theme: ConsoleTheme | "modern") {
-    if (theme === "modern") setDraftBase("modern");
-    setDraftTheme(theme === "modern" ? null : theme);
+  function changeDraft(next: ThemePreference) {
+    if (busy || samePreference(draft, next)) return;
+    setStatus("");
+    setError("");
+    setDraft(next);
     playFeedback("select");
   }
 
-  async function save() {
-    setBusy(true); setError("");
-    const next: Appearance = { ...appearance, theme: draftBase, consoleTheme: draftTheme, mode: draftMode };
+  function selectTheme(id: ThemeChoice) {
+    changeDraft({ ...draft, consoleTheme: id === "modern" ? null : id,
+      theme: id === "modern" ? "modern" : draft.theme });
+  }
+
+  function finishSwipe(event: TouchEvent<HTMLDivElement>) {
+    const start = touchStart.current;
+    const touch = event.changedTouches[0];
+    touchStart.current = null;
+    if (!start || !touch) return;
+    const dx = touch.clientX - start.x;
+    const dy = touch.clientY - start.y;
+    if (Math.abs(dx) < 44 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    const current = selectedId ? themeIds.indexOf(selectedId) : -1;
+    const next = current < 0 ? 0 : (current + (dx < 0 ? 1 : -1) + themeIds.length) % themeIds.length;
+    selectTheme(themeIds[next]);
+  }
+
+  async function save(preference: ThemePreference, undo = false) {
+    if (busy || samePreference(appearance, preference)) return;
+    setBusy(true);
+    setError("");
+    setStatus("");
+    const next = { ...appearance, theme: preference.theme, consoleTheme: preference.consoleTheme, mode: preference.mode };
     let offline = !navigator.onLine;
     try {
       let saved = next;
-      if (navigator.onLine) {
+      if (!offline) {
         try {
           const queued = readQueuedAppearance(member.id);
           const { patch, expected } = appearanceChange(appearance, next);
@@ -93,67 +137,87 @@ export default function ConsoleThemeSettings({ appearance, update }: { appearanc
             ...queued?.patch, ...patch, expected: { ...expected, ...queued?.expected },
           });
           clearQueuedAppearance(member.id);
-        }
-        catch (reason) {
+        } catch (reason) {
           if (!(reason instanceof TypeError)) throw reason;
           offline = true;
-          queueAppearance(member.id, appearance, next);
         }
-      } else {
-        queueAppearance(member.id, appearance, next);
       }
+      if (offline) queueAppearance(member.id, appearance, next);
       confirmed.current = saved;
       update(saved);
       invalidateQueries("/appearance");
-      setStatus(offline ? "Tema salvo neste dispositivo. Será sincronizado ao reconectar." : "Tema aplicado.");
+      setLastSave(undo ? null : { previous: appearance, saved });
+      setStatus(offline ? "Salvo neste aparelho. Sincroniza ao reconectar."
+        : undo ? "Tema anterior restaurado." : "Tema aplicado.");
       playFeedback("confirm");
-      setConfirmation(true);
-      window.setTimeout(() => setConfirmation(false), 900);
     } catch (reason) {
       setError((reason as Error).message);
-    } finally { setBusy(false); }
-  }
-
-  function cancel() {
-    applyAppearance(member.id, appearance);
-    location.hash = "/perfil/" + encodeURIComponent(member.id);
+    } finally {
+      setBusy(false);
+    }
   }
 
   return <section className="theme-picker" aria-labelledby="theme-picker-title">
     <header className="theme-picker-heading">
-      <h1 id="theme-picker-title"><Icon name="game" /> Escolha seu tema</h1>
-      <p>Escolha a identidade oficial ou um dos cinco consoles clássicos.</p>
+      <button className="theme-back" type="button" aria-label="Cancelar" disabled={busy}
+        onClick={() => { location.hash = back; }}><Icon name="arrow" transform="rotate(180)" /></button>
+      <div>
+        <h1 id="theme-picker-title">Temas</h1>
+        <p>Em uso <strong>{themeName(appearance)}</strong></p>
+      </div>
     </header>
-    <ErrorBox error={error} />
-    {status && <p className="theme-feedback" role="status">{status}</p>}
+    <section className="theme-preview" aria-labelledby="theme-preview-title">
+      <div className="theme-preview-toolbar">
+        <div>
+          <h2 id="theme-preview-title">Prévia do tema</h2>
+          <strong aria-live="polite">{name}</strong>
+        </div>
+        <button type="button" className="theme-expand" aria-label="Ampliar prévia" onClick={() => setExpanded(true)}>
+          <Icon name="expand" />
+        </button>
+      </div>
+      <div className="theme-preview-gesture" onTouchStart={(event) => {
+        const touch = event.touches.length === 1 ? event.touches[0] : null;
+        touchStart.current = touch ? { x: touch.clientX, y: touch.clientY } : null;
+      }} onTouchCancel={() => { touchStart.current = null; }} onTouchEnd={finishSwipe}>
+        <PreviewScreenContent screen={screen} selectScreen={setScreen} />
+      </div>
+    </section>
     <div className="theme-grid" role="group" aria-label="Temas disponíveis">
-      <ThemeChoice id="modern" selected={draftTheme === null && draftBase === "modern"} disabled={busy}
-        onClick={() => selectTheme("modern")} />
-      {themeIds.map((id) => <ThemeChoice key={id} id={id} selected={draftTheme === id} disabled={busy}
-        onClick={() => selectTheme(id)} />)}
+      {themeIds.map((id) => {
+        const label = id === "modern" ? themes.modern : consoleThemes[id].name;
+        return <button key={id} type="button" className="theme-choice" disabled={busy}
+          aria-pressed={selectedId === id} aria-label={savedId === id ? label + ", em uso" : label}
+          onClick={() => selectTheme(id)}>
+          <span className="theme-choice-art"><ThemeArtwork id={id} /></span>
+          <span className="theme-choice-name">{label}</span>
+          {savedId === id && <span className="theme-choice-saved">Em uso</span>}
+          {selectedId === id && <span className="theme-choice-check"><Icon name="check" /></span>}
+        </button>;
+      })}
     </div>
     <section className="theme-lighting" aria-labelledby="theme-mode-title">
       <h2 id="theme-mode-title">Luminosidade</h2>
       <div className="theme-mode" role="group" aria-label="Modo de luminosidade">
         {(Object.entries(appearanceModes) as [AppearanceMode, string][]).map(([mode, label]) =>
-          <button type="button" key={mode} disabled={busy} aria-pressed={draftMode === mode} onClick={() => setDraftMode(mode)}>{label}</button>)}
+          <button type="button" key={mode} disabled={busy} aria-pressed={draft.mode === mode}
+            onClick={() => changeDraft({ ...draft, mode })}>{label}</button>)}
       </div>
     </section>
-    <section className="theme-preview" aria-labelledby="theme-preview-title">
-      <h2 id="theme-preview-title">Prévia do tema</h2>
-      <strong>{draftTheme ? consoleThemes[draftTheme].name : themes[draftBase]}</strong>
-      <p>Encontre jogos e acompanhe o clube.</p>
-      <div className="row theme-preview-actions" aria-hidden="true">
-        <span className="primary">Ação principal</span>
-        <span className="secondary">Ação secundária</span>
-        <span className="theme-preview-selected">Aba selecionada</span>
+    <footer className="theme-actions">
+      <div className="theme-action-inner">
+        {error && <p className="theme-action-error" role="alert">{error}</p>}
+        <p className="theme-action-status" role="status">{changed ? "Prévia · Ainda não aplicada" : status || "Tema em uso"}</p>
+        <button className={canUndo ? "theme-undo" : "theme-apply"} type="button"
+          aria-busy={busy} disabled={busy || (!changed && !canUndo)}
+          onClick={() => void (canUndo ? save(lastSave.previous, true) : save(draft))}>
+          {busy ? "Salvando…" : canUndo ? "Desfazer" : "Aplicar tema"}
+        </button>
       </div>
-    </section>
-    <div className="theme-actions">
-      <button type="button" disabled={busy} onClick={cancel}>Cancelar</button>
-      <button className={"theme-apply" + (confirmation ? " theme-confirmation" : "")} type="button" aria-busy={busy} disabled={busy || !changed} onClick={() => void save()}>
-        {busy ? "Aplicando…" : confirmation ? "✓ Tema aplicado" : "Aplicar tema"}
-      </button>
-    </div>
+    </footer>
+    {expanded && <Modal title={name + " · " + (screen === "home" ? "Início" : "Perfil")}
+      className="theme-preview-dialog" close={() => setExpanded(false)} swipeToClose={false}>
+      <PreviewScreenContent screen={screen} />
+    </Modal>}
   </section>;
 }
