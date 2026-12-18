@@ -470,7 +470,7 @@
       border-radius: 9px;
       box-shadow: inset 0 1px #e0d9ea66, 0 2px 3px #1713204a;
     }
-    & .month-card.compact {
+    & :is(.month-card, .month-empty).compact {
       --text: #f6f4ff;
       --muted: #d2d9f8;
       color: var(--text);
@@ -480,7 +480,7 @@
         radial-gradient(ellipse at 70% 36%, #353e7d, #161a38 82%) #161a38;
       box-shadow: inset 0 1px 1px #a9acc35c, 0 2px 3px #1713204a;
     }
-    & .month-card.compact :is(.eyebrow, .muted) { color: var(--muted); }
+    & :is(.month-card, .month-empty).compact :is(.eyebrow, .muted, a:not(.button)) { color: var(--muted); }
     & .quick-actions-grid .quick-action {
       padding: 10px 15px;
       border-color: #928699;

@@ -61,8 +61,11 @@ test("Mega Drive preserva o conteúdo e aplica o visual aprovado nas cinco área
   await expect(home).toHaveCSS("color", selected);
   await expectSymbol(home, "home");
   await expectSymbol(create, "plus");
-  await expect(page.locator(".topbar")).toHaveCSS("background-image", /md-profile\/header/);
-  await expect(page.locator(".topbar")).toHaveCSS("background-size", /min\(64%, 290px\) auto/);
+  const header = page.locator(".topbar");
+  await expect(header).toHaveCSS("background-image", /md-profile\/vent/);
+  expect((await header.boundingBox())!.height).toBeGreaterThanOrEqual(64);
+  await expect(header.locator(".brand-logo")).toHaveCSS("opacity", "1");
+  expect(await header.evaluate(el => getComputedStyle(el, "::before").backgroundImage)).toContain("megadrive.png");
   expect(await game.evaluate(card => getComputedStyle(card, "::before").backgroundImage)).toContain("/design/mega-drive-grid.svg");
   await expectDetailsWithinFrame();
   await page.screenshot({ path: testInfo.outputPath("mega-drive-inicio-escuro.png") });
@@ -158,7 +161,7 @@ test("Mega Drive preserva o conteúdo e aplica o visual aprovado nas cinco área
   await expect(create).toHaveCSS("background-image", /rgb\(184, 0, 16\)/);
   await home.click();
   await expect(game.getByRole("heading")).toHaveText("Horizonte de Aço");
-  await expect(nav).not.toHaveCSS("background-image", /md-profile\/deck\.webp/);
+  await expect(nav).toHaveCSS("background-image", /md-profile\/deck\.webp/);
   await expectSymbol(home, "home");
   await expectDetailsWithinFrame();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

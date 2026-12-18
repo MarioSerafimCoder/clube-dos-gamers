@@ -1,0 +1,208 @@
+/* Reuse each credential's display and key finishes outside the profile. */
+:root[data-console-theme="modern"] {
+  --panel-key: #18181c;
+  --panel-ink: #f9efdf;
+  --panel-accent: #ffc128;
+  --panel-edge: inset 3px 0 #ff253e, inset 0 -2px #09090b;
+
+  & :is(.month-card, .month-empty).compact {
+    background:
+      linear-gradient(115deg, var(--credential-red) 20%, var(--credential-gold) 20% 78%, transparent 78%) left bottom / 42% 5px no-repeat,
+      repeating-linear-gradient(135deg, #ffffff04 0 1px, transparent 1px 4px),
+      linear-gradient(118deg, var(--credential-paper) 42%, #16171b);
+    border: 1px solid var(--credential-line);
+    color: var(--credential-ink);
+  }
+  & :is(.month-card, .month-empty).compact :is(.eyebrow, a:not(.button)) { color: var(--credential-gold); }
+  & .month-card.compact .muted { color: var(--credential-muted); }
+  & :is(.profile-tabs, .publication-tabs, .games-tabs) > a[aria-current="page"] {
+    background: var(--panel-key);
+    color: var(--panel-ink);
+    box-shadow: inset 0 -3px #ff253e;
+    text-decoration-color: var(--panel-accent);
+  }
+}
+
+:root[data-console-theme="gameboy"] {
+  --panel-key: var(--rail);
+  --panel-ink: var(--legend);
+  --panel-accent: #751133;
+  --panel-edge: var(--gb-bevel);
+
+  & :is(.month-card, .month-empty).compact {
+    background: repeating-linear-gradient(#24451e08 0 1px, transparent 1px 3px), var(--screen);
+    color: var(--legend);
+    border: 5px solid #183b28;
+    border-radius: 12px 12px 24px 12px;
+    box-shadow: inset 0 0 7px #435c16;
+  }
+  & :is(.month-card, .month-empty).compact :is(.muted, .eyebrow, a:not(.button)) { color: #24451e; }
+  & :is(.tabs > a, .tabs > button, .journal-actions .secondary):not(.danger) {
+    background: var(--rail);
+    color: var(--legend);
+    border: 2px solid #21172e;
+    border-radius: 9px;
+    box-shadow: var(--gb-bevel);
+    font: 700 clamp(12px, 3.4vw, 15px)/1.2 var(--display);
+  }
+  & :is(.tabs, .journal-actions) > :is([aria-current="page"], [aria-pressed="true"], [aria-selected="true"]):not(.danger),
+  & :is(.month-content, .club-activity, .empty, .catalog-unavailable, .composer-dialog) :is(.primary, .cream):not(.danger) {
+    background: var(--select);
+    color: white;
+    box-shadow: inset 0 2px #fff7, inset 0 -3px var(--console-accent), 0 2px #1118;
+  }
+}
+
+:root[data-console-theme="gameboy-color"] {
+  --panel-key: var(--gbc-key);
+  --panel-ink: var(--gbc-light);
+  --panel-accent: var(--gbc-lime);
+  --panel-edge: var(--gbc-raised);
+
+  & :is(.month-card, .month-empty).compact {
+    background: var(--gbc-grain), var(--gbc-film);
+    color: var(--gbc-light);
+    border: 5px solid #9054a9;
+    border-radius: 18px 18px 23px 18px;
+    box-shadow: inset 0 0 0 2px var(--gbc-ink), var(--gbc-raised);
+  }
+  & :is(.month-card, .month-empty).compact :is(.eyebrow, a:not(.button)) { color: var(--gbc-lime); }
+  & .month-card.compact .muted { color: var(--gbc-light); }
+  & .games-tabs > a { border-radius: 10px; font-weight: 650; }
+  & .games-tabs > a:not([aria-current]) { color: var(--color-surface-text); }
+  & .journal-actions .secondary:not(.danger),
+  & :is(.month-content, .empty, .club-activity, .catalog-unavailable, .composer-dialog) :is(.primary, .cream):not(.danger) {
+    border: 2px solid var(--gbc-ink);
+    border-radius: 24px;
+    background: var(--gbc-selected);
+    color: var(--gbc-ink);
+    box-shadow: var(--gbc-raised);
+  }
+  & .journal-actions .secondary:not(.danger, [aria-current="page"]) {
+    background: var(--gbc-key);
+    color: var(--gbc-light);
+  }
+}
+
+:root[data-console-theme="snes"] {
+  --panel-key: var(--snes-purple-key);
+  --panel-ink: white;
+  --panel-accent: var(--snes-gold);
+  --panel-edge: var(--snes-key-deep);
+  & .games-tabs > a:not(.danger) {
+    border-radius: 11px;
+    font: 750 clamp(11px, 3.45vw, 16px)/1.17 var(--font);
+    letter-spacing: .02em;
+    text-transform: uppercase;
+  }
+}
+
+:root[data-console-theme="playstation"] {
+  --panel-key: var(--ps-key);
+  --panel-ink: var(--ps-selection-ink);
+  --panel-accent: var(--ps-selection-rim);
+  --panel-edge: var(--ps-bevel);
+  & .workspace .games-tabs > a:not(.danger) { font: 600 clamp(14px, 4vw, 18px)/1.15 var(--display); }
+}
+
+:root[data-console-theme="megadrive"] {
+  --panel-key: var(--md-button, var(--key));
+  --panel-ink: white;
+  --panel-accent: var(--md-yellow);
+  --panel-edge: inset 0 1px #a8c6ff42, inset 0 -2px #080e1b99, 0 2px 4px #0002;
+
+  & .month-empty.compact {
+    background: repeating-linear-gradient(#0002 0 1px, transparent 1px 3px), linear-gradient(155deg, #293855, #0b1528 70%);
+    border: 1px solid #526a94;
+    color: var(--md-ink);
+    box-shadow: inset 0 2px #7892bc65;
+    border-radius: 8px;
+  }
+  & .month-empty.compact :is(.eyebrow, a) { color: var(--md-yellow); }
+  & :is(.tabs > a, .tabs > button, .journal-actions .secondary, .club-activity .secondary):not(.danger) {
+    color: var(--panel-ink);
+    background: var(--panel-key);
+    border: 1px solid #536c9c;
+    border-radius: 7px;
+    corner-shape: bevel;
+    box-shadow: var(--panel-edge);
+    font: 650 13px/1.25 var(--font);
+  }
+  & :is(.tabs, .journal-actions) > :is([aria-current="page"], [aria-pressed="true"], [aria-selected="true"]):not(.danger) {
+    background: var(--md-blue, var(--select));
+    color: var(--md-yellow);
+    border-color: #86b5ff;
+    box-shadow: inset 0 0 0 1px #6b9ef9;
+  }
+}
+
+:root[data-console-theme] {
+  & .games-tabs {
+    grid-template-columns: 1fr 1fr 1.35fr;
+    gap: 5px;
+    margin-block: 12px;
+  }
+  & .games-tabs > a { padding-inline: 3px; overflow-wrap: anywhere; }
+  & .games-tabs + .journal-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  & .journal-actions > a[aria-current="page"] { text-decoration: underline; text-underline-offset: 3px; }
+  & .month-empty.compact { padding: 16px; gap: 6px; }
+  & .month-empty.compact > a {
+    display: flex;
+    align-items: center;
+    justify-self: start;
+    font-weight: 650;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  & .month-empty.compact > a, & .month-card.compact .button { min-height: 44px; }
+  & .month-empty.compact > a:focus-visible { outline-color: currentColor; }
+  & .club-activity .club-hub-icon, & .quick-actions-grid .quick-action > svg, & .empty > svg {
+    width: 36px;
+    height: 36px;
+    padding: 7px;
+    border-radius: var(--radius);
+    background: var(--panel-key);
+    color: var(--panel-accent);
+    box-shadow: var(--panel-edge);
+  }
+  & .quick-actions-grid { gap: 8px; }
+  & .quick-actions-grid .quick-action { grid-template-columns: 36px minmax(0, 1fr); }
+  & .side-nav a[aria-current="page"] {
+    background: var(--panel-key);
+    color: var(--panel-ink);
+    box-shadow: var(--panel-edge);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    text-decoration-color: var(--panel-accent);
+  }
+  & .side-nav a[aria-current="page"] svg { color: var(--panel-accent); }
+  & :is(.games-tabs, .journal-actions, .quick-actions-grid, .side-nav) > :focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: -4px;
+  }
+}
+
+:root[data-console-theme] {
+  & .post .icon-button:not(.danger) { color: var(--color-surface-text); }
+  & .post-footer > button:is([aria-pressed="true"], [aria-expanded="true"]) {
+    background: var(--panel-key);
+    color: var(--panel-accent);
+    box-shadow: var(--panel-edge);
+    border-radius: var(--radius);
+  }
+  & .empty > p + :is(button, .button) { margin-top: 12px; }
+  & .club-link > svg:first-child {
+    flex: none;
+    width: 30px;
+    height: 30px;
+    padding: 5px;
+    background: var(--panel-key);
+    color: var(--panel-accent);
+    border-radius: var(--radius);
+  }
+}
+
+@media (max-width: 767px) {
+  :root[data-console-theme][data-theme] .bottom-nav { column-gap: 8px; }
+  :root[data-console-theme="playstation"][data-theme] .bottom-nav { padding-inline: 4px; }
+}

@@ -116,13 +116,15 @@
   }
 }
 
-:root[data-console-theme="modern"] .profile-credential {
+:root[data-console-theme="modern"] :is(.profile-credential, .month-card, .month-empty) {
   --credential-paper: #09090b;
   --credential-ink: #f9efdf;
   --credential-muted: #b6c3cc;
   --credential-line: #4b535a;
   --credential-red: #ff253e;
   --credential-gold: #ffc128;
+}
+:root[data-console-theme="modern"] .profile-credential {
   --credential-rail: clamp(17px, 4.5cqi, 30px);
   --credential-inset: clamp(14px, 5cqi, 36px);
 
@@ -254,7 +256,6 @@
 .score-category meter::-moz-meter-bar { background: var(--color-accent, var(--focus)); }
 .score-ballots { border-top: 1px solid var(--border); }
 
-:root[data-console-theme="modern"] .month-card.compact { background: var(--color-surface); }
 :root[data-console-theme="modern"] .game-brief { margin: 0 0 14px; color: var(--muted); }
 :root[data-console-theme="modern"] .club-activity-actions > :is(.primary,.secondary),
 :root[data-console-theme="modern"] .player-lobby > .primary { width: 100%; }
@@ -268,7 +269,7 @@
 }
 :root[data-reduced-motion="true"] .score-reveal .score-number { animation: none; }
 
-:root[data-console-theme="modern"] :is(.route-content h1,.player-lobby > h2,.score-reveal h3) {
+:root[data-console-theme="modern"] :is(.player-lobby > h2,.score-reveal h3) {
   font-family: var(--display);
 }
 :root[data-console-theme="modern"] .date-badge {

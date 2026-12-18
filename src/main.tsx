@@ -66,6 +66,7 @@ import "./motion.css";
 import "./accessibility.css";
 import "./game-boy-color.css";
 import "./console-hardware.css";
+import "./theme-surfaces.css";
 import "./theme-gifs.css";
 import "./title-font.css";
 import "./icons.css";

@@ -41,7 +41,7 @@
     border-radius: var(--radius);
     box-shadow: inset 0 1px #ffffff50, 0 2px 3px #21172a26;
   }
-  & :is(.month-card, .club-activity[aria-labelledby="club-meeting"]) {
+  & :is(.month-card, .month-empty, .club-activity[aria-labelledby="club-meeting"]) {
     --text: var(--snes-screen-ink);
     --muted: #d9e8ff;
     --light-green: #e5eeff;
@@ -52,8 +52,8 @@
     background: var(--snes-screen), var(--snes-screen-dark);
     box-shadow: inset 0 0 0 1px #8aadf17a, 0 2px 3px #21172a49;
   }
-  & :is(.month-card, .club-activity[aria-labelledby="club-meeting"]) .muted { color: var(--muted); }
-  & :is(.month-card .eyebrow, .club-activity[aria-labelledby="club-meeting"] .club-hub-icon) { color: var(--snes-gold); }
+  & :is(.month-card, .month-empty, .club-activity[aria-labelledby="club-meeting"]) .muted { color: var(--muted); }
+  & :is(.month-card .eyebrow, .month-empty .eyebrow, .club-activity[aria-labelledby="club-meeting"] .club-hub-icon) { color: var(--snes-gold); }
   & .club-activity[aria-labelledby="club-meeting"] .text-button { color: #e7edff; }
   & .month-card.compact {
     grid-template-columns: minmax(0, 1fr) clamp(84px, 28vw, 116px);

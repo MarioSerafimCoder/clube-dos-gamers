@@ -1,5 +1,9 @@
 # Estado do Clube dos Gamers
 
+## Identidade visual dos seis temas · 18/12/2026
+
+Início, Jogos, Clube, Criar e a navegação reutilizam os acabamentos de cada perfil nos modos claro e escuro. O cabeçalho do Mega Drive separa as marcas e os controles, e as seis barras inferiores preservam espaço entre as áreas de toque. O novo cenário Chromium compara as rotas a 320 e 390 px. Somente estilos, testes e documentação, sem mudança de API, dependências, dados ou custos. [Contrato dos temas](THEMES.md)
+
 
 ## Preservação das artes das cartas · 18/12/2026 · publicado
 
