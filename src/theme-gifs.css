@@ -145,6 +145,7 @@
         background: var(--theme-nav-gif) center / 100% 100% no-repeat;
       }
       &[data-console-theme=gameboy] .bottom-nav [aria-current=page] .theme-navigation-gif { inset: 5px auto auto 5px; height: 8px; }
+      &[data-console-theme=playstation] .bottom-nav [aria-current=page] .theme-navigation-gif { inset: auto 12% 11%; height: 2px; }
       &[data-console-theme=modern] .bottom-nav .nav-publish .theme-navigation-gif {
         display: block;
         inset: auto 28% 3px;

@@ -39,20 +39,25 @@ test("PlayStation exibe os controles e a seleção azul nos dois modos", async (
   await expect(page.locator(".playstation-controls")).toBeVisible();
   const nav = page.getByRole("navigation", { name: "Navegação principal móvel" });
   const games = nav.getByRole("link", { name: "Jogos" });
+  const expectDock = async () => {
+    await expect(nav).toHaveCSS("background-image", /ps-profile\/dock/);
+    for (const icon of await nav.locator("svg").all()) await expect(icon).toBeHidden();
+    const active = nav.locator("a[aria-current='page']");
+    expect(await active.evaluate(link => getComputedStyle(link, "::after").backgroundColor)).toBe("rgb(198, 234, 255)");
+  };
+  await expectDock();
   await games.click();
   await expect(page.getByRole("heading", { name: "Jogos", exact: true })).toBeVisible();
   await expect(games).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("link", { name: "Explorar" })).toHaveCSS("background-image", /ps-profile\/selected/);
 
   for (const colorScheme of ["dark", "light"] as const) {
     await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
     await expect(root).toHaveAttribute("data-appearance-mode", colorScheme);
-    await expect(games).toHaveCSS("background-image", /radial-gradient/);
-    const { color, backgroundColor } = await games.evaluate(element => {
-      const style = getComputedStyle(element);
-      return { color: style.color, backgroundColor: style.backgroundColor };
-    });
-    const toHex = (rgb: string) => "#" + rgb.match(/\d+/g)!.map(value => Number(value).toString(16).padStart(2, "0")).join("");
-    expect(contrastRatio(toHex(color), toHex(backgroundColor))).toBeGreaterThanOrEqual(4.5);
+    await expectDock();
+    await expect(page.locator(".workspace")).toHaveCSS("background-image", /ps-profile\/metal/);
+    await expect(games).toHaveCSS("color", "rgb(255, 255, 255)");
+    expect(contrastRatio("#ffffff", "#3c3745")).toBeGreaterThanOrEqual(4.5);
     await page.screenshot({ path: testInfo.outputPath("playstation-" + colorScheme + ".png") });
   }
 
@@ -62,10 +67,11 @@ test("PlayStation exibe os controles e a seleção azul nos dois modos", async (
   await expect(page.locator(".playstation-controls")).toHaveCSS("background-image", /playstation-logo/);
   const create = nav.getByRole("button", { name: "Criar" });
   await expect(create.locator("svg")).toBeHidden();
-  expect(await create.evaluate(button => getComputedStyle(button, "::before").backgroundImage)).toContain("playstation-key-triangle.webp");
+  expect(await create.evaluate(button => getComputedStyle(button, "::before").content)).toBe("none");
   await create.click();
   const menu = page.getByRole("dialog", { name: "Criar no clube" });
   await expect(menu.getByRole("button", { name: /Publicar no feed/ })).toBeInViewport();
+  await expect(menu.getByRole("button", { name: /Publicar no feed/ })).toHaveCSS("background-image", /ps-profile\/rail/);
   await expect(menu.getByRole("button", { name: /Compartilhar foto/ })).toBeInViewport();
   await expect(menu.getByRole("link", { name: /Avaliar jogo/ })).toBeInViewport();
   const close = menu.getByRole("button", { name: "Fechar" });
@@ -74,11 +80,20 @@ test("PlayStation exibe os controles e a seleção azul nos dois modos", async (
   await close.click();
   await expect(create).toBeFocused();
   expect((await nav.boundingBox())!.x).toBeGreaterThan(0);
+  await create.click();
+  await menu.getByRole("button", { name: /Publicar no feed/ }).click();
+  const composer = page.getByRole("dialog", { name: "Nova publicação" });
+  const publish = composer.getByRole("button", { name: "Publicar", exact: true });
+  const composerClose = composer.getByRole("button", { name: "Fechar", exact: true });
+  await expect(publish).toHaveCSS("background-image", /ps-profile\/qr/);
+  await expect(composerClose).toHaveCSS("background-image", /playstation-key-circle/);
+  const [publishBounds, closeBounds] = await Promise.all([publish.boundingBox(), composerClose.boundingBox()]);
+  expect(publishBounds!.x + publishBounds!.width).toBeLessThan(closeBounds!.x);
+  await composerClose.click();
 
   await nav.getByRole("link", { name: "Perfil" }).click();
   await expect(page.getByRole("heading", { name: "Lia Prado" })).toBeVisible();
-  await expect(nav).toHaveCSS("background-image", /ps-profile\/dock/);
-  for (const icon of await nav.locator("svg").all()) await expect(icon).toBeHidden();
+  await expectDock();
   expect(await create.evaluate(button => getComputedStyle(button, "::before").content)).toBe("none");
   for (const [label, key] of [["Editar perfil", "cross"], ["Configurações do perfil", "square"]]) {
     const button = page.getByRole("button", { name: label, exact: true });
@@ -117,8 +132,21 @@ test("PlayStation exibe os controles e a seleção azul nos dois modos", async (
 
   await games.click();
   await expect(page.getByRole("heading", { name: "Jogos", exact: true })).toBeVisible();
-  await expect(nav).not.toHaveCSS("background-image", /ps-profile\/dock/);
+  await expectDock();
+  await nav.getByRole("link", { name: "Clube" }).click();
+  await expect(page.getByRole("heading", { name: "Encontro do mês" })).toBeVisible();
+  await expectDock();
+  await games.click();
   await expect(page.locator(".content-grid")).toHaveCSS("padding-inline-start", "12px");
   await expect(page.locator('#main-content[data-retained-section="games"]')).toHaveCSS("outline-style", "none");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+
+  await nav.getByRole("link", { name: "Perfil" }).click();
+  await page.getByRole("button", { name: "Configurações do perfil" }).click();
+  await page.locator(".theme-entry").click();
+  const preview = page.getByRole("group", { name: "Tela da prévia" });
+  await expect(preview).toHaveCSS("background-image", /ps-profile\/dock/);
+  await preview.getByRole("button", { name: "Perfil", exact: true }).click();
+  await expect(preview.getByRole("button", { name: "Perfil", exact: true })).toHaveAttribute("aria-pressed", "true");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });

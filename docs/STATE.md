@@ -1,5 +1,9 @@
 # Estado do Clube dos Gamers
 
+## Identidade PlayStation nas telas móveis
+
+A base física ilustrada, o LED de seleção, a textura metálica e os controles chanfrados são compartilhados pelo Início, Jogos, Clube, Perfil e prévia da galeria. O modo escuro usa acabamento grafite. O visor CRT e as ações da carteirinha mantêm suas funções. Sem novos arquivos estáticos, migrations, dependências ou consultas de API.
+
 ## Controles e identidade dos temas no celular
 
 O Super Nintendo usa carcaça cinza-lilás, visor azul e paisagem original em PNG transparente. Os controles em relevo e a navegação prateada aparecem também fora do perfil. PlayStation e Mega Drive recuperam os símbolos próprios, e a moldura ampliada de cada perfil fica restrita à sua tela. O Mega Drive compartilha o cabeçalho e os cinco ícones de navegação entre as telas. Sem novas dependências, integrações, migrations ou chamadas às APIs do clube. [Contrato dos temas](THEMES.md)

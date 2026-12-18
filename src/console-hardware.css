@@ -274,8 +274,6 @@
 @media (max-width: 767px) {
   :root[data-console-theme=playstation] .workspace[data-profile-route] {
     --ps-face: url("/design/console/ps-profile/rail.webp");
-    background: #a59da9 url("/design/console/ps-profile/metal.webp") repeat;
-    & .content-grid { padding: 0 0 calc(clamp(68px,21vw,96px) + var(--mobile-nav-bottom) + 8px); }
     & .credential-border { background: url("/design/console/ps-profile/monitor.webp") center / 100% 100%; padding: 10% 9% 6%; }
     & :is(.credential-border,.credential-outline,.credential-paper) { border: 0; border-radius: 0; clip-path: none; box-shadow: none; }
     & .credential-outline, & .credential-paper { background: transparent; padding: 0; }
@@ -357,47 +355,9 @@
     & .profile-post-grid { gap: 1vw; }
     & .profile-post-tile { border: 2px ridge #c4bdcb; border-radius: 4px; }
   }
-  :root[data-console-theme=playstation] .bottom-nav[data-profile-route] {
-    max-width: none;
-    transform: none;
-    margin: 0;
-    display: grid;
-    grid-template-columns: repeat(5,minmax(0,1fr));
-    height: clamp(68px,21vw,96px);
-    gap: 0;
-    padding: 0;
-    border: 0;
-    background: #635e6a url("/design/console/ps-profile/dock.webp") top / 100% clamp(68px,21vw,96px) no-repeat;
-    box-shadow: none;
-    & :is(a,button.nav-publish):not(.danger) {
-      position: relative;
-      display: flex;
-      align-items: center;
-      justify-content: flex-end;
-      min-height: 44px;
-      margin: 0;
-      padding: 0 0 clamp(13px,4.7vw,22px);
-      border: 0;
-      border-radius: 0;
-      background: transparent;
-      box-shadow: none;
-      color: white;
-      text-shadow: 0 1px 2px black;
-      text-decoration: none;
-      font: 600 clamp(13px,3.7vw,18px)/1 var(--display);
-      animation: none;
-      translate: none;
-    }
-    & :is(a,button) svg { display: none; }
-    & .nav-publish::before { content: none; }
-    & a[aria-current=page]::after {
-      content: ""; position: absolute; inset: auto 12% 11%; height: 2px;
-      background: #c6eaff; box-shadow: 0 0 3px 2px #007fff;
-    }
-  }
   :root[data-console-theme=playstation] :is(
     .workspace[data-profile-route] :is(.credential-actions button.secondary,.profile-navigation a,.publication-tabs a),
-    .bottom-nav[data-profile-route] :is(a,.nav-publish)
+    .bottom-nav :is(a,.nav-publish)
   ):not(.danger) {
     &:focus-visible {
       outline: 2px solid #aee1ff;

@@ -36,9 +36,9 @@ test("Jogo do mês e ícones aprovados em seis temas, dois modos e telas estreit
       const screen = page.locator(".monthly-game-page");
       await expect(screen.getByRole("heading", { name: "Chrono Trigger" })).toBeVisible();
       await expect(screen.locator(".platform-media")).toHaveAttribute("data-media", "snes");
-      const navIcons = page.locator(theme === "playstation" ? ".bottom-nav a .cg-icon" : ".bottom-nav .cg-icon");
+      const navIcons = page.locator(".bottom-nav .cg-icon");
       for (const icon of await navIcons.all()) {
-        if (theme === "megadrive") {
+        if (theme === "playstation" || theme === "megadrive") {
           await expect(icon).toBeHidden();
           continue;
         }

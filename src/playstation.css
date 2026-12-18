@@ -374,6 +374,22 @@
 
 @media (max-width: 767px) {
   :root[data-theme][data-console-theme="playstation"] {
+    --ps-dock-height: clamp(68px, 21vw, 96px);
+    --mobile-nav-clearance: calc(var(--ps-dock-height) + var(--mobile-nav-bottom) + 12px);
+    --ps-dock-art: url("/design/console/ps-profile/dock.webp");
+    --ps-surface-grain: url("/design/console/ps-profile/metal.webp");
+    --ps-relief: url("/design/console/ps-profile/rail.webp");
+    --ps-relief-active: url("/design/console/ps-profile/selected.webp");
+    --ps-action: url("/design/console/ps-profile/qr.webp");
+
+    & .workspace {
+      min-height: 100dvh;
+      background: #a59da9 var(--ps-surface-grain) repeat;
+    }
+    &[data-appearance-mode="dark"] .workspace {
+      background: linear-gradient(#24212dc9, #24212dc9), var(--ps-surface-grain) repeat #a59da9;
+    }
+
     & .workspace[data-profile-route] .content-grid.single-page {
       padding-top: 0;
       padding-inline: max(5px, env(safe-area-inset-left)) max(5px, env(safe-area-inset-right));
@@ -419,47 +435,167 @@
       pointer-events: none;
     }
 
-    & .bottom-nav {
-      border: 1px solid #aaa1b4;
-      border-radius: 16px;
-      background: var(--ps-grain), linear-gradient(#4c4656, #2b2734);
-      background-blend-mode: soft-light, normal;
-      color: #f6f1fc;
-      box-shadow: inset 0 0 0 2px #17121f, inset 0 0 0 3px #b7adc075, 0 5px #18141f, 0 8px 17px #1b142958;
-      grid-template-columns: repeat(2, minmax(44px, 1fr)) minmax(61px, 1.12fr) repeat(2, minmax(44px, 1fr));
+    /* Apply the same molded keys as the profile to the other views and panels. */
+    & :is(.workspace, dialog) :is(.secondary, .tabs > a, .tabs > button):not(.danger) {
+      border: 1px solid #a399ac;
+      border-radius: 7px;
+      background: #d0c9d4 var(--ps-relief) center / 100% 100% no-repeat;
+      color: #201b25;
+      box-shadow: none;
+      font-family: var(--font);
     }
-
-    & .bottom-nav > :is(a, button) {
-      color: #f6f1fc;
-      font: 700 clamp(11px, 3.4vw, 15px)/1.1 var(--display);
+    & :is(.workspace, dialog) .tabs > :is([aria-current="page"], [aria-pressed="true"], [aria-selected="true"]):not(.danger) {
+      border-color: #9691a7;
+      background: #383642 var(--ps-relief-active) center / 100% 100% no-repeat;
+      color: #faf7ff;
+      text-decoration: none;
+      text-shadow: 0 1px 2px #15111e;
     }
-
-    & .bottom-nav > a > svg { width: 23px; height: 23px; }
-
-    & .bottom-nav > a[aria-current="page"]:not(.danger) {
-      background: var(--ps-led-strip) #302c39;
-      border-color: transparent;
+    & :is(.primary, .cream):not(.danger) {
+      background: #304575 var(--ps-action) center / 100% 100% no-repeat;
+      border-color: #819fd7;
+      color: #faf7ff;
       box-shadow: none;
     }
-
-    & .bottom-nav > .nav-publish {
-      color: #201a2c;
-      background: var(--ps-metal);
-      border: 2px solid #a99fb4;
-      min-height: 62px;
-      margin-top: -5px;
-      border-radius: 10px;
-      box-shadow: var(--ps-seat);
+    & :is(.workspace, dialog) :is(.primary, .cream, .secondary, .tabs > a, .tabs > button):not(.danger):focus-visible {
+      outline: 2px solid #80b6fa;
+      outline-offset: -4px;
+    }
+    & :is(.workspace, dialog) :is(.primary, .cream, .secondary, .tabs > a, .tabs > button):not(.danger, :disabled):active {
+      filter: brightness(.85);
     }
 
-    & .bottom-nav > .nav-publish[aria-expanded="true"] { background: #eee8f6; }
-    & .bottom-nav > .nav-publish > svg { display: none; }
+    & :is(.workspace, dialog) :is(.card, .post, .catalog-game, .game-tile, .club-activity, .club-link, .empty, .modal-inner) {
+      border: 1px solid var(--color-border);
+      border-radius: 9px;
+      box-shadow: inset 0 1px #e0d9ea66, 0 2px 3px #1713204a;
+    }
+    & .month-card.compact {
+      --text: #f6f4ff;
+      --muted: #d2d9f8;
+      color: var(--text);
+      border: 2px solid #676779;
+      border-radius: 11px;
+      background: repeating-linear-gradient(#03081924 0 1px, transparent 1px 3px),
+        radial-gradient(ellipse at 70% 36%, #353e7d, #161a38 82%) #161a38;
+      box-shadow: inset 0 1px 1px #a9acc35c, 0 2px 3px #1713204a;
+    }
+    & .month-card.compact :is(.eyebrow, .muted) { color: var(--muted); }
+    & .quick-actions-grid .quick-action {
+      padding: 10px 15px;
+      border-color: #928699;
+      border-radius: 8px;
+      background: #d0c9d4 var(--ps-relief) center / 100% 100% no-repeat;
+      color: #201b25;
+    }
+    & .quick-actions-grid .quick-action :is(strong, svg) { color: #201b25; }
+    & .quick-actions-grid .quick-action small { color: #332d3b; }
+    & .composer-modal-heading h2 { min-width: 0; white-space: normal; }
+    & :is(.quick-actions-dialog, .credential-dialog, .composer-dialog) header > .icon-button:has(> .cg-icon) {
+      min-width: 44px;
+      min-height: 44px;
+      background: url("/design/playstation-key-circle.webp") center / 27px no-repeat;
+    }
+    & .composer-dialog header > .icon-button > .cg-icon { visibility: hidden; }
 
-    & .bottom-nav > .nav-publish::before {
+    /* Single dock on every route, with the selection indicated by the live LED. */
+    & .bottom-nav {
+      max-width: none;
+      transform: none;
+      margin: 0;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      height: var(--ps-dock-height);
+      gap: 0;
+      padding: 0;
+      border: 0;
+      border-radius: clamp(13px, 4vw, 19px);
+      background: linear-gradient(#3c3745, #3c3745) right 2% bottom 22% / 18% 3px no-repeat,
+        var(--ps-dock-art) center / 100% 100% no-repeat;
+      box-shadow: none;
+    }
+    & .bottom-nav > :is(a, button.nav-publish):not(.danger) {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      min-height: 44px;
+      margin: 0;
+      padding: 0 0 clamp(13px, 4.7vw, 22px);
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      box-shadow: none;
+      color: white;
+      text-shadow: 0 1px 2px black;
+      text-decoration: none;
+      font: 600 clamp(13px, 3.7vw, 18px)/1 var(--display);
+      animation: none;
+      translate: none;
+    }
+    & .bottom-nav svg { display: none; }
+    & .bottom-nav > a[aria-current="page"] > span { text-decoration: none; }
+    & .bottom-nav > .nav-publish::before { content: none; }
+    & .bottom-nav > a[aria-current="page"]::after {
       content: "";
-      width: 30px;
-      height: 30px;
-      background: url("/design/playstation-key-triangle.webp") center / contain no-repeat;
+      position: absolute;
+      inset: auto 12% 11%;
+      height: 2px;
+      background: #c6eaff;
+      box-shadow: 0 0 3px 2px #007fff;
+    }
+    & .bottom-nav > .nav-publish[aria-expanded="true"] {
+      outline: 2px solid #aee1ff;
+      outline-offset: -5px;
+    }
+
+    & .theme-preview-brand {
+      background: var(--ps-grain), linear-gradient(#36313e, #221e2a);
+      background-blend-mode: soft-light, normal;
+      color: white;
+    }
+    & .theme-preview-brand::after {
+      content: "";
+      width: 45px;
+      height: 19px;
+      order: 1;
+      background: url("/design/playstation-logo.webp") center / contain no-repeat;
+    }
+    & .theme-preview-brand .brand-logo {
+      mask: url("/brand/horizontal.svg") center / contain no-repeat;
+      background: #f9f6ed;
+    }
+    & .theme-preview-brand svg { order: 2; }
+    & .theme-preview-nav {
+      height: clamp(54px, 16vw, 74px);
+      gap: 0;
+      padding: 0;
+      border: 0;
+      background: var(--ps-dock-art) center / 100% 100% no-repeat;
+    }
+    & .theme-preview-nav > :is(button, span) {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      align-items: center;
+      min-height: 44px;
+      padding: 0 0 9px;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      color: white;
+      text-shadow: 0 1px 2px black;
+      font: 700 11px/1 var(--display);
+    }
+    & .theme-preview-nav svg { display: none; }
+    & .theme-preview-nav > :is([aria-pressed="true"], [data-active="true"])::after {
+      content: "";
+      position: absolute;
+      bottom: 5px;
+      width: 66%;
+      height: 2px;
+      background: #a9d7ff;
+      box-shadow: 0 0 4px #168aff;
     }
   }
 }
