@@ -1,4 +1,21 @@
-import { appearancePatchSchema, appearanceSchema, type Appearance } from "../shared/appearance";
+import { legacyThemes, consoleThemes, appearanceModes, defaultAppearance, type Appearance } from "../shared/appearance-values";
+
+function appearancePatch(value: unknown): Partial<Appearance> | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  for (const [key, field] of Object.entries(value)) {
+    if (!Object.hasOwn(defaultAppearance, key)) return null;
+    if (key === "theme" ? typeof field !== "string" || !Object.hasOwn(legacyThemes, field)
+      : key === "consoleTheme" ? field !== null && (typeof field !== "string" || !Object.hasOwn(consoleThemes, field))
+      : key === "mode" ? typeof field !== "string" || !Object.hasOwn(appearanceModes, field)
+      : key === "volume" ? typeof field !== "number" || !Number.isInteger(field) || field < 0 || field > 100
+      : typeof field !== "boolean") return null;
+  }
+  return value as Partial<Appearance>;
+}
+function fullAppearance(value: unknown): Appearance | null {
+  const patch = appearancePatch(value);
+  return patch && Object.keys(patch).length === Object.keys(defaultAppearance).length ? patch as Appearance : null;
+}
 
 const activeKey = "clube-appearance-last";
 const cacheKey = (id: string) => "clube-appearance:" + id;
@@ -38,8 +55,7 @@ export function readAppearanceCache(id: string): Appearance | null {
   try {
     const raw = storage()?.getItem(cacheKey(id));
     if (!raw) return null;
-    const parsed = appearanceSchema.safeParse(JSON.parse(raw));
-    return parsed.success ? parsed.data : null;
+    return fullAppearance(JSON.parse(raw));
   } catch { return null; }
 }
 
@@ -61,9 +77,9 @@ export function queueAppearance(id: string, previous: Appearance, appearance: Ap
 export function readQueuedAppearance(id: string): { patch: AppearanceChange; expected: AppearanceChange } | null {
   try {
     const raw = JSON.parse(storage()?.getItem(pendingKey(id)) ?? "null");
-    const patch = appearancePatchSchema.safeParse(raw?.patch);
-    const expected = appearancePatchSchema.safeParse(raw?.expected);
-    return patch.success && expected.success ? { patch: patch.data, expected: expected.data } : null;
+    const patch = appearancePatch(raw?.patch);
+    const expected = appearancePatch(raw?.expected);
+    return patch && expected ? { patch, expected } : null;
   } catch { return null; }
 }
 
@@ -104,8 +120,8 @@ export function subscribeAppearance(listener: (id: string, appearance: Appearanc
   const handle = (event: MessageEvent) => {
     const data = event.data as { id?: unknown; appearance?: unknown };
     if (typeof data?.id !== "string") return;
-    const parsed = appearanceSchema.safeParse(data.appearance);
-    if (parsed.success) listener(data.id, parsed.data);
+    const parsed = fullAppearance(data.appearance);
+    if (parsed) listener(data.id, parsed);
   };
   try {
     channelInstance = new BroadcastChannel("clube-appearance-v1");
@@ -115,8 +131,8 @@ export function subscribeAppearance(listener: (id: string, appearance: Appearanc
     if (!event.key?.startsWith("clube-appearance:")) return;
     const id = event.key.slice("clube-appearance:".length);
     try {
-      const parsed = appearanceSchema.safeParse(JSON.parse(event.newValue ?? "null"));
-      if (parsed.success) listener(id, parsed.data);
+      const parsed = fullAppearance(JSON.parse(event.newValue ?? "null"));
+      if (parsed) listener(id, parsed);
     } catch { /* ignore malformed cross-tab data */ }
   };
   window.addEventListener("storage", onStorage);

@@ -8,12 +8,6 @@ export const socialActivityPreference = z.strictObject({
   kind: z.enum(activityKinds),
   enabled: z.boolean(),
 });
-export const reactionKinds = ["nostalgia", "masterpiece", "respect", "challenge"] as const;
+import { reactionKinds } from "./reaction-values.ts";
+export * from "./reaction-values.ts";
 export const reactionKind = z.enum(reactionKinds);
-export type ReactionKind = z.infer<typeof reactionKind>;
-export const reactionInfo: Record<ReactionKind, { label: string }> = {
-  nostalgia: { label: "Nostalgia" },
-  masterpiece: { label: "Obra-prima" },
-  respect: { label: "Respeito" },
-  challenge: { label: "Desafio aceito" },
-};

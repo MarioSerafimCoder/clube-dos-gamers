@@ -27,7 +27,7 @@ const absenceLabels = { present: "Presença validada", absent: "Ausência", excu
 type Absence = { member: string; name: string; result: keyof typeof absenceLabels; total: number };
 
 function MeetingAdministration({ meeting }: { meeting: MeetingFull }) {
-  const { people, notify } = useClub();
+  const { people, notify, peopleById } = useClub();
   const key = "/meetings/" + meeting.id;
   const path = "/admin" + key;
   const completed = meeting.phase === "completed";
@@ -70,7 +70,7 @@ function MeetingAdministration({ meeting }: { meeting: MeetingFull }) {
       if(!reason?.trim()) return;
       try { await api(path+"/revoke","PUT",{member:a.member,reason}); done(); }
       catch(e){notify((e as Error).message);}
-    }}>Revogar presença · {people.find(p=>p.id===a.member)?.name}</button>)}
+    }}>Revogar presença · {peopleById.get(a.member)?.name}</button>)}
     {completed && <>
       <h3>Presenças e ausências</h3>
       <ErrorBox error={absences.error} retry={absences.retry} />
@@ -276,7 +276,7 @@ function calendar(m: Meeting) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 export function MeetingPage({ id, showAvailability = false }: { id: string; showAvailability?: boolean }) {
-  const { version, people, member, notify, compose } = useClub(),
+  const { version, member, notify, compose, peopleById } = useClub(),
     query = useQuery<MeetingFull>("/meetings/" + id, version);
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
@@ -373,8 +373,8 @@ export function MeetingPage({ id, showAvailability = false }: { id: string; show
           m.attendance.map((a) => (
             <div className="list-row" key={a.member}>
               <a href={"#/perfil/" + a.member} className="row">
-                <Avatar person={people.find((p) => p.id === a.member)} />
-                {people.find((p) => p.id === a.member)?.name ?? "Integrante"}
+                <Avatar person={peopleById.get(a.member)} />
+                {peopleById.get(a.member)?.name ?? "Integrante"}
               </a>
               <span className="badge">
                 {
@@ -424,7 +424,7 @@ export function MeetingPage({ id, showAvailability = false }: { id: string; show
             <div>
               <strong>{c.item}</strong>
               <small>
-                {people.find((p) => p.id === c.member)?.name ?? "Integrante"}
+                {peopleById.get(c.member)?.name ?? "Integrante"}
               </small>
             </div>
             {!!c.validated && <small>Validada</small>}

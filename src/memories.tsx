@@ -1,4 +1,4 @@
-import { lazy, Suspense, useRef, useState } from "react";
+import { lazy, Suspense, useRef, useState, useMemo } from "react";
 import type { Memory, MemoryAlbum, MemoryOptions } from "../shared/memories";
 import { api, date, imageUrl, invalidateQueries, useQuery, type Person } from "./api";
 import { useClub } from "./context";
@@ -19,6 +19,7 @@ export default function MemoriesPage({ selected }: { selected?: string }) {
   const [filterOpen, setFilterOpen] = useState(false);
   const directory = useQuery<Person[]>(filterOpen || photo !== undefined ? "/members" : null);
   const people = directory.data ?? [];
+  const peopleById = useMemo(() => new Map(directory.data?.map(person => [person.id, person])), [directory.data]);
   const directoryStatus = directory.error ? <ErrorBox error={directory.error} retry={directory.retry} /> : directory.loading ? <Loading label="Carregando integrantes" /> : !people.length ? <p>Nenhum integrante disponível.</p> : null;
   const options = useQuery<MemoryOptions>("/memories/options");
   const params = new URLSearchParams(filters);
@@ -38,7 +39,7 @@ export default function MemoriesPage({ selected }: { selected?: string }) {
     groups.set(label, entries);
   });
   const current = photo !== undefined ? items[photo] : undefined;
-  const person = (id: string) => people.find((person) => person.id === id)?.name;
+  const person = (id: string) => peopleById.get(id)?.name;
   const participants = current ? (JSON.parse(current.participants) as string[]).map(person).filter(Boolean) : [];
   const refresh = () => invalidateQueries("/memories", "/memories/options", "/memories/albums/" + selected);
 

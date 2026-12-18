@@ -1,5 +1,12 @@
 # Estado do Clube dos Gamers
 
+
+## Revisão de desempenho e preservação · 18/12/2026 · validação local
+
+A revisão reduz a introspecção repetida do Better Auth, recupera o feed global pelo histórico incremental, preserva páginas e posição de navegação, corrige gravações entre abas, fornece uma projeção leve da carteirinha e amplia o cache privado autorizado. O catálogo reaproveita metadados em memória e evita a varredura de ocupação a cada gravação. A interface e a cascata dos temas foram preservadas. O primeiro post em Chromium móvel limitado passou de 3.510 para 2.345 ms com cache frio e de 1.324 para 905 ms com cache quente. Todas as métricas são locais. A comparação e as limitações estão em [Performance](PERFORMANCE.md).
+
+A revisão usa somente o Worker, D1, Static Assets e navegador já existentes, sem dependências, serviços ou migrations adicionais. Validados `pnpm typecheck`, `pnpm test` (98/98), 32 cenários Chromium e a regressão adicional de sessão expirada. Nenhuma publicação em produção foi realizada.
+
 ## Marca nos temas Mega Drive e PlayStation · 18/12/2026 · publicado
 
 A marca do Clube dos Gamers ocupa menos espaço nos cabeçalhos móveis dos dois temas. O Mega Drive mantém a arte do cabeçalho e o PlayStation ajusta a largura da marca conforme a tela. Passaram `pnpm typecheck`, `pnpm test` com 97 testes e os cenários Chromium dos dois temas. Sem novos serviços, consultas ou dependências.

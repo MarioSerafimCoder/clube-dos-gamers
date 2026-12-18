@@ -39,7 +39,7 @@ const localDate = (s: number) => {
     .slice(0, 16);
 };
 export default function Admin() {
-  const { version, member, games, refresh, notify } = useClub(),
+  const { version, member, games, notify } = useClub(),
     members = useQuery<
       {
         id: string;
@@ -179,7 +179,7 @@ export default function Admin() {
             <ActionForm
               label="Criar ciclo mensal"
               done={() => {
-                refresh();
+                invalidateQueries("/cycles/current", "/cycles/open", "/archive", "/club/month");
                 notify("Jogo do mês definido");
               }}
               submit={(d) =>
@@ -198,7 +198,7 @@ export default function Admin() {
             <ActionForm
               label="Criar votação"
               done={() => {
-                refresh();
+                invalidateQueries("/polls", "/polls/monthly", "/club/month");
                 notify("Votação criada");
               }}
               submit={(d) =>
@@ -269,7 +269,7 @@ export default function Admin() {
             <ActionForm
               label="Enviar aviso"
               done={() => {
-                refresh();
+                invalidateQueries("/notifications");
                 notify("Aviso enviado aos integrantes");
               }}
               submit={(d) =>
@@ -283,7 +283,7 @@ export default function Admin() {
             <h2>Mensagem de boas-vindas</h2>
             <ActionForm
               done={() => {
-                refresh();
+                invalidateQueries("/settings");
                 notify("Mensagem atualizada");
               }}
               submit={(d) =>
@@ -320,7 +320,7 @@ export default function Admin() {
             submit={updateStatus}
             done={() => {
               setStatus(null);
-              refresh();
+              invalidateQueries("/admin/members", "/members", "/admin/absences", "/club/month");
               notify("Acesso atualizado");
             }}
           />
@@ -335,7 +335,7 @@ export default function Admin() {
           <ActionForm
             done={() => {
               setEditingGame(null);
-              refresh();
+              invalidateQueries("/games", "/game-options", "/games/" + editingGame, "/archive", "/cycles/current", "/club/month");
               notify("Jogo salvo");
             }}
             submit={async (d) => {
@@ -424,7 +424,7 @@ export default function Admin() {
           <ActionForm
             done={() => {
               setEditingMeeting(null);
-              refresh();
+              invalidateQueries("/meetings", "/meetings/" + editingMeeting, "/club/month", "/calendar");
               notify("Encontro salvo");
             }}
             submit={async (d) => {

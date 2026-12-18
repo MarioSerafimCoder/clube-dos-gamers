@@ -31,6 +31,8 @@ async function reserveRecovery(c: C) {
 function auth(c: C, readOnly = false) {
   return betterAuth({
     database: c.env.DB,
+    // Migrations and the local authentication suite validate the schema before release.
+    advanced: { database: { validateSchema: false } },
     baseURL: c.env.ORIGIN,
     secret: c.env.BETTER_AUTH_SECRET,
     emailAndPassword: {

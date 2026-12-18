@@ -75,7 +75,7 @@ function GameListPicker({ game, done }: { game: ListGame; done: () => void }) {
   </>;
 }
 export default function GameLists({ selected }: { selected?: string }) {
-  const { member, people, notify } = useClub();
+  const { member, notify, peopleById } = useClub();
   const creating = selected === "novo";
   const listId = selected && !creating ? selected : undefined;
   const [scope, setScope] = useState<"mine" | "club">("mine");
@@ -109,7 +109,7 @@ export default function GameLists({ selected }: { selected?: string }) {
       {current.loading && <Loading />}
       {current.data && <section className="card">
         <p>{current.data.description}</p>
-        <p className="muted">{people.find((person) => person.id === current.data!.owner)?.name ?? "Integrante do clube"} · {date(current.data.created)}</p>
+        <p className="muted">{peopleById.get(current.data!.owner)?.name ?? "Integrante do clube"} · {date(current.data.created)}</p>
         <p>{current.data.shared ? "Compartilhada com o clube" : "Privada"} · {current.data.ordered ? "Ordem personalizada" : "Ordem alfabética"}</p>
         {own && <div className="row journal-actions">
           <button className="secondary" onClick={() => setEdit(true)}>Editar lista</button>

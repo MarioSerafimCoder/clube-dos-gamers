@@ -30,6 +30,7 @@ export function useProgressionFeedback(member: Member | null, notify: ClubContex
               : leveled ? `Nível ${next.level} · +${increase} XP` : `+${increase} XP`;
             announce(message, leveled ? next.level === 100 ? "max-level" : "level" : "confirm");
           }
+          if (xp === result.xp) return;
           xp = result.xp;
           invalidateQueries("/members/" + id + "/progress-summary", "/progression", "/progression/xp", "/progression/cosmetics");
         } catch { /* Gameplay continues if the XP summary is unavailable. */ }

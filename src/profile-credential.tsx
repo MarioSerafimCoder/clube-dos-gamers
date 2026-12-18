@@ -1,6 +1,6 @@
 import { CredentialQR } from "./credential-qr";
 import { useEffect, useRef, type CSSProperties } from "react";
-import { playerLevels, profileFrameMilestones, type ProfileProgress } from "../shared/progression";
+import { playerLevels, profileFrameMilestones, type CredentialProgress } from "../shared/progression";
 import { AchievementSprite } from "./achievement-icon";
 import { imageUrl, type Person } from "./api";
 import levelShieldArt from "./assets/level-shield.webp";
@@ -37,7 +37,7 @@ function LevelShield({ level, title }: { level: number; title: string }) {
 type CredentialProps = {
   person: Person;
   bio?: string;
-  progress?: ProfileProgress;
+  progress?: CredentialProgress;
   loading: boolean;
   compact?: boolean;
   showProgress: boolean;

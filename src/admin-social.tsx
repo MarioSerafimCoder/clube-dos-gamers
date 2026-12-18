@@ -16,7 +16,7 @@ const usages: Record<string, string> = { members: "Integrantes ativos", badges: 
   lists: "Listas de jogos", devices: "Dispositivos com Push", deliveries: "Notificações em fila", albums: "Álbuns",
   imageBytes: "Imagens (MiB)" };
 export function AdminSocial() {
-  const { refresh, people, notify } = useClub();
+  const { notify, peopleById } = useClub();
   const query = useQuery<RecordSet>("/admin/social");
   const data = query.data;
   const [search, setSearch] = useState("");
@@ -28,7 +28,7 @@ export function AdminSocial() {
       <ActionForm key={data.disabled.join(",")} label="Salvar recursos" submit={async (form) => {
         const enabled = new Set(form.getAll("enabled"));
         await api("/admin/feature-flags", "PUT", { disabled: featureIds.filter((id) => !enabled.has(id)) });
-      }} done={() => { invalidateQueries("/admin/social"); refresh(); notify("Recursos atualizados. Reabra o aplicativo para aplicar o menu."); }}>
+      }} done={() => { invalidateQueries("/admin/social", "/settings"); notify("Recursos atualizados. Reabra o aplicativo para aplicar o menu."); }}>
         {featureIds.map((id) => <label className="check" key={id}>
           <input type="checkbox" name="enabled" value={id} defaultChecked={!data.disabled.includes(id)} />{featureLabels[id]}
         </label>)}
@@ -37,7 +37,7 @@ export function AdminSocial() {
       <details><summary>Alterações recentes</summary>
         {!data.history.length && <p>Sem alterações registradas.</p>}
         {data.history.map((entry, index) => <p key={entry.created + ":" + index}>
-          {date(entry.created)} · {people.find(({ id }) => entry.member === id)?.name ?? "Administração"} · {entry.detail}
+          {date(entry.created)} · {peopleById.get(entry.member)?.name ?? "Administração"} · {entry.detail}
         </p>)}
       </details>
     </section>

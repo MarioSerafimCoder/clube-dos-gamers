@@ -8,7 +8,7 @@ const summary = { xp: 0, level: 1, title: "Jogador", badgeCount: 0, badgeCodes: 
 test("cache: stale preserva progresso em revalidação/503 e retry exato não refaz perfil básico", async ({ page }) => {
   const { calls } = await fixture(page);
   let reads = 0, release = () => {};
-  await page.route("**/api/members/navigation-a/progress-summary", async route => {
+  await page.route("**/api/members/navigation-a/progress-summary?credential=1", async route => {
     reads++;
     if (reads === 2) { await new Promise<void>(resolve => { release = resolve; }); return route.fulfill({ status: 503, json: { error: "Progress temporarily unavailable" } }); }
     return route.fulfill({ json: { ...summary, xp: reads === 1 ? 0 : 40 } });

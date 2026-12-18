@@ -87,3 +87,54 @@ A retrospectiva materializa a união do histórico uma vez e calcula as projeç�
 Em Chromium a 390 px com a preparação antecipada de módulos desativada, o CSS carregado na home passou de 134.296 para 132.732 bytes, dos quais 16.042 foram usados nos dois builds. No perfil, passou de 140.857 para 139.293 bytes, com 18.109 usados. Na administração, foram 134.296 e 134.299 bytes, com 10.176 usados. A cor amostrada em cada tela coincidiu. Estilos específicos de administração, planejamento e veredito agora acompanham seus módulos. Tokens, temas, CSS de abertura e estilos compartilhados continuam na entrada. A amostra descreve essas telas e condições locais.
 
 O teste do service worker verificou zero regravações em 40 leituras com cache fresco, preservação do conteúdo após falha de escrita e limites de 120 imagens públicas e 160 arquivos estáticos com hash. São operações do Cache Storage do navegador. As leituras e tempos do benchmark do Worker são simulados e excluem chamadas D1 via first, run e tarefas em segundo plano. A amostra de tempo usa cinco execuções para leituras e uma para exportação. O teste não mede consumo faturado nem latência em produção.
+
+
+## Otimizações locais de carregamento e preservação · 18/12/2026
+
+- O Better Auth mantém suas verificações de sessão, e a verificação estrutural do esquema migrado roda explicitamente uma vez na suíte local. As consultas autenticadas deixam de repetir a introspecção de tabelas.
+- A abertura da carteirinha usa a projeção leve do progresso. A retrospectiva usa predicados específicos do titular e evita repetir o filtro temporal sobre o histórico já limitado ao período. Resultados recentes são compartilhados pelo cache de consultas.
+- A reabertura do feed global usa a revisão do snapshot para aplicar diferenças, preservando o cursor, os itens carregados e as exclusões confirmadas. O timeout inicial não cancela a paginação. A gravação só comunica outras abas quando o conteúdo muda. Vistas filtradas preservam páginas quando a revisão confirma a mesma lista. Salvos e reinícios determinados pelo servidor são reconciliados pela primeira página autorizada.
+- As listas paginadas unem o primeiro intervalo da resposta com o intervalo carregado anteriormente quando existe interseção. Quando a sobreposição acaba, retomam a partir do novo cursor autorizado. A notificação lida é atualizada nas páginas conhecidas.
+- A navegação restaura filtros, páginas e posição de leitura após a sessão ativa. Consultas selecionadas podem apresentar o snapshot enquanto revalidam, com limites por quantidade, tamanho e validade e limpeza no logout.
+- O catálogo usa cache de memória, leitura conjunta de páginas armazenadas, ocupação incremental do IndexedDB e pausa da verificação de mídia quando o documento fica oculto. As consultas de integrantes são limitadas às telas que usam o diretório, com índice local e renderização da lista expandida sob demanda. O feed adia a renderização de cards distantes da área visível sem remover os elementos.
+- Validações usadas por formulários e pelo servidor foram separadas dos valores necessários ao bootstrap do navegador. Os estilos e a ordem de cascata dos temas foram conservados para preservar a interface existente.
+
+### Impacto sobre a política de custo zero
+
+A implementação utiliza o Worker, D1, Static Assets e navegador existentes. Não cria recursos, dependências, automações externas, tabelas nem gravações adicionais no D1. O feed aquecido substitui a consulta da primeira página por uma consulta incremental já existente e usa no máximo uma requisição inicial, seguindo o ciclo de sincronização anterior. O catálogo utiliza o orçamento e os bloqueios opcionais existentes e suspende o polling em segundo plano. A restauração de cache não dispara prefetch remoto. A simulação local usa dados fictícios e não consome franquias de produção. A promoção para produção depende da confirmação de franquias compartilhadas de acordo com ZERO_COST_POLICY.md.
+
+### Comparação móvel de laboratório
+
+Chromium, viewport 390 × 844, CPU limitada em 4×, latência artificial de 80 ms, download de 200.000 bytes/s e upload de 90.000 bytes/s. Mesma rota de teste `tests/browser/performance-v2.spec.ts`, Worker local e dados fictícios. Uma execução fria e uma quente por revisão, com três alternâncias para a mediana de retorno. O resultado depende de hardware, rede e caches.
+
+| Operação | Antes | Depois | Redução do tempo |
+| --- | ---: | ---: | ---: |
+| Primeiro post, frio | 3.510 ms | 2.345 ms | 33% |
+| Primeiro post, quente | 1.324 ms | 905 ms | 32% |
+| Primeira foto, frio | 3.919 ms | 2.567 ms | 34% |
+| Primeira foto, quente | 1.626 ms | 1.091 ms | 33% |
+| Jogo do mês, frio | 3.452 ms | 2.492 ms | 28% |
+| Jogo do mês, quente | 1.298 ms | 894 ms | 31% |
+| Primeira abertura do perfil, frio | 1.022 ms | 840 ms | 18% |
+| Primeira abertura do perfil, quente | 756 ms | 564 ms | 25% |
+| Retorno ao feed, mediana fria | 493 ms | 260 ms | 47% |
+| Retorno ao feed, mediana quente | 428 ms | 271 ms | 37% |
+
+O JavaScript inicial comprimido caiu de 135,36 para 112,82 KB (17%). A folha principal ficou em 41,64 KB gzip, ante 41,54 KB. O CLS no cenário frio passou de 0,00011 para 0,04163 e no quente permaneceu em 0,00007. Há deslocamento adicional na abertura fria a acompanhar em amostras maiores. O aplicativo aquecido substituiu o JSON da primeira página pela resposta incremental de 378 bytes transferidos, ante 739 bytes da primeira página do roteiro anterior.
+
+### Simulação do banco de dados
+
+O benchmark executou cinco leituras por rota com 500 integrantes e 5.000 publicações fictícias. Foram mantidos o mesmo banco local e a mesma instrumentação (metadados das operações all/batch, sem first/run e trabalho em segundo plano).
+
+| Operação | Linhas lidas antes | Depois | Tempo local antes | Depois |
+| --- | ---: | ---: | ---: | ---: |
+| Feed | 1.014 | 112 | 36,66 ms | 15,59 ms |
+| Diretório | 2.404 | 1.502 | 39,43 ms | 18,24 ms |
+| Administração | 2.904 | 2.002 | 39,07 ms | 18,54 ms |
+| Carteirinha (resumo completo antes) | 10.915 | 8 | 36,30 ms | 13,12 ms |
+| Retrospectiva pessoal | 106.411 | 100.510 | 91,74 ms | 53,45 ms |
+| Retrospectiva coletiva | 70.909 | 70.007 | 61,45 ms | 37,47 ms |
+
+A variante da carteirinha omite o cálculo de `played`. O resumo completo segue disponível e passou de 10.915 para 10.013 linhas medidas. Os números não representam cobrança real nem latência de produção.
+
+Validação final local: `pnpm typecheck`, `pnpm test` (98/98), 32 cenários Chromium de cache, navegação, comparação móvel e Super Nintendo, mais a regressão de autorização expirada após reabertura (1/1). Outros 14 cenários de aparência passaram na revisão anterior durante a implementação. O Super Nintendo foi repetido sobre arquivos isolados após uma primeira execução interrompida pela troca de arquivos do build.

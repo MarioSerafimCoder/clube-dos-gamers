@@ -20,7 +20,7 @@ import {
 import type { Person } from "./api";
 import { ReactionPicker } from "./reaction-picker";
 import { AchievementSprite } from "./achievement-icon";
-import { applyFeedAuthor, clearFilteredFeedViews, patchFeedAuthor, patchFeedBatch, acceptFeedPage, feedFence, mergeFeedPosts, patchFeedViews, availableFeedPosts, clearFeedCache, currentFeed, readFeedCache, subscribePostState, rememberFeed, subscribeFeedCache, writeFeedCache, type CachedFeed } from "./feed-cache";
+import { applyFeedAuthor, clearFilteredFeedViews, patchFeedAuthor, patchFeedBatch, acceptFeedPage, feedFence, hasStoredGlobalFeed, mergeFeedPosts, patchFeedViews, availableFeedPosts, clearFeedCache, currentFeed, readFeedCache, subscribePostState, rememberFeed, subscribeFeedCache, writeFeedCache, type CachedFeed } from "./feed-cache";
 import { watchForeground } from "./foreground-refresh";
 import { ViewportImage } from "./viewport-image";
 import { prefetch, usefulFeedReady } from "./prefetch";
@@ -387,6 +387,7 @@ const PostCard = memo(function PostCard({ priority = false, post: p, focusCommen
                     await api("/posts/" + p.id + "/pin", "PUT", {
                       pinned: !p.pinned,
                     });
+                    patchFeedViews(member.id, p.id, { pinned: p.pinned ? 0 : 1 });
                     onChange(p.id, { pinned: p.pinned ? 0 : 1 });
                   } catch (e) {
                     setError((e as Error).message);
@@ -551,7 +552,7 @@ const feedFailure = (failure: unknown) => failure instanceof ApiError && failure
   ? failure.message : "Não foi possível carregar as publicações";
 
 interface FeedProps {
-  emptyMessage?: string; onEmptyAction?: () => void; grid?: boolean; active?: boolean; filter?: string; focus?: number; focusComment?: number; onReady?: () => void;
+  emptyMessage?: string; onEmptyAction?: () => void; grid?: boolean; active?: boolean; filter?: string; focus?: number; focusComment?: number; onReady?: () => void; onStarted?: () => void;
 }
 export function Feed(props: FeedProps) {
   if (performanceEnabled) useDiagnosticLifecycle("feed");
@@ -559,11 +560,12 @@ export function Feed(props: FeedProps) {
   const normalizedFilter = new URLSearchParams(props.filter).toString();
   return <FeedView key={member.id + ":" + normalizedFilter} {...props} filter={normalizedFilter} memberId={member.id} />;
 }
-function FeedView({ emptyMessage, onEmptyAction, grid = false, active = true, filter: normalizedFilter = "", focus, focusComment, onReady, memberId }: FeedProps & { memberId: string }) {
+function FeedView({ emptyMessage, onEmptyAction, grid = false, active = true, filter: normalizedFilter = "", focus, focusComment, onReady, onStarted, memberId }: FeedProps & { memberId: string }) {
   const [opened, setOpened] = useState<number | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [refreshState, setRefreshState] = useState<"idle" | "refreshing" | "complete" | "failed">("idle");
   const manual = useRef(false);
+  const initializing = useRef(false);
   const refreshRegion = useRef<HTMLDivElement>(null);
   const refreshAction = useRef<() => void>(() => {});
   const globalFeed = !normalizedFilter;
@@ -574,8 +576,8 @@ function FeedView({ emptyMessage, onEmptyAction, grid = false, active = true, fi
     [loading, setLoading] = useState(!snapshot), [loadingMore, setLoadingMore] = useState(false), [error, setError] = useState("");
   const itemsRef = useRef(items), nextRef = useRef(next), revisionRef = useRef(revision), pendingRef = useRef(false),
     loadMoreRef = useRef<() => void>(() => {}), sentinel = useRef<HTMLDivElement>(null),
-    readyRef = useRef(false), callbackRef = useRef(onReady), activeController = useRef<AbortController | null>(null);
-  itemsRef.current = items; nextRef.current = next; revisionRef.current = revision; callbackRef.current = onReady;
+    readyRef = useRef(false), callbackRef = useRef(onReady), startedRef = useRef(onStarted), activeController = useRef<AbortController | null>(null);
+  itemsRef.current = items; nextRef.current = next; revisionRef.current = revision; callbackRef.current = onReady; startedRef.current = onStarted;
   useEffect(() => { if (globalFeed && active && items.length) usefulFeedReady(); }, [globalFeed, active, items.length]);
   useEffect(() => { prefetch.claim("feed:" + normalizedFilter); }, [normalizedFilter]);
   const signalReady = useCallback(() => {
@@ -633,11 +635,11 @@ function FeedView({ emptyMessage, onEmptyAction, grid = false, active = true, fi
       setItems(accepted.items); setNewPosts([]); setNext(accepted.next);
       setRevision(update.revision); return;
     }
-    if (!update.posts.length && !update.deleted.length) {
+    if (!update.posts.length && !update.deleted.length && !update.authors?.length) {
       revisionRef.current = update.revision; setRevision(update.revision); return;
     }
     const deleted = new Set(update.deleted);
-    const current = itemsRef.current, currentIds = new Set(current.map((post) => post.id));
+    const current = itemsRef.current.map(post => (update.authors ?? []).reduce((row, { id, ...fields }) => applyFeedAuthor(row, id, fields), post)), currentIds = new Set(current.map((post) => post.id));
     const changed = new Map(update.posts.map((post) => [post.id, post]));
     const updatedCurrent = current.map((post) => changed.get(post.id) ?? post).filter((post) => !deleted.has(post.id));
     const newestLoaded = newestFeedPost(current);
@@ -665,47 +667,74 @@ function FeedView({ emptyMessage, onEmptyAction, grid = false, active = true, fi
         setItems(sortPosts(remembered.items)); setNext(remembered.next); setRevision(remembered.revision);
       }
       signalReady();
-      if (!attempt && Date.now() - (remembered.syncedAt ?? 0) < 60000) return () => controller.abort();
+      if (!attempt && Date.now() - (remembered.syncedAt ?? 0) < 60000) { startedRef.current?.(); return () => controller.abort(); }
     }
-    let receivedPage = false;
-    const fence = feedFence();
+    initializing.current = true;
+    const initial = new AbortController();
+    const signal = AbortSignal.any([controller.signal, initial.signal]);
     let timedOut = false;
-    const timeout = window.setTimeout(() => { timedOut = true; controller.abort(); }, 15000);
-    void readFeedCache(memberId, normalizedFilter).then((cached) => {
-      if (performanceEnabled) diagnostic(cached ? "feed:disk-hit" : "feed:miss");
-      if (active && !receivedPage && cached) {
-        setItems(sortPosts(cached.items)); setNext(cached.next); setRevision(cached.revision); signalReady();
-      }
-    });
+    const timeout = window.setTimeout(() => { timedOut = true; initial.abort(); }, 15000);
+    const setSnapshot = (cached: CachedFeed) => {
+      itemsRef.current = cached.items; nextRef.current = cached.next; revisionRef.current = cached.revision;
+      setItems(itemsRef.current); setNext(cached.next); setRevision(cached.revision); signalReady();
+    };
     void (async () => {
       try {
-        const page = await api<Page>(feedPageUrl(normalizedFilter), "GET", undefined, controller.signal);
-        if (!active) return;
-        if (!Array.isArray(page?.items) || !Number.isFinite(page.revision)) throw Error();
-        receivedPage = true;
-        const accepted = acceptFeedPage(memberId, normalizedFilter, page, fence);
-        setItems(accepted.items); setNext(accepted.next); setRevision(accepted.revision); setError(""); signalReady();
+        // Give local storage a short head start. Slow or blocked storage never blocks the network.
+        let disk: CachedFeed | undefined;
+        let received = false;
+        const reading = readFeedCache(memberId, normalizedFilter).then(cached => {
+          if (performanceEnabled) diagnostic(cached ? "feed:disk-hit" : "feed:miss");
+          disk = cached;
+          if (active && !received && !remembered && cached) {
+            rememberFeed(memberId, normalizedFilter, cached);
+            setSnapshot(cached);
+          }
+          return cached;
+        });
+        const cached = remembered ?? await Promise.race([reading, new Promise<undefined>(resolve => setTimeout(resolve, globalFeed && hasStoredGlobalFeed(memberId) ? 250 : 35))]);
+        if (!active || signal.aborted) return;
+        startedRef.current?.();
+        const fence = feedFence();
+        // A warm global feed is validated by the existing revision protocol, including deletions.
+        if (globalFeed && cached?.revision && cached.validationVersion === 1) {
+          const update = await api<FeedUpdate>("/posts/updates?since=" + revisionRef.current, "GET", undefined, signal);
+          if (!active || signal.aborted) return;
+          const newest = newestFeedPost(itemsRef.current);
+          applyUpdate(update, fence);
+          const additions = update.reset ? [] : mergeFeedPosts(update.posts, fence).filter(post => newerThan(post, newest));
+          rememberFeed(memberId, normalizedFilter, { items: sortPosts([...itemsRef.current, ...additions]), next: nextRef.current,
+            revision: revisionRef.current }, update.hasMore ? 0 : Date.now());
+          received = true;
+          const live = currentFeed(memberId, normalizedFilter);
+          if (live) void writeFeedCache(memberId, normalizedFilter, live);
+        } else {
+          const page = await api<Page>(feedPageUrl(normalizedFilter), "GET", undefined, signal);
+          if (!active || signal.aborted) return;
+          if (!Array.isArray(page?.items) || !Number.isFinite(page.revision)) throw Error();
+          received = true;
+          const previous = currentFeed(memberId, normalizedFilter) ?? disk;
+          const retained = previous && previous.revision === page.revision && !new URLSearchParams(normalizedFilter).has("saved");
+          const merged = retained ? { ...page, items: sortPosts([...previous.items, ...page.items]), next: previous.next } : page;
+          const accepted = acceptFeedPage(memberId, normalizedFilter, merged, fence);
+          setSnapshot(accepted);
+          void writeFeedCache(memberId, normalizedFilter, accepted);
+        }
+        setError(""); signalReady();
       } catch (failure) {
         if (!active || (!timedOut && (failure as Error).name === "AbortError")) return;
-        if (authorizationFailed(failure)) { receivedPage = true; await clearForUnauthorized(); return; }
+        startedRef.current?.();
+        if (authorizationFailed(failure)) { await clearForUnauthorized(); return; }
         setLoading(false); setError(timedOut ? "O feed demorou para responder." : feedFailure(failure));
         callbackRef.current?.();
-      } finally { clearTimeout(timeout); }
+      } finally { clearTimeout(timeout); if (active) initializing.current = false; }
     })();
-    return () => { active = false; clearTimeout(timeout); controller.abort(); };
-  }, [memberId, normalizedFilter, clearForUnauthorized, signalReady, snapshot, attempt]);
-
-  useEffect(() => {
-    if (!ready) return;
-    if (items === snapshot?.items && next === snapshot.next && revision === snapshot.revision && !newPosts.length) return;
-    const value: CachedFeed = { items: newPosts.length ? sortPosts([...items, ...newPosts]) : items, next, revision };
-    const timer = window.setTimeout(() => { void writeFeedCache(memberId, normalizedFilter, currentFeed(memberId, normalizedFilter) ?? value); }, 200);
-    return () => clearTimeout(timer);
-  }, [memberId, normalizedFilter, items, newPosts, next, revision, ready, snapshot]);
+    return () => { active = false; clearTimeout(timeout); controller.abort(); initializing.current = false; };
+  }, [memberId, normalizedFilter, globalFeed, clearForUnauthorized, signalReady, snapshot, attempt, applyUpdate]);
 
   const lastSync = useRef(Date.now());
   const sync = useCallback(async (signal: AbortSignal) => {
-    if (!globalFeed || !readyRef.current || document.hidden) return;
+    if (!globalFeed || !readyRef.current || document.hidden || initializing.current) return;
     let more = true;
     for (let page = 0; page < 2 && more && !signal.aborted && !document.hidden; page++) {
       if (!navigator.onLine) throw Error();
@@ -717,6 +746,8 @@ function FeedView({ emptyMessage, onEmptyAction, grid = false, active = true, fi
       if (remembered) rememberFeed(memberId, normalizedFilter, { ...remembered,
         items: sortPosts([...itemsRef.current, ...mergeFeedPosts(response.posts, fence).filter(post => newerThan(post, newestFeedPost(remembered.items)))]),
         next: nextRef.current, revision: response.revision }, response.hasMore ? undefined : Date.now());
+      const live = currentFeed(memberId, normalizedFilter);
+      if (live) void writeFeedCache(memberId, normalizedFilter, live);
     }
   }, [applyUpdate, globalFeed, memberId, normalizedFilter]);
   useEffect(() => {
@@ -803,7 +834,8 @@ function FeedView({ emptyMessage, onEmptyAction, grid = false, active = true, fi
     const live = currentFeed(memberId, normalizedFilter);
     if (live) { setItems(sortPosts(live.items)); setNext(live.next); setRevision(live.revision); return; }
     void readFeedCache(memberId, normalizedFilter).then((cached) => {
-      if (!cached) return;
+      if (!cached || cached.revision < revisionRef.current || initializing.current) return;
+      rememberFeed(memberId, normalizedFilter, cached);
       setItems(sortPosts(cached.items)); setNext(cached.next); setRevision(cached.revision);
     });
   }), [memberId, normalizedFilter]);
@@ -841,16 +873,17 @@ function FeedView({ emptyMessage, onEmptyAction, grid = false, active = true, fi
 
   const loadMore = useCallback(async () => {
     const cursor = nextRef.current, owner = activeController.current, signal = owner?.signal;
-    if (!cursor || !owner || signal?.aborted || pendingRef.current) return;
+    if (!cursor || !owner || signal?.aborted || pendingRef.current || initializing.current) return;
     pendingRef.current = true; setLoadingMore(true); setError("");
     try {
       const fence = feedFence();
-      const page = await api<Page>(feedPageUrl(normalizedFilter, cursor), "GET", undefined, signal);
+      const page = await api<Page>(feedPageUrl(normalizedFilter, cursor), "GET", undefined, AbortSignal.any([owner.signal, AbortSignal.timeout(15000)]));
       if (signal?.aborted || nextRef.current !== cursor) return;
       const accepted = sortPosts([...mergeFeedPosts(page.items, fence), ...itemsRef.current]);
       rememberFeed(memberId, normalizedFilter, { items: accepted, next: page.next, revision: revisionRef.current });
       setItems(accepted);
       setNext(page.next);
+      void writeFeedCache(memberId, normalizedFilter, { items: accepted, next: page.next, revision: revisionRef.current });
       return page.items.find((post) => !itemsRef.current.some((loaded) => loaded.id === post.id))?.id;
     } catch (failure) {
       if (signal?.aborted) return;
@@ -867,6 +900,23 @@ function FeedView({ emptyMessage, onEmptyAction, grid = false, active = true, fi
 
   const posts = items, hasVisiblePosts = posts.length > 0;
   const firstPhoto = posts.find(post => !post.spoiler && post.images.length)?.id;
+  useEffect(() => {
+    if (!active || grid || typeof IntersectionObserver !== "function") return;
+    const root = sentinel.current?.closest("main");
+    const cards = root?.querySelectorAll<HTMLElement>("article.post") ?? [];
+    const observer = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        const card = entry.target as HTMLElement;
+        if (entry.isIntersecting) { card.removeAttribute("data-offscreen"); continue; }
+        if (entry.boundingClientRect.height > 0 && card.dataset.offscreen !== "true") {
+          card.style.setProperty("--post-height", entry.boundingClientRect.height + "px");
+          card.dataset.offscreen = "true";
+        }
+      }
+    }, { rootMargin: "1000px 0px" });
+    for (const card of cards) observer.observe(card);
+    return () => observer.disconnect();
+  }, [active, grid, posts.length]);
   return <>
     {globalFeed && ready && <div className="feed-refresh" ref={refreshRegion}>
       <span className="pull-indicator" data-state={refreshState} aria-hidden={refreshState === "idle"}

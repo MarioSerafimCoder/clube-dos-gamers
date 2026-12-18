@@ -6,6 +6,7 @@
     "strict": true,
     "skipLibCheck": true,
     "noEmit": true,
+    "allowImportingTsExtensions": true,
     "allowJs": true,
     "types": ["node", "@cloudflare/workers-types", "vite/client"],
     "lib": ["ES2022", "DOM", "DOM.Iterable"]

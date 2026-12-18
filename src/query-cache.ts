@@ -1,15 +1,17 @@
-// Policy/storage for the existing useQuery cache. No persistence or background timer.
+// Policy and bounded storage for useQuery.
 export function queryPolicy(path: string) {
   const route = path.split("?")[0];
   if (route.endsWith("/lobby") || route === "/credential/qr" || route === "/hall" || /^\/(verdicts|official)\//.test(route)) return { fresh: 0, retain: 0 };
   if (/^\/members\/[^/]+\/progress-summary$/.test(route)) return { fresh: 60000, retain: 600000 };
   if (/^\/members\/[^/]+(?:\/achievements)?$/.test(route)) return { fresh: 300000, retain: 1800000 };
+  if (route === "/retrospective") return { fresh: 300000, retain: 1800000 };
   if (route === "/collection") return { fresh: 120000, retain: 600000 };
   if (route === "/posts" && new URLSearchParams(path.split("?")[1]).has("author")) return { fresh: 60000, retain: 600000 };
   if (/^\/(members|games)(\/|$)/.test(route)) return { fresh: 120000, retain: 600000 };
   if (/^\/(settings|providers|appearance)$/.test(route)) return { fresh: 300000, retain: 1800000 };
   if (route === "/notifications") return { fresh: 20000, retain: 120000 };
   if (route === "/cycles/current" || route === "/club/month") return { fresh: 60000, retain: 300000 };
+  if (/^\/meetings(?:\/\d+)?$/.test(route)) return { fresh: 30000, retain: 300000 };
   if (/^\/(admin|meetings|cycles|credential)(\/|$)/.test(route)) return { fresh: 30000, retain: 30000 };
   return { fresh: 30000, retain: 600000 };
 }
@@ -39,6 +41,10 @@ export class QueryCache {
   set(key: string, data: unknown, now = Date.now()) {
     const policy = queryPolicy(key);
     return this.store(key, { data, expires: now + policy.fresh, until: now + policy.retain, removed: false });
+  }
+  restore(key: string, data: unknown, now = Date.now()) {
+    if (this.entries.has(key)) return;
+    this.store(key, { data, expires: 0, until: now + queryPolicy(key).retain, removed: false });
   }
   private store(key: string, entry: QueryEntry) {
     this.prune();

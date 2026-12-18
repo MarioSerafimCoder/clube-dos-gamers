@@ -1,4 +1,4 @@
-import { arcadePalette, consoleThemes, themes, type Appearance } from "../shared/appearance";
+import { arcadePalette, consoleThemes, themes, type Appearance } from "../shared/appearance-values";
 import { Icon } from "./ui";
 
 export function ThemeEntry({ appearance, memberId, fromSettings = false }: {

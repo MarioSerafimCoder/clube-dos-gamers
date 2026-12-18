@@ -105,13 +105,17 @@ export function CatalogExplorer() {
       try {
         const saved = JSON.parse(localStorage.getItem(pageKey) ?? "null") as { path: string; offsets: string[]; scroll: number } | null;
         if (saved?.path !== key) { if (active) window.scrollTo(0, 0); return; }
-        for (const offset of retained ? [] : saved.offsets.slice(0, 7)) {
-          const hit = await readCatalog<CatalogPage>(key.replace("offset=0", "offset=" + offset));
-          if (!active || !hit) break;
-          loadedOffsets.current.push(offset);
-          setOlder(current => [...current, ...hit.data.items]);
+        const offsets = retained ? [] : saved.offsets.slice(0, 7);
+        const hits = await Promise.all(offsets.map(offset => readCatalog<CatalogPage>(key.replace("offset=0", "offset=" + offset))));
+        if (!active) return;
+        const restored: CatalogGame[] = [];
+        for (const [index, hit] of hits.entries()) {
+          if (!hit) break;
+          loadedOffsets.current.push(offsets[index]);
+          restored.push(...hit.data.items);
           setNext(hit.data.next);
         }
+        if (restored.length) setOlder(current => [...current, ...restored]);
         if (active) requestAnimationFrame(() => requestAnimationFrame(() => { if (active) window.scrollTo(0, saved.scroll); }));
       } catch { /* Optional storage. */ }
       finally { if (active) { hydrated.current = key; setRestoring(false); } }

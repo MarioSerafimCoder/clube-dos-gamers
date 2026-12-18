@@ -6,7 +6,7 @@ import { lazy, Profiler, Suspense, useCallback, useEffect, useLayoutEffect, useM
 import { diagnostic, diagnosticCommit, performanceEnabled } from "./performance";
 import { clearFeedDraft } from "./feed-draft";
 import { announceLogout, bindPrivateMember, onPrivateReset, onRemoteLogout, privateGeneration, privateMember, resetPrivateSession } from "./private-session";
-import { catalogRoute, readNavigation, rememberNavigation } from "./navigation-state";
+import { catalogRoute, readNavigation, rememberNavigation, restoreNavigation } from "./navigation-state";
 import { PersistentSections, retainedSection } from "./persistent-navigation";
 import { afterUsefulFeed } from "./prefetch";
 import { loadScreen, prepareScreen, type MainScreen } from "./screen-modules";
@@ -20,15 +20,16 @@ import {
   useQuery,
   invalidateQueries,
   primeSessionProfile,
+  restorePrivateQueries,
   prefetchQuery,
   sessionPerson,
   type Notice,
   type Person,
 } from "./api";
 import { Club, Session, type SharedGame } from "./context";
-import { defaultAppearance, type Appearance } from "../shared/appearance";
+import { defaultAppearance, type Appearance } from "../shared/appearance-values";
 import { applyAppearance, broadcastAppearance, clearActiveAppearance, clearAppearanceForLogout, clearQueuedAppearance, readQueuedAppearance, saveAppearanceCache, subscribeAppearance } from "./appearance-client";
-import { pageFeature } from "../shared/features";
+import { pageFeature } from "../shared/feature-values";
 import { feedback, prepareFeedback, type FeedbackCue } from "./feedback";
 import {
   ActionForm,
@@ -202,13 +203,14 @@ function App() {
     });
   }, [member?.id, member?.status]);
   const routeSection = route.split("?")[0].split("/").filter(Boolean)[0] ?? "";
-  const loadDirectory = member?.status === "active" && (["clube", "ciclo", "jogo", "encontro", "admin", "listas"].includes(routeSection) || composer !== null);
+  const loadDirectory = member?.status === "active" && (["clube", "ciclo", "encontro", "admin", "listas"].includes(routeSection) || composer !== null);
   const needsGameOptions = ["admin", "listas"].includes(routeSection) || route.split("?")[0] === "/jogos/votacoes";
   const loadGames = member?.status === "active" && (needsGameOptions || composer !== null);
   const directory = useQuery<Person[]>(
       loadDirectory ? "/members" : null,
       version,
     );
+  const peopleById = useMemo(() => new Map<string, Person>(directory.data?.map(person => [person.id, person])), [directory.data]);
   const gameOptions = useGameOptions(loadGames, version);
   const notices = useQuery<Notice[]>(
     member?.status === "active" && noticesReady ? "/notifications" : null,
@@ -245,6 +247,8 @@ function App() {
       else resetPrivateSession("authorization");
       setAppearanceOverride(undefined);
       if (current.status === "active") {
+        restorePrivateQueries(current.id);
+        restoreNavigation(current.id);
         primeSessionProfile(current);
         const resolved = { ...(current.appearance ?? defaultAppearance), ...readQueuedAppearance(current.id)?.patch };
         setMember({ ...current, appearance: resolved });
@@ -294,22 +298,43 @@ function App() {
       activeRoute.current = next;
       setRoute(next);
     };
+    const savePosition = () => {
+      const route = activeRoute.current;
+      if (!catalogRoute(route)) rememberNavigation("scroll:" + route, window.scrollY);
+    };
     window.addEventListener("hashchange", change);
-    return () => window.removeEventListener("hashchange", change);
+    // Capture the latest position before the navigation snapshot is written on pagehide.
+    window.addEventListener("pagehide", savePosition, true);
+    return () => { window.removeEventListener("hashchange", change); window.removeEventListener("pagehide", savePosition, true); };
   }, []);
   useLayoutEffect(() => {
     if (route === "/") setHomeVisited(true);
     if (checking || member?.status !== "active") return;
     if (route === "/" && !homeFeedReady) return;
     const target = readNavigation<number>("scroll:" + route) ?? 0;
+    let resize: ResizeObserver | undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const stop = () => { resize?.disconnect(); clearTimeout(timer); };
     const frame = requestAnimationFrame(() => {
-      if (!catalogRoute(route)) window.scrollTo(0, target);
+      if (!catalogRoute(route)) {
+        window.scrollTo(0, target);
+        if (target > window.scrollY + 2 && typeof ResizeObserver !== "undefined") {
+          resize = new ResizeObserver(() => {
+            window.scrollTo(0, target);
+            if (window.scrollY >= target - 2) stop();
+          });
+          resize.observe(document.body);
+          timer = setTimeout(stop, 1800);
+        }
+      }
       const main = document.getElementById("main-content");
       if (main && document.activeElement instanceof HTMLElement && document.activeElement.closest("main") !== main)
         main.focus({ preventScroll: true });
       if (performanceEnabled) diagnostic("scroll:restore", route, window.scrollY);
     });
-    return () => cancelAnimationFrame(frame);
+    window.addEventListener("pointerdown", stop, { once: true });
+    window.addEventListener("wheel", stop, { once: true });
+    return () => { cancelAnimationFrame(frame); stop(); window.removeEventListener("pointerdown", stop); window.removeEventListener("wheel", stop); };
   }, [route, homeFeedReady, checking, member?.id, member?.status]);
   useEffect(() => {
     if (!toast || celebrating) return;
@@ -360,7 +385,7 @@ function App() {
       void prepareScreen(name, priority, interest);
       if (name === "profile") {
         void prefetchQuery("/members/" + member.id); // Primed from /me; never an extra profile GET.
-        void prefetchQuery("/members/" + member.id + "/progress-summary");
+        void prefetchQuery("/members/" + member.id + "/progress-summary?credential=1");
         void prepareProfileFeed(member.id, interest, priority);
       }
     };
@@ -442,8 +467,8 @@ function App() {
     setComposer({ meeting, game }), []);
   const sessionValue = useMemo(() => member ? { member, notify, playFeedback } : null, [member, notify, playFeedback]);
   const clubValue = useMemo(() => member ? ({
-    member, people: directory.data ?? [], games: gameOptions.items, gameOptions, version, refresh, notify, playFeedback, compose, updateAppearance,
-  }) : null, [member, directory.data, gameOptions, version, refresh, notify, playFeedback, compose, updateAppearance]);
+    member, people: directory.data ?? [], peopleById, games: gameOptions.items, gameOptions, version, refresh, notify, playFeedback, compose, updateAppearance,
+  }) : null, [member, directory.data, peopleById, gameOptions, version, refresh, notify, playFeedback, compose, updateAppearance]);
   if (checking) return null;
   if (loggingOut || logoutError)
     return <main className="auth">
@@ -957,7 +982,7 @@ function Notifications() {
     setMarkingAll(true);
     const through = query.data.reduce((latest, item) => Math.max(latest, item.id), 0);
     void api("/notifications/read-through", "PUT", { through }).then(
-      () => invalidateQueries("/notifications"),
+      () => { query.patch(item => item.id <= through ? { ...item, seen: 1 } : item); invalidateQueries("/notifications"); },
       (reason: Error) => setError(reason.message),
     ).finally(() => setMarkingAll(false));
   }, [query.loading, query.error, query.data]);
@@ -996,7 +1021,7 @@ function Notifications() {
       </div>
       {query.data.some((item) => !item.seen) && <button className="text-button" disabled={markingAll} onClick={async () => {
         setMarkingAll(true); setError("");
-        try { await api("/notifications/read-all", "PUT"); invalidateQueries("/notifications"); }
+        try { await api("/notifications/read-all", "PUT"); query.patch(item => ({ ...item, seen: 1 })); invalidateQueries("/notifications"); }
         catch (reason) { setError((reason as Error).message); }
         finally { setMarkingAll(false); }
       }}>{markingAll ? "Atualizando…" : "Marcar todas como lidas"}</button>}
@@ -1011,14 +1036,14 @@ function Notifications() {
           : item.kind === "meetings" ? "calendar" : item.kind === "admin" ? "shield" : "bell";
         return <article className={"notice-row " + (!item.seen ? "unread" : "")} key={item.id}>
           <a className="notice-target" href={destination(item)} aria-label={(item.message || labels[item.kind] || "Novidade no clube") + ", " + date(item.created)} onClick={() => {
-            if (!item.seen) void api("/notifications/" + item.id + "/read", "PUT").then(() => invalidateQueries("/notifications"), () => {});
+            if (!item.seen) void api("/notifications/" + item.id + "/read", "PUT").then(() => { query.patch(row => row.id === item.id ? { ...row, seen: 1 } : row); invalidateQueries("/notifications"); }, () => {});
           }}>
             {item.kind === "achievement" ? <AchievementIcon code={item.ref} size={42} recent /> : <span className="notice-kind-icon"><Icon name={icon} /></span>}
             <span className="notice-message"><strong>{item.message || labels[item.kind] || "Novidade no clube"}{!item.seen && <span className="notice-unread-label"> · Não lida</span>}</strong></span>
             <time className="notice-time" dateTime={new Date(item.created * 1000).toISOString()} aria-label={date(item.created)} title={date(item.created)}>{relativeDate(item.created)}</time>
           </a>
           {!item.seen && <button className="notice-read" aria-label="Marcar como lida" title="Marcar como lida" onClick={async () => {
-            try { await api("/notifications/" + item.id + "/read", "PUT"); invalidateQueries("/notifications"); }
+            try { await api("/notifications/" + item.id + "/read", "PUT"); query.patch(row => row.id === item.id ? { ...row, seen: 1 } : row); invalidateQueries("/notifications"); }
             catch (reason) { setError((reason as Error).message); }
           }}><Icon name="check" /><span className="sr-only">Marcar como lida</span></button>}
         </article>;

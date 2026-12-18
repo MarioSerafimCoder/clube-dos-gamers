@@ -4,7 +4,7 @@ import {
   profile as profileSchema,
   type ProfileInput,
 } from "../shared/contracts";
-import { playerLevel, type EarnedBadge, type ProfileProgress } from "../shared/progression";
+import { playerLevel, type EarnedBadge, type CredentialProgress } from "../shared/progression";
 import { ProfileCredential } from "./profile-credential";
 import {
   api,
@@ -47,7 +47,7 @@ export function ProfilePage({ id, section = "", focus, focusComment }: {
   const tab = Object.entries(profileSections).find(([key, path]) => path === section &&
     (ownProfile || key !== "saved"))?.[0] ?? "posts";
   const query = useQuery<Person>("/members/" + id, version),
-    progress = useQuery<ProfileProgress>(tab === "saved" ? null : "/members/" + id + "/progress-summary", version),
+    progress = useQuery<CredentialProgress>(tab === "saved" ? null : "/members/" + id + "/progress-summary?credential=1", version),
     achievements = useQuery<EarnedBadge[]>(tab === "achievements" && !ownProfile ? "/members/" + id + "/achievements" : null, version),
     history = useQuery<{ cycle: number; status: keyof typeof progressNames; month: string; title: string; cover?: string; rating: number | null }[]>(
       tab === "history" ? "/members/" + id + "/history" : null,

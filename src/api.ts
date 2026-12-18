@@ -27,7 +27,47 @@ const cached = new QueryCache(100, path => Boolean(listeners.get(path)?.size));
 const orphans = new Map<string, number>();
 let cancellation: ReturnType<typeof setTimeout> | undefined;
 const notifyQuery = (path: string) => listeners.get(path)?.forEach(listener => listener());
-function rememberQuery(path: string, data: unknown) { cached.set(path, data); }
+const retainedQueriesKey = "clube-private-queries-v1";
+const persistentQuery = (path: string) => {
+  const route = path.split("?")[0];
+  return /^\/members\/[^/]+(?:\/(progress-summary|achievements|history))?$/.test(route) ||
+    /^\/(cycles\/current|club\/month|collection|archive|game-lists|retrospective|meetings|notifications)$/.test(route);
+};
+let saveTimer: ReturnType<typeof setTimeout> | undefined;
+function saveQueries() {
+  clearTimeout(saveTimer);
+  const member = privateMember();
+  if (!member) return;
+  try {
+    const entries = [];
+    let bytes = 0;
+    for (const [path, entry] of [...cached.entries].reverse()) {
+      if (!persistentQuery(path) || entry.removed || entry.data === undefined || entry.until <= Date.now()) continue;
+      const record = JSON.stringify([path, entry.data]);
+      if (bytes + record.length > 180000) continue;
+      entries.push(JSON.parse(record)); bytes += record.length;
+      if (entries.length >= 36) break;
+    }
+    localStorage.setItem(retainedQueriesKey, JSON.stringify({ member, entries, saved: Date.now() }));
+  } catch { /* Optional storage. */ }
+}
+function queueQuerySave(path: string) {
+  if (!privateMember() || !persistentQuery(path)) return;
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(saveQueries, 350);
+}
+export function restorePrivateQueries(member: string) {
+  if (privateMember() !== member) return;
+  try {
+    const stored = JSON.parse(localStorage.getItem(retainedQueriesKey) ?? "null");
+    if (!stored || stored.member !== member || stored.saved < Date.now() - 86400000 || !Array.isArray(stored.entries)) {
+      localStorage.removeItem(retainedQueriesKey); return;
+    }
+    for (const [path, data] of stored.entries.slice(0, 36)) if (typeof path === "string" && persistentQuery(path)) cached.restore(path, data);
+  } catch { /* Optional storage. */ }
+}
+if (typeof window !== "undefined") window.addEventListener("pagehide", saveQueries);
+function rememberQuery(path: string, data: unknown) { cached.set(path, data); queueQuerySave(path); }
 function cancelQuery(path: string) {
   pending.get(path)?.controller.abort(); pending.delete(path); orphans.delete(path);
 }
@@ -44,7 +84,7 @@ const matchesQuery = (path: string, prefix: string) => prefix.includes("?") ? pa
   : path.split("?")[0] === prefix || prefix.endsWith("/") && path.split("?")[0].startsWith(prefix);
 function invalidateKey(path: string, revive = false) {
   if (performanceEnabled) diagnostic("query:invalidate", path);
-  cancelQuery(path); cached.invalidate(path, revive); notifyQuery(path);
+  cancelQuery(path); cached.invalidate(path, revive); queueQuerySave(path); notifyQuery(path);
 }
 export function sessionPerson(member: Member): Person {
   return { id: member.id, name: member.name ?? "Meu perfil", nickname: member.nickname ?? null,
@@ -57,7 +97,13 @@ export function clearRequests() {
   for (const path of pending.keys()) cancelQuery(path);
   cached.clear(); orphans.clear(); clearTimeout(cancellation);
 }
-onPrivateReset(() => { clearRequests(); listeners.clear(); });
+onPrivateReset((previous, reason) => {
+  clearRequests(); listeners.clear(); clearTimeout(saveTimer);
+  // First binding after reload keeps the matching disk snapshot until restore checks the owner.
+  if (previous || reason !== "account-change") {
+    try { localStorage.removeItem(retainedQueriesKey); } catch { /* Optional storage. */ }
+  }
+});
 export function invalidateQueries(...prefixes: string[]) {
   for (const path of new Set([...pending.keys(), ...cached.entries.keys(), ...listeners.keys()]))
     if (prefixes.some(prefix => matchesQuery(path, prefix))) invalidateKey(path);
@@ -65,14 +111,14 @@ export function invalidateQueries(...prefixes: string[]) {
 export function removeQueries(...prefixes: string[]) {
   for (const path of new Set([...pending.keys(), ...cached.entries.keys(), ...listeners.keys(), ...prefixes]))
     if (prefixes.some(prefix => matchesQuery(path, prefix))) {
-      cancelQuery(path); cached.remove(path, "Conteúdo indisponível."); notifyQuery(path);
+      cancelQuery(path); cached.remove(path, "Conteúdo indisponível."); queueQuerySave(path); notifyQuery(path);
     }
 }
 export function setQueryData<T>(path: string, update: (previous: T | undefined) => T | undefined) {
   const previous = cached.get(path)?.data as T | undefined;
   const value = update(previous);
   if (value === undefined || value === previous) return;
-  cancelQuery(path); cached.set(path, value); notifyQuery(path);
+  cancelQuery(path); rememberQuery(path, value); notifyQuery(path);
 }
 export function updateQueryPages<T>(route: string, update: (page: T, key: string) => T) {
   // setQueryData changes the cache's LRU order. Snapshot keys before iterating.
@@ -233,11 +279,11 @@ export function useQuery<T>(path: string | null, version = 0, optional = false) 
       work.value = api<T>(path, "GET", undefined, controller.signal).then(data => {
         assertPrivateGeneration(generation);
         if (pending.get(path) !== work) throw new DOMException("Consulta substituída", "AbortError");
-        cached.set(path, data);
+        rememberQuery(path, data);
         return data;
       }).catch(error => {
         if (generation === privateGeneration() && pending.get(path) === work && error.name !== "AbortError") {
-          if (error instanceof ApiError && [401, 403, 404].includes(error.status)) cached.remove(path, error.message, error.status);
+          if (error instanceof ApiError && [401, 403, 404].includes(error.status)) { cached.remove(path, error.message, error.status); queueQuerySave(path); }
           else cached.fail(path, error.message, error instanceof ApiError ? error.status : undefined);
         }
         throw error;

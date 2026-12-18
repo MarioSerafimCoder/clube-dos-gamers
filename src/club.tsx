@@ -17,6 +17,7 @@ export function ClubPage() {
   const settings = useQuery<{ key: string; value: string }[]>("/settings", version);
   const welcome = settings.data?.find((item) => item.key === "welcome")?.value;
   const [planner, setPlanner] = useState(false);
+  const [allMembers, setAllMembers] = useState(false);
   const [nominate, setNominate] = useState(false);
   const currentPoll = month.data?.poll;
   const poll = currentPoll && currentPoll.closes > Date.now() / 1000 ? currentPoll : null;
@@ -101,7 +102,7 @@ export function ClubPage() {
     <section className="card club-members-section" aria-labelledby="club-members">
       <div className="row between"><h2 id="club-members">Integrantes</h2><span className="muted">{people.length}</span></div>
       {people.length ? members(people.slice(0, 6)) : <Empty>Os integrantes aprovados aparecerão aqui.</Empty>}
-      {people.length > 6 && <details><summary>Ver todos os integrantes</summary>{members(people.slice(6))}</details>}
+      {people.length > 6 && <details onToggle={event => setAllMembers(event.currentTarget.open)}><summary>Ver todos os integrantes</summary>{allMembers && members(people.slice(6))}</details>}
     </section>
     <section className="club-more" aria-label="Mais do clube">
       {clubLinks.map(([route, icon, label]) => <a className="card club-link" href={"#/" + route} key={route}>

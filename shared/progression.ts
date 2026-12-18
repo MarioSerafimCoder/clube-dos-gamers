@@ -122,6 +122,7 @@ export type ProfileProgress = {
   badgeCodes: string[];
   badgeCount: number;
 };
+export type CredentialProgress = Omit<ProfileProgress, "played">;
 export type PlayerProgress = {
   xp: number;
   level: (typeof playerLevels)[number];

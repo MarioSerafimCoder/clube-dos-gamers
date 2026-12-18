@@ -106,6 +106,7 @@ try {
       { label: "diretório", path: "/members", size: data => data.length, expected: members },
       { label: "administração", path: "/admin/members", size: data => data.length, expected: members },
       { label: "resumo de progresso", path: "/members/" + actor + "/progress-summary", size: data => data.played, expected: 0 },
+      { label: "carteirinha", path: "/members/" + actor + "/progress-summary?credential=1", size: data => data.played, expected: undefined },
       { label: "retrospectiva pessoal", path: "/retrospective?year=" + year, size: data => data.sessionCount, expected: members * 20 },
       { label: "retrospectiva coletiva", path: "/retrospective?scope=club&year=" + year, size: data => data.sessionCount, expected: members * 10 },
       { label: "lote de QRs", path: "/admin/credentials/export", size: data => data.cards.length, expected: members, body: {} },

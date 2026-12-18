@@ -1,6 +1,6 @@
 import { Icon } from "./ui";
 import { useEffect, useState, type SyntheticEvent } from "react";
-import { reactionInfo, type ReactionKind } from "../shared/social";
+import { reactionInfo, type ReactionKind } from "../shared/reaction-values";
 
 export function ReactionPicker({
   selected, counts, members = [], disabled, onSelect, loadMembers,

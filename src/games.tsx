@@ -156,7 +156,7 @@ function LocalGamePage({
   id: string;
   cycle?: boolean;
 }) {
-  const { version, member, people, notify } = useClub(),
+  const { version, member, notify, peopleById } = useClub(),
     query = useQuery<Cycle & { favorite?: number; wishlist?: number }> ("/" + (cycle ? "cycles/" : "games/") + id, version);
   const participants = useQuery<
     {
@@ -295,7 +295,7 @@ function LocalGamePage({
           {participants.data?.map((p) => (
             <div className="list-row" key={p.member}>
               <a href={"#/perfil/" + p.member}>
-                {people.find((n) => n.id === p.member)?.name ?? "Integrante"}
+                {peopleById.get(p.member)?.name ?? "Integrante"}
               </a>
               <span className="badge">{progressNames[p.status]}</span>
             </div>

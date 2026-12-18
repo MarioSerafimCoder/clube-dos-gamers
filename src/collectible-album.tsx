@@ -7,7 +7,7 @@ import {
 } from "../shared/collectibles";
 import { useSession } from "./context";
 import { feedback } from "./feedback";
-import { defaultAppearance } from "../shared/appearance";
+import { defaultAppearance } from "../shared/appearance-values";
 import { reducedMotion } from "./motion";
 import { CardCamera } from "./collectible-camera";
 import { CardTurn, resumeCardMotion } from "./collectible-turn";

@@ -5,6 +5,7 @@ import { applyLocalMigrations } from "../scripts/local-d1-fixture.mjs";
 import { testClubMaintenance } from "./integration/club-maintenance.mjs";
 import { randomBytes, createHash } from "node:crypto";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
+import { betterAuth } from "better-auth";
 const origin = "http://club.test";
 test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
   let recoveryLink;
@@ -104,6 +105,13 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
   t.after(() => mf.dispose());
   const db = await mf.getD1Database("DB");
   await applyLocalMigrations(db);
+  await t.test("Better Auth confere o esquema migrado uma vez antes dos fluxos", async () => {
+    const auth = betterAuth({ database: db, baseURL: origin, secret: randomBytes(48).toString("hex"),
+      emailAndPassword: { enabled: true }, advanced: { database: { validateSchema: false } }, telemetry: { enabled: false } });
+    const context = await auth.$context;
+    assert.equal(typeof context.explicitSchemaCheck, "function");
+    await context.explicitSchemaCheck();
+  });
   let requestSequence = 0;
   async function call(
     path,
@@ -1008,6 +1016,9 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     assert.equal(profileProgress.title, progress.level.title);
     assert.equal(profileProgress.xp, progress.xp);
     assert.ok(Number.isInteger(profileProgress.played) && profileProgress.played >= 0);
+    const credentialSummary = (await call("/members/" + memberId + "/progress-summary?credential=1", "GET", undefined, admin)).data;
+    const { played, ...credentialExpected } = profileProgress;
+    assert.deepEqual(credentialSummary, credentialExpected);
     assert.deepEqual((await call("/members/missing/progress-summary", "GET", undefined, admin, 404)).data, { error: "Integrante ausente" });
     assert.deepEqual((await call("/progression/sync", "POST", {}, member)).data.unlocked, []);
     assert.equal((await call("/progression", "GET", undefined, member)).data.xp, progress.xp);

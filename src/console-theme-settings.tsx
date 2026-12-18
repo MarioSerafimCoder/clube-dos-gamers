@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type TouchEvent } from "react";
-import { appearanceModes, consoleThemes, themes, type Appearance, type AppearanceMode, type ConsoleTheme } from "../shared/appearance";
+import { appearanceModes, consoleThemes, themes, type Appearance, type AppearanceMode, type ConsoleTheme } from "../shared/appearance-values";
 import { api, invalidateQueries, useQuery, type Cycle } from "./api";
 import { useClub } from "./context";
 import { appearanceChange, applyAppearance, clearQueuedAppearance, queueAppearance, readQueuedAppearance } from "./appearance-client";

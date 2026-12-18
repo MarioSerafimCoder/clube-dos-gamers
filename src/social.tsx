@@ -17,7 +17,7 @@ const celebrationCue = (event: Celebration): FeedbackCue => event.kind === "achi
   : event.kind === "level" ? "level" : "celebrate";
 
 export function CelebrationCenter({ onActive, route }: { onActive: (value: boolean) => void; route: string }) {
-  const { member, people, playFeedback } = useClub();
+  const { member, playFeedback, peopleById } = useClub();
   const enabled = member.status === "active" && !member.disabled?.includes("journey");
   const query = useQuery<Celebration[]>(enabled ? "/celebrations" : null);
   const [queue, setQueue] = useState<Celebration[]>([]), [active, setActive] = useState<Celebration | null>(null), [retry, setRetry] = useState(0);
@@ -115,7 +115,7 @@ export function CelebrationCenter({ onActive, route }: { onActive: (value: boole
   if (!active || modalOpen || (enteredOn.current !== undefined && enteredOn.current !== route)) return null;
   const badge = active.kind === "achievement";
   return <aside className={"celebration-toast celebration-rarity-" + (active.rarity ?? "common")} aria-label="Recompensa">
-    <div className="celebration-art" aria-hidden="true">{badge ? <AchievementSprite code={active.ref} size={40} recent /> : <Avatar person={people.find((person) => person.id === member.id)} />}</div>
+    <div className="celebration-art" aria-hidden="true">{badge ? <AchievementSprite code={active.ref} size={40} recent /> : <Avatar person={peopleById.get(member.id)} />}</div>
     <div className="celebration-copy" aria-live="polite">
       <small>{badge ? rarityNames[active.rarity ?? "common"] : active.kind === "level" ? "SUBIU DE NÍVEL" : active.kind === "cosmetic" ? "NOVO VISUAL" : "CONQUISTA DO CLUBE"}</small>
       <a href={active.destination} onClick={() => finish(active)} title={badge ? active.description : active.details}>

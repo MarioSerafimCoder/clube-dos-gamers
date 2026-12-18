@@ -19,7 +19,7 @@ retrospective.get("/retrospective", async (c) => {
   // Private experiences enter only the owner's view. Club history uses public cycle participation.
   const records = `SELECT j.game,j.external_id,j.title,j.platform,j.genre,j.started,j.duration,j.status,j.rating
     FROM journal_sessions j JOIN members m ON m.id=j.owner
-    WHERE j.started>=?1 AND j.started<?2 AND j.duration IS NOT NULL AND ((?3 IS NULL AND j.shared=1 AND m.status='active') OR j.owner=?3)
+    WHERE j.started>=?1 AND j.started<?2 AND j.duration IS NOT NULL AND ${owner ? 'j.owner=?3' : "j.shared=1 AND m.status='active'"}
     UNION ALL SELECT s.game,e.external_id,coalesce(g.title,'Jogo IGDB #'||e.external_id),coalesce(g.platform,''),coalesce(g.genre,''),
       e.occurred,0,e.status,r.score FROM game_experiences e
       LEFT JOIN game_sources s ON s.provider=e.provider AND s.external_id=e.external_id
@@ -32,8 +32,8 @@ retrospective.get("/retrospective", async (c) => {
       LEFT JOIN game_sources s ON s.game=g.id AND s.provider='igdb'
       LEFT JOIN ratings r ON r.cycle=p.cycle AND r.member=p.member
       WHERE c.month>=strftime('%Y-%m',?1,'unixepoch') AND c.month<strftime('%Y-%m',?2,'unixepoch')
-      AND p.status IN ('playing','tried','finished') AND (?3 IS NULL OR p.member=?3)`;
-  const journal = `FROM history j WHERE j.started>=?1 AND j.started<?2`;
+      AND p.status IN ('playing','tried','finished') AND ${owner ? 'p.member=?3' : '1=1'}`;
+  const journal = `FROM history j WHERE 1=1`;
   const aggregate = `SELECT count(*) sessionCount, coalesce(sum(j.duration),0) seconds,
     count(DISTINCT CASE WHEN j.status IN ('playing','played','finished','replaying')
       THEN coalesce('club:'||j.game,'igdb:'||j.external_id,lower(j.title)) END) gamesPlayed,

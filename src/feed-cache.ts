@@ -21,6 +21,10 @@ interface FeedRecord extends CachedFeed {
   accessed?: number;
 }
 const databaseName = "clube-feed-v1";
+const diskMarker = "clube-feed-snapshot-owner";
+export function hasStoredGlobalFeed(member: string) {
+  try { return localStorage.getItem(diskMarker) === member; } catch { return false; }
+}
 const maxCachedPosts = 100;
 function limitCachedFeed(value: CachedFeed) {
   const available = availableFeedPosts(value.items);
@@ -61,7 +65,16 @@ export function acceptFeedPage(member: string, filter: string, value: CachedFeed
   rememberFeed(member, filter, { ...value, items }, Date.now());
   return currentFeed(member, filter)!;
 }
-onPrivateReset(previous => { deletedPosts.clear(); entityChanges.clear(); mutationVersion = 0; memoryViews.clear(); if (previous) void clearFeedCache(previous); });
+onPrivateReset((previous, reason) => {
+  deletedPosts.clear(); entityChanges.clear(); mutationVersion = 0; memoryViews.clear();
+  if (previous) { void clearFeedCache(previous); return; }
+  if (reason !== "account-change") { void clearFeedCache(); return; }
+  // A different account can be established after the browser was closed.
+  try {
+    const storedOwner = localStorage.getItem(diskMarker);
+    if (storedOwner && storedOwner !== privateMember()) void clearFeedCache(storedOwner);
+  } catch { /* Optional storage. */ }
+});
 export function currentFeed(member: string, filter = "") {
   const key = keyFor(member, filter), hit = memoryViews.get(key);
   if (hit) { memoryViews.delete(key); memoryViews.set(key, hit); hit.feed.accessedAt = Date.now(); }
@@ -274,7 +287,7 @@ export async function readFeedCache(member: string, filter = ""): Promise<Cached
       request.onsuccess = () => {
         result = request.result;
         if (result && Date.now()-result.updated > expiry) { store.delete(result.key); result = undefined; }
-        else if (result) store.put({ ...result, accessed: Date.now() });
+        else if (result && Date.now() - (result.accessed ?? result.updated) > 60000) store.put({ ...result, accessed: Date.now() });
       };
       tx.oncomplete = () => resolve(result); tx.onerror = tx.onabort = () => reject(tx.error);
     });
@@ -297,25 +310,42 @@ export function rememberFeed(member: string, filter: string, value: CachedFeed, 
   if (memoryViews.size > maxCachedViews) memoryViews.delete(memoryViews.keys().next().value!);
 }
 export async function writeFeedCache(member: string, filter: string, value: CachedFeed) {
+  if (member !== privateMember()) return;
   const generation = privateGeneration();
   const { items, next } = limitCachedFeed(value);
   if (!currentFeed(member, filter)) rememberFeed(member, filter, { ...value, items, next });
+  let changed = false;
   await persist(store => {
     const live = currentFeed(member, filter) ?? { items, next, revision: value.revision };
     live.persistedAt = Date.now();
-    store.put({ key: keyFor(member, filter), member, filter, updated: Date.now(), accessed: Date.now(), ...live, persistedAt: Date.now() } satisfies FeedRecord);
-    const request = store.index("member").getAll(member);
-    request.onsuccess = () => {
-      const rows = (request.result as FeedRecord[]).sort((a,b) => (b.accessed ?? b.updated) - (a.accessed ?? a.updated));
-      for (const row of rows.slice(maxCachedViews)) store.delete(row.key);
+    const key = keyFor(member, filter);
+    const existing = store.get(key);
+    existing.onsuccess = () => {
+      const previous = existing.result as FeedRecord | undefined;
+      if (previous && (previous.syncedAt ?? 0) > (live.syncedAt ?? 0) && previous.revision > live.revision) return;
+      changed = !previous || previous.revision !== live.revision || previous.next !== live.next ||
+        JSON.stringify(previous.items) !== JSON.stringify(live.items);
+      if (changed || !previous || (live.syncedAt ?? 0) > (previous.syncedAt ?? 0))
+        store.put({ key, member, filter, updated: Date.now(), accessed: Date.now(), ...live, persistedAt: Date.now() } satisfies FeedRecord);
+      const request = store.index("member").getAll(member);
+      request.onsuccess = () => {
+        const rows = (request.result as FeedRecord[]).sort((a,b) => (b.accessed ?? b.updated) - (a.accessed ?? a.updated));
+        for (const row of rows.slice(maxCachedViews)) store.delete(row.key);
+      };
+      let purged = 0;
+      const old = store.index("updated").openKeyCursor(IDBKeyRange.upperBound(Date.now()-expiry));
+      old.onsuccess = () => { const cursor = old.result; if (cursor && purged++ < maxCachedViews) { store.delete(cursor.primaryKey); cursor.continue(); } };
     };
-    let purged = 0;
-    const old = store.index("updated").openKeyCursor(IDBKeyRange.upperBound(Date.now()-expiry));
-    old.onsuccess = () => { const cursor = old.result; if (cursor && purged++ < maxCachedViews) { store.delete(cursor.primaryKey); cursor.continue(); } };
   });
-  if (generation === privateGeneration()) channel?.postMessage({ type: "updated", member, filter });
+  if (generation === privateGeneration()) {
+    if (!filter && changed) {
+      try { if (!hasStoredGlobalFeed(member)) localStorage.setItem(diskMarker, member); } catch { /* Optional. */ }
+    }
+    if (changed) channel?.postMessage({ type: "updated", member, filter });
+  }
 }
 export async function clearFeedCache(member?: string) {
+  try { if (!member || hasStoredGlobalFeed(member)) localStorage.removeItem(diskMarker); } catch { /* Optional. */ }
   for (const [key, view] of memoryViews) if (!member || view.member === member) memoryViews.delete(key);
   try {
     const db = await openDatabase();

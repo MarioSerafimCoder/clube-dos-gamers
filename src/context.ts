@@ -7,6 +7,7 @@ export type SharedGame = { provider: "club" | "igdb"; id: number; title: string 
 export interface ClubContext {
   member: Member;
   people: Person[];
+  peopleById: ReadonlyMap<string, Person>;
   games: Game[];
   gameOptions: ReturnType<typeof import("./game-options").useGameOptions>;
   version: number;

@@ -95,3 +95,8 @@
 :root[data-reduced-motion="true"] .mention-suggestions button,
 :root[data-reduced-motion="true"] .comments { animation: none !important; transition: none !important; }
 :root[data-reduced-motion="true"] .celebration-duration { transform: none; width: 100%; }
+
+/* Keep the complete feed and its scroll anchors while deferring offscreen rendering. */
+@supports (content-visibility: auto) {
+  article.post[data-offscreen="true"]:not(:focus-within):not(:has(.comments, dialog[open])) { content-visibility: auto; contain-intrinsic-block-size: auto var(--post-height, 360px); }
+}

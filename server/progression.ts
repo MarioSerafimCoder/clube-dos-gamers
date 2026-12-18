@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { badgeCatalog, playerLevel, playerLevels, type BadgeProgress, type PlayerProgress, type ProfileProgress } from "../shared/progression";
+import { badgeCatalog, playerLevel, playerLevels, type BadgeProgress, type PlayerProgress, type CredentialProgress } from "../shared/progression";
 import { type C, admin, body, fail, me, router, stmt } from "./core";
 import { disabledFeatures } from "./governance";
 import { legacyChallengeXp } from "../shared/progression";
@@ -70,36 +70,38 @@ progression.get("/progression/summary", async (c) => {
 
 progression.get("/members/:id/progress-summary", async (c) => {
   const memberId = c.req.param("id");
+  const credentialOnly = c.req.query("credential") === "1";
   if ((await disabledFeatures(c)).includes("journey")) {
     const player = await stmt(c, `SELECT mc.number,mc.joined FROM members m
       LEFT JOIN member_credentials mc ON mc.member=m.id WHERE m.id=? AND m.status='active'`, memberId)
       .first<{ number: number | null; joined: number | null }>();
     if (!player) fail(404, "Integrante ausente");
     const credential = player.number !== null && player.joined !== null ? { number: player.number, joined: player.joined } : null;
-    return c.json({ paused: true, credential, level: 1, title: "", xp: 0, played: 0, badgeCodes: [], badgeCount: 0 });
+    return c.json({ paused: true, credential, level: 1, title: "", xp: 0, ...(credentialOnly ? {} : { played: 0 }), badgeCodes: [], badgeCount: 0 });
   }
-  const [identity, facts, unlocked] = await c.env.DB.batch([
+  const [identity, ...results] = await c.env.DB.batch([
     stmt(c, `SELECT mc.number,mc.joined,coalesce(x.xp,0) xp FROM members m
       LEFT JOIN member_credentials mc ON mc.member=m.id LEFT JOIN xp_totals x ON x.member=m.id
       WHERE m.id=? AND m.status='active'`, memberId),
-    stmt(c, playedSql, memberId),
+    ...(credentialOnly ? [] : [stmt(c, playedSql, memberId)]),
     summarizedBadges(c, memberId),
   ]);
   const member = identity.results[0] as { number: number | null; joined: number | null; xp: number } | undefined;
   if (!member) fail(404, "Integrante ausente");
   const xpTotal = member.xp;
   const level = playerLevel(xpTotal);
+  const unlocked = results.at(-1)!;
+  const facts = results.length === 2 ? results[0] : undefined;
   const badges = unlocked.results as { code: string; total: number }[];
-  const summary: ProfileProgress = {
+  const summary: CredentialProgress = {
     level: level.level,
     title: level.title,
     xp: xpTotal,
-    played: Number((facts.results[0] as { played?: number } | undefined)?.played ?? 0),
     credential: member.number !== null && member.joined !== null ? { number: member.number, joined: member.joined } : null,
     badgeCodes: badges.map(({ code }) => code),
     badgeCount: badges[0]?.total ?? 0,
   };
-  return c.json(summary);
+  return c.json(credentialOnly ? summary : { ...summary, played: Number((facts?.results[0] as { played?: number } | undefined)?.played ?? 0) });
 });
 
 progression.get("/progression", async (c) => {

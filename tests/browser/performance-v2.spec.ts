@@ -57,7 +57,7 @@ test("performance comparativa móvel", async ({ page, context }) => {
     const photoMs = Date.now()-start;
     const monthCardMs = await cardReady;
     const firstPaint = await page.evaluate(() => {
-      const names = ["/api/me","/api/posts","/api/cycles/current"];
+      const names = ["/api/me","/api/posts","/api/posts/updates","/api/cycles/current"];
       const calls = performance.getEntriesByType("resource") as PerformanceResourceTiming[];
       return {
         cls: (window as Window & {benchmarkPaints?: {cls:number}}).benchmarkPaints?.cls,
@@ -67,9 +67,10 @@ test("performance comparativa móvel", async ({ page, context }) => {
         heapBytes: (performance as Performance & {memory?: {usedJSHeapSize:number}}).memory?.usedJSHeapSize,
       };
     });
-    expect(requests.indexOf("/api/posts")).toBeGreaterThan(-1);
-    if (requests.includes("/api/cycles/current"))
-      expect(requests.indexOf("/api/posts")).toBeLessThan(requests.indexOf("/api/cycles/current"));
+    const feedIndex = requests.findIndex(path => path === "/api/posts" || path === "/api/posts/updates");
+    expect(feedIndex).toBeGreaterThan(-1);
+    if (requests.includes("/api/cycles/current") && phase === "cold")
+      expect(feedIndex).toBeLessThan(requests.indexOf("/api/cycles/current"));
     const nav=page.getByRole("navigation",{name:"Navegação principal móvel"});
     for(let i=0;i<3;i++){
       const openingProfile=Date.now();
