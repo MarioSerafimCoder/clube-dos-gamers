@@ -1,8 +1,10 @@
 # Estado do Clube dos Gamers
 
-## UX do perfil Mega Drive · 18/12/2026 · validação local
+## UX do perfil Mega Drive · 18/12/2026 · publicado
 
 A carteirinha móvel conserva a moldura de console e usa nome, identificação, nível e progresso com maior legibilidade. O XP ocupa uma linha própria com controle de ajuda de 44 px. As conquistas têm um rótulo visível, as teclas A/B e QR foram simplificadas, e as quatro seções do perfil formam uma grade de duas por duas. A carteirinha interna fica compacta e a barra inferior usa 84 px, liberando espaço para publicações e acervo. A superfície do conteúdo acompanha o modo claro ou escuro. Passaram `pnpm typecheck`, build, 97 testes e o cenário Chromium do Mega Drive, incluindo 320 e 390 px, QR, alternância de modo e acervo. Reutilizados os recursos estáticos existentes, sem chamadas adicionais, dependências, migrations ou consumo adicional de franquias. [Temas](THEMES.md)
+
+O commit `1cca4f5` foi publicado na `main` e no Worker dedicado, versão `f951d7d7-b335-4c3b-ba21-9ecb84f6ea95`, com 100% do tráfego. CSS, perfil, carteirinha, JavaScript principal e service worker coincidiram com o build local, todos com resposta 200. As rotas de sessão, QR e colecionáveis responderam 401 sem autenticação. A prova de franquia estava válida até 12:18 UTC antes da publicação. Custo adicional de R$ 0,00.
 
 ## Jogo do mês na prévia dos temas · 18/12/2026 · publicado
 
