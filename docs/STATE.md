@@ -1,8 +1,10 @@
 # Estado do Clube dos Gamers
 
-## Jogo do mês na prévia dos temas · 18/12/2026 · validação local
+## Jogo do mês na prévia dos temas · 18/12/2026 · publicado
 
 A prévia do Início reutiliza a ficha de `/cycles/current` com a capa real, em qualquer tema e na ampliação. Removida a ilustração fixa do Super Nintendo da ficha. Se o jogo ou a capa estiverem indisponíveis, o estado correspondente é exibido. A rota autenticada reaproveita o cache de 60 segundos. Uma abertura sem cache recente pode gerar uma requisição ao Worker e a consulta D1 existente, sem polling ao alternar ou ampliar o tema. Sem novos serviços, dependências, migrations ou custo financeiro adicional. Passaram `pnpm typecheck`, build, 97 testes e os dois cenários Chromium de seleção de temas e jogo do mês. [Temas](THEMES.md)
+
+O commit `b319761` está na `main` e no Worker dedicado, versão `ff9a91ec-7661-4ee0-9420-9f709613fb7f`, com 100% do tráfego. Os arquivos do seletor, CSS, JavaScript principal e service worker responderam 200 e coincidiram com o build local. `/api/cycles/current` retornou 401 sem sessão. A prova de franquia foi confirmada antes e depois da publicação, com validade renovada pelo cron existente até 12:18 UTC. Custo adicional de R$ 0,00.
 
 ## Identidade dos temas na coleção de cartas · 18/12/2026 · publicado
 
