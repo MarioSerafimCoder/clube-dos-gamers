@@ -69,3 +69,9 @@ O comando `pnpm themes:check` verifica os tokens e os GIFs dos temas (presença,
 O menu móvel do Game Boy mantém a base compacta com margens, a seleção verde LCD, o botão Criar vinho e o indicador animado. Publique a revisão validada com `pnpm deploy` e confirme o CSS e os GIFs no domínio de produção. Artes privadas de colecionáveis permanecem fora do Git público.
 
 A ficha do jogo do mês compartilha a estrutura aprovada com bordas e sombras leves em todas as aparências. Cabeçalho do cartão e seleção usam primária/contraste do tema; texto e superfícies usam os tokens locais. A mídia ilustra a plataforma do título independentemente da aparência selecionada. No PlayStation e no Mega Drive, os símbolos próprios do hardware substituem os ícones comuns nos controles descritos acima.
+
+## Conferência da ficha mensal · 18/12/2026
+
+As novas identidades dos consoles e seus símbolos de hardware são preservados. O teste `monthly-ui.spec.ts` confere a ficha em seis temas, nos modos claro e escuro e a 320 px. Também mede as bordas de 1 px e as sombras discretas dos cartões e controles para impedir que o relevo geral dos temas altere o acabamento aprovado da página.
+
+As mídias são escolhidas pela plataforma do título, sem relação com a aparência. O teste renderiza capa local dentro de cartuchos Super Nintendo, Game Boy e Mega Drive, disco PlayStation, miniDVD GameCube, UMD PSP e capa neutra de PC. O miniDVD ocupa dois terços da largura do disco comum também no celular. Aliases e plataformas desconhecidas continuam cobertos pelos testes de identificação. Capturas e medições ficam em `.local/screenshots/monthly-ui/`, fora do Git. Sem serviços, dependências, consultas de produção ou consumo adicional nas franquias compartilhadas.

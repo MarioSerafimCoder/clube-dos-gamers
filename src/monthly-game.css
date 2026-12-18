@@ -79,7 +79,7 @@
 .media-disc,.media-minidisc { aspect-ratio: 1; border-radius: 50%; padding: 5%; background: #c6c9d0; }
 .media-disc .game-cover,.media-minidisc .game-cover { border-radius: 50%; }
 .media-disc::after,.media-minidisc::after { content: ''; position: absolute; width: 17%; height: 17%; top: 41.5%; left: 41.5%; background: var(--month-surface, var(--surface)); border: 4px solid #c5c8ce; border-radius: 50%; }
-.media-minidisc { max-width: 125px; }
+.media-minidisc { width: 67%; max-width: 147px; }
 .media-umd { aspect-ratio: 1.2; border-radius: 8% 8% 35% 35%; padding: 8%; background: #e1e2e4; }
 .media-umd .game-cover { border-radius: 50%; }
 .media-cover { aspect-ratio: 3/4; padding: 0; border: 0; background: transparent; max-width: 150px; }

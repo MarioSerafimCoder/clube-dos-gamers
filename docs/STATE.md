@@ -1,5 +1,9 @@
 # Estado do Clube dos Gamers
 
+## Conferência do jogo do mês após os novos temas · 18/12/2026
+
+Preservadas as alterações recentes de Super Nintendo, PlayStation e Mega Drive. A revisão da ficha mensal mede bordas e sombras nos seis temas claros e escuros, verifica a largura de 320 px e renderiza exemplos das mídias com capa local. Ajustado apenas o miniDVD GameCube para manter a proporção menor no celular. Os símbolos próprios dos temas permanecem. Validação local: `pnpm typecheck`, build, 97 testes e o cenário Chromium móvel das 12 combinações passaram. A conferência óptica em aparelhos físicos não fez parte desta revisão. A revisão não altera APIs, migrations, dependências ou serviços e não adiciona consumo às franquias compartilhadas. [Conferência e cobertura](THEMES.md#conferência-da-ficha-mensal--18122026)
+
 ## Identidade PlayStation nas telas móveis
 
 A base física ilustrada, o LED de seleção, a textura metálica e os controles chanfrados são compartilhados pelo Início, Jogos, Clube, Perfil e prévia da galeria. O modo escuro usa acabamento grafite. O visor CRT e as ações da carteirinha mantêm suas funções. Sem novos arquivos estáticos, migrations, dependências ou consultas de API.
