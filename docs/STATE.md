@@ -1,8 +1,10 @@
 # Estado do Clube dos Gamers
 
-## Nova interface da coleção de cartas · 18/12/2026 · validação local
+## Nova interface da coleção de cartas · 18/12/2026 · publicado
 
 O álbum e o detalhe seguem a referência visual do clube, em modos claro e escuro. A grade móvel tem duas colunas com miniaturas centradas a 90% da largura de cada coluna, preservando a proporção original das artes. A busca, o agrupamento por jogo e a ordenação são locais à página carregada. O rodapé mantém o scanner e a entrada manual à mão. O detalhe oferece frente, verso, ampliação e inspeção 3D existentes. Checagem de tipos, 97 testes automatizados e 12 cenários Chromium de colecionáveis passaram, incluindo resgate, administração local e alternância de tema. A redução final das miniaturas foi conferida no Chromium a 320, 390 e 430 px. Sem migrations, novas dependências, serviços ou chamadas adicionais à API. [Contrato dos colecionáveis](COLLECTIBLES.md)
+
+O commit `35cc298` foi publicado na `main` e no Worker dedicado `clube-dos-gamers`, versão `41b1068b-1743-48eb-84fc-45d86260c696`, com 100% do tráfego. A prova de franquia do álbum estava válida antes e depois da publicação, com expiração às 11:18 UTC e cron de renovação preservado. O domínio oficial respondeu 200 com as referências corretas do build; o módulo da coleção, seu CSS e o service worker coincidiram com os arquivos locais. Álbum e duas rotas privadas de arte responderam 401 sem sessão. Custo adicional de R$ 0,00.
 
 ## Conferência do jogo do mês após os novos temas · 18/12/2026
 
