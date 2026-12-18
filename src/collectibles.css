@@ -149,6 +149,7 @@ button.collectible-tile:hover .collectible-tile-art { box-shadow: 0 0 0 2px var(
 }
 .collectible-face-back { transform: rotateY(180deg); }
 .collectible-face-front { transform: rotateY(0); }
+.collectible-art-error { display: grid; place-items: center; height: 100%; padding: 16px; background: #24131b; color: #ffe8c0; text-align: center; }
 .collectible-reveal[data-phase="loading"] .collectible-float { opacity: 0; }
 .collectible-reveal:is([data-phase="playing"], [data-phase="summary"]) { animation: collectible-night 500ms ease both; }
 .collectible-reveal:is([data-phase="playing"], [data-phase="summary"]) .collectible-aura { animation: collectible-aura 4s ease both; }

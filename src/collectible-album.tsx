@@ -10,7 +10,7 @@ import { feedback } from "./feedback";
 import { defaultAppearance } from "../shared/appearance";
 import { reducedMotion } from "./motion";
 import { CardCamera } from "./collectible-camera";
-import { CardTurn } from "./collectible-turn";
+import { CardTurn, resumeCardMotion } from "./collectible-turn";
 import "./collectibles.css";
 
 const path = "/collectibles";
@@ -27,6 +27,10 @@ export default function CollectibleAlbum({ close }: { close: () => void }) {
   const [scan, setScan] = useState(false);
   const [reveal, setReveal] = useState<CollectedCard>();
   const [detail, setDetail] = useState<CollectedCard>();
+  function openCard(card: CollectedCard) {
+    resumeCardMotion();
+    setDetail(card);
+  }
   const [zoom, setZoom] = useState(false);
   const [arrival, setArrival] = useState<CollectedCard>();
   const [error, setError] = useState("");
@@ -139,7 +143,7 @@ export default function CollectibleAlbum({ close }: { close: () => void }) {
           <p>As cartas aparecem aqui quando uma edição é lançada.</p>
         </div>}
         {recentOutsidePage && <div className="collectible-recent">
-          <button className="secondary" ref={arrivalButton} onClick={() => setDetail(arrival)}>
+          <button className="secondary" ref={arrivalButton} onClick={() => openCard(arrival)}>
             Ver carta adicionada ao álbum · {arrival.title}
           </button>
         </div>}
@@ -155,7 +159,7 @@ export default function CollectibleAlbum({ close }: { close: () => void }) {
             {opened && <small>Edição {collectibleNumber(card.edition)}</small>}
           </>;
           return opened ? <button key={cardKey(card)} ref={added ? arrivalButton : undefined}
-            className="collectible-tile" data-added={Boolean(added)} onClick={() => setDetail(card)}>{tile}</button>
+            className="collectible-tile" data-added={Boolean(added)} onClick={() => openCard(card)}>{tile}</button>
             : <div key={cardKey(card)} className="collectible-tile collectible-locked">{tile}</div>;
         })}</div>
         {(pages.length > 0 || query.data?.next != null) && <div className="collectible-actions">

@@ -15,6 +15,26 @@ function readMotionConsent() {
   return motionConsent;
 }
 const orientationAPI = () => window.DeviceOrientationEvent as OrientationAPI | undefined;
+let pendingMotion: Promise<void> | undefined;
+let sensorActive = false;
+
+function askForMotion() {
+  const api = orientationAPI();
+  if (!api?.requestPermission) return Promise.resolve();
+  if (pendingMotion) return pendingMotion;
+  pendingMotion = (async () => {
+    try {
+      motionConsent = await api.requestPermission!();
+      try { localStorage.setItem(consentKey, motionConsent); } catch { /* Session only. */ }
+    } catch { /* A later gesture can retry when the OS requires it. */ }
+  })().finally(() => { pendingMotion = undefined; });
+  return pendingMotion;
+}
+
+// WebKit can retain the preference while requiring a fresh activation in a new document.
+export function resumeCardMotion() {
+  if (!reducedMotion() && !sensorActive && readMotionConsent() === "granted") void askForMotion();
+}
 const clamp = (n: number, max: number) => Math.max(-max, Math.min(max, n));
 const angleDelta = (n: number, origin: number) => ((n - origin + 540) % 360) - 180;
 
@@ -27,6 +47,9 @@ export function CardTurn({ card, enabled = true, back, onSideChange, sideControl
   const [reduce, setReduce] = useState(reducedMotion);
   const [permission, setPermission] = useState(readMotionConsent);
   const [requesting, setRequesting] = useState(false);
+  const [silent, setSilent] = useState(false);
+  const [failedSide, setFailedSide] = useState({ front: false, back: false });
+  const [revision, setRevision] = useState(0);
   const alive = useRef(false);
   const suppressClick = useRef(false);
   useEffect(() => {
@@ -44,6 +67,8 @@ export function CardTurn({ card, enabled = true, back, onSideChange, sideControl
     let origin: { beta: number; gamma: number; screen: number } | undefined;
     let press: { id: number; x: number; y: number } | undefined;
     let frame = 0;
+    let watchdog: number | undefined;
+    let received = false;
     let x = 0, y = 0;
     const update = () => {
       frame = 0;
@@ -64,6 +89,11 @@ export function CardTurn({ card, enabled = true, back, onSideChange, sideControl
     };
     const orientation = (event: DeviceOrientationEvent) => {
       if (press || document.hidden || event.beta == null || event.gamma == null || !Number.isFinite(event.beta) || !Number.isFinite(event.gamma)) return;
+      if (!received) {
+        received = sensorActive = true;
+        clearTimeout(watchdog);
+        setSilent(false);
+      }
       const screenAngle = screen.orientation?.angle ?? (window as Window & { orientation?: number }).orientation ?? 0;
       if (!origin || origin.screen !== screenAngle) origin = { beta: event.beta, gamma: event.gamma, screen: screenAngle };
       const b = angleDelta(event.beta, origin.beta), g = angleDelta(event.gamma, origin.gamma);
@@ -98,14 +128,27 @@ export function CardTurn({ card, enabled = true, back, onSideChange, sideControl
     const leave = (event: PointerEvent) => { if (!press && event.pointerType === "mouse") reset(); };
     const api = orientationAPI();
     const canListen = api && (!api.requestPermission || permission === "granted");
-    if (canListen) window.addEventListener("deviceorientation", orientation);
+    const listen = () => {
+      reset();
+      clearTimeout(watchdog);
+      received = false;
+      window.removeEventListener("deviceorientation", orientation);
+      if (!canListen || document.hidden) return;
+      window.addEventListener("deviceorientation", orientation);
+      if (api.requestPermission) watchdog = window.setTimeout(() => {
+        sensorActive = false;
+        setSilent(true);
+      }, 2000);
+    };
+    listen();
     node.addEventListener("pointerdown", down);
     node.addEventListener("pointermove", move);
     node.addEventListener("pointerup", end);
     node.addEventListener("pointercancel", end);
     node.addEventListener("lostpointercapture", end);
     node.addEventListener("pointerleave", leave);
-    document.addEventListener("visibilitychange", reset);
+    document.addEventListener("visibilitychange", listen);
+    window.addEventListener("pageshow", listen);
     window.addEventListener("orientationchange", reset);
     window.addEventListener("pagehide", reset);
     return () => {
@@ -116,7 +159,9 @@ export function CardTurn({ card, enabled = true, back, onSideChange, sideControl
       node.removeEventListener("pointercancel", end);
       node.removeEventListener("lostpointercapture", end);
       node.removeEventListener("pointerleave", leave);
-      document.removeEventListener("visibilitychange", reset);
+      clearTimeout(watchdog);
+      document.removeEventListener("visibilitychange", listen);
+      window.removeEventListener("pageshow", listen);
       window.removeEventListener("orientationchange", reset);
       window.removeEventListener("pagehide", reset);
       if (frame) cancelAnimationFrame(frame);
@@ -126,15 +171,10 @@ export function CardTurn({ card, enabled = true, back, onSideChange, sideControl
     };
   }, [enabled, reduce, permission]);
   async function enableMotion() {
-    const api = orientationAPI();
-    if (!api?.requestPermission || requesting || permission) return;
+    if (requesting) return;
     setRequesting(true);
-    try {
-      motionConsent = await api.requestPermission();
-      try { localStorage.setItem(consentKey, motionConsent); }
-      catch { /* The choice still applies for this page. */ }
-    } catch { /* A failed request did not record a choice. */ }
-    if (alive.current) { setPermission(motionConsent); setRequesting(false); }
+    await askForMotion();
+    if (alive.current) { setPermission(readMotionConsent()); setRequesting(false); }
   }
   const wantsPermission = enabled && !reduce && Boolean(orientationAPI()?.requestPermission) && !permission;
   return <>
@@ -148,8 +188,11 @@ export function CardTurn({ card, enabled = true, back, onSideChange, sideControl
         }}>
         <span className="collectible-tilt">
           <span className="collectible-flip" data-side={back ? "back" : "front"} aria-hidden="true">
-            <span className="collectible-face collectible-face-back"><img ref={backRef} src={card.back} alt="" draggable={false} /></span>
-            <span className="collectible-face collectible-face-front"><img ref={frontRef} src={card.front} alt="" draggable={false} /></span>
+            {(["back", "front"] as const).map(side => <span key={side} className={"collectible-face collectible-face-" + side}>
+              {failedSide[side] ? <span className="collectible-art-error">{card.title} · Carta guardada no álbum</span> :
+                <img key={revision} ref={side === "front" ? frontRef : backRef} src={card[side]} alt="" draggable={false}
+                  onError={() => setFailedSide(current => ({ ...current, [side]: true }))} />}
+            </span>)}
           </span>
         </span>
       </button>
@@ -160,8 +203,13 @@ export function CardTurn({ card, enabled = true, back, onSideChange, sideControl
       <button type="button" aria-pressed={back} onClick={() => onSideChange(true)}>Verso</button>
     </div>}
     {enabled && <div className="collectible-interaction">
+      {failedSide[back ? "back" : "front"] && <button type="button" className="collectible-motion-option" onClick={() => {
+        setFailedSide({ front: false, back: false });
+        setRevision(value => value + 1);
+      }}>Recarregar imagem</button>}
       <span className="collectible-flip-hint"><Icon name="touch" />{reduce ? "Toque para virar" : "Toque para virar · Arraste para inclinar"}</span>
       {wantsPermission && <button type="button" className="collectible-motion-option" disabled={requesting} onClick={() => void enableMotion()}>Ativar movimento do aparelho</button>}
+      {!reduce && silent && permission === "granted" && <button type="button" className="collectible-motion-option" disabled={requesting} onClick={() => void enableMotion()}>Reativar movimento do aparelho</button>}
     </div>}
   </>;
 }

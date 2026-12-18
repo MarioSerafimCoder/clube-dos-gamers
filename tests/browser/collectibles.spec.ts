@@ -319,7 +319,13 @@ test("perspectiva autorizada continua ativa após recarregar e respeita moviment
   await expect(page.getByRole("button", { name: motionButton })).toHaveCount(0);
   await tiltDevice(page);
   await expect.poll(() => card.evaluate(el => el.style.getPropertyValue("--tilt-x"))).toBe("9.00deg");
-  expect(await page.evaluate(() => sessionStorage.getItem("motion-requests"))).toBe("1");
+  expect(await page.evaluate(() => sessionStorage.getItem("motion-requests"))).toBe("2");
+  await page.getByRole("button", { name: "Voltar ao álbum" }).click();
+  await page.getByRole("button", { name: /Luma/ }).click();
+  await expect(card).toBeVisible();
+  await tiltDevice(page);
+  await expect.poll(() => card.evaluate(el => el.style.getPropertyValue("--tilt-x"))).toBe("9.00deg");
+  expect(await page.evaluate(() => sessionStorage.getItem("motion-requests"))).toBe("2");
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect.poll(() => page.locator(".collectible-tilt").evaluate(el => getComputedStyle(el).transform)).toBe("none");
 });

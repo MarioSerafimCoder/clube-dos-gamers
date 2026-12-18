@@ -14,13 +14,14 @@ const back = "/assets/collectibles/fixture-back.webp";
 
 test("Cartas colecionáveis no Worker e D1 local", async t => {
   const data = await readFile("tests/fixtures/collectible-front.webp");
+  let assetsAvailable = true;
   const secret = randomBytes(48).toString("hex");
   const settings = {
     modules: true, scriptPath: "dist-worker/index.js", compatibilityDate: "2026-11-01",
     compatibilityFlags: ["nodejs_compat"], d1Databases: ["DB"],
     ratelimits: { READ_LIMITER: { namespace_id: "84104708", simple: { limit: 240, period: 60 } } },
     serviceBindings: {
-      ASSETS: async request => [front, back].includes(new URL(request.url).pathname)
+      ASSETS: async request => assetsAvailable && [front, back].includes(new URL(request.url).pathname)
         ? new Response(request.method === "HEAD" ? null : data, {
           headers: { "Content-Type": "image/webp", "Content-Length": String(data.length) },
         }) : new Response("Fallback do SPA", { headers: { "Content-Type": "text/html" } }),
@@ -126,7 +127,12 @@ test("Cartas colecionáveis no Worker e D1 local", async t => {
     assert.ok(again.every(r => r.value.alreadyOwned === true));
     assert.equal(await sql("SELECT claimed_at FROM collectible_claims WHERE edition=801 AND member=?", a.id).first("claimed_at"), prior);
     assert.equal((await call(album, "GET", a.cookie)).value.collected, 1);
-    await call(album + "/801/art/front", "GET", a.cookie);
+    assetsAvailable = false;
+    for (const side of ["front","back"]) {
+      const saved = await call(album + "/801/art/" + side, "GET", a.cookie);
+      assert.deepEqual(saved.value, data);
+    }
+    assetsAvailable = true;
     await redeem(blocked, original, 403);
     await redeem(undefined, original, 401);
     await redeem(a, "CDG-CARD:" + randomUUID(), 404);

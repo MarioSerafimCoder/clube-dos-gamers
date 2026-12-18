@@ -153,26 +153,55 @@ async function fetchArt(c: C, path: string) {
   return { body: new Blob(chunks).stream(), size: total };
 }
 
-async function validateArt(c: C, data: Pick<CollectibleMetadata, "front" | "back">) {
-  if (data.front === data.back) fail(400, "Escolha arquivos diferentes para frente e verso.");
-  await Promise.all([data.front, data.back].map(async path => (await fetchArt(c, path)).body.cancel()));
+async function encodeArt(c: C, path: string) {
+  const art = await fetchArt(c, path);
+  const bytes = new Uint8Array(await new Response(art.body).arrayBuffer());
+  if (bytes.length !== art.size || String.fromCharCode(...bytes.subarray(0, 4)) !== "RIFF" ||
+      String.fromCharCode(...bytes.subarray(8, 12)) !== "WEBP") return incompatibleArt();
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  return btoa(binary);
 }
 
-async function artResponse(c: C, path: string) {
-  const art = await fetchArt(c, path);
-  return new Response(art.body, { headers: {
-    "Content-Type": "image/webp", "Content-Length": String(art.size),
+async function archiveArt(c: C, edition: number, data: Pick<CollectibleMetadata, "front" | "back">) {
+  if (data.front === data.back) fail(400, "Escolha arquivos diferentes para frente e verso.");
+  const [front, back] = await Promise.all([encodeArt(c, data.front), encodeArt(c, data.back)]);
+  // Must immediately follow the audit of the authorized change in the same batch.
+  return stmt(c, `INSERT INTO collectible_art(edition,front,back,front_data,back_data)
+    SELECT ?,?,?,?,? WHERE changes()=1
+    ON CONFLICT(edition) DO UPDATE SET front=excluded.front,back=excluded.back,
+      front_data=excluded.front_data,back_data=excluded.back_data`,
+    edition, data.front, data.back, front, back);
+}
+
+function webpResponse(body: BodyInit, size: number) {
+  return new Response(body, { headers: {
+    "Content-Type": "image/webp", "Content-Length": String(size),
     "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff",
   } });
 }
 
+async function artResponse(c: C, path: string) {
+  const art = await fetchArt(c, path);
+  return webpResponse(art.body, art.size);
+}
+
 collectibles.get(player + "/:edition/art/:side", async c => {
   const side = z.enum(["front", "back"]).parse(c.req.param("side"));
-  const row = await stmt(c, `SELECT e.front,e.back FROM collectible_editions e
+  const row = await stmt(c, `SELECT e.front,e.back,
+    CASE WHEN ?2='front' THEN a.front_data ELSE a.back_data END AS encoded
+    FROM collectible_editions e LEFT JOIN collectible_art a
+      ON a.edition=e.edition AND a.front=e.front AND a.back=e.back
     WHERE e.edition=?1 AND e.released_at IS NOT NULL AND (?2='back' OR EXISTS(
       SELECT 1 FROM collectible_claims WHERE edition=e.edition AND member=?3))`,
-    editionId(c), side, me(c)).first<Pick<CollectibleMetadata, "front" | "back">>();
+    editionId(c), side, me(c)).first<{front:string; back:string; encoded:string|null}>();
   if (!row) fail(404, "Arte indisponível.");
+  if (row.encoded) {
+    const binary = atob(row.encoded);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < bytes.length; i++) bytes[i] = binary.charCodeAt(i);
+    return webpResponse(bytes, bytes.length);
+  }
   return artResponse(c, row[side]);
 });
 
@@ -194,7 +223,7 @@ function audit(c: C, action: string, edition: number, detail = {}) {
 
 collectibles.post(manage, async c => {
   const e = await body(c, editionInput);
-  await validateArt(c, e);
+  const archive = await archiveArt(c, e.edition, e);
   const token = e.existingQrCode ? collectibleToken.exec(e.existingQrCode)![1] : crypto.randomUUID();
   const [created] = await c.env.DB.batch([
     stmt(c, `INSERT INTO collectible_editions(edition,title,game,print_run,front,back)
@@ -207,6 +236,7 @@ collectibles.post(manage, async c => {
     audit(c, "collectible.issue", e.edition, { sharedQr: true }),
     stmt(c, "UPDATE collectible_editions SET released_at=unixepoch() WHERE edition=? AND issued_at IS NOT NULL AND released_at IS NULL AND changes()=1", e.edition),
     audit(c, "collectible.release", e.edition, { automatic: true }),
+    archive,
   ]);
   if (!created.meta.changes) fail(409, "Número de edição já usado ou permissão alterada.");
   return c.json({ edition: e.edition }, 201);
@@ -215,12 +245,13 @@ collectibles.post(manage, async c => {
 collectibles.patch(manage + "/:edition", async c => {
   const edition = editionId(c);
   const data = await body(c, metadata);
-  await validateArt(c, data);
+  const archive = await archiveArt(c, edition, data);
   const [updated] = await c.env.DB.batch([
     stmt(c, `UPDATE collectible_editions SET title=?,game=?,front=?,back=?
       WHERE edition=? AND issued_at IS NOT NULL AND ${effectiveAdmin}`,
       data.title, data.game, data.front, data.back, edition, me(c)),
     audit(c, "collectible.metadata", edition),
+    archive,
   ]);
   if (!updated.meta.changes) fail(404, "Edição indisponível.");
   return c.json({ edition });
@@ -232,12 +263,13 @@ collectibles.post(manage + "/:edition/release", async c => {
     WHERE edition=? AND issued_at IS NOT NULL AND released_at IS NULL`, edition)
     .first<Pick<CollectibleMetadata, "front" | "back">>();
   if (!arts) fail(409, "Lançamento indisponível ou já confirmado.");
-  await validateArt(c, arts);
+  const archive = await archiveArt(c, edition, arts);
   const [updated] = await c.env.DB.batch([
     stmt(c, `UPDATE collectible_editions SET released_at=unixepoch()
       WHERE edition=? AND released_at IS NULL AND front=? AND back=? AND ${effectiveAdmin}`,
       edition, arts.front, arts.back, me(c)),
     audit(c, "collectible.release", edition),
+    archive,
   ]);
   if (!updated.meta.changes) fail(409, "Lançamento indisponível ou já confirmado.");
   return c.json({ edition });
