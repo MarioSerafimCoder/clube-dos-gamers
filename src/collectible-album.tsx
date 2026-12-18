@@ -11,6 +11,7 @@ import { defaultAppearance } from "../shared/appearance-values";
 import { reducedMotion } from "./motion";
 import { CardCamera } from "./collectible-camera";
 import { CardTurn, resumeCardMotion } from "./collectible-turn";
+import { AlbumArtContext, CollectibleArt, useAlbumArtCache } from "./collectible-art";
 import "./collectibles.css";
 
 const path = "/collectibles";
@@ -22,6 +23,9 @@ function isOwned(card: Collectible): card is CollectedCard {
 
 export default function CollectibleAlbum({ close }: { close: () => void }) {
   const { member, playFeedback } = useSession();
+  const artCache = useAlbumArtCache();
+  const gridRegion = useRef<HTMLDivElement>(null);
+  const albumScroll = useRef(0);
   const [pages, setPages] = useState<number[]>([]);
   const currentPath = pages.length ? path + "?before=" + pages.at(-1) : path;
   const query = useQuery<CollectibleAlbumPage>(currentPath);
@@ -29,10 +33,14 @@ export default function CollectibleAlbum({ close }: { close: () => void }) {
   const [reveal, setReveal] = useState<CollectedCard>();
   const [detail, setDetail] = useState<CollectedCard>();
   function openCard(card: CollectedCard) {
+    albumScroll.current = gridRegion.current?.parentElement?.scrollTop ?? 0;
     resumeCardMotion();
     setDetail(card);
   }
   const [zoom, setZoom] = useState(false);
+  useLayoutEffect(() => {
+    if (!detail && !reveal && gridRegion.current?.parentElement) gridRegion.current.parentElement.scrollTop = albumScroll.current;
+  }, [detail, reveal]);
   const [arrival, setArrival] = useState<CollectedCard>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -130,7 +138,7 @@ export default function CollectibleAlbum({ close }: { close: () => void }) {
     <button className="collectible-code-button" type="button" disabled={busy || !query.data} aria-expanded={showManual}
       onClick={() => { setScan(false); setShowManual(!showManual); }}>Digitar código manualmente</button>
   </div>;
-  return <Modal title={detail ? "Detalhes da carta" : "Minha coleção de cartas"} close={detail ? closeDetail : closeAlbum}
+  return <AlbumArtContext.Provider value={artCache}><Modal retainBody title={detail ? "Detalhes da carta" : "Minha coleção de cartas"} close={detail ? closeDetail : closeAlbum}
     className={`collectible-album${scan ? " collectible-scanning" : ""}${reveal ? " collectible-cinematic" : detail ? " collectible-inspection" : ""}`}
     swipeToClose={!scan && !reveal && !detail} backLabel={detail ? "Voltar ao álbum" : reveal ? undefined : "Fechar"}
     footer={albumFooter}
@@ -139,7 +147,8 @@ export default function CollectibleAlbum({ close }: { close: () => void }) {
     {reveal ? <CardReveal card={reveal} onSound={() => playFeedback("card")} onFinish={() => {
       setArrival(reveal);
       setReveal(undefined);
-    }} /> : detail ? <CardDetail card={detail} zoom={zoom} /> : <>
+    }} /> : detail ? <CardDetail card={detail} zoom={zoom} /> : null}
+    <div ref={gridRegion} className="collectible-retained-grid" hidden={Boolean(detail || reveal)}>
       <div className="collectible-intro">
         <div>
           <h2>Minha coleção</h2>
@@ -201,7 +210,7 @@ export default function CollectibleAlbum({ close }: { close: () => void }) {
             const added = arrival && cardKey(arrival) === cardKey(card);
             const tile = <>
               <span className="collectible-tile-art">
-                <img src={opened ? card.front : card.back} alt="" loading="lazy" decoding="async" />
+                <CollectibleArt path={opened ? card.front : card.back} lazy />
                 {!opened && <span>Bloqueada</span>}
               </span>
               <strong>{opened ? card.title : "Edição " + collectibleNumber(card.edition)}</strong>
@@ -218,8 +227,8 @@ export default function CollectibleAlbum({ close }: { close: () => void }) {
             onClick={() => setPages(previous => [...previous, query.data!.next!])}>Edições anteriores</button>
         </div></>}
       </>}
-    </>}
-  </Modal>;
+    </div>
+  </Modal></AlbumArtContext.Provider>;
 }
 
 function CardDetail({ card, zoom }: { card: CollectedCard; zoom: boolean }) {
@@ -258,8 +267,11 @@ function CardReveal({ card, onSound, onFinish }: { card: CollectedCard; onSound:
     let cancelled = false;
     const ready = () => { if (!cancelled) setPhase(value => value === "loading" ? "playing" : value); };
     const timeout = window.setTimeout(ready, 1500);
-    void Promise.allSettled([front.current?.decode(), back.current?.decode()]).then(ready);
-    return () => { cancelled = true; window.clearTimeout(timeout); };
+    const images = [front.current, back.current].filter((image): image is HTMLImageElement => !!image);
+    const loaded = () => { if (images.every(image => image.complete && image.naturalWidth > 0)) ready(); };
+    for (const image of images) image.addEventListener("load", loaded);
+    loaded();
+    return () => { cancelled = true; window.clearTimeout(timeout); for (const image of images) image.removeEventListener("load", loaded); };
   }, [phase]);
   const cinematic = phase === "playing" || phase === "summary";
   useEffect(() => {

@@ -187,6 +187,10 @@ test("álbum apresenta cartas verticais, busca, agrupamento e ordenação locais
   await expect(tiles.last()).toContainText("Luma");
   expect(state.artReads).toBe(3);
   await capture(page, "08-colecao-clara");
+  const thumbnail = tiles.last().locator("img");
+  await expect.poll(() => thumbnail.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
+  const originalImage = await thumbnail.elementHandle();
+  const originalUrl = await thumbnail.getAttribute("src");
   await tiles.last().click();
   const detail = page.getByRole("dialog", { name: "Detalhes da carta" });
   await expect(detail.getByRole("heading", { name: "Luma" })).toBeVisible();
@@ -197,7 +201,20 @@ test("álbum apresenta cartas verticais, busca, agrupamento e ordenação locais
   await expect(detail.getByRole("button", { name: /Verso da carta/ })).toBeVisible();
   await detail.getByRole("button", { name: "Frente", exact: true }).click();
   await capture(page, "09-detalhe-claro");
+  await detail.getByRole("button", { name: "Ampliar arte" }).click();
+  await expect.poll(() => detail.locator(".collectible-face img").evaluateAll(images =>
+    images.every(image => (image as HTMLImageElement).complete && (image as HTMLImageElement).naturalWidth > 0))).toBe(true);
+  await expect.poll(() => state.artReads).toBe(4); // Only the previously unseen back.
   await detail.getByRole("button", { name: "Voltar ao álbum" }).click();
+  await expect(thumbnail).toHaveAttribute("src", originalUrl!);
+  expect(await thumbnail.evaluate((element, previous) => element === previous, originalImage)).toBe(true);
+  await expect.poll(() => thumbnail.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
+  await tiles.last().click();
+  await expect(detail.getByRole("heading", { name: "Luma" })).toBeVisible();
+  await expect.poll(() => detail.locator(".collectible-face img").evaluateAll(images =>
+    images.every(image => (image as HTMLImageElement).complete && (image as HTMLImageElement).naturalWidth > 0))).toBe(true);
+  await detail.getByRole("button", { name: "Voltar ao álbum" }).click();
+  expect(state.artReads).toBe(4);
   expect(state.reads).toBe(1);
 });
 

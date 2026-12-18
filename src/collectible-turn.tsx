@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode, type RefObject } from "rea
 import type { CollectedCard } from "../shared/collectibles";
 import { reducedMotion } from "./motion";
 import { Icon } from "./ui";
+import { CollectibleArt } from "./collectible-art";
 
 type MotionConsent = "granted" | "denied";
 type OrientationAPI = typeof DeviceOrientationEvent & { requestPermission?: () => Promise<MotionConsent> };
@@ -191,8 +192,8 @@ export function CardTurn({ card, enabled = true, back, onSideChange, sideControl
           <span className="collectible-flip" data-side={back ? "back" : "front"} aria-hidden="true">
             {(["back", "front"] as const).map(side => <span key={side} className={"collectible-face collectible-face-" + side}>
               {failedSide[side] ? <span className="collectible-art-error">{card.title} · Carta guardada no álbum</span> :
-                <img key={revision} ref={side === "front" ? frontRef : backRef} src={card[side]} alt="" draggable={false}
-                  onError={() => setFailedSide(current => ({ ...current, [side]: true }))} />}
+                <CollectibleArt key={revision} imageRef={side === "front" ? frontRef : backRef} path={card[side]}
+                  onFailure={() => setFailedSide(current => ({ ...current, [side]: true }))} />}
             </span>)}
           </span>
         </span>

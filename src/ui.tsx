@@ -90,6 +90,7 @@ export function Modal({
   footer,
   swipeToClose = true,
   locked = false,
+  retainBody = false,
 }: {
   title: string;
   children: ReactNode;
@@ -100,6 +101,7 @@ export function Modal({
   footer?: ReactNode;
   swipeToClose?: boolean;
   locked?: boolean;
+  retainBody?: boolean;
 }) {
   const { ref, dismiss, drag } = usePanel<HTMLDialogElement>(close);
   const dismissButton = <button
@@ -127,7 +129,7 @@ export function Modal({
           <div className="row composer-modal-heading"><h2>{title}</h2>{!backLabel && headerAction}</div>
           {backLabel ? headerAction : dismissButton}
         </header>
-        {footer ? <><div className="dialog-scroll">{children}</div><footer className="dialog-footer">{footer}</footer></> : children}
+        {footer || retainBody ? <><div className={footer ? "dialog-scroll" : "dialog-retained-body"}>{children}</div>{footer && <footer className="dialog-footer">{footer}</footer>}</> : children}
       </div>
     </dialog>
   );
