@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { CollectedCard } from "../shared/collectibles";
 import { reducedMotion } from "./motion";
 import { Icon } from "./ui";
@@ -38,10 +38,11 @@ export function resumeCardMotion() {
 const clamp = (n: number, max: number) => Math.max(-max, Math.min(max, n));
 const angleDelta = (n: number, origin: number) => ((n - origin + 540) % 360) - 180;
 
-export function CardTurn({ card, enabled = true, back, onSideChange, sideControls = false, zoom = false, frontRef, backRef }: {
+export function CardTurn({ card, enabled = true, back, onSideChange, sideControls = false, zoom = false, frontRef, backRef, children }: {
   card: CollectedCard; enabled?: boolean; back: boolean; onSideChange: (back: boolean) => void;
   sideControls?: boolean; zoom?: boolean;
   frontRef?: RefObject<HTMLImageElement | null>; backRef?: RefObject<HTMLImageElement | null>;
+  children?: ReactNode;
 }) {
   const tile = useRef<HTMLButtonElement>(null);
   const [reduce, setReduce] = useState(reducedMotion);
@@ -199,9 +200,9 @@ export function CardTurn({ card, enabled = true, back, onSideChange, sideControl
     </div>
     {sideControls && <div className="collectible-side-controls" role="group" aria-label="Face da carta">
       <button type="button" aria-pressed={!back} onClick={() => onSideChange(false)}>Frente</button>
-      <Icon name="reload" />
       <button type="button" aria-pressed={back} onClick={() => onSideChange(true)}>Verso</button>
     </div>}
+    {children}
     {enabled && <div className="collectible-interaction">
       {failedSide[back ? "back" : "front"] && <button type="button" className="collectible-motion-option" onClick={() => {
         setFailedSide({ front: false, back: false });

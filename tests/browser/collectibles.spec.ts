@@ -36,7 +36,7 @@ async function fixture(page: Page, appearance: Partial<Appearance> = {}) {
   const state = {
     appearance: { ...defaultAppearance, ...appearance },
     page: { cards: [locked, other], collected: 0, released: 2, next: null } as CollectibleAlbumPage,
-    requests: 0, reads: 0, held: false, release: () => {}, offline: false, alreadyOwned: false, expired: false,
+    requests: 0, reads: 0, artReads: 0, held: false, release: () => {}, offline: false, alreadyOwned: false, expired: false,
   };
   await page.route("**/api/**", async route => {
     const { pathname } = new URL(route.request().url());
@@ -48,9 +48,10 @@ async function fixture(page: Page, appearance: Partial<Appearance> = {}) {
     if (pathname === "/api/posts") return route.fulfill({ json: { items: [], next: null, revision: 1 } });
     if (pathname === "/api/polls/monthly") return route.fulfill({ json: null });
     if (pathname === "/api/collectibles") { state.reads++; return route.fulfill({ json: state.page }); }
-    if (/^\/api\/collectibles\/\d+\/art\//.test(pathname)) return route.fulfill({
-      body: pathname.endsWith("front") ? front : back, contentType: "image/webp",
-    });
+    if (/^\/api\/collectibles\/\d+\/art\//.test(pathname)) {
+      state.artReads++;
+      return route.fulfill({ body: pathname.endsWith("front") ? front : back, contentType: "image/webp" });
+    }
     if (pathname === "/api/collectibles/redeem") {
       state.requests++;
       expect(route.request().postDataJSON()).toEqual({ qr });
@@ -146,6 +147,60 @@ test("álbum vazio e bloqueado em 320, 390 e 430 px nos temas existentes", async
   }
 });
 
+test("álbum apresenta cartas verticais, busca, agrupamento e ordenação locais", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const state = await fixture(page, { mode: "light" });
+  const second = { ...owned, edition: 85, title: "Ayla", claimedAt: owned.claimedAt + 10, front: "/api/collectibles/85/art/front" };
+  state.page = { cards: [owned, other, second], collected: 2, released: 3, next: null };
+  const dialog = await album(page);
+  const tiles = dialog.locator("button.collectible-tile:visible");
+  await expect(tiles.first()).toContainText("Ayla");
+  for (const width of [320, 390, 430]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect.poll(() => dialog.locator(".collectible-grid").evaluate(el => getComputedStyle(el).gridTemplateColumns.split(" ").length)).toBe(2);
+    const { ratio, columnFraction } = await tiles.first().locator(".collectible-tile-art").evaluate(el => ({
+      ratio: el.clientWidth / el.clientHeight,
+      columnFraction: el.clientWidth / parseFloat(getComputedStyle(el.closest(".collectible-grid")!).gridTemplateColumns),
+    }));
+    expect(ratio).toBeCloseTo(57.11 / 80.47, 2);
+    expect(columnFraction).toBeGreaterThan(.87);
+    expect(columnFraction).toBeLessThan(.93);
+    const footer = await dialog.locator(".dialog-footer").boundingBox();
+    expect(footer!.y + footer!.height).toBeLessThanOrEqual(844);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(() => state.artReads).toBe(3);
+  const search = dialog.getByRole("searchbox", { name: "Buscar carta ou jogo" });
+  await search.fill("crepusculo");
+  await expect(tiles).toHaveCount(2);
+  await search.fill("luma");
+  await expect(tiles).toHaveCount(1);
+  await search.fill("inexistente");
+  await expect(dialog.getByText("Nenhuma carta encontrada nesta página.")).toBeVisible();
+  await search.clear();
+  await dialog.getByRole("button", { name: "Por jogo" }).click();
+  await expect(dialog.getByRole("heading", { name: "Atlas do Crepúsculo" })).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: "Cartas bloqueadas" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Todas" }).click();
+  await dialog.getByRole("combobox", { name: "Ordenar cartas" }).selectOption("edition");
+  await expect(tiles.first()).toContainText("Ayla");
+  await expect(tiles.last()).toContainText("Luma");
+  expect(state.artReads).toBe(3);
+  await capture(page, "08-colecao-clara");
+  await tiles.last().click();
+  const detail = page.getByRole("dialog", { name: "Detalhes da carta" });
+  await expect(detail.getByRole("heading", { name: "Luma" })).toBeVisible();
+  const art = detail.locator(".collectible-float");
+  const ratio = await art.evaluate(el => el.clientWidth / el.clientHeight);
+  expect(ratio).toBeCloseTo(57.11 / 80.47, 2);
+  await detail.getByRole("button", { name: "Verso", exact: true }).click();
+  await expect(detail.getByRole("button", { name: /Verso da carta/ })).toBeVisible();
+  await detail.getByRole("button", { name: "Frente", exact: true }).click();
+  await capture(page, "09-detalhe-claro");
+  await detail.getByRole("button", { name: "Voltar ao álbum" }).click();
+  expect(state.reads).toBe(1);
+});
+
 test("câmera simulada decodifica o QR, encerra a captura e executa a revelação confirmada", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const state = await fixture(page, { sound: true, volume: 30 });
@@ -187,8 +242,8 @@ test("câmera simulada decodifica o QR, encerra a captura e executa a revelaçã
   expect(state.reads).toBe(1);
   await capture(page, "04-album-preenchido");
   await page.getByRole("button", { name: /Luma/ }).click();
-  const inspection = page.getByRole("dialog", { name: "Carta colecionável" });
-  await expect(inspection.getByText("No seu álbum")).toBeVisible();
+  const inspection = page.getByRole("dialog", { name: "Detalhes da carta" });
+  await expect(inspection.getByText("Na sua coleção")).toBeVisible();
   await expect(inspection.getByRole("button", { name: "Frente", exact: true })).toHaveAttribute("aria-pressed", "true");
   await capture(page, "05-detalhe");
   await inspection.getByRole("button", { name: "Verso", exact: true }).click();
@@ -381,7 +436,7 @@ test("resgate de edição lançada com o álbum aberto atualiza a grade sem nova
   await expect(dialog.getByText("Bloqueada")).toBeVisible();
   await manual(page);
   await dialog.getByRole("button", { name: "Guardar no álbum" }).click();
-  await expect(dialog.locator("button.collectible-tile")).toHaveText("LumaEdição 087");
+  await expect(dialog.locator("button.collectible-tile")).toHaveText("Luma#087 · Atlas do Crepúsculo");
   expect(state.reads).toBe(1);
 });
 
@@ -402,7 +457,7 @@ test("resgate atualiza também a página de edições anteriores em memória ap�
   await dialog.getByRole("button", { name: "Guardar no álbum" }).click();
   await expect(dialog.locator("button.collectible-tile")).toHaveCount(0);
   await older.click();
-  await expect(dialog.locator("button.collectible-tile")).toHaveText("LumaEdição 087");
+  await expect(dialog.locator("button.collectible-tile")).toHaveText("Luma#087 · Atlas do Crepúsculo");
   await expect(dialog.getByText("1 de 2 edições colecionadas")).toBeVisible();
 });
 
@@ -486,12 +541,12 @@ test("administração real do D1 local emite, exporta, resgata e mantém a carta
     await expect(page.locator("html")).toHaveAttribute("data-console-theme", theme);
     await expect(page.getByText("1 de 1 edições colecionadas")).toBeVisible();
     const tile = page.locator("button.collectible-tile");
-    await expect(tile).toHaveText("LumaEdição 087");
+    await expect(tile).toHaveText("Luma#087 · Atlas do Crepúsculo");
     await expect(tile.locator("img")).toBeVisible();
     await expect.poll(() => tile.locator("img").evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
     await tile.click();
-    const inspection = page.getByRole("dialog", { name: "Carta colecionável" });
-    await expect(inspection.getByText("No seu álbum")).toBeVisible();
+    const inspection = page.getByRole("dialog", { name: "Detalhes da carta" });
+    await expect(inspection.getByText("Na sua coleção")).toBeVisible();
     await inspection.getByRole("button", { name: "Voltar ao álbum" }).click();
   }
 });

@@ -10,18 +10,17 @@
 .collectible-album.collectible-scanning[data-leaving] { animation: none; }
 .collectible-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .collectible-actions button { min-height: 44px; max-width: 100%; white-space: normal; }
-.collectible-progress { display: grid; gap: 6px; font-size: .875rem; }
-.collectible-progress progress { width: 100%; height: 7px; accent-color: var(--accent); }
-.collectible-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(12px, 4vw, 20px); }
+.collectible-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 20px clamp(14px, 5vw, 28px); }
 .collectible-grid:empty { display: none; }
-@container (min-width: 370px) {
+@container (min-width: 600px) {
   .collectible-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 .collectible-tile {
   display: grid;
-  grid-template-rows: auto auto auto;
-  justify-items: start;
-  gap: 4px;
+  align-content: start;
+  justify-self: center;
+  gap: 2px;
+  width: 90%;
   min-width: 0;
   padding: 0;
   color: inherit;
@@ -30,16 +29,17 @@
   border: 0;
   border-radius: 8px;
 }
-.collectible-tile strong, .collectible-tile small { overflow-wrap: anywhere; }
-.collectible-tile small { color: var(--muted); font-size: .72rem; }
+.collectible-tile strong, .collectible-tile small { overflow-wrap: anywhere; line-height: 1.3; }
+.collectible-tile strong { margin-top: 4px; font-size: .91rem; }
+.collectible-tile small { color: var(--album-muted); font-size: .75rem; }
 .collectible-tile-art {
   position: relative;
   width: 100%;
   aspect-ratio: var(--card-proportion);
   overflow: hidden;
-  border-radius: 7px;
-  background: var(--surface-2, var(--surface));
-  box-shadow: 0 5px 13px #08061038;
+  border-radius: 6px;
+  background: var(--album-field);
+  box-shadow: 0 2px 5px #1b15142e, 0 5px 10px #1b151421;
 }
 .collectible-tile-art img, .collectible-face img {
   display: block;
@@ -57,7 +57,7 @@
   font-size: .69rem;
 }
 .collectible-locked .collectible-tile-art img { filter: saturate(.45) brightness(.75); }
-button.collectible-tile:hover .collectible-tile-art { box-shadow: 0 0 0 2px var(--accent), 0 5px 13px #08061038; }
+button.collectible-tile:hover .collectible-tile-art { box-shadow: 0 0 0 2px var(--album-accent), 0 5px 13px #08061038; }
 .collectible-tile[data-added="true"] .collectible-tile-art, .collectible-recent { animation: collectible-arrive 650ms ease-out both; }
 .collectible-empty { display: grid; justify-items: center; gap: 6px; padding: 18px 8px; text-align: center; }
 .collectible-empty :is(h3, p) { margin: 0; }
@@ -68,10 +68,10 @@ button.collectible-tile:hover .collectible-tile-art { box-shadow: 0 0 0 2px var(
   width: 72px;
   aspect-ratio: var(--card-proportion);
   margin-bottom: 8px;
-  border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  border: 1px solid color-mix(in srgb, var(--album-accent) 55%, transparent);
   border-radius: 9px;
-  color: var(--accent);
-  background: radial-gradient(ellipse at 50% 40%, color-mix(in srgb, var(--accent) 20%, transparent), transparent 75%);
+  color: var(--album-accent);
+  background: radial-gradient(ellipse at 50% 40%, color-mix(in srgb, var(--album-accent) 20%, transparent), transparent 75%);
   transform: rotate(-8deg);
   font-size: 32px;
 }
@@ -179,7 +179,7 @@ button.collectible-tile:hover .collectible-tile-art { box-shadow: 0 0 0 2px var(
 .collectible-reveal:is([data-phase="playing"], [data-phase="summary"]) .collectible-pixels i { animation: collectible-embers 4s ease-out both; }
 @keyframes collectible-read { to { translate: 0 min(52vw, 215px); } }
 @keyframes collectible-arrive {
-  from { scale: .88; opacity: .62; box-shadow: 0 0 25px color-mix(in srgb, var(--accent) 65%, transparent); }
+  from { scale: .88; opacity: .62; box-shadow: 0 0 25px color-mix(in srgb, var(--album-accent) 65%, transparent); }
   to { scale: 1; opacity: 1; }
 }
 @keyframes collectible-night { from { opacity: .2; } }
@@ -225,7 +225,7 @@ button.collectible-tile:hover .collectible-tile-art { box-shadow: 0 0 0 2px var(
 .collectible-exports ul { display: grid; gap: 6px; padding-inline-start: 0; list-style: none; }
 
 /* Card inspection and reward: a single, reusable scene, with original art. */
-.collectible-album:is(.collectible-cinematic,.collectible-inspection) {
+.collectible-album.collectible-cinematic {
   --reward-ink: #fff2dd;
   --reward-muted: #d1bdc9;
   --reward-red: #ff626b;
@@ -239,8 +239,8 @@ button.collectible-tile:hover .collectible-tile-art { box-shadow: 0 0 0 2px var(
   color: var(--reward-ink);
   box-shadow: inset 0 0 18px #ff51551b, 0 0 24px #ff425329, 0 18px 60px #0009;
 }
-.collectible-album:is(.collectible-cinematic,.collectible-inspection)::backdrop { background: #0a080dd9; }
-.collectible-album:is(.collectible-cinematic,.collectible-inspection) .modal-inner {
+.collectible-album.collectible-cinematic::backdrop { background: #0a080dd9; }
+.collectible-album.collectible-cinematic .modal-inner {
   padding: clamp(12px, 3.4vw, 22px);
 }
 .collectible-cinematic .modal-inner > header {
@@ -262,7 +262,7 @@ button.collectible-tile:hover .collectible-tile-art { box-shadow: 0 0 0 2px var(
 .collectible-cinematic .modal-inner > header h2 {
   position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
 }
-.collectible-album:is(.collectible-cinematic,.collectible-inspection) .modal-inner > header .icon-button {
+.collectible-album.collectible-cinematic .modal-inner > header .icon-button {
   color: var(--reward-ink); min-width: 44px; min-height: 44px;
 }
 .collectible-reveal, .collectible-detail {
@@ -318,7 +318,7 @@ button.collectible-tile:hover .collectible-tile-art { box-shadow: 0 0 0 2px var(
 .collectible-reveal .primary { min-height: 49px; width: 100%; color: #fff; background: linear-gradient(180deg,#e94852,#bc233c); border: 1px solid #ff6d75; border-radius: 12px; font-size: 1rem; font-weight: 750; box-shadow: 0 5px 18px #dc254645; }
 .collectible-reveal .secondary { min-height: 44px; color: var(--reward-ink); background: #2d1e30; border: 1px solid #a75f745e; }
 @media (max-height: 680px) {
-  .collectible-album:is(.collectible-cinematic,.collectible-inspection) .modal-inner { padding: 10px; }
+  .collectible-album.collectible-cinematic .modal-inner { padding: 10px; }
   .collectible-float { width: min(64%, 200px, 30dvh); }
   .collectible-reveal,.collectible-detail { gap: 6px; }
 }
@@ -329,147 +329,198 @@ button.collectible-tile:hover .collectible-tile-art { box-shadow: 0 0 0 2px var(
 
 /* The reward scene is intentionally dark in every console theme. Keep the
    scoped surface override stronger than the global theme's dialog rules. */
-:root[data-console-theme] dialog.collectible-album:is(.collectible-cinematic,.collectible-inspection),
-dialog.collectible-album:is(.collectible-cinematic,.collectible-inspection) {
+:root[data-console-theme] dialog.collectible-album.collectible-cinematic,
+dialog.collectible-album.collectible-cinematic {
   background: var(--collectible-background, radial-gradient(ellipse at 50% 38%, #49252b 0%, #231723 42%, #141019 83%)) !important;
   color: #fff2dd !important;
   border: var(--collectible-panel-border, 1px solid #f2606978) !important;
 }
-:root[data-console-theme] dialog.collectible-album:is(.collectible-cinematic,.collectible-inspection) > .modal-inner,
-dialog.collectible-album:is(.collectible-cinematic,.collectible-inspection) > .modal-inner {
+:root[data-console-theme] dialog.collectible-album.collectible-cinematic > .modal-inner,
+dialog.collectible-album.collectible-cinematic > .modal-inner {
   background: transparent !important;
   color: #fff2dd !important;
   box-shadow: none;
 }
-:root[data-console-theme] dialog.collectible-album:is(.collectible-cinematic,.collectible-inspection)::backdrop {
+:root[data-console-theme] dialog.collectible-album.collectible-cinematic::backdrop {
   background: #0a080dd9 !important;
 }
 
-.collectible-album.collectible-inspection {
-  --collectible-background: radial-gradient(ellipse at 50% 43%, #4b221b 0%, #211016 49%, #150d14 77%);
-  width: min(540px, calc(100% - 32px));
-  max-height: 96dvh;
+/* The album and inspection share the club's card palette. */
+dialog.collectible-album:not(.collectible-cinematic) {
+  --album-paper: #f7f4ef;
+  --album-field: #eeeae5;
+  --album-ink: #201d20;
+  --album-muted: #5a5353;
+  --album-line: #d9d2cc;
+  --album-accent: #b70e25;
+  --album-accent-ink: #fff;
+  --text: var(--album-ink);
+  --muted: var(--album-muted);
+  --border: var(--album-line);
+  --focus: var(--album-accent);
+  color-scheme: light;
+  font: 14px/1.45 "Inter Variable", system-ui, sans-serif;
+  width: min(700px, calc(100% - 32px));
+  height: min(90dvh, 850px);
+  max-height: min(90dvh, 850px);
+  padding: 0;
+  margin: auto;
+  border: 1px solid var(--album-line);
+  border-radius: 18px;
+  background: var(--album-paper);
+  color: var(--album-ink);
+  box-shadow: 0 16px 56px #0005;
   overscroll-behavior: contain;
 }
-.collectible-album.collectible-inspection .modal-inner { padding: 0; }
-.collectible-inspection .modal-inner > header {
+:root[data-appearance-mode="dark"] dialog.collectible-album:not(.collectible-cinematic) {
+  --album-paper: #201c20;
+  --album-field: #302a2e;
+  --album-ink: #f8f1e9;
+  --album-muted: #c1b5ae;
+  --album-line: #50444a;
+  --album-accent: #e34b61;
+  --album-accent-ink: #1c1216;
+  color-scheme: dark;
+}
+dialog.collectible-album:not(.collectible-cinematic) > .modal-inner {
+  --text: var(--album-ink);
+  --muted: var(--album-muted);
+  --border: var(--album-line);
+  background: var(--album-paper);
+  color: var(--album-ink);
+  border-radius: inherit;
+  box-shadow: none;
+  padding: 0;
+  min-height: 100%;
+}
+dialog.collectible-album.dialog-with-footer > .modal-inner { height: 100%; max-height: none; }
+.collectible-album:not(.collectible-cinematic) .modal-inner > header {
+  flex: none;
   display: grid;
   grid-template-columns: 44px minmax(0, 1fr) 44px;
-  gap: 4px;
-  min-height: 62px;
+  min-height: 58px;
   padding: env(safe-area-inset-top) max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left));
   margin: 0;
+  gap: 4px;
   top: 0;
-  border-bottom: 1px solid #ffab8414;
-  background: #1a0e16;
+  background: var(--album-paper);
+  border-bottom: 1px solid var(--album-line);
 }
-.collectible-inspection .composer-modal-heading { justify-content: center; text-align: center; }
-.collectible-inspection .modal-inner > header h2 {
-  color: var(--reward-ink);
-  font-family: inherit;
-  font-size: clamp(1.05rem, 4.7vw, 1.35rem);
-  font-weight: 750;
-  letter-spacing: 0;
-  text-transform: none;
-}
-.collectible-inspection header .icon-button { justify-self: center; color: var(--reward-ink); }
-.collectible-inspection header .icon-button svg { stroke-linecap: round; stroke-linejoin: round; }
-.collectible-detail {
-  gap: 0;
-  padding: 0 max(16px, env(safe-area-inset-right)) calc(28px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
-}
-.collectible-detail-heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 7px 12px;
-  width: 100%;
-  padding-block: clamp(14px, 3dvh, 24px) 10px;
-  color: var(--reward-muted);
-  line-height: 1.2;
-  font-size: .88rem;
-}
-.collectible-edition {
-  color: var(--reward-ink);
-  font-size: .7rem;
-  font-weight: 800;
-  letter-spacing: .12em;
-  text-transform: uppercase;
-}
-.collectible-game { border-inline-start: 1px solid #d45c59a0; padding-inline-start: 12px; overflow-wrap: anywhere; }
-.collectible-owned {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 4px 8px;
-  border: 1px solid #709653;
-  border-radius: 999px;
-  color: #c6f3a2;
-  background: #2b3c21;
-  font-size: .73rem;
-  font-weight: 700;
-}
-.collectible-owned svg { width: 14px; height: 14px; }
-.collectible-detail .collectible-stage { gap: 0; padding-top: clamp(20px, 5dvh, 48px); }
-.collectible-detail .collectible-aura {
-  inset: 0 -4% 12%;
-  background: radial-gradient(ellipse, #ff73345c 0%, #f4602b2b 46%, transparent 73%);
-}
-.collectible-detail .collectible-float { width: min(81%, 358px, 42dvh); }
-.collectible-detail .collectible-float[data-zoom="true"] { width: min(96%, 468px, 52dvh); }
-.collectible-detail .collectible-face {
-  padding: clamp(4px, 1.15vw, 7px);
-  background: #190e11;
-  border: 1px solid #ffddb1;
-  border-radius: 10px;
-  box-shadow: 0 0 0 2px #cd5c38, 0 0 0 3px #ffad6d, 0 0 28px #ff7e4599, 0 12px 36px #070406c2;
-}
-.collectible-detail .collectible-face img { border-radius: 4px; }
-.collectible-side-controls {
-  z-index: 1;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 30px minmax(0, 1fr);
-  align-items: center;
-  justify-items: center;
-  gap: 2px;
-  width: min(78%, 342px);
-  margin-top: clamp(24px, 5.8dvh, 54px);
-  padding: 3px;
-  border: 1px solid #b75251;
-  border-radius: 999px;
-  background: #200f14dc;
-  color: var(--reward-ink);
-}
-.collectible-side-controls > svg { color: var(--reward-gold); stroke-linecap: round; stroke-linejoin: round; }
-.collectible-side-controls button {
-  min-width: 0;
-  width: 100%;
+.collectible-album:not(.collectible-cinematic) .modal-inner > header .icon-button {
+  min-width: 44px;
   min-height: 44px;
-  padding: 4px;
-  border: 1px solid transparent;
-  border-radius: inherit;
+  color: var(--album-ink);
+  border: 0;
   background: transparent;
-  color: inherit;
-  font-weight: 750;
+  box-shadow: none;
+  justify-self: center;
 }
-.collectible-side-controls button[aria-pressed="true"] {
-  border-color: #e3897a;
-  background: linear-gradient(155deg, #97362f, #742527);
+.collectible-album:not(.collectible-cinematic) .composer-modal-heading { justify-content: center; text-align: center; }
+.collectible-album.dialog-with-footer .composer-modal-heading {
+  height: 48px;
+  background: url("/brand/arcade-light.svg") center / auto 46px no-repeat;
 }
-.collectible-detail button:focus-visible, .collectible-inspection header button:focus-visible { outline-color: var(--reward-gold); }
-.collectible-detail .collectible-interaction { gap: 8px; margin-top: 14px; font-size: .82rem; }
+:root[data-appearance-mode="dark"] .collectible-album.dialog-with-footer .composer-modal-heading { background-image: url("/brand/arcade-dark.svg"); }
+.collectible-album.dialog-with-footer .composer-modal-heading h2 {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+.collectible-album .dialog-scroll {
+  flex: 1;
+  padding: 16px max(18px, env(safe-area-inset-right)) 24px max(18px, env(safe-area-inset-left));
+}
+.collectible-intro { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.collectible-intro h2 { margin: 0; font-size: clamp(1.55rem, 6.1vw, 2rem); line-height: 1.05; text-transform: uppercase; }
+.collectible-intro p { margin: 5px 0 0; color: var(--album-muted); font-size: .91rem; }
+.collectible-deck { flex: none; position: relative; width: 65px; height: 58px; margin-inline-end: 2px; }
+.collectible-deck::before, .collectible-deck::after, .collectible-deck span {
+  position: absolute; width: 38px; height: 51px; inset: 3px auto auto 9px; border: 2px solid #55242a; border-radius: 5px;
+  background: #f1cf91; box-shadow: 1px 2px 3px #21191529; transform: rotate(-14deg); content: "";
+}
+.collectible-deck::after { left: 16px; transform: rotate(-2deg); }
+.collectible-deck span {
+  z-index: 1; left: 23px; transform: rotate(14deg);
+  background: #f9e2ac url("/brand/crest-color.png") center / 72% auto no-repeat;
+}
+.collectible-filters { display: grid; gap: 10px; margin-bottom: 18px; }
+.collectible-search { position: relative; display: block; }
+.collectible-search > span {
+  position: absolute; width: 14px; height: 14px; border: 1.7px solid currentColor; border-radius: 50%;
+  inset: 13px auto auto 15px; color: var(--album-muted); pointer-events: none;
+}
+.collectible-search > span::after {
+  content: ""; position: absolute; width: 7px; height: 1.7px; background: currentColor; transform: rotate(45deg);
+  left: 10px; top: 11px; border-radius: 1px;
+}
+dialog.collectible-album .collectible-search input,
+dialog.collectible-album .collectible-filter-row select,
+dialog.collectible-album .collectible-manual input {
+  width: 100%; min-width: 0; min-height: 42px; margin: 0; padding: 8px 10px;
+  color: var(--album-ink); border: 1px solid var(--album-line); border-radius: 7px; background: var(--album-field); box-shadow: none;
+}
+dialog.collectible-album .collectible-search input { padding-inline-start: 40px; font-size: 16px; }
+dialog.collectible-album .collectible-search input::placeholder { color: var(--album-muted); opacity: 1; }
+.collectible-filter-row { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
+.collectible-view-mode { display: flex; gap: 8px; }
+.collectible-view-mode button, .collectible-side-controls button {
+  min-height: 40px; padding: 6px 12px; border: 1px solid var(--album-line); border-radius: 7px;
+  background: transparent; color: var(--album-ink); font-weight: 600;
+}
+.collectible-view-mode button[aria-pressed="true"], .collectible-side-controls button[aria-pressed="true"] {
+  background: var(--album-accent); color: var(--album-accent-ink); border-color: var(--album-accent);
+}
+dialog.collectible-album .collectible-filter-row select { width: auto; max-width: 100%; background: var(--album-paper); font-size: .85rem; }
+.collectible-group-title { grid-column: 1 / -1; margin: 6px 0 -10px; font: 700 1rem/1.3 "Inter Variable", sans-serif; }
+.collectible-album .collectible-tile { align-content: start; }
+.collectible-album .collectible-tile[hidden] { display: none; }
+.collectible-album .collectible-tile small { color: var(--album-muted); }
+.collectible-page-note, .collectible-no-results { color: var(--album-muted); margin: 18px 0 8px; }
+.collectible-no-results { padding-block: 20px; text-align: center; }
+.collectible-manual { margin-bottom: 16px; }
+.collectible-album .dialog-footer {
+  display: block; flex: none; margin: 0; padding: 12px max(18px, env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+  border-top: 1px solid var(--album-line); background: var(--album-paper); box-shadow: 0 -3px 12px #2115120a;
+}
+.collectible-scan-actions { display: grid; justify-items: stretch; gap: 2px; }
+.collectible-scan-button {
+  display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 46px; padding: 9px 12px;
+  border: 1px solid var(--album-accent); border-radius: 8px; color: var(--album-accent-ink); background: var(--album-accent); font-size: 1rem; font-weight: 700;
+}
+.collectible-scan-button svg { width: 24px; height: 24px; }
+.collectible-code-button { justify-self: center; min-height: 40px; color: var(--album-ink); border: 0; background: transparent; text-decoration: underline; text-underline-offset: 3px; font-weight: 550; }
+.collectible-scan-actions button:disabled { opacity: .45; cursor: default; }
+.collectible-album:not(.collectible-cinematic) :focus-visible { outline: 2px solid var(--album-accent); outline-offset: 3px; }
+
+dialog.collectible-album.collectible-inspection { width: min(490px, calc(100% - 32px)); }
+.collectible-inspection .modal-inner > header h2 {
+  color: var(--album-ink); font-family: "Inter Variable", system-ui, sans-serif; font-size: 1.05rem; font-weight: 750; white-space: normal;
+}
+.collectible-detail { padding: 0 max(24px, env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left)); color: var(--album-ink); }
+.collectible-detail .collectible-stage { gap: 14px; padding-top: 22px; }
+.collectible-detail .collectible-float { width: min(86%, 340px, 46dvh); }
+.collectible-detail .collectible-float[data-zoom="true"] { width: min(100%, 440px); }
+.collectible-detail .collectible-face { background: var(--album-field); border-radius: 9px; box-shadow: 0 6px 18px #19121745, 0 2px 4px #19121736; }
+.collectible-detail .collectible-face::after { opacity: .22; }
+.collectible-side-controls {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: min(78%, 280px); margin-top: 6px;
+  border: 1px solid var(--album-line); border-radius: 8px; background: var(--album-paper); z-index: 1;
+}
+.collectible-side-controls button { border: 0; border-radius: 7px; min-height: 40px; }
+.collectible-detail-heading {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 8px 0 16px;
+  text-align: start; border-bottom: 1px solid var(--album-line);
+}
+.collectible-detail-heading > div { min-width: 0; }
+.collectible-detail-heading h2 { color: var(--album-ink); font-size: clamp(1.8rem, 8vw, 2.35rem); line-height: 1; margin: 0; }
+.collectible-detail-heading p { color: var(--album-muted); font-size: 1.02rem; overflow-wrap: anywhere; margin: 5px 0 0; }
+.collectible-edition { flex: none; padding: 6px 10px; background: var(--album-field); border: 1px solid var(--album-line); border-radius: 7px; font-size: .84rem; font-weight: 550; }
+.collectible-owned { display: flex; align-items: center; justify-content: center; gap: 9px; font-size: .98rem; font-weight: 600; }
+.collectible-owned svg { width: 25px; height: 25px; padding: 4px; border-radius: 50%; color: var(--album-accent-ink); background: var(--album-accent); }
+.collectible-detail .collectible-interaction { color: var(--album-muted); font-size: .8rem; gap: 8px; font-style: italic; }
+.collectible-detail .collectible-flip-hint > svg { display: none; }
+.collectible-detail .collectible-motion-option { color: var(--album-ink); border-color: var(--album-line); border-radius: 7px; background: var(--album-field); font-style: normal; min-height: 40px; }
 
 @media (max-width: 640px) {
-  dialog.collectible-album.collectible-inspection {
-    --collectible-panel-border: 0;
-    position: fixed;
-    inset: 0;
-    width: 100%;
-    height: 100dvh;
-    max-width: none;
-    max-height: none;
-    margin: 0;
-    border-radius: 0;
+  :root dialog.collectible-album:not(.collectible-cinematic) {
+    position: fixed; inset: 0; width: 100%; height: 100dvh; max-width: none; max-height: none; margin: 0; border: 0; border-radius: 0;
   }
 }
