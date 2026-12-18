@@ -1,9 +1,11 @@
 # Estado do Clube dos Gamers
 
 
-## Preservação das artes das cartas · 18/12/2026 · validação local
+## Preservação das artes das cartas · 18/12/2026 · publicado
 
 O álbum conserva a grade e sua rolagem ao abrir, ampliar e fechar a inspeção. As imagens privadas já solicitadas compartilham um cache em memória por álbum, limitado a 48 artes de até 350 KiB. Ao fechar ou perder a sessão, as URLs são revogadas. O teste Chromium manteve a mesma miniatura e confirmou que a primeira inspeção solicitou apenas o verso ainda indisponível e as inspeções seguintes não fizeram novos downloads. Passaram `pnpm typecheck`, `pnpm test` (98/98) e os 13 cenários Chromium dos colecionáveis, inclusive cadastro real no D1 local e os seis temas. Sem alteração de API, migrations, serviços ou dependências, com redução potencial do consumo das franquias atuais. [Contrato dos colecionáveis](COLLECTIBLES.md)
+
+Publicação do commit 3637ec7 no Worker dedicado, versão 6ee08f96-9367-4fbb-a002-e73cd30b2fe0. Arquivos conferidos após propagação e APIs privadas retornaram 401 sem sessão.
 
 ## Revisão de desempenho e preservação · 18/12/2026 · publicado
 
