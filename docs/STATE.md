@@ -1,5 +1,9 @@
 # Estado do Clube dos Gamers
 
+## Identidade dos temas na coleção de cartas · 18/12/2026
+
+O álbum e a inspeção usam as superfícies, tipografia e cores da aparência ativa. Cabeçalho, rodapé e controles compartilham as texturas e acabamentos dos seis temas, nos modos claro e escuro. Mantidas as miniaturas verticais com 90% da largura de cada coluna. `pnpm typecheck`, build, 97 testes automatizados e os cenários Chromium de layout, busca e 12 combinações de tema passaram. Capturas em `.local/collectibles-screenshots/`. Sem novas dependências, integrações, consultas de API ou migrations. [Contrato dos colecionáveis](COLLECTIBLES.md) · [Temas](THEMES.md)
+
 ## Nova interface da coleção de cartas · 18/12/2026 · publicado
 
 O álbum e o detalhe seguem a referência visual do clube, em modos claro e escuro. A grade móvel tem duas colunas com miniaturas centradas a 90% da largura de cada coluna, preservando a proporção original das artes. A busca, o agrupamento por jogo e a ordenação são locais à página carregada. O rodapé mantém o scanner e a entrada manual à mão. O detalhe oferece frente, verso, ampliação e inspeção 3D existentes. Checagem de tipos, 97 testes automatizados e 12 cenários Chromium de colecionáveis passaram, incluindo resgate, administração local e alternância de tema. A redução final das miniaturas foi conferida no Chromium a 320, 390 e 430 px. Sem migrations, novas dependências, serviços ou chamadas adicionais à API. [Contrato dos colecionáveis](COLLECTIBLES.md)

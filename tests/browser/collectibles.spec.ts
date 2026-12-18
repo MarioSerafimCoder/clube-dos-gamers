@@ -201,6 +201,65 @@ test("álbum apresenta cartas verticais, busca, agrupamento e ordenação locais
   expect(state.reads).toBe(1);
 });
 
+test("coleção e detalhe acompanham as seis identidades em claro e escuro", async ({ page }) => {
+  test.setTimeout(150_000);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const state = await fixture(page);
+  state.page = { cards: [owned, other], collected: 1, released: 2, next: null };
+  const surfaces = new Set<string>();
+  for (const consoleTheme of [null, ...Object.keys(consoleThemes)] as Appearance["consoleTheme"][]) {
+    for (const mode of ["light", "dark"] as const) {
+      state.appearance = { ...defaultAppearance, consoleTheme, mode };
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto("/#/perfil/cards-qa/acervo");
+      await page.reload();
+      await page.getByRole("button", { name: "Minha coleção de cartas" }).click();
+      const dialog = page.getByRole("dialog", { name: "Minha coleção de cartas" });
+      await expect(page.locator("html")).toHaveAttribute("data-console-theme", consoleTheme ?? "modern");
+      await expect(page.locator("html")).toHaveAttribute("data-appearance-mode", mode);
+      await expect(dialog.locator("button.collectible-tile")).toBeVisible();
+      const skin = await dialog.evaluate(panel => {
+        const style = getComputedStyle(panel);
+        const header = getComputedStyle(panel.querySelector("header")!);
+        const footer = getComputedStyle(panel.querySelector(".dialog-footer")!);
+        const scan = getComputedStyle(panel.querySelector(".collectible-scan-button")!);
+        const tab = getComputedStyle(panel.querySelector(".collectible-view-mode [aria-pressed=true]")!);
+        return { paper: style.getPropertyValue("--album-paper").trim(), expected: style.getPropertyValue("--color-surface").trim(),
+          header: header.background, footer: footer.background, scanBackground: scan.background, scanColor: scan.color,
+          tabBackground: tab.background, tabColor: tab.color };
+      });
+      expect(skin.paper).toBe(skin.expected);
+      expect(skin.header).toBe(skin.footer);
+      expect(skin.tabBackground).toBe(skin.scanBackground);
+      expect(skin.tabColor).toBe(skin.scanColor);
+      surfaces.add(skin.paper);
+      await capture(page, `theme-${consoleTheme ?? "modern"}-${mode}-album`);
+      await page.setViewportSize({ width: 320, height: 844 });
+      expect(await dialog.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
+      const tile = dialog.locator("button.collectible-tile");
+      const ratio = await tile.locator(".collectible-tile-art").evaluate(el => el.clientWidth / el.clientHeight);
+      expect(ratio).toBeCloseTo(57.11 / 80.47, 2);
+      await tile.click();
+      const detail = page.getByRole("dialog", { name: "Detalhes da carta" });
+      await expect(detail.getByRole("heading", { name: "Luma" })).toBeVisible();
+      expect(await detail.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
+      const detailSkin = await detail.evaluate(panel => {
+        const header = getComputedStyle(panel.querySelector("header")!);
+        const front = getComputedStyle(panel.querySelector(".collectible-side-controls [aria-pressed=true]")!);
+        return { header: header.background, selected: front.background, color: front.color };
+      });
+      expect(detailSkin.header).toBe(skin.header);
+      expect(detailSkin.selected).toBe(skin.scanBackground);
+      expect(detailSkin.color).toBe(skin.scanColor);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await capture(page, `theme-${consoleTheme ?? "modern"}-${mode}-detail`);
+      await detail.getByRole("button", { name: "Voltar ao álbum" }).click();
+      await dialog.getByRole("button", { name: "Fechar" }).click();
+    }
+  }
+  expect(surfaces.size).toBe(12);
+});
+
 test("câmera simulada decodifica o QR, encerra a captura e executa a revelação confirmada", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const state = await fixture(page, { sound: true, volume: 30 });

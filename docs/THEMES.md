@@ -70,6 +70,8 @@ O menu móvel do Game Boy mantém a base compacta com margens, a seleção verde
 
 A ficha do jogo do mês compartilha a estrutura aprovada com bordas e sombras leves em todas as aparências. Cabeçalho do cartão e seleção usam primária/contraste do tema; texto e superfícies usam os tokens locais. A mídia ilustra a plataforma do título independentemente da aparência selecionada. No PlayStation e no Mega Drive, os símbolos próprios do hardware substituem os ícones comuns nos controles descritos acima.
 
+A coleção de cartas e a tela de detalhe também usam a superfície, os campos e a tipografia da aparência ativa. Os botões de escanear, filtrar e virar a carta compartilham o acabamento da seleção em cada console. Cabeçalho e rodapé reproduzem as cores da carcaça e das barras do tema. As artes conservam a proporção física de cada carta.
+
 ## Conferência da ficha mensal · 18/12/2026
 
 As novas identidades dos consoles e seus símbolos de hardware são preservados. O teste `monthly-ui.spec.ts` confere a ficha em seis temas, nos modos claro e escuro e a 320 px. Também mede as bordas de 1 px e as sombras discretas dos cartões e controles para impedir que o relevo geral dos temas altere o acabamento aprovado da página.

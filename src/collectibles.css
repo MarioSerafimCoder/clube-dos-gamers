@@ -345,21 +345,107 @@ dialog.collectible-album.collectible-cinematic > .modal-inner {
   background: #0a080dd9 !important;
 }
 
-/* The album and inspection share the club's card palette. */
+/* Album surfaces use the same semantic colors and hardware finishes as the selected theme. */
+:root {
+  --album-paper: var(--color-surface, var(--surface));
+  --album-field: var(--color-surface-elevated, var(--bg));
+  --album-input: var(--color-input, var(--album-field));
+  --album-ink: var(--color-surface-text, var(--text));
+  --album-muted: var(--color-surface-muted, var(--muted));
+  --album-line: var(--color-border, var(--border));
+  --album-accent: var(--color-primary, var(--light-green));
+  --album-accent-ink: var(--color-primary-contrast, var(--black));
+  --album-focus: var(--color-surface-accent-text, var(--focus));
+  --album-chassis: var(--album-paper);
+  --album-chassis-ink: var(--album-ink);
+  --album-chassis-line: var(--album-line);
+  --album-chassis-shadow: none;
+  --album-logo: url("/brand/arcade-dark.svg");
+  --album-key: var(--color-button-secondary, var(--album-field));
+  --album-key-ink: var(--color-button-secondary-text, var(--album-ink));
+  --album-key-rim: var(--album-line);
+  --album-key-shadow: none;
+  --album-selected-key: var(--album-accent);
+  --album-selected-ink: var(--album-accent-ink);
+  --album-selected-rim: var(--album-accent);
+  --album-selected-shadow: none;
+  --album-key-radius: var(--radius, 7px);
+  --album-deck-paper: color-mix(in srgb, var(--album-field) 80%, var(--album-accent));
+}
+:root[data-console-theme="modern"][data-appearance-mode="light"] { --album-logo: url("/brand/arcade-light.svg"); }
+:root[data-console-theme="modern"] { --album-deck-paper: #f9e2ac; }
+:root[data-console-theme="snes"] {
+  --album-chassis: linear-gradient(170deg, #37313e, #231f2b 76%);
+  --album-chassis-ink: #f5f0f8;
+  --album-chassis-line: #82778b;
+  --album-chassis-shadow: inset 0 2px #a778cb, 0 2px 6px #21162c45;
+  --album-key: var(--snes-key-silver);
+  --album-key-ink: var(--snes-ink);
+  --album-key-rim: #9888a5;
+  --album-key-shadow: var(--snes-key-edge);
+  --album-selected-key: var(--snes-purple-key);
+  --album-selected-rim: #653696;
+  --album-selected-shadow: var(--snes-key-deep);
+}
+:root[data-console-theme="playstation"] {
+  --album-chassis: var(--ps-metal-grain), linear-gradient(170deg, #36313e, #221e2a);
+  --album-chassis-ink: #f7f4fc;
+  --album-chassis-line: #8b829a;
+  --album-chassis-shadow: inset 0 2px #8b829a, inset 0 -2px #17151f;
+  --album-key: var(--ps-metal);
+  --album-key-ink: var(--ps-metal-ink);
+  --album-key-rim: var(--ps-metal-rim);
+  --album-key-shadow: var(--ps-bevel);
+  --album-selected-key: var(--ps-selection);
+  --album-selected-ink: var(--ps-selection-ink);
+  --album-selected-rim: var(--ps-selection-rim);
+  --album-selected-shadow: var(--ps-glow);
+  --album-key-radius: 6px;
+}
+:root[data-console-theme="gameboy"] {
+  --album-chassis: var(--gb-shell);
+  --album-chassis-ink: var(--gb-ink);
+  --album-chassis-line: #879679;
+  --album-chassis-shadow: inset 0 2px #ffffff60, inset 0 -3px #8b2850;
+  --album-logo: url("/brand/arcade-light.svg");
+  --album-key: var(--gb-shell);
+  --album-key-ink: var(--gb-ink);
+  --album-key-rim: #879679;
+  --album-key-shadow: var(--gb-bevel);
+  --album-selected-key: var(--gb-lcd);
+  --album-selected-ink: var(--gb-lcd-text);
+  --album-selected-rim: #9ba987;
+  --album-selected-shadow: var(--gb-bevel);
+  --album-key-radius: 5px;
+}
+:root[data-console-theme="gameboy-color"] {
+  --album-chassis: var(--gbc-grain), var(--gbc-film);
+  --album-chassis-ink: var(--gbc-light);
+  --album-chassis-line: #9364ab;
+  --album-chassis-shadow: inset 0 3px #9364ab, inset 0 -2px #160c2a32;
+  --album-key-shadow: var(--gbc-raised);
+  --album-selected-key: linear-gradient(#dce974, var(--gbc-lime));
+  --album-selected-ink: var(--gbc-ink);
+  --album-selected-rim: var(--gbc-ink);
+  --album-selected-shadow: var(--gbc-raised);
+}
+:root[data-console-theme="megadrive"] {
+  --album-chassis: repeating-linear-gradient(90deg, #729eff13 0 1px, transparent 1px 12px), linear-gradient(#1b3265, var(--md-stage));
+  --album-chassis-ink: var(--md-ink);
+  --album-chassis-line: var(--md-metal);
+  --album-chassis-shadow: inset 0 2px var(--color-accent), inset 0 -2px #ff1627;
+  --album-selected-key: linear-gradient(180deg, #2454ba, #1c439f);
+  --album-selected-ink: var(--md-yellow);
+  --album-selected-rim: #729eff;
+  --album-selected-shadow: inset 0 2px #729eff, inset 0 -2px #142f78;
+  --album-key-shadow: inset 0 1px var(--album-line);
+}
 dialog.collectible-album:not(.collectible-cinematic) {
-  --album-paper: #f7f4ef;
-  --album-field: #eeeae5;
-  --album-ink: #201d20;
-  --album-muted: #5a5353;
-  --album-line: #d9d2cc;
-  --album-accent: #b70e25;
-  --album-accent-ink: #fff;
   --text: var(--album-ink);
   --muted: var(--album-muted);
   --border: var(--album-line);
-  --focus: var(--album-accent);
-  color-scheme: light;
-  font: 14px/1.45 "Inter Variable", system-ui, sans-serif;
+  --focus: var(--album-focus);
+  font: 14px/1.45 var(--font);
   width: min(700px, calc(100% - 32px));
   height: min(90dvh, 850px);
   max-height: min(90dvh, 850px);
@@ -372,16 +458,6 @@ dialog.collectible-album:not(.collectible-cinematic) {
   box-shadow: 0 16px 56px #0005;
   overscroll-behavior: contain;
 }
-:root[data-appearance-mode="dark"] dialog.collectible-album:not(.collectible-cinematic) {
-  --album-paper: #201c20;
-  --album-field: #302a2e;
-  --album-ink: #f8f1e9;
-  --album-muted: #c1b5ae;
-  --album-line: #50444a;
-  --album-accent: #e34b61;
-  --album-accent-ink: #1c1216;
-  color-scheme: dark;
-}
 dialog.collectible-album:not(.collectible-cinematic) > .modal-inner {
   --text: var(--album-ink);
   --muted: var(--album-muted);
@@ -393,6 +469,8 @@ dialog.collectible-album:not(.collectible-cinematic) > .modal-inner {
   padding: 0;
   min-height: 100%;
 }
+/* Game Boy uses its dark LCD surface even in the light appearance. */
+:root[data-console-theme="gameboy"] dialog.collectible-album:not(.collectible-cinematic) { color-scheme: dark; }
 dialog.collectible-album.dialog-with-footer > .modal-inner { height: 100%; max-height: none; }
 .collectible-album:not(.collectible-cinematic) .modal-inner > header {
   flex: none;
@@ -403,13 +481,15 @@ dialog.collectible-album.dialog-with-footer > .modal-inner { height: 100%; max-h
   margin: 0;
   gap: 4px;
   top: 0;
-  background: var(--album-paper);
-  border-bottom: 1px solid var(--album-line);
+  background: var(--album-chassis);
+  border-bottom: 1px solid var(--album-chassis-line);
+  box-shadow: var(--album-chassis-shadow);
+  color: var(--album-chassis-ink);
 }
 .collectible-album:not(.collectible-cinematic) .modal-inner > header .icon-button {
   min-width: 44px;
   min-height: 44px;
-  color: var(--album-ink);
+  color: var(--album-chassis-ink);
   border: 0;
   background: transparent;
   box-shadow: none;
@@ -418,9 +498,8 @@ dialog.collectible-album.dialog-with-footer > .modal-inner { height: 100%; max-h
 .collectible-album:not(.collectible-cinematic) .composer-modal-heading { justify-content: center; text-align: center; }
 .collectible-album.dialog-with-footer .composer-modal-heading {
   height: 48px;
-  background: url("/brand/arcade-light.svg") center / auto 46px no-repeat;
+  background: var(--album-logo) center / auto 46px no-repeat;
 }
-:root[data-appearance-mode="dark"] .collectible-album.dialog-with-footer .composer-modal-heading { background-image: url("/brand/arcade-dark.svg"); }
 .collectible-album.dialog-with-footer .composer-modal-heading h2 {
   position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
 }
@@ -434,12 +513,12 @@ dialog.collectible-album.dialog-with-footer > .modal-inner { height: 100%; max-h
 .collectible-deck { flex: none; position: relative; width: 65px; height: 58px; margin-inline-end: 2px; }
 .collectible-deck::before, .collectible-deck::after, .collectible-deck span {
   position: absolute; width: 38px; height: 51px; inset: 3px auto auto 9px; border: 2px solid #55242a; border-radius: 5px;
-  background: #f1cf91; box-shadow: 1px 2px 3px #21191529; transform: rotate(-14deg); content: "";
+  background: var(--album-deck-paper); border-color: var(--album-accent); box-shadow: 1px 2px 3px #21191529; transform: rotate(-14deg); content: "";
 }
 .collectible-deck::after { left: 16px; transform: rotate(-2deg); }
 .collectible-deck span {
   z-index: 1; left: 23px; transform: rotate(14deg);
-  background: #f9e2ac url("/brand/crest-color.png") center / 72% auto no-repeat;
+  background: var(--album-deck-paper) url("/brand/crest-color.png") center / 72% auto no-repeat;
 }
 .collectible-filters { display: grid; gap: 10px; margin-bottom: 18px; }
 .collectible-search { position: relative; display: block; }
@@ -455,18 +534,18 @@ dialog.collectible-album .collectible-search input,
 dialog.collectible-album .collectible-filter-row select,
 dialog.collectible-album .collectible-manual input {
   width: 100%; min-width: 0; min-height: 42px; margin: 0; padding: 8px 10px;
-  color: var(--album-ink); border: 1px solid var(--album-line); border-radius: 7px; background: var(--album-field); box-shadow: none;
+  color: var(--album-ink); border: 1px solid var(--album-line); border-radius: var(--album-key-radius); background: var(--album-input); box-shadow: none;
 }
 dialog.collectible-album .collectible-search input { padding-inline-start: 40px; font-size: 16px; }
-dialog.collectible-album .collectible-search input::placeholder { color: var(--album-muted); opacity: 1; }
+dialog.collectible-album .collectible-search input::placeholder { color: var(--album-ink); opacity: .85; }
 .collectible-filter-row { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
 .collectible-view-mode { display: flex; gap: 8px; }
 .collectible-view-mode button, .collectible-side-controls button {
-  min-height: 40px; padding: 6px 12px; border: 1px solid var(--album-line); border-radius: 7px;
-  background: transparent; color: var(--album-ink); font-weight: 600;
+  min-height: 40px; padding: 6px 12px; border: 1px solid var(--album-key-rim); border-radius: var(--album-key-radius);
+  background: var(--album-key); color: var(--album-key-ink); box-shadow: var(--album-key-shadow); font-weight: 600;
 }
 .collectible-view-mode button[aria-pressed="true"], .collectible-side-controls button[aria-pressed="true"] {
-  background: var(--album-accent); color: var(--album-accent-ink); border-color: var(--album-accent);
+  background: var(--album-selected-key); color: var(--album-selected-ink); border-color: var(--album-selected-rim); box-shadow: var(--album-selected-shadow);
 }
 dialog.collectible-album .collectible-filter-row select { width: auto; max-width: 100%; background: var(--album-paper); font-size: .85rem; }
 .collectible-group-title { grid-column: 1 / -1; margin: 6px 0 -10px; font: 700 1rem/1.3 "Inter Variable", sans-serif; }
@@ -478,21 +557,22 @@ dialog.collectible-album .collectible-filter-row select { width: auto; max-width
 .collectible-manual { margin-bottom: 16px; }
 .collectible-album .dialog-footer {
   display: block; flex: none; margin: 0; padding: 12px max(18px, env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
-  border-top: 1px solid var(--album-line); background: var(--album-paper); box-shadow: 0 -3px 12px #2115120a;
+  border-top: 1px solid var(--album-chassis-line); background: var(--album-chassis); box-shadow: var(--album-chassis-shadow);
 }
 .collectible-scan-actions { display: grid; justify-items: stretch; gap: 2px; }
 .collectible-scan-button {
   display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 46px; padding: 9px 12px;
-  border: 1px solid var(--album-accent); border-radius: 8px; color: var(--album-accent-ink); background: var(--album-accent); font-size: 1rem; font-weight: 700;
+  border: 1px solid var(--album-selected-rim); border-radius: var(--album-key-radius); color: var(--album-selected-ink); background: var(--album-selected-key); box-shadow: var(--album-selected-shadow); font-size: 1rem; font-weight: 700;
 }
 .collectible-scan-button svg { width: 24px; height: 24px; }
-.collectible-code-button { justify-self: center; min-height: 40px; color: var(--album-ink); border: 0; background: transparent; text-decoration: underline; text-underline-offset: 3px; font-weight: 550; }
+.collectible-code-button { justify-self: center; min-height: 40px; color: var(--album-chassis-ink); border: 0; background: transparent; text-decoration: underline; text-underline-offset: 3px; font-weight: 550; }
 .collectible-scan-actions button:disabled { opacity: .45; cursor: default; }
-.collectible-album:not(.collectible-cinematic) :focus-visible { outline: 2px solid var(--album-accent); outline-offset: 3px; }
+.collectible-album:not(.collectible-cinematic) :focus-visible { outline: 2px solid var(--album-focus); outline-offset: 3px; }
+.collectible-album:not(.collectible-cinematic) :is(header, .dialog-footer) :focus-visible { outline-color: var(--album-chassis-ink); }
 
 dialog.collectible-album.collectible-inspection { width: min(490px, calc(100% - 32px)); }
 .collectible-inspection .modal-inner > header h2 {
-  color: var(--album-ink); font-family: "Inter Variable", system-ui, sans-serif; font-size: 1.05rem; font-weight: 750; white-space: normal;
+  color: var(--album-chassis-ink); font-family: var(--font); font-size: 1.05rem; font-weight: 750; white-space: normal;
 }
 .collectible-detail { padding: 0 max(24px, env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left)); color: var(--album-ink); }
 .collectible-detail .collectible-stage { gap: 14px; padding-top: 22px; }
@@ -504,7 +584,7 @@ dialog.collectible-album.collectible-inspection { width: min(490px, calc(100% - 
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: min(78%, 280px); margin-top: 6px;
   border: 1px solid var(--album-line); border-radius: 8px; background: var(--album-paper); z-index: 1;
 }
-.collectible-side-controls button { border: 0; border-radius: 7px; min-height: 40px; }
+.collectible-side-controls button { border: 1px solid var(--album-key-rim); border-radius: var(--album-key-radius); min-height: 40px; }
 .collectible-detail-heading {
   display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 8px 0 16px;
   text-align: start; border-bottom: 1px solid var(--album-line);
