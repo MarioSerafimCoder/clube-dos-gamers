@@ -832,6 +832,7 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
   for (const theme of consoleThemes) {
     await page.goto("/#/perfil/" + currentMemberId + "/temas");
     await expect(page.getByRole("heading", { name: "Temas" })).toBeVisible();
+    await expect(page.locator(".theme-preview-page .month-card .game-cover img")).toHaveAttribute("src", chronoCover);
     const card = page.getByRole("button", { name: new RegExp("^" + theme.name + "(, em uso)?$") });
     requests = [];
     await card.click();

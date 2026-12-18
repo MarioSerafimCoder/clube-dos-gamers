@@ -1,12 +1,12 @@
 # Temas do Clube dos Gamers
 
-O seletor fica no perfil da própria conta em `#/perfil/:id/temas`, com atalho em Aparência e temas nas Configurações. A galeria reúne o Arcade Moderno e cinco identidades de console com ilustrações em pixel art. A prévia mostra exemplos do Início e da carteirinha com o tema e a luminosidade escolhidos. É possível ampliar a prévia e deslizar sobre ela para alternar entre temas. O selo “Em uso” indica o tema salvo.
+O seletor fica no perfil da própria conta em `#/perfil/:id/temas`, com atalho em Aparência e temas nas Configurações. A galeria reúne o Arcade Moderno e cinco identidades de console com ilustrações em pixel art. A prévia do Início mostra a ficha real do jogo do mês, incluindo a capa cadastrada, e a carteirinha usa dados de exemplo. Ambas refletem o tema e a luminosidade escolhidos. É possível ampliar a prévia e deslizar sobre ela para alternar entre temas. O selo “Em uso” indica o tema salvo.
 
 A prévia em modo automático acompanha a luminosidade do sistema. “Aplicar tema” grava a escolha e oferece “Desfazer”. Voltar leva à origem e restaura a escolha salva. Uma escolha salva com conexão descarta a pendência offline anterior do mesmo dispositivo.
 
 No celular, o rodapé da galeria ocupa o lugar da navegação inferior e mantém “Aplicar tema” visível durante a rolagem, inclusive a 320 px.
 
-As cinco ilustrações fornecidas pelo clube foram recortadas em WebP transparente e somam 57.494 bytes. Elas carregam ao abrir o seletor pelos Static Assets existentes. O mascote usa a marca do Arcade Moderno. A atualização visual não acrescenta consumo das franquias do Worker e do D1 ou chamadas a serviços externos. [Política de custo zero](../ZERO_COST_POLICY.md)
+As cinco ilustrações fornecidas pelo clube foram recortadas em WebP transparente e somam 57.494 bytes. Elas carregam ao abrir o seletor pelos Static Assets existentes. O mascote usa a marca do Arcade Moderno. A ficha do jogo do mês reutiliza a leitura autenticada `/cycles/current`, com o mesmo cache em memória de 60 segundos do Início. Uma abertura da galeria sem cache recente pode gerar uma leitura adicional do Worker e D1. A alternância de tema, tela e ampliação compartilha a resposta já carregada, sem polling. A capa usa o componente de imagem existente. Se a consulta falhar ou não houver jogo escolhido, a prévia informa a situação. A atualização reutiliza a infraestrutura e as proteções atuais, com orçamento adicional de R$ 0,00. [Política de custo zero](../ZERO_COST_POLICY.md)
 
 ## Identidades e paletas
 

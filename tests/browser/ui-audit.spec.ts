@@ -190,6 +190,68 @@ test("seleção móvel aplica e desfaz sem rolar, com prévia separada da escolh
   expect(writes).toEqual(["snes", "modern"]);
 });
 
+test("prévia dos temas mostra o jogo atual e a capa real com uma consulta compartilhada", async ({ page }) => {
+  await prepare(page, "modern", "light");
+  let reads = 0;
+  let responseStatus = 200;
+  let game = {
+    id: 42, title: "Corrida do Horizonte", year: 1998, platform: "PlayStation", month: "2026-12",
+    details: JSON.stringify({ cover: "/icon.svg" }), participation: "{}", participants: 2,
+  };
+  await page.route("**/api/cycles/current", route => {
+    reads++;
+    return route.fulfill({ status: responseStatus, json: responseStatus === 200 ? game : { error: "Indisponível" } });
+  });
+  await page.setViewportSize({ width: 320, height: 568 });
+  const url = "/#/perfil/visual-ana/temas";
+  await page.goto(url);
+  const preview = page.locator(".theme-preview-gesture .theme-preview-page");
+  await expect(preview.locator(".month-card h2")).toHaveText(game.title);
+  await expect(preview.locator(".month-content")).toContainText("1998 · PlayStation");
+  await expect(preview.locator(".game-cover img")).toHaveAttribute("src", "/icon.svg");
+  await expect(preview.locator(".game-cover img")).toHaveAttribute("alt", "Capa de Corrida do Horizonte");
+  await expect.poll(() => preview.locator(".game-cover img").evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  await expect(preview.locator(".game-cover img")).toHaveCSS("object-fit", "contain");
+  for (const label of Object.values(consoleThemes).map(theme => theme.name)) {
+    await page.getByRole("button", { name: label, exact: true }).click();
+    await expect(preview.locator(".month-card h2")).toHaveText(game.title);
+    await expect(preview.locator(".game-cover img")).toHaveAttribute("src", "/icon.svg");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+  }
+  await page.getByRole("button", { name: "Escuro", exact: true }).click();
+  await page.getByRole("button", { name: "Ampliar prévia" }).click();
+  const expanded = page.getByRole("dialog", { name: "Mega Drive · Início" });
+  await expect(expanded.locator(".month-card h2")).toHaveText(game.title);
+  await expect(expanded.locator(".game-cover img")).toHaveAttribute("src", "/icon.svg");
+  await expanded.getByRole("button", { name: "Fechar" }).click();
+  await page.getByRole("button", { name: "Perfil", exact: true }).click();
+  await page.getByRole("button", { name: "Início", exact: true }).click();
+  await expect(preview.locator(".month-card h2")).toHaveText(game.title);
+  expect(reads).toBe(1);
+
+  await page.goto("/#/");
+  await expect(page.locator(".month-card h2")).toHaveText(game.title);
+  await page.goto(url);
+  await expect(preview.locator(".month-card h2")).toHaveText(game.title);
+  expect(reads).toBe(1);
+
+  game = { ...game, id: 43, title: "Outro jogo do mês", platform: "Mega Drive", year: 1994, details: "{}" };
+  await page.reload();
+  await expect(preview.locator(".month-card h2")).toHaveText(game.title);
+  await expect(preview.locator(".game-cover img")).toHaveCount(0);
+  await expect(preview.locator(".game-cover")).toBeVisible();
+  await expect(preview.locator(".game-cover")).toContainText(game.title);
+
+  responseStatus = 404;
+  await page.reload();
+  await expect(preview).toContainText("O próximo jogo ainda será escolhido.");
+  await expect(preview.locator(".game-cover img")).toHaveCount(0);
+  responseStatus = 503;
+  await page.reload();
+  await expect(preview).toContainText("Jogo do mês temporariamente indisponível.");
+  await expect(preview.locator(".game-cover img")).toHaveCount(0);
+});
+
 test("preserva links legados, seções privadas, filtros e o compositor", async ({ page }) => {
   const calls = await prepare(page, "modern", "dark");
   await page.setViewportSize({ width: 320, height: 844 });

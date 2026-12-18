@@ -100,25 +100,30 @@
 #root .theme-preview-page .month-card {
   display: grid;
   grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  grid-template-rows: auto;
   min-height: 0;
   margin: 0;
   padding: 8px;
   gap: 8px;
   align-items: center;
 }
-#root .theme-preview-page .month-content { padding: 0; min-width: 0; }
-#root .theme-preview-page .month-content h2 { margin: 4px 0; font-size: clamp(15px, 4.7vw, 23px); }
-#root .theme-preview-page .month-content :is(.eyebrow, p) { margin: 0; font-size: 11px; }
-#root .theme-preview-page .month-content .button { min-width: 0; min-height: 0; margin: 6px 0 0; padding: 4px 8px; font-size: 11px; }
-#root .theme-preview-page .theme-preview-cover {
-  display: grid;
-  place-items: center;
+#root .theme-preview-page .month-content { display: grid; padding: 0; min-width: 0; }
+#root .theme-preview-page .month-content h2 { margin: 4px 0; padding: 0; font-size: clamp(15px, 4.7vw, 23px); }
+#root .theme-preview-page .month-content :is(.eyebrow, p) { margin: 0; padding: 0; font-size: 11px; }
+#root .theme-preview-page .month-content .button { grid-area: auto; min-width: 0; min-height: 0; margin: 6px 0 0; padding: 4px 8px; font-size: 11px; }
+#root .theme-preview-page .month-card > .game-cover {
+  grid-area: auto;
+  justify-self: center;
+  width: min(100%, 78px);
+  aspect-ratio: 2 / 3;
+  visibility: visible;
   min-height: 0;
-  height: 82px;
-  padding: 6px;
-  border-radius: 8px;
+  height: auto;
+  padding: 0;
+  border-radius: 6px;
 }
-#root .theme-preview-page .theme-preview-cover img { width: 100%; height: 100%; object-fit: contain; }
+#root .theme-preview-page .month-card > .game-cover img { width: 100%; height: 100%; object-fit: contain; object-position: center; }
+#root .theme-preview-page .month-empty.compact { min-height: 110px; margin: 0; }
 .theme-preview-page .profile-credential .profile-card { margin: 0; }
 .theme-preview-nav { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; border-top: 1px solid var(--border); }
 .theme-preview-nav :is(span, button) {
@@ -217,7 +222,7 @@
 }
 .theme-preview-dialog .theme-preview-screen { margin-block-start: 8px; }
 .theme-preview-dialog .theme-preview-page { padding: 12px; }
-#root .theme-preview-dialog .theme-preview-page .theme-preview-cover { height: clamp(110px, 42vw, 215px); }
+#root .theme-preview-dialog .theme-preview-page .month-card > .game-cover { width: min(100%, 148px); }
 #root .theme-preview-dialog .theme-preview-page .month-content h2 { font-size: clamp(22px, 7vw, 35px); }
 
 @media (prefers-reduced-motion: no-preference) {

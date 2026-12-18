@@ -1,5 +1,9 @@
 # Estado do Clube dos Gamers
 
+## Jogo do mês na prévia dos temas · 18/12/2026 · validação local
+
+A prévia do Início reutiliza a ficha de `/cycles/current` com a capa real, em qualquer tema e na ampliação. Removida a ilustração fixa do Super Nintendo da ficha. Se o jogo ou a capa estiverem indisponíveis, o estado correspondente é exibido. A rota autenticada reaproveita o cache de 60 segundos. Uma abertura sem cache recente pode gerar uma requisição ao Worker e a consulta D1 existente, sem polling ao alternar ou ampliar o tema. Sem novos serviços, dependências, migrations ou custo financeiro adicional. Passaram `pnpm typecheck`, build, 97 testes e os dois cenários Chromium de seleção de temas e jogo do mês. [Temas](THEMES.md)
+
 ## Identidade dos temas na coleção de cartas · 18/12/2026 · publicado
 
 O álbum e a inspeção usam as superfícies, tipografia e cores da aparência ativa. Cabeçalho, rodapé e controles compartilham as texturas e acabamentos dos seis temas, nos modos claro e escuro. Mantidas as miniaturas verticais com 90% da largura de cada coluna. `pnpm typecheck`, build, 97 testes automatizados e os cenários Chromium de layout, busca e 12 combinações de tema passaram. Capturas em `.local/collectibles-screenshots/`. Sem novas dependências, integrações, consultas de API ou migrations. [Contrato dos colecionáveis](COLLECTIBLES.md) · [Temas](THEMES.md)

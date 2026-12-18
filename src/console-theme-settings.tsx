@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState, type TouchEvent } from "react";
 import { appearanceModes, consoleThemes, themes, type Appearance, type AppearanceMode, type ConsoleTheme } from "../shared/appearance";
-import { api, invalidateQueries } from "./api";
+import { api, invalidateQueries, useQuery, type Cycle } from "./api";
 import { useClub } from "./context";
 import { appearanceChange, applyAppearance, clearQueuedAppearance, queueAppearance, readQueuedAppearance } from "./appearance-client";
 import { ProfileCredential } from "./profile-credential";
+import { CurrentGameCard } from "./current-game";
 import { Icon, Modal } from "./ui";
 import "./console-theme-settings.css";
 
@@ -28,22 +29,23 @@ function ThemeArtwork({ id }: { id: ThemeChoice }) {
     : <img src={`/design/theme-consoles/${id}.webp`} alt="" width="136" height="114" decoding="async" />;
 }
 
-function PreviewScreenContent({ screen, selectScreen }: { screen: PreviewScreen; selectScreen?: (screen: PreviewScreen) => void }) {
+function PreviewScreenContent({ screen, selectScreen, currentGame }: {
+  screen: PreviewScreen; selectScreen?: (screen: PreviewScreen) => void;
+  currentGame: ReturnType<typeof useQuery<Cycle>>;
+}) {
   return <div className="theme-preview-screen">
     <div className="theme-preview-brand" aria-hidden="true">
       <span className="brand-logo" />
       <Icon name="bell" />
     </div>
     <div className="theme-preview-page" aria-hidden="true" inert>
-      {screen === "home" ? <div className="month-card compact">
-        <div className="month-content">
+      {screen === "home" ? currentGame.data?.title
+        ? <CurrentGameCard game={currentGame.data} compact />
+        : <section className="card month-empty compact">
           <small className="eyebrow">Jogo do mês</small>
-          <h2>Chrono Trigger</h2>
-          <p className="muted">1995 · Super Nintendo</p>
-          <span className="button cream">Ver detalhes</span>
-        </div>
-        <div className="game-cover theme-preview-cover"><ThemeArtwork id="snes" /></div>
-      </div> : <ProfileCredential person={exampleMember} progress={exampleProgress}
+          <p>{currentGame.loading ? "Carregando jogo do mês…" : currentGame.error
+            ? "Jogo do mês temporariamente indisponível." : "O próximo jogo ainda será escolhido."}</p>
+        </section> : <ProfileCredential person={exampleMember} progress={exampleProgress}
         loading={false} showProgress onXpGuide={() => {}} />}
     </div>
     <div className="theme-preview-nav" role={selectScreen ? "group" : undefined}
@@ -64,6 +66,7 @@ export default function ConsoleThemeSettings({ appearance, update, fromSettings 
   appearance: Appearance; update: (next: Appearance) => void; fromSettings: boolean;
 }) {
   const { member, playFeedback } = useClub();
+  const currentGame = useQuery<Cycle>("/cycles/current", 0, true);
   const [draft, setDraft] = useState<ThemePreference>(() => ({
     consoleTheme: appearance.consoleTheme, theme: appearance.theme, mode: appearance.mode,
   }));
@@ -180,7 +183,7 @@ export default function ConsoleThemeSettings({ appearance, update, fromSettings 
         const touch = event.touches.length === 1 ? event.touches[0] : null;
         touchStart.current = touch ? { x: touch.clientX, y: touch.clientY } : null;
       }} onTouchCancel={() => { touchStart.current = null; }} onTouchEnd={finishSwipe}>
-        <PreviewScreenContent screen={screen} selectScreen={setScreen} />
+        <PreviewScreenContent screen={screen} selectScreen={setScreen} currentGame={currentGame} />
       </div>
     </section>
     <div className="theme-grid" role="group" aria-label="Temas disponíveis">
@@ -217,7 +220,7 @@ export default function ConsoleThemeSettings({ appearance, update, fromSettings 
     </footer>
     {expanded && <Modal title={name + " · " + (screen === "home" ? "Início" : "Perfil")}
       className="theme-preview-dialog" close={() => setExpanded(false)} swipeToClose={false}>
-      <PreviewScreenContent screen={screen} />
+      <PreviewScreenContent screen={screen} currentGame={currentGame} />
     </Modal>}
   </section>;
 }
