@@ -1,11 +1,11 @@
 # Estado do Clube dos Gamers
 
 
-## Revisão de desempenho e preservação · 18/12/2026 · validação local
+## Revisão de desempenho e preservação · 18/12/2026 · publicado
 
 A revisão reduz a introspecção repetida do Better Auth, recupera o feed global pelo histórico incremental, preserva páginas e posição de navegação, corrige gravações entre abas, fornece uma projeção leve da carteirinha e amplia o cache privado autorizado. O catálogo reaproveita metadados em memória e evita a varredura de ocupação a cada gravação. A interface e a cascata dos temas foram preservadas. O primeiro post em Chromium móvel limitado passou de 3.510 para 2.345 ms com cache frio e de 1.324 para 905 ms com cache quente. Todas as métricas são locais. A comparação e as limitações estão em [Performance](PERFORMANCE.md).
 
-A revisão usa somente o Worker, D1, Static Assets e navegador já existentes, sem dependências, serviços ou migrations adicionais. Validados `pnpm typecheck`, `pnpm test` (98/98), 32 cenários Chromium e a regressão adicional de sessão expirada. Nenhuma publicação em produção foi realizada.
+A revisão usa somente o Worker, D1, Static Assets e navegador já existentes, sem dependências, serviços ou migrations adicionais. Validados `pnpm typecheck`, `pnpm test` (98/98), 32 cenários Chromium e a regressão adicional de sessão expirada. O commit 45de2fb foi publicado na main e no Worker dedicado clube-dos-gamers, versão 7c9b6d29-5594-40a4-bcb7-4e6b18291511. Franquias gratuitas validadas pelo proprietário. Home respondeu 200, JavaScript, CSS e service worker coincidiram com o build local. Sessão, feed, acervo e ciclo atual responderam 401 sem autenticação com no-store, private. Sem migrations ou recursos novos.
 
 ## Marca nos temas Mega Drive e PlayStation · 18/12/2026 · publicado
 
