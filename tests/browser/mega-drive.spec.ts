@@ -9,7 +9,7 @@ test("Mega Drive preserva o conteúdo e aplica o visual aprovado nas cinco área
   const headers = { Origin: "http://127.0.0.1:" + (process.env.CLUB_TEST_PORT ?? "8788") };
   const register = await page.request.post("/api/register", {
     headers,
-    data: { email: "mega-drive@example.test", name: "Lia Monteiro", password: "senha-local-e2e-123456!" },
+    data: { email: "mega-drive@example.test", name: "Lia Monteiro de Almeida e Sá", password: "senha-local-e2e-123456!" },
   });
   expect(register.ok()).toBeTruthy();
   const appearance = await page.request.put("/api/appearance", {
@@ -33,7 +33,7 @@ test("Mega Drive preserva o conteúdo e aplica o visual aprovado nas cinco área
   const home = nav.getByRole("link", { name: "Início" });
   const create = nav.getByRole("button", { name: "Criar" });
   const expectSymbol = async (button: Locator, symbol: string) => {
-    await expect(button.locator("svg")).toBeHidden();
+    await expect(button.locator("svg:visible")).toHaveCount(0);
     const before = await button.evaluate(element => {
       const style = getComputedStyle(element, "::before");
       return { image: style.backgroundImage, content: style.content };
@@ -94,7 +94,7 @@ test("Mega Drive preserva o conteúdo e aplica o visual aprovado nas cinco área
 
   const profile = nav.getByRole("link", { name: "Perfil" });
   await profile.click();
-  await expect(page.getByRole("heading", { name: "Lia Monteiro" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Lia Monteiro de Almeida e Sá" })).toBeVisible();
   await expect(page.locator(".credential-paper")).toHaveCSS("background-image", /linear-gradient/);
   await expect(profile).toHaveAttribute("aria-current", "page");
   await expect(profile).toHaveCSS("color", selected);
@@ -107,10 +107,52 @@ test("Mega Drive preserva o conteúdo e aplica o visual aprovado nas cinco área
   await expectSymbol(page.getByRole("button", { name: "Configurações do perfil" }), "b");
   await expectSymbol(page.getByRole("button", { name: "Apresentar QR da carteirinha" }), "code");
   await expectSymbol(page.locator(".profile-tabs").getByRole("link", { name: "Acervo" }), "games");
+  await expectSymbol(page.getByRole("link", { name: "Jogos e encontros" }), "club");
+  await expect(page.locator(".credential-achievements-label")).toBeVisible();
+  const checkProfileLayout = async () => {
+    const controls = page.locator(".credential-actions > button, .credential-help, .profile-navigation a, .publication-tabs a");
+    for (const control of await controls.all()) {
+      await expect(control).toBeVisible();
+      const size = await control.evaluate(el => ({ width: el.getBoundingClientRect().width, height: el.getBoundingClientRect().height, overflow: el.scrollWidth - el.clientWidth }));
+      expect(size.width).toBeGreaterThanOrEqual(44);
+      expect(size.height).toBeGreaterThanOrEqual(44);
+      expect(size.overflow).toBeLessThanOrEqual(1);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    expect((await nav.boundingBox())!.height).toBeLessThanOrEqual(86);
+    const progress = page.locator(".credential-progress");
+    await expect(progress).toBeVisible();
+    expect(await progress.evaluate(el => {
+      const identity = el.closest(".credential-identity")!;
+      return Math.abs(identity.getBoundingClientRect().width - el.getBoundingClientRect().width);
+    })).toBeLessThanOrEqual(1);
+    const tabs = page.getByRole("navigation", { name: "Seções do perfil" });
+    expect(await tabs.evaluate(el => {
+      const positions = [...el.querySelectorAll("a")].map(link => Math.round(link.getBoundingClientRect().top));
+      return positions[0] === positions[1] && positions[2] === positions[3] && positions[0] < positions[2];
+    })).toBe(true);
+  };
+  await checkProfileLayout();
   await page.screenshot({ path: testInfo.outputPath("mega-drive-perfil-320.png") });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await checkProfileLayout();
+  await page.screenshot({ path: testInfo.outputPath("mega-drive-perfil-390.png") });
+  await page.getByRole("button", { name: "Apresentar QR da carteirinha" }).click();
+  const credential = page.getByRole("dialog", { name: "Sua carteirinha" });
+  await expect(credential).toBeVisible();
+  await credential.getByRole("button", { name: "Fechar" }).click();
 
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
   await expect(root).toHaveAttribute("data-appearance-mode", "light");
+  await expect(page.locator(".workspace")).toHaveCSS("background-color", "rgb(231, 237, 249)");
+  await checkProfileLayout();
+  await page.screenshot({ path: testInfo.outputPath("mega-drive-perfil-claro.png") });
+  await page.locator(".profile-tabs").getByRole("link", { name: "Acervo" }).click();
+  await expect(page.locator(".profile-credential-compact")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Apresentar QR da carteirinha" })).toBeVisible();
+  await expect(page.locator(".credential-progress")).toHaveCount(0);
+  await page.locator(".profile-tabs").getByRole("link", { name: "Publicações" }).click();
+  await expect(page.locator(".credential-progress")).toBeVisible();
   await expect(profile).toHaveCSS("color", selected);
   await expect(create).toHaveCSS("background-image", /rgb\(184, 0, 16\)/);
   await home.click();

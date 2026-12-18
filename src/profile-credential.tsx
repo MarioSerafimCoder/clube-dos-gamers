@@ -72,18 +72,20 @@ export function ProfileCredential({ person, bio, progress, loading, compact, sho
               <Avatar person={person} size="large" />
             </div>
             <div className="credential-info">
-              <h1>{person.name}</h1>
-              {person.nickname && <p className="credential-nickname">@{person.nickname}</p>}
-              {credential && <p className="credential-member">
-                <span aria-label={`Número de membro ${credential.number}`}>
-                  <Icon name="user" className="credential-arcade-icon" />
-                  <small>ID </small><strong>#{String(credential.number).padStart(4, "0")}</strong>
-                </span>
-                <span>
-                  <Icon name="calendar" className="credential-arcade-icon" />
-                  <small>Desde </small><span className="credential-joined">{joined}</span>
-                </span>
-              </p>}
+              <div className="credential-name">
+                <h1>{person.name}</h1>
+                {person.nickname && <p className="credential-nickname">@{person.nickname}</p>}
+                {credential && <p className="credential-member">
+                  <span aria-label={`Número de membro ${credential.number}`}>
+                    <Icon name="user" className="credential-arcade-icon" />
+                    <small>ID </small><strong>#{String(credential.number).padStart(4, "0")}</strong>
+                  </span>
+                  <span>
+                    <Icon name="calendar" className="credential-arcade-icon" />
+                    <small>Desde </small><span className="credential-joined">{joined}</span>
+                  </span>
+                </p>}
+              </div>
               {showProgress && !compact && (progress ? <div className="credential-progress">
                 <LevelShield level={progress.level} title={progress.title} />
                 <div className="credential-xp">
@@ -105,6 +107,7 @@ export function ProfileCredential({ person, bio, progress, loading, compact, sho
           </div>}
           {!compact && <div className="console-stage" aria-hidden="true" />}
           {!compact && <a className="credential-achievements" href={`#/perfil/${person.id}/conquistas`} aria-label="Ver todas as conquistas">
+            <span className="credential-achievements-label" aria-hidden="true">Conquistas <Icon name="arrow" /></span>
             {badgeCodes.length ? <span className="credential-badges">
               {badgeCodes.map((code) => <span className="credential-badge" key={code}><AchievementSprite code={code} size={31} /></span>)}
               {remaining > 0 && <span className="credential-badge credential-badge-more" title={`${remaining} conquistas adicionais`}>+{remaining}</span>}

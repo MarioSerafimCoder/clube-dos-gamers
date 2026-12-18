@@ -227,7 +227,7 @@
 
 @media (max-width: 767px) {
   :root[data-theme][data-console-theme="megadrive"] {
-    --md-dock: clamp(108px, 33.8vw, 160px);
+    --md-dock: 84px;
     --md-lines: repeating-linear-gradient(#0002 0 1px, transparent 1px 3px);
     --md-button: linear-gradient(#303b59, #161b30);
     --md-blue: linear-gradient(#205bd0, #002bc4 74%, #00197a);
@@ -290,10 +290,10 @@
     }
     & .bottom-nav[data-profile-route] {
       height: var(--md-dock);
-      padding: 0 3% 3vw;
+      padding: 24px 6px 5px;
       align-items: end;
-      border: 0;
-      background: url("/design/console/md-profile/deck.webp") center top / 96% 43% no-repeat, #000;
+      background: linear-gradient(transparent 24px, #0a1020 24px),
+        url("/design/console/md-profile/deck.webp") center top / 96% auto no-repeat, #090e18;
     }
     & .bottom-nav > :is(a, .nav-publish) {
       min-width: 44px;
@@ -306,7 +306,10 @@
       text-decoration: none;
       clip-path: var(--md-chamfer);
     }
-    & .bottom-nav[data-profile-route] > :is(a, .nav-publish) { height: 54%; }
+    & .bottom-nav[data-profile-route] > :is(a, .nav-publish) {
+      height: 100%; min-height: 52px; padding: 3px 1px; gap: 3px;
+      font: 650 11px/1.15 var(--font);
+    }
     & .bottom-nav > a[aria-current="page"] {
       color: var(--md-yellow);
       background: var(--md-lines), var(--md-blue);

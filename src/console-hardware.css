@@ -370,136 +370,149 @@
   }
 }
 
-/* Mega Drive mobile profile. The top and bottom of the case keep their proportions
-   while the side panels extend for longer names, bios and larger text. */
+/* Mega Drive mobile profile: the console frame surrounds the player information,
+   while the controls and sections use readable labels and touch-sized buttons. */
 @media (max-width: 767px) {
   :root[data-console-theme=megadrive] .workspace[data-profile-route] {
-    --md-grid: #18305680;
-    background-color: #020207;
-    & .content-grid { padding: 0 0 calc(var(--md-dock) + var(--mobile-nav-bottom) + 8px); }
-    & #main-content { padding-inline: 5%; }
-    & .profile-credential { margin-inline: -5.5556%; }
+    --md-grid: color-mix(in srgb, var(--color-border) 18%, transparent);
+    background-color: var(--color-background);
+    & .content-grid { padding: 10px 0 calc(var(--md-dock) + var(--mobile-nav-bottom) + 12px); }
+    & #main-content { max-width: 580px; margin-inline: auto; padding-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right)); }
+    & .profile-credential { margin-inline: 0; }
     & .credential-border {
-      padding: 10vw 11vw 7.55vw;
-      background: url("/design/console/md-profile/panel.webp") top / 100% 10vw no-repeat,
-        url("/design/console/md-profile/base.webp") bottom / 100% 7.55vw no-repeat,
-        url("/design/console/md-profile/left.webp") left 0 top 10vw / 10.3% calc(100% - 17.55vw) no-repeat,
-        url("/design/console/md-profile/right.webp") right 0 top 10vw / 10.2% calc(100% - 17.55vw) no-repeat,
+      padding: 10cqi 9.4cqi 7.55cqi;
+      background: url("/design/console/md-profile/panel.webp") top / 100% 10cqi no-repeat,
+        url("/design/console/md-profile/base.webp") bottom / 100% 7.55cqi no-repeat,
+        url("/design/console/md-profile/left.webp") left 0 top 10cqi / 8.4% calc(100% - 17.55cqi) no-repeat,
+        url("/design/console/md-profile/right.webp") right 0 top 10cqi / 8.4% calc(100% - 17.55cqi) no-repeat,
         var(--md-surface);
     }
     & :is(.credential-border,.credential-outline,.credential-paper) { border: 0; clip-path: none; box-shadow: none; }
     & .credential-border::after, & .credential-paper::after { display: none; }
     & .credential-outline { padding: 0; background: transparent; }
-    & .profile-credential .credential-paper { background: linear-gradient(#12121530,#01010590); padding: 0; gap: 1vw; }
-    & .credential-identity { grid-template-columns: 27% minmax(0,1fr); gap: 4%; align-items: center; }
-    & .credential-avatar { aspect-ratio: .92; background: linear-gradient(135deg,#fff,#555,#aaa); }
+    & .profile-credential .credential-paper { background: linear-gradient(#12121530,#01010590); padding: 4px 0; gap: 8px; }
+    & .credential-identity { grid-template-columns: clamp(60px, 20cqi, 92px) minmax(0,1fr); gap: 8px 12px; align-items: center; }
+    & .credential-info { display: contents; }
+    & .credential-name { display: block; min-width: 0; }
+    & .credential-avatar { aspect-ratio: 1; background: var(--credential-avatar-border, linear-gradient(135deg,#fff,#6f7c96,#aaa)); }
     & .credential-paper .credential-avatar > .avatar.large {
-      background: repeating-conic-gradient(#ef0000 0 25%,#bc0000 0 50%) 0 0 / 7px 7px;
+      background: linear-gradient(150deg,#981426,#550b13);
       border: 2px solid #09090d;
     }
-    & .credential-info h1 { font-size: clamp(18px,5.5vw,34px); text-shadow: 1px 2px black; }
-    & .credential-member { font: 600 clamp(9px,2.45vw,15px)/1.25 var(--font); letter-spacing: .05em; }
-    & .credential-progress { border-color: #aaa; margin-top: 3px; padding-top: 3px; }
-    & .credential-level { width: clamp(55px,17.5vw,100px); }
-    & .credential-xp-count { font-family: var(--display); margin-bottom: 1vw; }
-    & .credential-meter { background: linear-gradient(#454853,#9ca1aa); border: 2px solid #e5e7ed; box-shadow: inset 0 0 0 1px #000; padding: 1px; }
-    & .credential-paper .credential-achievements {
-      margin: 0 3%; padding: 2px 5%; background: transparent;
-      border-block: 1px solid #8e8f92; min-height: max(38px,9vw);
+    & .credential-info h1 { font: 700 clamp(18px,5.2cqi,27px)/1.15 var(--font); letter-spacing: 0; text-shadow: none; }
+    & .credential-nickname { font-size: 12px; line-height: 1.25; }
+    & .credential-member { font: 500 12px/1.3 var(--font); letter-spacing: 0; gap: 2px 8px; text-transform: none; }
+    & .credential-member > span { display: inline-flex; align-items: baseline; gap: 3px; white-space: nowrap; }
+    & .credential-member > span:first-child { padding-inline-end: 8px; border-color: #66728a; }
+    & .credential-member small { display: inline; }
+    & .credential-progress {
+      grid-column: 1 / -1; grid-template-columns: auto minmax(0,1fr) 44px; gap: 8px;
+      border-color: #5b6578; margin: 0; padding-top: 8px;
     }
+    & .credential-level { width: clamp(60px,18cqi,82px); }
+    & .credential-xp-count { font: 600 13px/1.3 var(--technical); margin-bottom: 5px; padding-inline-end: 0; letter-spacing: 0; }
+    & .credential-meter { background: #414c65; border: 1px solid #a7b6d4; box-shadow: inset 0 0 0 1px #000; padding: 1px; height: 14px; }
+    & .credential-help {
+      position: static; display: grid; place-items: center; width: 44px; min-height: 44px;
+      border: 1px solid #65789b; border-radius: 6px; background: #233450; color: white;
+    }
+    & .credential-help::before {
+      position: static; display: grid; place-items: center; width: 20px; height: 20px;
+      font: 700 14px/1 var(--font); color: var(--md-yellow); border-color: currentColor;
+    }
+    & .credential-identity > .credential-status { grid-column: 1 / -1; }
+    & .credential-bio { font-size: 13px; line-height: 1.4; }
+    & .profile-credential-compact .credential-border {
+      padding: 12px; border: 1px solid #526a94; border-radius: 8px;
+      background: linear-gradient(155deg, #293855, #0b1528 70%); box-shadow: inset 0 2px #7892bc65;
+    }
+    & .profile-credential-compact .credential-paper { padding: 0; background: transparent; }
+    & .profile-credential-compact .credential-identity { grid-template-columns: 58px minmax(0,1fr); }
+    & .credential-paper .credential-achievements {
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px;
+      margin: 0; padding: 5px 2px; background: transparent;
+      border-block: 1px solid #5b6578; min-height: 44px;
+    }
+    & .credential-achievements-label { display: inline-flex; align-items: center; gap: 3px; font: 600 12px/1.2 var(--font); color: var(--credential-ink); }
+    & .credential-achievements-label svg { width: 13px; height: 13px; color: var(--md-yellow); }
+    & .credential-badges { flex: 1 1 120px; justify-content: flex-end; width: auto; gap: 4px; }
+    & .credential-badge { flex: 0 1 29px; }
     & .credential-badge-more { background: linear-gradient(#fff1cd,#bb9561); color: #510910; }
     & .credential-actions {
-      margin: 1.6vw 5% 0; padding-top: 2.4vw; border-top: 2px solid #0074cb;
-      gap: 1.7vw 2.3vw;
+      margin: 10px 0 0; padding: 0; gap: 8px;
     }
-    & .profile-navigation { margin: 4vw 0 2vw; }
-    & .profile-navigation .profile-tabs { gap: 1vw; border-bottom: 3px solid #008aff; }
-    & .publication-tabs { display: grid; grid-template-columns: 1.17fr 1fr; gap: 1vw; margin: 0 0 2vw; }
-    & .profile-publications {
-      --color-surface: #131d35;
-      --color-surface-text: #edf4ff;
-      --color-surface-muted: #b7c6e2;
-      --color-border: #4266a4;
-      --color-input: #0a1328;
-      --color-accent-text: #b4cdff;
+    & .profile-navigation {
+      display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px;
+      margin: 14px 0 10px; padding: 0;
     }
+    & .profile-navigation .profile-tabs { display: contents; }
+    & .publication-tabs { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; margin: 0 0 10px; }
     & :is(.credential-actions button.secondary,.profile-navigation a,.publication-tabs a):not(.danger) {
-      --frame: url("/design/console/md-profile/key.webp");
       --face: var(--md-button);
+      min-width: 0;
       color: white;
-      background: var(--md-lines),var(--face);
-      background-clip: padding-box;
-      border: clamp(7px,2vw,12px) solid transparent;
-      border-image: var(--frame) 15 29 16 29 stretch;
-      border-radius: 0;
-      box-shadow: none;
-      min-height: clamp(44px,10.5vw,64px);
-      padding: 0;
-      text-transform: uppercase;
+      background: var(--face);
+      border: 1px solid #536c9c;
+      border-radius: 7px;
+      corner-shape: bevel;
+      box-shadow: inset 0 1px #a8c6ff42, inset 0 -2px #080e1b99, 0 2px 4px #0002;
+      min-height: 46px;
+      padding: 6px 6px;
+      text-transform: none;
       text-decoration: none;
-      text-shadow: 1px 2px #020313;
-      font: 700 clamp(12px,3.75vw,21px)/1.08 var(--display);
-      gap: 1.5vw;
+      text-shadow: none;
+      font: 650 13px/1.25 var(--font);
+      white-space: normal;
+      overflow-wrap: anywhere;
+      gap: 6px;
     }
     & .credential-actions button.secondary::before {
       content: "";
       flex: none;
-      width: clamp(21px,6vw,36px);
-      height: clamp(21px,6vw,36px);
+      width: 21px;
+      height: 21px;
       background: url("/design/console/md-profile/a.webp") center / contain no-repeat;
       box-shadow: none;
     }
     & .credential-actions button.secondary:nth-child(2)::before { background-image: url("/design/console/md-profile/b.webp"); }
     & .profile-credential .credential-actions button.secondary.credential-present {
-      --frame: url("/design/console/md-profile/qr.webp");
-      --face: linear-gradient(#220203,#0c0305);
-      border-image-slice: 17 32 17 32;
-      border-color: transparent;
-      box-shadow: none;
-      gap: 4vw;
+      --face: linear-gradient(#a90018,#720916);
+      border-color: #e66c79;
+      box-shadow: inset 0 1px #ff9ba180, inset 0 -2px #4a0818, 0 2px 4px #0002;
+      gap: 8px;
+      font-size: 14px;
     }
     & .credential-actions button.secondary.credential-present::before {
       mask: none;
       background-image: url("/design/console/md-profile/code.webp");
     }
-    & .profile-navigation .profile-tabs a:not(.danger) {
-      --frame: url("/design/console/md-profile/tab.webp");
-      min-height: clamp(49px,12.7vw,77px);
-      border-image-slice: 13 25 10 25;
-      gap: 2px;
-      font-size: clamp(11px,3.55vw,20px);
+    & .profile-navigation :is(.profile-tabs a,.profile-history-link):not(.danger) {
+      display: flex; flex-direction: row; justify-content: center; align-items: center;
+      min-height: 48px; gap: 7px; padding-inline: 5px;
     }
-    & .profile-navigation .profile-tabs a[aria-current=page] {
-      --frame: url("/design/console/md-profile/active.webp");
-      --face: var(--md-blue);
-    }
-    & .profile-tabs a::before {
+    & .profile-navigation :is(.profile-tabs a,.profile-history-link)::before {
       content: "";
-      width: clamp(22px,7vw,42px);
-      height: clamp(17px,5vw,30px);
+      flex: none;
+      width: 23px;
+      height: 21px;
       background: var(--symbol) center / contain no-repeat;
     }
     & .profile-tabs a:first-child { --symbol: url("/design/console/md-profile/list.webp"); }
     & .profile-tabs a:nth-child(2) { --symbol: url("/design/console/md-profile/games.webp"); }
     & .profile-tabs a:nth-child(3) { --symbol: url("/design/console/md-profile/cup.webp"); }
-    & .profile-tabs svg { display: none; }
+    & .profile-navigation .profile-history-link { --symbol: url("/design/console/md-profile/club.webp"); }
+    & .profile-navigation svg { display: none; }
     & .profile-navigation .profile-history-link:not(.danger) {
-      --frame: url("/design/console/md-profile/history.webp");
-      --face: linear-gradient(#0b1327,#040813);
-      margin-top: 2vw;
-      justify-content: flex-start;
-      padding-inline: 3vw;
+      margin: 0;
     }
-    & .profile-history-link::before { content: ""; border: 6px solid transparent; border-left: 9px solid red; }
-    & .profile-history-link .profile-history-icon { display: none; }
-    & .profile-history-link svg:last-child { margin-left: auto; }
-    & .publication-tabs a:not(.danger) { --frame: url("/design/console/md-profile/filter.webp"); border-image-slice: 14 26 15 26; }
-    & :is(.publication-tabs a,.profile-history-link)[aria-current=page]:not(.danger) {
-      --frame: url("/design/console/md-profile/chosen.webp");
+    & :is(.profile-tabs a,.publication-tabs a,.profile-history-link)[aria-current=page]:not(.danger) {
       --face: var(--md-blue);
+      color: var(--md-yellow);
+      border-color: #86b5ff;
+      box-shadow: inset 0 0 0 1px #6b9ef9;
     }
-    & .profile-post-grid { gap: 2vw; }
-    & .profile-post-tile { aspect-ratio: 1.44; border: 2px solid #485275; clip-path: var(--md-chamfer); }
+    & .profile-post-grid { gap: 6px; }
+    & .profile-post-tile { aspect-ratio: 1; border: 1px solid var(--color-border); border-radius: 6px; }
     & :is(.credential-actions,.profile-navigation,.publication-tabs) :focus-visible {
       outline: 2px solid #ffdb63;
       outline-offset: -5px;

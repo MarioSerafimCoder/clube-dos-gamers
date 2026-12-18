@@ -1,5 +1,9 @@
 # Estado do Clube dos Gamers
 
+## UX do perfil Mega Drive · 18/12/2026 · validação local
+
+A carteirinha móvel conserva a moldura de console e usa nome, identificação, nível e progresso com maior legibilidade. O XP ocupa uma linha própria com controle de ajuda de 44 px. As conquistas têm um rótulo visível, as teclas A/B e QR foram simplificadas, e as quatro seções do perfil formam uma grade de duas por duas. A carteirinha interna fica compacta e a barra inferior usa 84 px, liberando espaço para publicações e acervo. A superfície do conteúdo acompanha o modo claro ou escuro. Passaram `pnpm typecheck`, build, 97 testes e o cenário Chromium do Mega Drive, incluindo 320 e 390 px, QR, alternância de modo e acervo. Reutilizados os recursos estáticos existentes, sem chamadas adicionais, dependências, migrations ou consumo adicional de franquias. [Temas](THEMES.md)
+
 ## Jogo do mês na prévia dos temas · 18/12/2026 · publicado
 
 A prévia do Início reutiliza a ficha de `/cycles/current` com a capa real, em qualquer tema e na ampliação. Removida a ilustração fixa do Super Nintendo da ficha. Se o jogo ou a capa estiverem indisponíveis, o estado correspondente é exibido. A rota autenticada reaproveita o cache de 60 segundos. Uma abertura sem cache recente pode gerar uma requisição ao Worker e a consulta D1 existente, sem polling ao alternar ou ampliar o tema. Sem novos serviços, dependências, migrations ou custo financeiro adicional. Passaram `pnpm typecheck`, build, 97 testes e os dois cenários Chromium de seleção de temas e jogo do mês. [Temas](THEMES.md)
