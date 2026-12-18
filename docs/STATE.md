@@ -1,8 +1,10 @@
 # Estado do Clube dos Gamers
 
-## Identidade dos temas na coleção de cartas · 18/12/2026
+## Identidade dos temas na coleção de cartas · 18/12/2026 · publicado
 
 O álbum e a inspeção usam as superfícies, tipografia e cores da aparência ativa. Cabeçalho, rodapé e controles compartilham as texturas e acabamentos dos seis temas, nos modos claro e escuro. Mantidas as miniaturas verticais com 90% da largura de cada coluna. `pnpm typecheck`, build, 97 testes automatizados e os cenários Chromium de layout, busca e 12 combinações de tema passaram. Capturas em `.local/collectibles-screenshots/`. Sem novas dependências, integrações, consultas de API ou migrations. [Contrato dos colecionáveis](COLLECTIBLES.md) · [Temas](THEMES.md)
+
+Publicada a revisão `4628294` na `main` e no Worker dedicado `clube-dos-gamers`, versão `416b6aaa-341f-4461-a16d-a64aa42a9813`, com 100% do tráfego. A prova de franquia estava válida até 12:03 UTC, com cron de renovação preservado. JavaScript, CSS e service worker do domínio oficial coincidiram com o build local. O álbum e as duas rotas de arte retornaram 401 sem sessão. Custo adicional de R$ 0,00.
 
 ## Nova interface da coleção de cartas · 18/12/2026 · publicado
 
