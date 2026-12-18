@@ -251,7 +251,7 @@
       padding: env(safe-area-inset-top) max(6%, env(safe-area-inset-right)) 0 max(6%, env(safe-area-inset-left));
       border: 0;
       background:
-        url("/design/console/md-profile/header.webp") left bottom / 74.32% max(48px, 10vw) no-repeat,
+        url("/design/console/md-profile/header.webp") left bottom 7px / min(64%, 290px) auto no-repeat,
         url("/design/console/md-profile/vent.webp") right bottom / 5.5% max(48px, 10vw) no-repeat,
         var(--md-surface);
       box-shadow: inset 0 -2px #16305d;

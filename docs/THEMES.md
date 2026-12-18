@@ -40,6 +40,8 @@ O card de perfil do Arcade Moderno segue a carteirinha do Clube dos Gamers nos m
 
 ## Elementos de hardware e interação
 
+Nos cabeçalhos móveis de Mega Drive e PlayStation, a marca do clube usa uma escala reduzida e preserva sua proporção, com espaço para a marca do console e os controles de sessão.
+
 Os quatro temas de console usam molduras de perfil, botões e cenas em arquivos locais. A navegação móvel continua flutuante e o menu Criar mantém Publicar no feed, Compartilhar foto e Avaliar jogo em todas as seis aparências. Cada tema dá resposta própria aos botões e respeita a preferência de movimento reduzido.
 
 ## Persistência e compatibilidade

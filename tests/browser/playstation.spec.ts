@@ -37,6 +37,7 @@ test("PlayStation exibe os controles e a seleção azul nos dois modos", async (
   const root = page.locator("html");
   await expect(root).toHaveAttribute("data-console-theme", "playstation");
   await expect(page.locator(".playstation-controls")).toBeVisible();
+  expect((await page.locator(".topbar .brand-logo").boundingBox())!.width).toBeLessThanOrEqual(106);
   const nav = page.getByRole("navigation", { name: "Navegação principal móvel" });
   const games = nav.getByRole("link", { name: "Jogos" });
   const expectDock = async () => {
@@ -64,6 +65,7 @@ test("PlayStation exibe os controles e a seleção azul nos dois modos", async (
   await page.keyboard.press("Tab");
   await expect(page.locator(":focus-visible")).toHaveCSS("outline-width", "2px");
   await page.setViewportSize({ width: 320, height: 740 });
+  expect((await page.locator(".topbar .brand-logo").boundingBox())!.width).toBeLessThanOrEqual(90);
   await expect(page.locator(".playstation-controls")).toHaveCSS("background-image", /playstation-logo/);
   const create = nav.getByRole("button", { name: "Criar" });
   await expect(create.locator("svg")).toBeHidden();

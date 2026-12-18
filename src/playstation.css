@@ -410,7 +410,7 @@
       height: calc(74px + env(safe-area-inset-top));
     }
 
-    & .topbar .brand-logo { width: clamp(108px, 34vw, 160px); }
+    & .topbar .brand-logo { width: clamp(88px, 27vw, 128px); }
     & .topbar .playstation-controls {
       flex: 1 1 48px;
       min-width: 42px;

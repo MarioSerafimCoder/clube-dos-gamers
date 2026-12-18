@@ -62,6 +62,7 @@ test("Mega Drive preserva o conteúdo e aplica o visual aprovado nas cinco área
   await expectSymbol(home, "home");
   await expectSymbol(create, "plus");
   await expect(page.locator(".topbar")).toHaveCSS("background-image", /md-profile\/header/);
+  await expect(page.locator(".topbar")).toHaveCSS("background-size", /min\(64%, 290px\) auto/);
   expect(await game.evaluate(card => getComputedStyle(card, "::before").backgroundImage)).toContain("/design/mega-drive-grid.svg");
   await expectDetailsWithinFrame();
   await page.screenshot({ path: testInfo.outputPath("mega-drive-inicio-escuro.png") });
