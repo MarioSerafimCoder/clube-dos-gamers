@@ -2,7 +2,7 @@
 
 ## Fotos dos participantes na ficha mensal
 
-“Quem está jogando” exibe a foto de perfil cadastrada de cada participante, com iniciais quando a foto estiver ausente ou indisponível. Reutiliza o diretório de membros e a rota privada de imagens, com carregamento sob demanda e revalidação pelo cache HTTP existente. Cada imagem carregada ou revalidada pode consumir uma requisição Worker e a leitura D1 já prevista pela rota, sem novos recursos, serviços ou dependências. Validados localmente `pnpm typecheck`, os 98 testes de `pnpm test` e o cenário Chromium nos seis temas e dois modos, com foto real de outro integrante e alternativa sem foto. Publicação pendente da verificação das franquias compartilhadas.
+“Quem está jogando” exibe a foto de perfil cadastrada de cada participante, com iniciais quando a foto estiver ausente ou indisponível. Reutiliza o diretório de membros e a rota privada de imagens, com carregamento sob demanda e revalidação pelo cache HTTP existente. Cada imagem carregada ou revalidada pode consumir uma requisição Worker e a leitura D1 já prevista pela rota, sem novos recursos, serviços ou dependências. Validados localmente `pnpm typecheck`, os 98 testes de `pnpm test` e o cenário Chromium nos seis temas e dois modos, com foto real de outro integrante e alternativa sem foto. Publicado no Worker dedicado na versão `1731e5e0-aec8-4f0f-ad00-4febe4ccf4e8`, commit `5c1566b`, com prova de franquia válida até 23:03 UTC. Domínio e módulo de jogos responderam 200 e o módulo coincidiu com o build local; a API privada retornou 401 sem sessão.
 
 ## Ficha mensal com arte do jogo
 
