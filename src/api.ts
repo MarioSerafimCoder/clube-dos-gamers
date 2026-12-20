@@ -419,6 +419,7 @@ export interface GameDetails {
   parent?: { id: number; name: string };
   screenshots?: string[];
   artworks?: string[];
+  banner?: string;
   similar?: { id: number; title: string; year: number; platforms: string[]; cover?: string }[];
   externalRating?: number;
   externalRatingCount?: number;

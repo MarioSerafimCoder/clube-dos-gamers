@@ -199,6 +199,9 @@ function LocalGamePage({
   const d = json<GameDetails>(g.details, {}),
     my = participants.data?.find((p) => p.member === member.id);
   const localId = cycle ? g.game : g.id;
+  const scenes = [...new Set([d.banner, ...(Array.isArray(d.artworks) ? d.artworks : []), ...(Array.isArray(d.screenshots) ? d.screenshots : [])])]
+    .filter((url): url is string => typeof url === "string" && /^https:\/\//i.test(url) && url !== d.cover).slice(0, 3);
+
   const selectedProgress = pending.status ?? g.myProgress ?? my?.status ?? "new";
   const stage = !g.phase || g.phase === "playing" ? 0 : g.phase === "closed" ? 2 : 1;
   const progressIcons = { new: "bookmark", playing: "game", tried: "dpad", finished: "flag", skip: "close" } as const;
@@ -208,12 +211,14 @@ function LocalGamePage({
         ← Todos os jogos
       </a>
       {cycle ? <section className="card monthly-hero">
+        {scenes[0] && <div className="monthly-landscape" key={scenes[0]}><img src={scenes[0]} alt="" referrerPolicy="no-referrer" decoding="async" onError={event => { event.currentTarget.parentElement!.hidden = true; }} /></div>}
         <header className="monthly-label"><span>Jogo do mês</span><time dateTime={g.month}>{formatCycleMonth(g.month)}</time></header>
         <ErrorBox error={query.error} retry={query.retry} />
         <div className="monthly-hero-body">
-          <GameMedia platform={g.platform} cover={d.cover} title={g.title} priority inspectable />
-          <div className="monthly-heading"><h1>{g.title}</h1><p>{[g.platform, g.year].filter(Boolean).join(" · ")}</p>
+          <div className="monthly-official-cover"><GameCover cover={d.cover} title={g.title} priority /></div>
+          <div className="monthly-heading"><h1>{g.title}</h1><p className="monthly-platform"><span aria-hidden="true" className="monthly-media-icon"><GameMedia platform={g.platform} title={g.title} /></span>{[g.platform, g.year].filter(Boolean).join(" · ")}</p>
             <div className="monthly-tags">{g.genre && <span>{g.genre}</span>}{d.developer && <small>{d.developer}</small>}</div>
+            {d.synopsis && <p className="monthly-hero-summary">{d.synopsis}</p>}
           </div>
         </div>
       </section> : <>
@@ -288,6 +293,7 @@ function LocalGamePage({
       <section className="card prose">
         <h2>Mais sobre o jogo</h2>
         {cycle && (d.synopsis ? <p>{d.synopsis}</p> : <p>Sinopse ainda não cadastrada.</p>)}
+        {cycle && scenes.length > 0 && <div className="monthly-scenes"><h3>Imagens do jogo</h3><div className="monthly-scene-grid">{scenes.map((url, index) => <img key={url} src={url} alt={"Imagem do jogo " + (index + 1)} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={event => { event.currentTarget.hidden = true; }} />)}</div></div>}
         {d.trivia && (
           <>
             <h3>Você sabia?</h3>

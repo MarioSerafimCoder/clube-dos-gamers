@@ -335,7 +335,7 @@ export default function Admin() {
           <ActionForm
             done={() => {
               setEditingGame(null);
-              invalidateQueries("/games", "/game-options", "/games/" + editingGame, "/archive", "/cycles/current", "/club/month");
+              invalidateQueries("/games", "/game-options", "/games/" + editingGame, "/archive", "/cycles", "/club/month");
               notify("Jogo salvo");
             }}
             submit={async (d) => {
@@ -350,6 +350,8 @@ export default function Admin() {
                   trivia: d.get("trivia"),
                   legal: d.get("legal"),
                   cover: d.get("cover") || null,
+                  banner: String(d.get("banner") ?? "").trim() || null,
+                  screenshots: String(d.get("screenshots") ?? "").split(/\r?\n/).map(url => url.trim()).filter(Boolean),
                 },
               });
               await api(
@@ -397,6 +399,17 @@ export default function Admin() {
               name="cover"
               type="url"
               defaultValue={detail.cover}
+            />
+            <Field
+              label="URL da arte horizontal (opcional)"
+              name="banner"
+              type="url"
+              defaultValue={detail.banner}
+            />
+            <TextArea
+              label="Imagens do jogo (URLs HTTPS, uma por linha)"
+              name="screenshots"
+              defaultValue={detail.screenshots?.join("\n")}
             />
             <TextArea
               label="Sinopse"

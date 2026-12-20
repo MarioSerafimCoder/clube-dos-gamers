@@ -20,13 +20,14 @@ test("Jogo do mês e ícones aprovados em seis temas, dois modos e telas estreit
   expect(created.ok()).toBeTruthy();
   const cycle = (await created.json()).id;
   let mediaPreview: { platform: string; title: string } | null = null;
+  await page.route("**/monthly-scene-fixture.jpg", route => route.fulfill({ path: "tests/fixtures/gameplay.png", contentType: "image/png" }));
   await page.route("**/monthly-cover-fixture.png", route => route.fulfill({ path: "tests/fixtures/gameplay.png", contentType: "image/png" }));
   await page.route("**/api/cycles/" + cycle, async route => {
     const response = await route.fetch();
     const data = await response.json();
     if (mediaPreview) Object.assign(data, mediaPreview);
     const details = typeof data.details === "string" ? JSON.parse(data.details) : data.details;
-    data.details = JSON.stringify({ ...details, cover: "/monthly-cover-fixture.png" });
+    data.details = JSON.stringify({ ...details, cover: "/monthly-cover-fixture.png", screenshots: ["https://images.igdb.com/igdb/image/upload/t_screenshot_med/monthly-scene-fixture.jpg"] });
     await route.fulfill({ response, json: data });
   });
   const measurements: unknown[] = [];
@@ -46,6 +47,8 @@ test("Jogo do mês e ícones aprovados em seis temas, dois modos e telas estreit
       const screen = page.locator(".monthly-game-page");
       await expect(screen.getByRole("heading", { name: "Chrono Trigger" })).toBeVisible();
       await expect(screen.locator(".platform-media")).toHaveAttribute("data-media", "snes");
+      await expect(screen.locator(".monthly-landscape img")).toBeVisible();
+      await expect(screen.locator(".monthly-official-cover img")).toBeVisible();
       const surfaces = await screen.locator(":scope > .card, .game-icon-actions > button, .game-progress-options > button").evaluateAll(elements => elements.map(element => {
         const style = getComputedStyle(element);
         return { name: element.className, border: style.borderTopWidth, shadow: style.boxShadow,
@@ -79,31 +82,19 @@ test("Jogo do mês e ícones aprovados em seis temas, dois modos e telas estreit
       await expect(playing).toBeEnabled();
       await page.evaluate(() => { (document.activeElement as HTMLElement)?.blur(); window.scrollTo(0, 0); });
       await page.screenshot({ fullPage: true, path: `.local/screenshots/monthly-ui/${theme}-${mode}.png` });
-      let discWidth = 0;
       if (theme === "modern" && mode === "light") for (const [platform, kind] of [["Super Nintendo", "snes"], ["PlayStation", "disc"], ["Game Boy", "gb"], ["Game Boy Color", "gbc"], ["Mega Drive", "megadrive"], ["GameCube", "minidisc"], ["PSP", "umd"], ["PC", "cover"]]) {
         mediaPreview = { platform, title: "Teste de mídia · " + platform };
         await page.reload();
         const media = page.locator(".monthly-game-page .platform-media");
         await expect(media).toHaveAttribute("data-media", kind);
-        await expect(media.locator(".game-cover img")).toBeVisible();
+        await expect(screen.locator(".monthly-official-cover .game-cover img")).toBeVisible();
         if (["snes", "disc", "gb", "gbc", "megadrive", "minidisc"].includes(kind)) {
           await expect(media.locator(".media-shell")).toBeVisible();
           await expect.poll(() => media.locator(".media-shell").evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
         }
         const box = await media.boundingBox();
-        expect(box?.width).toBeGreaterThan(40);
-        expect(box?.height).toBeGreaterThan(40);
-        const expectedRatio: Record<string, number> = { snes: 474/365, disc: 392/410, gb: 306/398, gbc: 344/398, megadrive: 443/339, minidisc: 392/410, umd: 1.2, cover: .75 };
-        expect(box!.width / box!.height).toBeCloseTo(expectedRatio[kind], 1);
-        if (kind === "disc") discWidth = box!.width;
-        if (kind === "minidisc") expect(box!.width / discWidth).toBeCloseTo(.75, 1);
-        if (kind === "snes") {
-          await screen.getByRole("button", { name: "Ampliar mídia" }).click();
-          const dialog = page.getByRole("dialog", { name: "Teste de mídia · Super Nintendo" });
-          await expect(dialog.locator(".media-shell")).toBeVisible();
-          await dialog.getByRole("button", { name: "Fechar" }).click();
-          await expect(dialog).toHaveCount(0);
-        }
+        expect(box?.width).toBeLessThanOrEqual(32);
+        expect(box?.height).toBeLessThanOrEqual(30);
         await media.screenshot({ path: `.local/screenshots/monthly-ui/media-${theme}-${mode}-${kind}.png` });
       }
       if (mediaPreview) { mediaPreview = null; await page.reload(); }

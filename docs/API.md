@@ -2,7 +2,7 @@
 
 Base `/api`, mesma origem. Use cookie de sessão e Origin igual à URL configurada para POST, PUT, PATCH e DELETE. Envie JSON salvo no upload binário. IDs de pessoas são strings. Demais IDs são inteiros. Horários são segundos Unix. Os objetos de escrita de jogo, encontro, perfil e publicação estão em [shared/contracts.ts](../shared/contracts.ts).
 
-Erros de domínio retornam `{error}` e, em validação, `fields`. Better Auth também pode retornar `{code,message}`. Estados relevantes incluem 400 (validação), 401 (sem sessão), 403 (permissão), 404 (registro inacessível ou janela fechada), 409 (unicidade, referência ou cota), 413/415 (mídia) e 429 (limite). Listagens retornam arrays, salvo feed. Inserções simples retornam `{id,changes}` ou `{id}`. Em atualizações, use `changes` ou o campo retornado. Valores `details` de jogos e `profile` de membros são strings JSON na leitura.
+Erros de domínio retornam `{error}` e, em validação, `fields`. Better Auth também pode retornar `{code,message}`. Estados relevantes incluem 400 (validação), 401 (sem sessão), 403 (permissão), 404 (registro inacessível ou janela fechada), 409 (unicidade, referência ou cota), 413/415 (mídia) e 429 (limite). Listagens retornam arrays, salvo feed. Inserções simples retornam `{id,changes}` ou `{id}`. Em atualizações, use `changes` ou o campo retornado. Valores `details` de jogos e `profile` de membros são strings JSON na leitura. Na edição administrativa dos jogos, `details.banner` aceita URL HTTPS opcional e `details.screenshots` aceita até oito URLs HTTPS, sem novas integrações. A omissão desses campos preserva metadados existentes.
 
 ## Acesso
 

@@ -16,6 +16,8 @@ export const game = z.object({
     trivia: note,
     legal: note,
     cover: url.nullish(),
+    banner: z.url({ protocol: /^https$/ }).max(1500).nullish(),
+    screenshots: z.array(z.url({ protocol: /^https$/ }).max(1500)).max(8).optional(),
   }),
 });
 export const post = z

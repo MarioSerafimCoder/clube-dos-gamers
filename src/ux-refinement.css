@@ -127,3 +127,33 @@
   :root[data-console-theme="megadrive"] #root .bottom-nav > a:nth-child(4)::before { content: none; }
   :root[data-console-theme="megadrive"] #root .bottom-nav > a:nth-child(4) > svg { display: block; width: 26px; height: 22px; }
 }
+
+/* Monthly feature: real artwork occupies the upper surface; controls remain on solid theme panels. */
+#root .monthly-game-page .monthly-hero { position: relative; isolation: isolate; }
+#root .monthly-game-page .monthly-landscape { position: relative; aspect-ratio: 16/9; background: var(--month-surface); overflow: hidden; }
+#root .monthly-game-page .monthly-landscape[hidden] { display: none; }
+#root .monthly-landscape img { width: 100%; height: 100%; object-fit: cover; display: block; }
+#root .monthly-landscape::after { content: ""; position: absolute; inset: 50% 0 0; background: linear-gradient(transparent,var(--month-surface)); pointer-events: none; }
+#root .monthly-game-page .monthly-hero:has(.monthly-landscape:not([hidden])) .monthly-label { position: relative; margin-top: -44px; width: fit-content; max-width: calc(100% - 24px); margin-inline: 12px; border-radius: 7px; font-size: 13px; padding: 8px 12px; }
+#root .monthly-game-page .monthly-hero-body { grid-template-columns: minmax(0,.85fr) minmax(0,1.15fr); align-items: center; gap: 15px; padding: 18px 14px; }
+#root .monthly-official-cover .game-cover { aspect-ratio: 2 / 3; min-height: 0; width: 100%; border-radius: 10px; overflow: hidden; }
+#root .monthly-official-cover .game-cover img { width: 100%; height: 100%; object-fit: contain; }
+#root .monthly-platform { display: flex; align-items: center; gap: 7px; }
+#root .monthly-media-icon { display: grid; place-items: center; width: 30px; height: 28px; flex: 0 0 30px; }
+#root .monthly-media-icon .platform-media { width: 28px; max-height: 26px; padding: 0; box-shadow: none; }
+#root .monthly-media-icon .game-cover { display: none; }
+#root .monthly-scene-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+#root .monthly-scene-grid img { width: 100%; aspect-ratio: 16/9; object-fit: cover; border-radius: 8px; }
+#root .monthly-scene-grid img[hidden] { display: none; }
+@media (min-width: 768px) {
+  #root .monthly-game-page .monthly-landscape { aspect-ratio: 2.5; }
+  #root .monthly-game-page .monthly-hero-body { grid-template-columns: minmax(140px,240px) minmax(0,1fr); padding: 24px; gap: 24px; }
+}
+
+#root .monthly-game-page .monthly-hero-body::after { content: none; }
+#root .monthly-game-page .monthly-hero-summary { color: var(--month-muted); line-height: 1.45; font-size: 14px; margin-top: 10px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+#root .monthly-scene-grid { margin-bottom: 16px; }
+#root .monthly-scene-grid:has(> img:only-child) { grid-template-columns: 1fr; }
+#root .monthly-media-icon .media-cover { background: transparent; border: 1px solid var(--month-line); }
+#root .monthly-media-icon .media-cover .game-cover { display: grid; background: transparent; color: var(--month-muted); }
+#root .monthly-media-icon .media-cover .game-cover svg { width: 20px; height: 20px; max-width: none; max-height: none; }

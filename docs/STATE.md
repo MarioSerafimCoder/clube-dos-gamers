@@ -1,5 +1,9 @@
 # Estado do Clube dos Gamers
 
+## Ficha mensal com arte do jogo
+
+A ficha apresenta a capa cadastrada em destaque, um pequeno ícone da mídia e um cenário horizontal quando os metadados existentes contêm banner, arte ou captura. A galeria usa até três imagens já cadastradas, com carregamento direto e preguiçoso. A administração permite cadastrar o banner e as capturas por URL HTTPS, usando a operação de edição existente. Superfícies de ação continuam sólidas e legíveis. Sem novas consultas, integrações, dependências ou custo adicional.
+
 ## Cartão compacto do Início
 
 Por decisão do proprietário, o Início e sua prévia de temas voltam ao cartão compacto com capa, título, plataforma, ano e “Ver detalhes”. O lembrete de indicação fica na central Clube. As mídias físicas permanecem na ficha, central e estante. Sem novas consultas, dependências ou custo adicional.
