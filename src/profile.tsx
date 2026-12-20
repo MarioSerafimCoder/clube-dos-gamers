@@ -33,6 +33,7 @@ const AchievementCollection = lazy(() => import("./achievement-collection").then
 import { ThemeEntry } from "./theme-entry";
 const RetrospectiveSummary = lazy(() => import("./retrospective"));
 const Collection = lazy(() => import("./collection"));
+const CollectibleAlbum = lazy(() => import("./collectible-album"));
 const XpGuide = lazy(() => import("./xp-guide"));
 const Journey = lazy(() => import("./journey"));
 
@@ -58,9 +59,9 @@ export function ProfilePage({ id, section = "", focus, focusComment }: {
     >(tab === "history" ? "/members/" + id + "/meetings" : null, version);
   const [edit, setEdit] = useState(false),
     [guideOpen, setGuideOpen] = useState(false),
-    [install, setInstall] = useState(false), [settingsOpen, setSettingsOpen] = useState(false);
+    [install, setInstall] = useState(false), [settingsOpen, setSettingsOpen] = useState(false), [cardsOpen, setCardsOpen] = useState(false);
   useLayoutEffect(() => () => {
-    setSettingsOpen(false); setEdit(false); setGuideOpen(false); setInstall(false);
+    setSettingsOpen(false); setEdit(false); setGuideOpen(false); setInstall(false); setCardsOpen(false);
   }, [id, section]);
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
     (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -143,6 +144,8 @@ export function ProfilePage({ id, section = "", focus, focusComment }: {
         <a className="profile-history-link" aria-current={tab === "history" ? "page" : undefined}
           href={"#/perfil/" + id + "/historico"}><Icon name="calendar" className="profile-history-icon" />Jogos e encontros <Icon name="arrow" /></a>
       </nav>
+      {ownProfile && tab === "posts" && <button className="profile-cards-link secondary" type="button" onClick={() => setCardsOpen(true)}><Icon name="trophy" /> Minha coleção de cartas <Icon name="arrow" /></button>}
+      {cardsOpen && <Suspense fallback={<Loading />}><CollectibleAlbum close={() => setCardsOpen(false)} /></Suspense>}
       {tab === "achievements" ? ownProfile ? <Suspense fallback={<Loading />}><Journey key={id} /></Suspense> : <>
           <ErrorBox error={achievements.error} retry={achievements.retry} />
           {achievements.loading && !achievements.data && <Loading label="Carregando conquistas" />}
@@ -154,7 +157,7 @@ export function ProfilePage({ id, section = "", focus, focusComment }: {
         </nav>}
         <Feed grid={tab === "posts"} filter={tab === "saved" ? "saved=1" : "author=" + id} focus={focus} focusComment={focusComment}
           emptyMessage={tab === "saved" ? "Você ainda não salvou publicações." :
-            ownProfile ? "Você ainda não publicou nada." : "Ainda não há publicações."} />
+            ownProfile ? "Compartilhe uma lembrança ou o que está jogando pelo menu Criar." : "Ainda não há publicações."} />
       </section> : tab === "collection" ? <Suspense fallback={<Loading />}><Collection memberId={id} /></Suspense> : (
         <>
           <h2>Jogos e encontros</h2>

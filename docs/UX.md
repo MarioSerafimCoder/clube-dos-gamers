@@ -1,5 +1,13 @@
 # Experiência do Clube dos Gamers
 
+## Revisão UX/UI de 19/12/2026
+
+O Início informa o progresso e a nota do membro, resume a participação com os totais existentes e adapta a ação ao estado do mês. Próximo encontro e decisões aparecem a partir da resposta atual ou do cache privado recente da central. Os avatares de participantes usam iniciais locais e são exibidos quando a lista já está em memória. A ficha move a participação para imediatamente após a identificação e coloca lista, compartilhamento e administração após o conteúdo principal. Etapas numeradas, nota explícita, estado encerrado e ampliação da mídia tornam o estado do jogo mais claro.
+
+O acervo do clube funciona como estante de mídias físicas e permite limpar filtros. A busca externa indisponível apresenta o acervo já carregado quando disponível, com acesso à estante e retentativa quando possível. A central diferencia a ação pendente, mostra os três espaços de indicação, evita duplicidade do jogo atual e aproxima calendário e memórias. A carteirinha evidencia XP restante e conquistas. O perfil usa as quatro seções em duas colunas no celular e oferece o álbum de cartas diretamente na área própria. Conquistas mostra a próxima meta em andamento quando existe. O feed recebe texto de leitura mais confortável e estados de seleção mais explícitos.
+
+As mudanças são de interface e utilizam respostas existentes, cache privado da sessão e cinco novos PNGs fornecidos pelo proprietário. O impacto financeiro adicional é R$ 0,00.
+
 ## Navegação revisada em 15/12/2026
 
 O perfil abre em Publicações, com a aba Salvas disponível apenas para a própria conta. Conquistas reúne nível, XP, próxima moldura, destaques, filtros e histórico da conta. Em perfis de outros integrantes, a galeria mostra apenas conquistas já obtidas. Os endereços antigos de Jornada e Salvos redirecionam preservando parâmetros de publicação e comentário. Jogos e encontros mantém o histórico de participação. O perfil conserva a carteirinha completa na abertura e usa um cabeçalho compacto nas seções internas, com acesso ao QR.

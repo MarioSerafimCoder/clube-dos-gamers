@@ -40,8 +40,7 @@ test("Jogo do mês e ícones aprovados em seis temas, dois modos e telas estreit
       } });
       expect(appearance.ok()).toBeTruthy();
       await page.setViewportSize({ width: 390, height: 844 });
-      await page.goto("/#/ciclo/" + cycle);
-      await page.reload();
+      await page.goto("/?ux-theme=" + theme + "-" + mode + "#/ciclo/" + cycle);
       await expect(page.locator("html")).toHaveAttribute("data-console-theme", theme);
       await expect(page.locator("html")).toHaveAttribute("data-appearance-mode", mode);
       const screen = page.locator(".monthly-game-page");
@@ -63,7 +62,8 @@ test("Jogo do mês e ícones aprovados em seis temas, dois modos e telas estreit
       writeFileSync(".local/screenshots/monthly-ui/measurements.json", JSON.stringify(measurements, null, 2));
       const navIcons = page.locator(".bottom-nav .cg-icon");
       for (const icon of await navIcons.all()) {
-        if (theme === "playstation" || theme === "megadrive") {
+        const clubIcon = await icon.evaluate(el => el.closest("a")?.textContent?.trim() === "Clube");
+        if (theme === "playstation" || (theme === "megadrive" && !clubIcon)) {
           await expect(icon).toBeHidden();
           continue;
         }
@@ -73,24 +73,37 @@ test("Jogo do mês e ícones aprovados em seis temas, dois modos e telas estreit
         await expect(icon).not.toHaveCSS("color", "rgba(0, 0, 0, 0)");
         await expect(icon.locator("path")).toHaveCSS("fill", "none");
       }
-      await screen.getByRole("button", { name: "Jogando", exact: true }).click();
-      await expect(screen.getByRole("button", { name: "Jogando", exact: true })).toHaveAttribute("aria-pressed", "true");
+      const playing = screen.getByRole("button", { name: "Jogando", exact: true });
+      if (theme === "modern" && mode === "light") await playing.click();
+      await expect(playing).toHaveAttribute("aria-pressed", "true");
+      await expect(playing).toBeEnabled();
       await page.evaluate(() => { (document.activeElement as HTMLElement)?.blur(); window.scrollTo(0, 0); });
       await page.screenshot({ fullPage: true, path: `.local/screenshots/monthly-ui/${theme}-${mode}.png` });
       let discWidth = 0;
-      if (theme === "modern" && mode === "light") for (const [platform, kind] of [["Super Nintendo", "snes"], ["PlayStation", "disc"], ["Game Boy", "gb"], ["Mega Drive", "megadrive"], ["GameCube", "minidisc"], ["PSP", "umd"], ["PC", "cover"]]) {
+      if (theme === "modern" && mode === "light") for (const [platform, kind] of [["Super Nintendo", "snes"], ["PlayStation", "disc"], ["Game Boy", "gb"], ["Game Boy Color", "gbc"], ["Mega Drive", "megadrive"], ["GameCube", "minidisc"], ["PSP", "umd"], ["PC", "cover"]]) {
         mediaPreview = { platform, title: "Teste de mídia · " + platform };
         await page.reload();
         const media = page.locator(".monthly-game-page .platform-media");
         await expect(media).toHaveAttribute("data-media", kind);
-        await expect(media.locator("img")).toBeVisible();
+        await expect(media.locator(".game-cover img")).toBeVisible();
+        if (["snes", "disc", "gb", "gbc", "megadrive", "minidisc"].includes(kind)) {
+          await expect(media.locator(".media-shell")).toBeVisible();
+          await expect.poll(() => media.locator(".media-shell").evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+        }
         const box = await media.boundingBox();
         expect(box?.width).toBeGreaterThan(40);
         expect(box?.height).toBeGreaterThan(40);
-        const expectedRatio: Record<string, number> = { snes: 1.52, disc: 1, gb: .9, megadrive: 1.35, minidisc: 1, umd: 1.2, cover: .75 };
+        const expectedRatio: Record<string, number> = { snes: 474/365, disc: 392/410, gb: 306/398, gbc: 344/398, megadrive: 443/339, minidisc: 392/410, umd: 1.2, cover: .75 };
         expect(box!.width / box!.height).toBeCloseTo(expectedRatio[kind], 1);
         if (kind === "disc") discWidth = box!.width;
-        if (kind === "minidisc") expect(box!.width / discWidth).toBeCloseTo(2 / 3, 1);
+        if (kind === "minidisc") expect(box!.width / discWidth).toBeCloseTo(.75, 1);
+        if (kind === "snes") {
+          await screen.getByRole("button", { name: "Ampliar mídia" }).click();
+          const dialog = page.getByRole("dialog", { name: "Teste de mídia · Super Nintendo" });
+          await expect(dialog.locator(".media-shell")).toBeVisible();
+          await dialog.getByRole("button", { name: "Fechar" }).click();
+          await expect(dialog).toHaveCount(0);
+        }
         await media.screenshot({ path: `.local/screenshots/monthly-ui/media-${theme}-${mode}-${kind}.png` });
       }
       if (mediaPreview) { mediaPreview = null; await page.reload(); }

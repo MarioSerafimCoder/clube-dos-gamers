@@ -65,7 +65,7 @@ test("o feed principal recupera a primeira leitura e consulta o jogo depois", as
   await expect.poll(() => reads.includes("/api/cycles/current")).toBeTruthy();
   expect(reads.indexOf("/api/posts")).toBeLessThan(reads.indexOf("/api/cycles/current"));
   await failure.getByRole("button", { name: "Tentar novamente" }).click();
-  await expect(page.getByText("Ainda não há publicações.")).toBeVisible();
+  await expect(page.getByText("Compartilhe o que está jogando, uma descoberta ou uma lembrança com o Clube dos Gamers.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Criar publicação", exact: true })).toBeVisible();
   await expect(failure).toHaveCount(0);
   expect(reads.filter((path) => path === "/api/posts")).toHaveLength(2);

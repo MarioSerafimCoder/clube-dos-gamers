@@ -308,20 +308,22 @@ const PostCard = memo(function PostCard({ priority = false, post: p, focusCommen
     finally { saveLock.current = false; setSaveBusy(false); }
   }
   const activityLabels: Record<string, string> = {
-    "final.score": "Final Score", "catalog.playing": "Começou a jogar", "catalog.finished": "Jogo zerado", "cycle.played": "Jogo do mês iniciado",
+    "final.score": "Final Score", "cycle.winner": "Jogo do mês escolhido", "catalog.playing": "Começou a jogar", "catalog.finished": "Jogo zerado", "cycle.played": "Jogo do mês iniciado",
     "cycle.finished": "Jogo do mês concluído", achievement: "Conquista desbloqueada", mission: "Missão concluída",
     challenge: "Desafio", level: "Nível novo", list: "Lista compartilhada", meeting: "Presença confirmada", recommendation: "Recomendação de jogo",
   };
   const activityReference = p.activityRef?.split(":").at(-1);
-  const activityDestination = (p.activityKind === "meeting" || p.activityKind === "final.score") && p.meeting ? "#/encontro/" + p.meeting
+  const activityDestination = p.activityKind === "cycle.winner" ? "#/jogos/votacoes" : (p.activityKind === "meeting" || p.activityKind === "final.score") && p.meeting ? "#/encontro/" + p.meeting
     : p.activityKind === "list" && activityReference ? "#/listas/" + activityReference
         : p.activityKind === "cycle.played" || p.activityKind === "cycle.finished" ? "#/ciclo/" + activityReference
           : ["catalog.playing", "catalog.finished", "recommendation"].includes(p.activityKind ?? "")
             ? "#/jogo/" + (p.externalGameId != null ? "igdb-" + p.externalGameId : p.game)
             : ["achievement", "mission", "level"].includes(p.activityKind ?? "") ? "#/perfil/" + p.author + "/jornada" : undefined;
+  const winnerMonth = p.activityKind === "cycle.winner" && activityReference && /^\d{4}-(0[1-9]|1[0-2])$/.test(activityReference)
+    ? new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(activityReference + "-01T00:00:00Z")) : null;
   const content = (
     <>
-      <p className="post-body">{p.body}</p>
+      <p className="post-body">{winnerMonth ? "Escolha de " + winnerMonth + "." : p.body}</p>
       {p.link && (
         <a
           className="link-preview"
@@ -350,7 +352,7 @@ const PostCard = memo(function PostCard({ priority = false, post: p, focusCommen
       {p.activityKind && <div className="activity-banner" data-activity-kind={p.activityKind}>
         <span className="activity-sprite">{p.activityKind === "achievement" && p.activityRef
           ? <AchievementSprite code={p.activityRef.split(":").at(-1)!} size={38} recent />
-          : <Icon name={p.activityKind === "mission" || p.activityKind === "cycle.finished" || p.activityKind === "catalog.finished" ? "check" : p.activityKind === "challenge" ? "shield" : p.activityKind === "level" ? "people" : "game"} />}</span>
+          : <Icon name={p.activityKind === "mission" || p.activityKind === "cycle.finished" || p.activityKind === "catalog.finished" ? "check" : p.activityKind === "challenge" ? "shield" : p.activityKind === "level" || p.activityKind === "cycle.winner" ? "trophy" : p.activityKind === "meeting" ? "calendar" : "game"} />}</span>
         <span>{activityDestination ? <a href={activityDestination}><strong>{activityLabels[p.activityKind] ?? "Atividade do clube"}</strong>{p.activityTitle && <small>{p.activityTitle}</small>}</a>
           : <><strong>{activityLabels[p.activityKind] ?? "Atividade do clube"}</strong>{p.activityTitle && <small>{p.activityTitle}</small>}</>}</span>
       </div>}

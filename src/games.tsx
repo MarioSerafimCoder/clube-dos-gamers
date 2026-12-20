@@ -21,6 +21,7 @@ import { useClub } from "./context";
 import { usePaged } from "./paged";
 import {
   ActionForm,
+  Avatar,
   Empty,
   ErrorBox,
   Field,
@@ -39,6 +40,7 @@ export { CurrentGame };
 export function GamesPage({ tab = "explorar" }: { tab?: string }) {
   const { version, member } = useClub(),
     [filters, setFilters] = useState(""),
+    [filterReset, setFilterReset] = useState(0),
     archive = usePaged<Cycle>(tab === "acervo" ? "/archive" + filters : null, version);
   return (
     <>
@@ -48,12 +50,12 @@ export function GamesPage({ tab = "explorar" }: { tab?: string }) {
           Explorar
         </a>
         <a href="#/jogos/acervo" aria-current={tab === "acervo" ? "page" : undefined}>
-          Acervo
+          Acervo do clube
         </a>
         <a href="#/jogos/votacoes" aria-current={tab === "votacoes" ? "page" : undefined}>Escolha do mês</a>
       </nav>
       {(tab === "explorar" || tab === "catalogo" || tab === "recomendacoes") && <div className="row journal-actions">
-        <a className="button secondary" href={"#/perfil/" + member.id + "/acervo"}>Meu acervo</a>
+        <a className="button secondary" href={"#/perfil/" + member.id + "/acervo"}>Minha coleção</a>
         <a className="button secondary" href="#/jogos/recomendacoes" aria-current={tab === "recomendacoes" ? "page" : undefined}>Para você</a>
       </div>}
       {tab === "votacoes" ? (
@@ -65,14 +67,15 @@ export function GamesPage({ tab = "explorar" }: { tab?: string }) {
           <CurrentGame />
           <Hall/>
           <section className="card">
-            <h2>Acervo do clube</h2><a href="#/listas">Listas de jogos</a>
+            <h2>Estante do clube</h2><a href="#/listas">Listas de jogos</a>
             <ActionForm
+              key={filterReset}
               label="Filtrar acervo"
               submit={async (d) => {
                 const q = new URLSearchParams();
                 for (const key of ["platform", "genre", "year"])
                   if (d.get(key)) q.set(key, String(d.get(key)));
-                setFilters("?" + q);
+                setFilters(q.size ? "?" + q : "");
               }}
             >
               <div className="form-grid">
@@ -87,6 +90,7 @@ export function GamesPage({ tab = "explorar" }: { tab?: string }) {
                 />
               </div>
             </ActionForm>
+            {filters && <div className="row between archive-filter-summary"><span>{[...new URLSearchParams(filters).values()].join(" · ")}</span><button className="text-button" type="button" onClick={() => { setFilters(""); setFilterReset(value => value + 1); }}>Limpar filtros</button></div>}
           </section>
           <ErrorBox error={archive.error} retry={archive.retry} />
           {archive.loading ? (
@@ -107,7 +111,7 @@ export function GamesPage({ tab = "explorar" }: { tab?: string }) {
               disabled={archive.busy}
               onClick={archive.next}
             >
-              Mais memórias
+              Carregar mais jogos
             </button>
           )}
         </>
@@ -126,10 +130,10 @@ function GameTile({
 }) {
   const d = json<GameDetails>(g.details, {});
   return (
-    <article className="card game-tile">
+    <article className={"card game-tile" + (cycle ? " archive-media-tile" : "")}>
       <a className="game-tile-link" href={"#/" + (cycle ? "ciclo/" : "jogo/") + g.id}>
-        <GameCover cover={d.cover} title={g.title} />
-        <div>{cycle && <small className="eyebrow">{g.month}</small>}<h3>{g.title}</h3>
+        {cycle ? <GameMedia platform={g.platform} cover={d.cover} title={g.title} /> : <GameCover cover={d.cover} title={g.title} />}
+        <div>{cycle && g.month && <small className="eyebrow">{formatCycleMonth(g.month)}</small>}<h3>{g.title}</h3>
           <p className="muted">{g.platform} · {g.year}</p>
           {g.rating != null && <span className="badge">★ {g.rating.toFixed(1)} / 5</span>}
         </div>
@@ -207,12 +211,11 @@ function LocalGamePage({
         <header className="monthly-label"><span>Jogo do mês</span><time dateTime={g.month}>{formatCycleMonth(g.month)}</time></header>
         <ErrorBox error={query.error} retry={query.retry} />
         <div className="monthly-hero-body">
-          <GameMedia platform={g.platform} cover={d.cover} title={g.title} />
+          <GameMedia platform={g.platform} cover={d.cover} title={g.title} priority inspectable />
           <div className="monthly-heading"><h1>{g.title}</h1><p>{[g.platform, g.year].filter(Boolean).join(" · ")}</p>
             <div className="monthly-tags">{g.genre && <span>{g.genre}</span>}{d.developer && <small>{d.developer}</small>}</div>
           </div>
         </div>
-        {d.synopsis && <p className="monthly-synopsis">{d.synopsis}</p>}
       </section> : <>
       <section className="card game-detail">
         <ErrorBox error={query.error} retry={query.retry} />
@@ -232,6 +235,68 @@ function LocalGamePage({
       </section>
       {d.synopsis && <p className="game-brief prose">{d.synopsis}</p>}
       </>}
+      {cycle && (
+        <section className="card monthly-participation">
+          <h2><Icon name="game" /> Meu progresso</h2>
+          {g.phase === "closed" ? <p>O mês foi encerrado. Confira sua participação registrada.</p> : g.phase === "awaiting_close" ? <p>O progresso está encerrado.</p> : <p>Como está sua aventura?</p>}
+          <ErrorBox error={participants.error} retry={participants.retry} />
+          <ErrorBox error={error} />
+          <div className="game-progress-options" role="group" aria-label="Seu progresso">
+            {(Object.entries(progressNames) as [keyof typeof progressNames,string][]).map(([status, label]) => (
+              <button key={status} type="button" disabled={saving || participants.loading || g.phase === "closed" || g.phase === "awaiting_close"}
+                aria-pressed={(pending.status ?? g.myProgress ?? my?.status ?? "new") === status}
+                onClick={() => void register({ status })}><Icon name={progressIcons[status]} /><span>{label}</span>{selectedProgress === status && <Icon name="check" className="progress-check" />}</button>
+            ))}
+          </div>
+          <p className="monthly-progress-caption" role="status">Seu progresso: <strong>{progressNames[selectedProgress]}</strong></p>
+          <p className="monthly-rating-label">Minha nota do mês <strong>{(pending.score ?? g.myRating ?? my?.score) != null ? (pending.score ?? g.myRating ?? my?.score) + "/5" : "Sem nota"}</strong></p>
+          <div className="star-picker" role="group" aria-label="Minha nota do mês">
+            {[1,2,3,4,5].map((score) => <button key={score} type="button" disabled={saving || participants.loading || g.phase === "closed"}
+              aria-label={"Avaliar ciclo com " + score + (score === 1 ? " estrela" : " estrelas")}
+              aria-pressed={(pending.score ?? g.myRating ?? my?.score) === score}
+              className={score <= (pending.score ?? g.myRating ?? my?.score ?? 0) ? "star active" : "star"}
+              onClick={() => void register({ score })}><Icon name="star" /></button>)}
+          </div>
+        </section>
+      )}
+      {cycle && (
+        <section className="card monthly-players">
+          <h2>Quem está jogando</h2>
+          <p className="muted">{g.participants} de {g.activeMembers} integrantes participando</p>
+          {participants.data?.map((p) => (
+            <div className="list-row" key={p.member}>
+              <a href={"#/perfil/" + p.member}>
+                <Avatar person={peopleById.get(p.member)} initialsOnly /> {peopleById.get(p.member)?.name ?? "Integrante"}
+              </a>
+              <span className="badge">{progressNames[p.status]}</span>
+            </div>
+          ))}
+          {!participants.loading && !participants.error && !participants.data?.length && (
+            <p className="muted">Seja a primeira pessoa a participar.</p>
+          )}
+        </section>
+      )}
+      {cycle && <>
+        {g.phase && <section className="card monthly-cycle">
+          <h2>Etapa do mês</h2><p className="cycle-status"><span aria-hidden="true" />{cyclePhaseLabels[g.phase]}</p>
+          <ol className="cycle-track" aria-label="Etapas do ciclo">
+            {["Jogando", "Encontro e veredito", "Concluído"].map((label, index) => <li key={label} data-complete={index <= stage} aria-current={index === stage ? "step" : undefined}><span aria-hidden="true">{index < stage ? "✓" : index + 1}</span>{label}</li>)}
+          </ol>
+          {g.meeting && <a href={"#/encontro/" + g.meeting}>Ver encontro deste ciclo</a>}
+        </section>}
+      </>}
+      <section className="card prose">
+        <h2>Mais sobre o jogo</h2>
+        {cycle && (d.synopsis ? <p>{d.synopsis}</p> : <p>Sinopse ainda não cadastrada.</p>)}
+        {d.trivia && (
+          <>
+            <h3>Você sabia?</h3>
+            <p>{d.trivia}</p>
+          </>
+        )}
+        <h3>Como jogar legalmente</h3>
+        <p>{d.legal || "As informações serão adicionadas pelo clube."}</p>
+      </section>
       <div className="game-action-toolbar">
         {!cycle && <NominateGame game={{ provider: "club", id: localId }} status={g.nomination} />}
         <div className="game-icon-actions">
@@ -242,72 +307,13 @@ function LocalGamePage({
           <GameShare inCycle={cycle} showLabel={cycle} game={{ provider: "club", id: localId, title: g.title }} />
         </div>
       </div>
-      {cycle && <>
-        {g.phase && <section className="card monthly-cycle">
-          <h2>Estado do ciclo</h2><p className="cycle-status"><span aria-hidden="true" />{cyclePhaseLabels[g.phase]}</p>
-          <ol className="cycle-track" aria-label="Etapas do ciclo">
-            {["Jogando", "Encontro e veredito", "Concluído"].map((label, index) => <li key={label} data-complete={index <= stage} aria-current={index === stage ? "step" : undefined}><span aria-hidden="true" />{label}</li>)}
-          </ol>
-          {g.meeting && <a href={"#/encontro/" + g.meeting}>Ver encontro deste ciclo</a>}
-          {member.role === "admin" && <CycleAdministration id={id} phase={g.phase} />}
-        </section>}
-      </>}
-      {cycle && (
-        <section className="card monthly-participation">
-          <h2><Icon name="game" /> Sua participação</h2>
-          <p>Como está sua aventura?</p>
-          <ErrorBox error={participants.error} retry={participants.retry} />
-          <ErrorBox error={error} />
-          <div className="game-progress-options" role="group" aria-label="Seu progresso">
-            <strong>Seu progresso</strong>
-            {(Object.entries(progressNames) as [keyof typeof progressNames,string][]).map(([status, label]) => (
-              <button key={status} type="button" disabled={saving || participants.loading || g.phase === "closed" || g.phase === "awaiting_close"}
-                aria-pressed={(pending.status ?? g.myProgress ?? my?.status ?? "new") === status}
-                onClick={() => void register({ status })}><Icon name={progressIcons[status]} /><span>{label}</span>{selectedProgress === status && <Icon name="check" className="progress-check" />}</button>
-            ))}
-          </div>
-          <p className="monthly-progress-caption" role="status">Seu progresso: <strong>{progressNames[selectedProgress]}</strong></p>
-          <p className="monthly-rating-label">Sua avaliação no ciclo</p>
-          <div className="star-picker" role="group" aria-label="Sua avaliação no ciclo">
-            {[1,2,3,4,5].map((score) => <button key={score} type="button" disabled={saving || participants.loading || g.phase === "closed"}
-              aria-label={"Avaliar ciclo com " + score + (score === 1 ? " estrela" : " estrelas")}
-              aria-pressed={(pending.score ?? my?.score) === score}
-              className={score <= (pending.score ?? g.myRating ?? my?.score ?? 0) ? "star active" : "star"}
-              onClick={() => void register({ score })}><Icon name="star" /></button>)}
-          </div>
-        </section>
-      )}
-      <section className="card prose">
-        <h2>Mais sobre o jogo</h2>
-        {!d.synopsis && <p>Sinopse ainda não cadastrada.</p>}
-        {d.trivia && (
-          <>
-            <h3>Você sabia?</h3>
-            <p>{d.trivia}</p>
-          </>
-        )}
-        <h3>Como jogar legalmente</h3>
-        <p>{d.legal || "As informações serão adicionadas pelo clube."}</p>
-      </section>
-      {cycle && (
-        <section className="card">
-          <h2>Quem está nessa jornada</h2>
-          {participants.data?.map((p) => (
-            <div className="list-row" key={p.member}>
-              <a href={"#/perfil/" + p.member}>
-                {peopleById.get(p.member)?.name ?? "Integrante"}
-              </a>
-              <span className="badge">{progressNames[p.status]}</span>
-            </div>
-          ))}
-          {!participants.data?.length && (
-            <p className="muted">Seja a primeira pessoa a participar.</p>
-          )}
-        </section>
-      )}
+      {cycle && member.role === "admin" && g.phase && <section className="card monthly-cycle">
+        <h2>Administração do mês</h2>
+        <CycleAdministration id={id} phase={g.phase} />
+      </section>}
       <GameResult provider="club" id={localId}/>
       <h2>Conversas sobre o jogo</h2>
-      <Feed filter={"game=" + (cycle ? g.game : g.id)} />
+      <Feed filter={"game=" + (cycle ? g.game : g.id)} emptyMessage="Ainda não há conversas. Compartilhe suas impressões sobre o jogo pelo menu Criar." />
     </div>
   );
 }

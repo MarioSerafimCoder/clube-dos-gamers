@@ -42,7 +42,7 @@ test("Mega Drive preserva o conteúdo e aplica o visual aprovado nas cinco área
     expect(before.content).toBe('""');
   };
   const game = page.locator(".month-card.compact");
-  const details = game.getByRole("link", { name: /Ver detalhes/ });
+  const details = game.getByRole("link", { name: /Acompanhar jogo/ });
   const expectDetailsWithinFrame = async () => {
     await expect(details).toBeVisible();
     expect(await details.evaluate(link => {
@@ -94,7 +94,7 @@ test("Mega Drive preserva o conteúdo e aplica o visual aprovado nas cinco área
   await club.click();
   await expect(page.getByRole("region", { name: "Encontro do mês" })).toBeVisible();
   await expect(club).toHaveCSS("color", selected);
-  await expectSymbol(club, "club");
+  await expect(club.locator("svg")).toBeVisible();
 
   const profile = nav.getByRole("link", { name: "Perfil" });
   await profile.click();
@@ -104,7 +104,7 @@ test("Mega Drive preserva o conteúdo e aplica o visual aprovado nas cinco área
   await expect(profile).toHaveCSS("color", selected);
   await expect(nav).toHaveCSS("background-image", /md-profile\/deck\.webp/);
   await expect(page.locator(".credential-border")).toHaveCSS("background-image", /md-profile\/panel\.webp/);
-  for (const [button, symbol] of [[home, "home"], [games, "pad"], [create, "plus"], [club, "club"], [profile, "person"]] as const) {
+  for (const [button, symbol] of [[home, "home"], [games, "pad"], [create, "plus"], [profile, "person"]] as const) {
     await expectSymbol(button, symbol);
   }
   await expectSymbol(page.getByRole("button", { name: "Editar perfil" }), "a");

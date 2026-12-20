@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 export { clearCatalogNavigation } from "./navigation-state";
-import { api, invalidateQueries, useQuery, type CatalogFilters, type CatalogGame, type CatalogPage, type Game } from "./api";
+import { api, invalidateQueries, readCachedQuery, useQuery, json, type Cycle, type GameDetails, type CatalogFilters, type CatalogGame, type CatalogPage, type Game } from "./api";
+import { GameMedia } from "./game-media";
 import { useClub } from "./context";
 import { ActionForm, Empty, ErrorBox, GameCover, Loading, Modal } from "./ui";
 import { fetchCatalog, prefetchCatalogPage, readCatalog, rememberCatalogGame, useCatalogOnline, useCatalogQuery } from "./catalog-cache";
@@ -201,13 +202,22 @@ export function CatalogExplorer() {
   };
   const maxYear = config.data?.maxYear ?? 2006;
   if (config.loading || (!config.data?.enabled && results.loading)) return <Loading />;
-  if (!items.length && (config.error || !config.data?.enabled)) return <section className="card catalog-unavailable">
-    <h2>Busca externa indisponível</h2>
-    <p>Você ainda pode consultar os jogos e as escolhas anteriores do clube.</p>
+  const cachedArchive = readCachedQuery<Cycle[]>("/archive") ?? [];
+  const unavailable = !items.length && (config.error || !config.data?.enabled || !!results.error);
+  if (unavailable) return <section className="card catalog-unavailable">
+    <h2>Catálogo temporariamente indisponível</h2>
+    <p>Explore os jogos já escolhidos pelo clube enquanto a busca estiver indisponível.</p>
     <div className="row journal-actions">
       <a className="button primary" href="#/jogos/acervo">Ver acervo do clube</a>
-      {config.error && <button type="button" className="secondary" onClick={config.retry}>Tentar novamente</button>}
+      {(config.error || results.error) && <button type="button" className="secondary" onClick={config.error ? config.retry : results.retry}>Tentar novamente</button>}
     </div>
+    {!!cachedArchive.length && <div className="catalog-fallback-games">
+      <h3>Últimos jogos da estante</h3>
+      {cachedArchive.slice(0, 6).map(game => <a key={game.id} href={"#/ciclo/" + game.id} className="club-current-game">
+        <GameMedia title={game.title} platform={game.platform} cover={json<GameDetails>(game.details, {}).cover} allowProxy={false} />
+        <span><strong>{game.title}</strong><small>{game.platform} · {game.year}</small></span>
+      </a>)}
+    </div>}
   </section>;
   const options = filterQuery.data;
   return (
@@ -260,7 +270,7 @@ export function CatalogExplorer() {
         </div>
       )}
       {filterQuery.error && <ErrorBox error={filterQuery.error} retry={filterQuery.retry} />}
-      <ErrorBox error={results.error && "A busca externa está temporariamente indisponível."} retry={results.retry} />
+      <ErrorBox error={results.error && "Não foi possível buscar novos jogos."} retry={results.retry} />
       {results.error && !items.length && <a className="button secondary" href="#/jogos/acervo">Ver acervo do clube</a>}
       <p className="muted small">Lançamentos até {maxYear} · Metadados e imagens da IGDB</p>
       {!online && <p className="muted small" role="status">Sem conexão · exibindo jogos armazenados.</p>}

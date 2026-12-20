@@ -1,8 +1,8 @@
 import { useGameOptions } from "./game-options";
 import { createContext, useEffect, lazy, Suspense, useContext, useRef, useState, type ReactNode } from "react";
-import { api, invalidateQueries, useQuery, type Game, type NominationStatus, type PollDetails } from "./api";
+import { api, invalidateQueries, json, useQuery, type Game, type GameDetails, type NominationStatus, type PollDetails } from "./api";
 import { useClub } from "./context";
-import { ErrorBox, Icon, Loading, Modal } from "./ui";
+import { ErrorBox, GameCover, Icon, Loading, Modal } from "./ui";
 
 const CatalogSearch = lazy(() => import("./catalog").then((module) => ({ default: module.CatalogSearch })));
 const monthlyPath = "/polls/monthly";
@@ -90,7 +90,7 @@ export function NominateGame({ game, compact = false, catalogCard = false, detai
   if ((inspect || status) && preview.error) return <ErrorBox error={preview.error} retry={preview.retry} />;
   if (!isMine && eligibility?.reason && eligibility.reason !== "As indicações estão encerradas.")
     return <div className="nominate-action"><p className="nomination-status">{eligibility.reason}</p>
-      {poll && !compact && <small className="muted">{mine.length}/3 indicações utilizadas</small>}
+      {poll && !compact && <small className="muted">{mine.length}/3 minhas indicações</small>}
     </div>;
   if (!poll || poll.status !== "open" || poll.closes <= Date.now() / 1000) {
     if (compact || details || query?.loading) return null;
@@ -106,7 +106,7 @@ export function NominateGame({ game, compact = false, catalogCard = false, detai
         onClick={() => maxed && !isMine ? setReplace(true) : void submit()}>
         {catalogCard ? <><Icon name={(optimisticSelected ?? isMine) ? "check" : maxed ? "reload" : "plus"} width="16" height="16" /><span>{busy ? optimisticSelected ? "Indicado · salvando…" : "Removendo…" : label}</span></> : busy ? optimisticSelected ? "✓ Indicado · salvando…" : "Removendo…" : label}
       </button>}
-    {!compact && <small className="muted" aria-live="polite">{mine.length}/3 indicações utilizadas</small>}
+    {!compact && <small className="muted" aria-live="polite">{mine.length}/3 minhas indicações</small>}
     {!replace && <ErrorBox error={error} />}
     {replace && <Modal title="Substituir indicação" close={() => { setReplace(false); setError(""); }}
       className="club-dialog">
@@ -134,9 +134,9 @@ export function NominationPicker({ details, close }: { details?: PollDetails; cl
     <ErrorBox error={query?.error} retry={query?.retry} />
     <ErrorBox error={games.error} retry={games.retry} />
     {!poll && query?.loading ? <Loading /> : !poll ? <p>As indicações estão encerradas.</p> : <>
-      {mine.length > 0 && <><h3>Minhas indicações</h3><ul>{mine.map(option => <li key={option.id} className="list-row"><span>{option.title}</span><NominateGame game={{ provider: "club", id: option.game }} details={poll} compact /></li>)}</ul>
+      {mine.length > 0 && <><h3>Minhas indicações</h3><ul>{mine.map(option => <li key={option.id} className="list-row nomination-preview"><GameCover title={option.title} cover={json<GameDetails>(option.details, {}).cover} allowProxy={false} /><span>{option.title}</span><NominateGame game={{ provider: "club", id: option.game }} details={poll} compact /></li>)}</ul>
         {mine.length >= 3 && <p>Escolha um novo jogo para substituir uma indicação.</p>}</>}
-      {!!saved.data?.items.length && <details><summary>Indicar do meu Quero jogar</summary>{saved.data.items.map((game) => <div className="list-row" key={game.id}><span>{game.title}</span><NominateGame game={{ provider: game.provider, id: game.id, title: game.title }} details={details} compact onSaved={close} /></div>)}</details>}
+      {!!saved.data?.items.length && <details><summary>Indicar do meu Quero jogar</summary>{saved.data.items.map((game) => <div className="list-row nomination-preview" key={game.id}><GameCover title={game.title} cover={game.cover ?? undefined} allowProxy={false} /><span>{game.title}</span><NominateGame game={{ provider: game.provider, id: game.id, title: game.title }} details={details} compact onSaved={close} /></div>)}</details>}
       <label>Jogo do catálogo
         <select value={nomineeId} onChange={(event) => setSelected(options.find((game) => game.id === Number(event.target.value)) ?? null)}>
           <option value="">Escolher um jogo</option>

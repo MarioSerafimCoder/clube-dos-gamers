@@ -133,14 +133,14 @@ for (const enabled of [false, true]) test("IGDB encaminha ao acervo · " + (enab
   const fallback = page.getByRole("link", { name: "Ver acervo do clube" });
   await expect(fallback).toHaveAttribute("href", "#/jogos/acervo");
   if (!enabled) {
-    await expect(page.getByRole("heading", { name: "Busca externa indisponível" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Catálogo temporariamente indisponível" })).toBeVisible();
     await fallback.click();
-    await expect(page.getByRole("heading", {name: "Acervo do clube"})).toBeVisible();
+    await expect(page.getByRole("heading", {name: "Estante do clube"})).toBeVisible();
     await page.goBack();
     await expect(fallback).toBeVisible();
     return;
   }
-  await expect(page.getByText("A busca externa está temporariamente indisponível.")).toBeVisible();
+  await expect(page.getByText("Catálogo temporariamente indisponível")).toBeVisible();
   fail = false;
   await page.getByRole("button", { name: "Tentar novamente" }).click();
   await expect(page.getByText("Não encontramos jogos para estes filtros.")).toBeVisible();

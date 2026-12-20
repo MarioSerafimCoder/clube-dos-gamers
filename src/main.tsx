@@ -70,6 +70,7 @@ import "./theme-surfaces.css";
 import "./theme-gifs.css";
 import "./title-font.css";
 import "./icons.css";
+import "./ux-refinement.css";
 const Admin = lazy(() => import("./admin"));
 const Onboarding = lazy(() => import("./onboarding"));
 const GameLists = lazy(() => import("./game-lists"));
@@ -527,7 +528,7 @@ function App() {
     ["", "Início", "home"],
     ["jogos", "Jogos", "game"],
     ["criar", "Criar", "plus"],
-    ["clube", "Clube", "calendar"],
+    ["clube", "Clube", "people"],
     ["perfil/" + member.id, "Perfil", "user"],
   ] as const;
   const navigation = (mobile = false) => (

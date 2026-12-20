@@ -17,12 +17,12 @@ export function Icon({ name, className, ...props }: { name: keyof typeof paths }
     <path d={paths[name]} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="square" strokeLinejoin="miter" />
   </svg>;
 }
-export function Avatar({ person, size = "" }: { person?: Person; size?: string }) {
+export function Avatar({ person, size = "", initialsOnly = false }: { person?: Person; size?: string; initialsOnly?: boolean }) {
   const [failedPhoto, setFailedPhoto] = useState<number>();
   const initials = person?.name.trim().split(/\s+/u).slice(0, 2)
     .map((word) => Array.from(word)[0]).join("").toLocaleUpperCase("pt-BR") || "CG";
   return <span className={"avatar " + size}>
-    {person?.avatar && person.avatar !== failedPhoto
+    {!initialsOnly && person?.avatar && person.avatar !== failedPhoto
       ? <img src={imageUrl(person.avatar)} alt="" width={192} height={192} loading="lazy" decoding="async" onError={() => setFailedPhoto(person.avatar ?? undefined)} />
       : initials}
   </span>;
@@ -218,12 +218,12 @@ export function TextArea({
     </label>
   );
 }
-type GameCoverProps = { cover?: string; fallbackCover?: string; title: string; priority?: boolean };
+type GameCoverProps = { cover?: string; fallbackCover?: string; title: string; priority?: boolean; allowProxy?: boolean };
 export function GameCover(props: GameCoverProps) {
   return <div className="game-cover"><GameCoverContent key={props.cover ?? props.fallbackCover ?? ""} {...props} /></div>;
 }
 
-function GameCoverContent({ cover, fallbackCover, title, priority = false }: GameCoverProps) {
+function GameCoverContent({ cover, fallbackCover, title, priority = false, allowProxy = true }: GameCoverProps) {
   const [attempt, setAttempt] = useState(0);
   const igdb = cover?.startsWith("https://images.igdb.com/") ?? false;
   // CORS enables the bounded service-worker cache, but the CDN may not
@@ -234,7 +234,7 @@ function GameCoverContent({ cover, fallbackCover, title, priority = false }: Gam
   const source = attempt >= (larger ? 3 : 2) && igdb && imageId
     ? "/api/catalog/cover/cover_big/" + imageId
     : attempt === 2 && larger ? cover?.replace("/t_cover_small/", "/t_cover_big/") : cover;
-  const maxAttempts = igdb ? (imageId ? larger ? 4 : 3 : larger ? 3 : 2) : 1;
+  const maxAttempts = igdb ? (allowProxy && imageId ? larger ? 4 : 3 : larger ? 3 : 2) : 1;
   return cover && attempt < maxAttempts ? (
     <img
       key={attempt}
@@ -249,7 +249,7 @@ function GameCoverContent({ cover, fallbackCover, title, priority = false }: Gam
       src={source}
     />
   ) : fallbackCover && fallbackCover !== cover ? (
-    <GameCoverContent key={fallbackCover} cover={fallbackCover} title={title} priority={priority} />
+    <GameCoverContent key={fallbackCover} cover={fallbackCover} title={title} priority={priority} allowProxy={allowProxy} />
   ) : (
     <>
       <Icon name="game" width="42" height="42" />

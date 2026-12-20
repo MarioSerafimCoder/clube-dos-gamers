@@ -90,6 +90,7 @@ export function ProfileCredential({ person, bio, progress, loading, compact, sho
                 <LevelShield level={progress.level} title={progress.title} />
                 <div className="credential-xp">
                   <p className="credential-xp-count">{xpText}</p>
+                  {nextLevel && <p className="credential-xp-next">Faltam {formatXp.format(Math.max(0, target - earned))} XP</p>}
                   <div className="credential-meter" role="progressbar" aria-label="Experiência neste nível"
                     aria-valuemin={0} aria-valuemax={target || 1} aria-valuenow={target ? Math.min(earned, target) : 1}
                     aria-valuetext={nextLevel ? `${xpText} para o nível ${nextLevel.level}` : xpText}>

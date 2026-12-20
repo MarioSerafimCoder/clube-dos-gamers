@@ -126,6 +126,12 @@ export function updateQueryPages<T>(route: string, update: (page: T, key: string
     if (matchesQuery(key, route)) setQueryData<T>(key, page => page === undefined ? undefined : update(page, key));
   }
 }
+/** Displays a retained response without starting a request. Session cleanup clears this cache. */
+export function readCachedQuery<T>(path: string, freshOnly = false): T | undefined {
+  const entry = cached.get(path);
+  if (!entry || entry.removed || (freshOnly && entry.expires <= Date.now())) return;
+  return entry.data as T | undefined;
+}
 export function prefetchQuery(path: string) {
   const entry = cached.get(path);
   if (entry && !entry.removed && entry.expires > Date.now()) {

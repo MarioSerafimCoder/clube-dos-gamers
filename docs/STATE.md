@@ -1,5 +1,11 @@
 # Estado do Clube dos Gamers
 
+## Revisão UX/UI e estante de mídias · 19/12/2026
+
+A Home, a ficha do jogo do mês, a central e o acervo do clube usam as mídias físicas em pixel art fornecidas pelo proprietário. A ficha prioriza o progresso e a nota, inclui ampliação da mídia, mostra participantes com avatares e etapas numeradas. A estante usa cartuchos e discos conforme a plataforma identificada. A área de perfil recebeu abas em duas colunas, indicação de XP restante, rótulo de conquistas e atalho para o álbum de cartas. A central destaca a decisão pendente e mostra os três espaços de indicação. O catálogo pode apresentar jogos anteriores já carregados quando a busca externa falha. Os seis temas receberam ajustes compartilhados de tipografia, alvos de toque, contraste visual e espaçamento. As confirmações e os controles administrativos continuam protegidos no servidor.
+
+Os cinco arquivos PNG recortados somam 783.484 bytes e são servidos sob demanda pelos Static Assets dedicados. Dados de participantes, encontro e acervo usados como contexto no Início ou no catálogo vêm do cache privado da sessão, quando disponíveis. Novas miniaturas de integrantes usam iniciais locais. As capas adicionais da indicação, do acervo em cache e da ampliação usam carregamento direto, sem fallback de proxy. Nenhuma chamada adicional de API ou operação D1, migration, serviço, dependência ou custo financeiro adicional. Validados `pnpm typecheck`, build, 98 testes automatizados e 31 cenários Chromium entre a suíte de revisão e as reexecuções direcionadas. O proprietário confirmou Workers Free e autorizou a publicação. [Experiência](UX.md) · [Design system](DESIGN_SYSTEM.md) · [Temas](THEMES.md)
+
 ## Identidade visual dos seis temas · 18/12/2026
 
 Início, Jogos, Clube, Criar e a navegação reutilizam os acabamentos de cada perfil nos modos claro e escuro. O cabeçalho do Mega Drive separa as marcas e os controles, e as seis barras inferiores preservam espaço entre as áreas de toque. O novo cenário Chromium compara as rotas a 320 e 390 px. Somente estilos, testes e documentação, sem mudança de API, dependências, dados ou custos. [Contrato dos temas](THEMES.md)

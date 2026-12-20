@@ -55,6 +55,8 @@ export default function Journey() {
     if (sort === "progress") return b.progress / b.target - a.progress / a.target || rarityOrder.indexOf(b.rarity) - rarityOrder.indexOf(a.rarity);
     return (b.earned ?? 0) - (a.earned ?? 0) || a.title.localeCompare(b.title, "pt-BR");
   });
+  const nearGoal = badges.filter(badge => !badge.earned && badge.progress > 0 && badge.target > badge.progress)
+    .sort((a, b) => b.progress / b.target - a.progress / a.target)[0];
   const recent = [...badges.filter((badge) => badge.earned).map((badge) => ({ ...badge, earned: badge.earned! })), ...rewards]
     .sort((a, b) => b.earned - a.earned).slice(0, 15);
 
@@ -66,6 +68,10 @@ export default function Journey() {
       {nextLevel && <progress value={xp - level.xp} max={nextLevel.xp - level.xp} aria-label="Experiência até o próximo nível" />}
       <p className="muted">{nextLevel ? (nextLevel.xp - xp) + " XP para o nível " + nextLevel.level : "Nível máximo alcançado"}</p>
       {nextReward && <p>{nextReward.name} no nível {nextReward.level}</p>}
+      {nearGoal && <div className="journey-near-goal">
+        <AchievementSprite code={nearGoal.code} size={36} />
+        <span><strong>Próxima conquista</strong><small>{nearGoal.title} · {nearGoal.progress}/{nearGoal.target}</small><progress value={nearGoal.progress} max={nearGoal.target} aria-label={nearGoal.title} /></span>
+      </div>}
       <button type="button" className="text-button" onClick={() => setGuide(true)}>Como ganhar XP?</button>
       {guide && <XpGuide level={level.level} close={() => setGuide(false)} />}
     </section>

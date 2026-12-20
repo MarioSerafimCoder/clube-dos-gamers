@@ -1,0 +1,58 @@
+/* Physical media uses hardware colors, independently of the selected UI theme. */
+.platform-media { position: relative; width: 100%; max-width: 220px; justify-self: center; background: #aeb0b4; border: 1px solid #898b91; box-shadow: 0 2px 4px #0002; padding: 14% 12%; aspect-ratio: 1; border-radius: 5px; }
+.platform-media .game-cover { width: 100%; height: 100%; min-height: 0; aspect-ratio: auto; border-radius: 2px; background: #34343d; color: white; overflow: hidden; }
+.platform-media .game-cover img { width: 100%; height: 100%; object-fit: cover; }
+.platform-media .game-cover span { font: 500 9px/1.2 var(--font); }
+.platform-media .game-cover svg { width: 28px; height: 28px; }
+.media-snes { aspect-ratio: 1.52; padding: 6% 17% 23%; background: repeating-linear-gradient(0deg,transparent 0 12%,#91939b 12% 13%,transparent 13% 16%),#b9bbc4; border-radius: 5px 5px 3px 3px; }
+.media-snes::after { content: ''; position: absolute; bottom: 5%; left: 18%; width: 64%; height: 20%; border: 1px solid #91939b; border-radius: 4px 4px 0 0; box-shadow: inset 0 2px 3px #0001; }
+.media-nes { aspect-ratio: .87; padding: 10% 10% 30% 27%; background: repeating-linear-gradient(0deg,#8b8c8f 0 1px,transparent 1px 6px) 7% 50% / 14% 85% no-repeat,#b4b4b8; }
+.media-n64 { aspect-ratio: 1.35; padding: 10% 16% 16%; border-radius: 28% 28% 4px 4px; }
+.media-gb,.media-gbc { aspect-ratio: .9; padding: 25% 12% 17%; background: repeating-linear-gradient(0deg,#8d8e93 0 1px,transparent 1px 5px) center 7% / 70% 16% no-repeat,#b6b7bc; border-radius: 5px 12px 5px 5px; }
+.media-gbc { background-color: #42454e; border-color: #292d33; }
+.media-gba { aspect-ratio: 1.7; padding: 9% 12% 7%; background: #4b465e; border-radius: 5px 5px 12px 12px; }
+.media-ds { aspect-ratio: 1; padding: 12% 12% 18%; background: #393b40; }
+.media-switch,.media-vita { aspect-ratio: .72; max-width: 85px; padding: 9% 10% 29%; background: #303137; }
+.media-megadrive { aspect-ratio: 1.35; padding: 9% 16% 15%; border-radius: 18% 18% 4px 4px; background: #303136; border-color: #1a1b20; }
+.media-master,.media-gamegear,.media-atari { background: #303136; border-color: #1a1b20; aspect-ratio: 1.1; padding: 12% 12% 24%; }
+.media-gamegear { aspect-ratio: 1.4; }
+.media-disc,.media-minidisc { aspect-ratio: 1; border-radius: 50%; padding: 5%; background: #c6c9d0; }
+.media-disc .game-cover,.media-minidisc .game-cover { border-radius: 50%; }
+.media-disc::after,.media-minidisc::after { content: ''; position: absolute; width: 17%; height: 17%; top: 41.5%; left: 41.5%; background: var(--month-surface, var(--surface)); border: 4px solid #c5c8ce; border-radius: 50%; }
+.media-minidisc { width: 67%; max-width: 147px; }
+.media-umd { aspect-ratio: 1.2; border-radius: 8% 8% 35% 35%; padding: 8%; background: #e1e2e4; }
+.media-umd .game-cover { border-radius: 50%; }
+.media-cover { aspect-ratio: 3/4; padding: 0; border: 0; background: transparent; max-width: 150px; }
+
+/* The supplied pixel-art shells retain their original proportions and colors. */
+.platform-media.media-sprite {
+  background: transparent; border: 0; box-shadow: none;
+  padding: 0; border-radius: 0; position: relative; max-width: 270px;
+  aspect-ratio: var(--sprite-ratio);
+}
+.media-sprite > .media-shell { display: block; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 5px 3px #0004); }
+.media-sprite > .game-cover {
+  position: absolute; left: var(--label-x); top: var(--label-y);
+  width: var(--label-w); height: var(--label-h); aspect-ratio: auto;
+  min-height: 0; border: 0; border-radius: 0; background: transparent;
+  color: #35313e; padding: 0; overflow: hidden;
+}
+.platform-media .game-cover > span { display: none; }
+.platform-media .game-cover > svg { max-height: 66%; max-width: 45%; }
+.media-sprite .game-cover img { width: 100%; height: 100%; object-fit: cover; object-position: center; }
+.media-sprite.media-disc > .game-cover, .media-sprite.media-minidisc > .game-cover {
+  opacity: .58; border-radius: 50%; mask-image: radial-gradient(circle, transparent 0 20%, #000 21% 94%, transparent 95%);
+}
+.media-sprite.media-disc::after, .media-sprite.media-minidisc::after, .media-sprite.media-snes::after { content: none; }
+.media-sprite.media-minidisc { width: 75%; max-width: 190px; }
+.media-sprite.media-gb, .media-sprite.media-gbc { width: 78%; max-width: 190px; }
+.game-media-inspect { display: grid; justify-items: center; width: 100%; min-width: 0; gap: 5px; }
+.game-media-inspect .media-expand { display: inline-flex; align-items: center; justify-content: center; gap: 5px; font: 500 13px/1.25 var(--font); min-height: 44px; padding: 6px 8px; }
+.media-expand svg { width: 17px; height: 17px; }
+.game-media-dialog .platform-media { margin: 16px auto; width: min(100%, 380px); max-width: 380px; }
+.game-media-dialog .media-sprite.media-gb, .game-media-dialog .media-sprite.media-gbc { max-width: 270px; }
+.game-media-dialog p { text-align: center; margin: 12px 0; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  :root:not([data-reduced-motion=true]) .game-media-dialog .platform-media { transition: transform 160ms ease-out; }
+  :root:not([data-reduced-motion=true]) .game-media-dialog .platform-media:hover { transform: perspective(800px) rotateY(-5deg) rotateX(3deg); }
+}

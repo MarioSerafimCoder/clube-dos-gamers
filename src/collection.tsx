@@ -31,7 +31,7 @@ export default function Collection({ memberId }: { memberId: string }) {
   const lists = useQuery<{ items: GameList[]; next: number | null }>("/game-lists" + (listFilter.size ? "?" + listFilter : ""));
   return <>
     <div className="row between collection-heading">
-      <h2>{own ? "Meu acervo" : "Listas compartilhadas"}</h2>
+      <h2>{own ? "Minha coleção" : "Listas compartilhadas"}</h2>
       {own && <a className="text-button" href="#/listas">Listas de jogos</a>}
     </div>
     {own && <>
