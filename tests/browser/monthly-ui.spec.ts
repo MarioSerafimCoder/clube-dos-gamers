@@ -1,9 +1,10 @@
 import { expect, test } from "@playwright/test";
 import { defaultAppearance } from "../../shared/appearance";
 import { mkdirSync, writeFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 
 test.use({ serviceWorkers: "block" });
-test("Jogo do mês e ícones aprovados em seis temas, dois modos e telas estreitas", async ({ page, baseURL }) => {
+test("Jogo do mês e ícones aprovados em seis temas, dois modos e telas estreitas", async ({ page, request, baseURL }) => {
   test.setTimeout(240000);
   const headers = { Origin: new URL(baseURL!).origin };
   const signed = await page.request.post("/api/register", { headers, data: {
@@ -19,6 +20,17 @@ test("Jogo do mês e ícones aprovados em seis temas, dois modos e telas estreit
   const created = await page.request.post("/api/cycles", { headers, data: { game: gameId, month: "2017-04" } });
   expect(created.ok()).toBeTruthy();
   const cycle = (await created.json()).id;
+  const participant = await request.post("/api/register", { headers, data: {
+    name: "Lia Prado", email: "monthly-player@example.test", password: "senha-local-e2e-123456!",
+  } });
+  expect(participant.ok()).toBeTruthy();
+  const photo = await request.post("/api/images", {
+    headers: { ...headers, "Content-Type": "image/jpeg" }, data: await readFile("tests/fixtures/photo.jpg"),
+  });
+  expect(photo.ok()).toBeTruthy();
+  const { id: avatar } = await photo.json();
+  expect((await request.put("/api/profile", { headers, data: { name: "Lia Prado", nickname: "lia", bio: "", avatar } })).ok()).toBeTruthy();
+  expect((await request.put(`/api/cycles/${cycle}/progress`, { headers, data: { status: "playing" } })).ok()).toBeTruthy();
   let mediaPreview: { platform: string; title: string } | null = null;
   await page.route("**/monthly-scene-fixture.jpg", route => route.fulfill({ path: "tests/fixtures/gameplay.png", contentType: "image/png" }));
   await page.route("**/monthly-cover-fixture.png", route => route.fulfill({ path: "tests/fixtures/gameplay.png", contentType: "image/png" }));
@@ -80,6 +92,12 @@ test("Jogo do mês e ícones aprovados em seis temas, dois modos e telas estreit
       if (theme === "modern" && mode === "light") await playing.click();
       await expect(playing).toHaveAttribute("aria-pressed", "true");
       await expect(playing).toBeEnabled();
+      const players = screen.locator(".monthly-players");
+      const portrait = players.getByRole("link", { name: "Lia Prado" }).locator(".avatar img");
+      await portrait.scrollIntoViewIfNeeded();
+      await expect(portrait).toHaveAttribute("src", `/api/images/${avatar}`);
+      await expect.poll(() => portrait.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+      await expect(players.getByRole("link", { name: /Teste visual mensal/ }).locator(".avatar")).toHaveText("TV");
       await page.evaluate(() => { (document.activeElement as HTMLElement)?.blur(); window.scrollTo(0, 0); });
       await page.screenshot({ fullPage: true, path: `.local/screenshots/monthly-ui/${theme}-${mode}.png` });
       if (theme === "modern" && mode === "light") for (const [platform, kind] of [["Super Nintendo", "snes"], ["PlayStation", "disc"], ["Game Boy", "gb"], ["Game Boy Color", "gbc"], ["Mega Drive", "megadrive"], ["GameCube", "minidisc"], ["PSP", "umd"], ["PC", "cover"]]) {

@@ -1,5 +1,9 @@
 # Estado do Clube dos Gamers
 
+## Fotos dos participantes na ficha mensal
+
+“Quem está jogando” exibe a foto de perfil cadastrada de cada participante, com iniciais quando a foto estiver ausente ou indisponível. Reutiliza o diretório de membros e a rota privada de imagens, com carregamento sob demanda e revalidação pelo cache HTTP existente. Cada imagem carregada ou revalidada pode consumir uma requisição Worker e a leitura D1 já prevista pela rota, sem novos recursos, serviços ou dependências. Validados localmente `pnpm typecheck`, os 98 testes de `pnpm test` e o cenário Chromium nos seis temas e dois modos, com foto real de outro integrante e alternativa sem foto. Publicação pendente da verificação das franquias compartilhadas.
+
 ## Ficha mensal com arte do jogo
 
 A ficha apresenta a capa cadastrada em destaque, um pequeno ícone da mídia e um cenário horizontal quando os metadados existentes contêm banner, arte ou captura. A galeria usa até três imagens já cadastradas, com carregamento direto e preguiçoso. A administração permite cadastrar o banner e as capturas por URL HTTPS, usando a operação de edição existente. Superfícies de ação continuam sólidas e legíveis. Sem novas consultas, integrações, dependências ou custo adicional.

@@ -271,7 +271,7 @@ function LocalGamePage({
           {participants.data?.map((p) => (
             <div className="list-row" key={p.member}>
               <a href={"#/perfil/" + p.member}>
-                <Avatar person={peopleById.get(p.member)} initialsOnly /> {peopleById.get(p.member)?.name ?? "Integrante"}
+                <Avatar person={peopleById.get(p.member)} /> {peopleById.get(p.member)?.name ?? "Integrante"}
               </a>
               <span className="badge">{progressNames[p.status]}</span>
             </div>
