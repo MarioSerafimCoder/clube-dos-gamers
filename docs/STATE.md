@@ -6,6 +6,8 @@ A Home, a ficha do jogo do mês, a central e o acervo do clube usam as mídias f
 
 Os cinco arquivos PNG recortados somam 783.484 bytes e são servidos sob demanda pelos Static Assets dedicados. Dados de participantes, encontro e acervo usados como contexto no Início ou no catálogo vêm do cache privado da sessão, quando disponíveis. Novas miniaturas de integrantes usam iniciais locais. As capas adicionais da indicação, do acervo em cache e da ampliação usam carregamento direto, sem fallback de proxy. Nenhuma chamada adicional de API ou operação D1, migration, serviço, dependência ou custo financeiro adicional. Validados `pnpm typecheck`, build, 98 testes automatizados e 31 cenários Chromium entre a suíte de revisão e as reexecuções direcionadas. O proprietário confirmou Workers Free e autorizou a publicação. [Experiência](UX.md) · [Design system](DESIGN_SYSTEM.md) · [Temas](THEMES.md)
 
+O commit `1adb51f` está na main. Worker dedicado publicado na versão `4ec11be7-3814-48b1-a3b2-7d0916d1c7cd`, com domínio e cron existentes. O domínio oficial respondeu 200 e os bundles JS, CSS e cinco PNGs corresponderam byte a byte ao build local. Sessão, jogo atual e feed devolveram 401 com cache no-store, private sem autenticação. Teste em aparelho físico permanece pendente.
+
 ## Identidade visual dos seis temas · 18/12/2026
 
 Início, Jogos, Clube, Criar e a navegação reutilizam os acabamentos de cada perfil nos modos claro e escuro. O cabeçalho do Mega Drive separa as marcas e os controles, e as seis barras inferiores preservam espaço entre as áreas de toque. O novo cenário Chromium compara as rotas a 320 e 390 px. Somente estilos, testes e documentação, sem mudança de API, dependências, dados ou custos. [Contrato dos temas](THEMES.md)
