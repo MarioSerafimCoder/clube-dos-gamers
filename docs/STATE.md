@@ -4,6 +4,8 @@
 
 A ficha apresenta a capa cadastrada em destaque, um pequeno ícone da mídia e um cenário horizontal quando os metadados existentes contêm banner, arte ou captura. A galeria usa até três imagens já cadastradas, com carregamento direto e preguiçoso. A administração permite cadastrar o banner e as capturas por URL HTTPS, usando a operação de edição existente. Superfícies de ação continuam sólidas e legíveis. Sem novas consultas, integrações, dependências ou custo adicional.
 
+Publicação do commit `583bf84` no Worker dedicado, versão `3e991fc2-61a3-4158-9239-0bab0c171299`. Typecheck, 98 testes e cenário Chromium dos seis temas nos dois modos aprovados. Domínio e bundles responderam 200; API privada retornou 401 sem sessão.
+
 ## Cartão compacto do Início
 
 Por decisão do proprietário, o Início e sua prévia de temas voltam ao cartão compacto com capa, título, plataforma, ano e “Ver detalhes”. O lembrete de indicação fica na central Clube. As mídias físicas permanecem na ficha, central e estante. Sem novas consultas, dependências ou custo adicional.
