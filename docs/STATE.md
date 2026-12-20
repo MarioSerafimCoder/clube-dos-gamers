@@ -1,5 +1,9 @@
 # Estado do Clube dos Gamers
 
+## Cartão compacto do Início
+
+Por decisão do proprietário, o Início e sua prévia de temas voltam ao cartão compacto com capa, título, plataforma, ano e “Ver detalhes”. O lembrete de indicação fica na central Clube. As mídias físicas permanecem na ficha, central e estante. Sem novas consultas, dependências ou custo adicional.
+
 ## Revisão UX/UI e estante de mídias · 19/12/2026
 
 A Home, a ficha do jogo do mês, a central e o acervo do clube usam as mídias físicas em pixel art fornecidas pelo proprietário. A ficha prioriza o progresso e a nota, inclui ampliação da mídia, mostra participantes com avatares e etapas numeradas. A estante usa cartuchos e discos conforme a plataforma identificada. A área de perfil recebeu abas em duas colunas, indicação de XP restante, rótulo de conquistas e atalho para o álbum de cartas. A central destaca a decisão pendente e mostra os três espaços de indicação. O catálogo pode apresentar jogos anteriores já carregados quando a busca externa falha. Os seis temas receberam ajustes compartilhados de tipografia, alvos de toque, contraste visual e espaçamento. As confirmações e os controles administrativos continuam protegidos no servidor.

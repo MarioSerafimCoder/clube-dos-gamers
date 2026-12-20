@@ -139,7 +139,7 @@ for (const theme of themes) for (const mode of ["light", "dark"] as const) {
       await expect(page.getByRole("heading", { name: "Configurações" })).toBeVisible();
       await page.screenshot({ path: `${captureDir}/${theme}-${mode}-settings.png`, animations: "disabled" });
       await page.goto("/#/");
-      await checkAction(page.getByRole("link", { name: "Acompanhar jogo" }));
+      await checkAction(page.getByRole("link", { name: "Ver detalhes" }));
       await page.screenshot({ path: `${captureDir}/${theme}-${mode}-home.png`, animations: "disabled" });
     }
   });
@@ -211,9 +211,8 @@ test("prévia dos temas mostra o jogo atual e a capa real com uma consulta compa
   await expect(preview.locator(".game-cover img")).toHaveAttribute("src", "/icon.svg");
   await expect(preview.locator(".game-cover img")).toHaveAttribute("alt", "Capa de Corrida do Horizonte");
   await expect.poll(() => preview.locator(".game-cover img").evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
-  await expect(preview.locator(".platform-media")).toHaveAttribute("data-media", "disc");
-  await expect(preview.locator(".media-shell")).toHaveAttribute("src", "/design/game-media/disc.png");
-  await expect(preview.locator(".game-cover img")).toHaveCSS("object-fit", "cover");
+  await expect(preview.locator(".platform-media")).toHaveCount(0);
+  await expect(preview.locator(".game-cover img")).toHaveCSS("object-fit", "contain");
   for (const label of Object.values(consoleThemes).map(theme => theme.name)) {
     await page.getByRole("button", { name: label, exact: true }).click();
     await expect(preview.locator(".month-card h2")).toHaveText(game.title);

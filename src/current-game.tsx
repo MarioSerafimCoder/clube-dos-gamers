@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 import { json, progressNames, readCachedQuery, useQuery, type Cycle, type GameDetails } from "./api";
 import { GameMedia } from "./game-media";
 import { useClub } from "./context";
-import { Avatar, ErrorBox, Loading } from "./ui";
+import { Avatar, ErrorBox, GameCover, Loading } from "./ui";
 
 export function CurrentGame({ compact = false, active = true }: { compact?: boolean; active?: boolean }) {
   const { version, member } = useClub(), query = useQuery<Cycle>("/cycles/current", version, true);
@@ -35,9 +35,19 @@ export function CurrentGameCard({ game, compact = false, error, retry }: {
   const myProgress = game.myProgress ?? (myRating != null ? "tried" : null);
   const action = game.phase === "closed" ? "Ver resultado" : myProgress === "playing" ? "Atualizar progresso"
     : (myProgress === "finished" || myProgress === "tried") && myRating == null ? "Avaliar jogo" : "Acompanhar jogo";
-  return <section className={"month-card month-with-media " + (compact ? "compact" : "")}>
+  if (compact) return <section className="month-card compact">
     <ErrorBox error={error} retry={retry} />
-    <div className="month-content"><small className="eyebrow">Jogo do mês{compact && game.month ? " · " + new Intl.DateTimeFormat("pt-BR", {month: "short", year: "numeric", timeZone: "UTC"}).format(new Date(game.month + "-01T00:00:00Z")) : ""}</small><h2>{game.title}</h2>
+    <div className="month-content">
+      <small className="eyebrow">Jogo do mês{game.month ? " · " + game.month.split("-").reverse().join("/") : ""}</small>
+      <h2>{game.title}</h2>
+      <p className="muted">{game.year} <span>·</span> {game.platform}</p>
+      <a className="button cream" href={"#/ciclo/" + game.id}>Ver detalhes <span>→</span></a>
+    </div>
+    <GameCover cover={details.cover} title={game.title} />
+  </section>;
+  return <section className="month-card month-with-media">
+    <ErrorBox error={error} retry={retry} />
+    <div className="month-content"><small className="eyebrow">Jogo do mês</small><h2>{game.title}</h2>
       <p className="muted month-meta">{game.year} · {game.platform}</p>
       <p className="month-progress">Meu progresso: <strong>{progressNames[myProgress ?? "new"]}</strong>{myRating != null ? " · " + myRating + "/5" : ""}</p>
       {!!game.participants && <div className="month-community">
@@ -45,9 +55,9 @@ export function CurrentGameCard({ game, compact = false, error, retry }: {
         <p>{participation.playing ?? 0} jogando · {participation.finished ?? 0} zeraram</p>
       </div>}
       <a className="button cream" href={"#/ciclo/" + game.id}>{action} <span>→</span></a>
-      {compact && game.meeting && game.phase !== "closed" && <a className="month-meeting-link" href={"#/encontro/" + game.meeting}>Ver encontro →</a>}</div>
-    <div className="month-media"><GameMedia platform={game.platform} cover={details.cover} title={game.title} priority={!compact} /></div>
-    {!compact && <footer>{game.participants} {game.participants === 1 ? "integrante participando" : "integrantes participando"}
-      <span>{participation.playing ?? 0} jogando · {participation.tried ?? 0} experimentaram · {participation.finished ?? 0} finalizaram</span></footer>}
+    </div>
+    <div className="month-media"><GameMedia platform={game.platform} cover={details.cover} title={game.title} priority /></div>
+    <footer>{game.participants} {game.participants === 1 ? "integrante participando" : "integrantes participando"}
+      <span>{participation.playing ?? 0} jogando · {participation.tried ?? 0} experimentaram · {participation.finished ?? 0} finalizaram</span></footer>
   </section>;
 }

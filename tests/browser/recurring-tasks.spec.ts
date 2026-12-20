@@ -224,6 +224,8 @@ test("Clube prioriza decisões abertas e mantém respostas acessíveis", async (
   await page.route("**/api/**", async route => {
     const path = new URL(route.request().url()).pathname;
     if (path === "/api/me") return route.fulfill({json: member});
+    if (path === "/api/cycles/current") return route.fulfill({json: {id: 11, title: "Jogo atual", platform: "Super Nintendo", year: 1995, month: "2026-12", details: "{}", participation: "{}"}});
+    if (path === "/api/posts") return route.fulfill({json: {items: [], next: null, revision: 1}});
     if (path === "/api/club/month") return route.fulfill({json: finished ? {poll: null, meeting: null, draw: {winnerTitle: "Jogo A"}} : {poll, meeting}});
     return route.fulfill({json: []});
   });
@@ -235,6 +237,11 @@ test("Clube prioriza decisões abertas e mantém respostas acessíveis", async (
   await page.reload();
   await expect(voting.getByRole("button", {name: "Indicar um jogo"})).toHaveClass(/primary/);
   await expect(page.getByRole("link", {name: "Ver minha resposta"})).toHaveClass(/secondary/);
+  await page.goto("/#/");
+  await expect(page.getByRole("link", {name: /Ver detalhes/})).toBeVisible();
+  await expect(page.getByText("Indique o próximo jogo", {exact: true})).toHaveCount(0);
+  await expect(page.locator(".home-pending")).toHaveCount(0);
+  await page.goto("/#/clube");
   poll.myNominations = 3;
   await page.reload();
   await expect(voting.getByRole("link", {name: "Ver indicações e resultados"})).toBeVisible();

@@ -42,7 +42,7 @@ test("Mega Drive preserva o conteúdo e aplica o visual aprovado nas cinco área
     expect(before.content).toBe('""');
   };
   const game = page.locator(".month-card.compact");
-  const details = game.getByRole("link", { name: /Acompanhar jogo/ });
+  const details = game.getByRole("link", { name: /Ver detalhes/ });
   const expectDetailsWithinFrame = async () => {
     await expect(details).toBeVisible();
     expect(await details.evaluate(link => {
@@ -57,6 +57,8 @@ test("Mega Drive preserva o conteúdo e aplica o visual aprovado nas cinco área
   await expect(page.getByRole("heading", { name: "Início", level: 1 })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Feed do clube", level: 2 })).toBeVisible();
   await expect(game.getByRole("heading")).toHaveText("Horizonte de Aço");
+  await expect(game.locator(".platform-media, .month-progress, .month-community")).toHaveCount(0);
+  await expect(game.locator(":scope > .game-cover")).toHaveCount(1);
   await expect(page.locator(".home-route .post").first()).toContainText("finalmente passei");
   await expect(home).toHaveCSS("color", selected);
   await expectSymbol(home, "home");
