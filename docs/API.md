@@ -55,7 +55,7 @@ A tela deve ocultar texto, link e fotos de posts com spoiler até o clique. Vinc
 | GET /cycles/:id/participants | Apenas Membros com progresso em playing, tried ou finished e nota opcional. |
 | PUT /cycles/:id/progress | `{status}` em new, playing, tried, finished, skip. |
 | PUT /cycles/:id/rating | `{score}`, inteiro de 1 a 5. |
-| GET /club/month | Projeção com `cycle`, `poll` aberta, `meeting`, `draw` e `openCycles`. Prioriza o encontro vinculado ao jogo em destaque. Sem vínculo, considera encontros gerais no mês civil de Fortaleza. `poll.myNominations` conta as indicações da sessão e `meeting.myAvailability` indica se a sessão marcou horário. |
+| GET /club/month | Projeção com `cycle`, `poll` aberta, `meeting`, `draw` e `openCycles`. Prioriza qualquer encontro em andamento, inclusive de ciclo anterior. Em seguida considera o encontro vinculado ao jogo em destaque. Sem vínculo, considera encontros gerais no mês civil de Fortaleza. `poll.myNominations` conta as indicações da sessão e `meeting.myAvailability` indica se a sessão marcou horário. |
 | GET /polls/monthly | Detalhe da primeira rodada de indicações aberta, com autor de cada entrada. Responde `null` quando a janela estiver fechada. |
 | GET ou POST /polls | Lista por before. Administrador cria com `{title,opens,closes}`. |
 | GET /nominations | Banco histórico de indicações, paginado por before. |
@@ -216,12 +216,13 @@ Todas as rotas abaixo usam o prefixo `/api` e exigem conta ativa. As mutações 
 | Método e rota | Autorização e contrato |
 | --- | --- |
 | GET /credential/qr | Titular ativo. Devolve o QR original da primeira aprovação. Apenas leitura. A rota PUT foi removida. |
-| POST /admin/credential | Administração. Recebe `{qr,meeting}` e devolve nome e número para conferência. Exige membro ativo e elegível no encontro em andamento, com presença ainda pendente. A confirmação usa PUT /meetings/:id/attended e revalida a elegibilidade. |
+| POST /admin/credential | Administração. Recebe `{qr,meeting}` e devolve ID, nome e número para conferência. Exige membro ativo e elegível no encontro em andamento, com presença ainda pendente. A confirmação usa PUT /meetings/:id/attended e revalida a elegibilidade. |
 | POST /admin/credentials/export | Administração ativa. Recebe `{}` e retorna `cards` com `name`, `number`, `joined` (segundos Unix) e `qr` original de todos os integrantes ativos com QR emitido, inclusive administradores. Cada registro exportado é auditado no mesmo lote. O painel monta até 24 SVGs por página. |
 | PUT /admin/meetings/:id/revoke | Administração. `{member,reason}` remove check-in enquanto o encontro está em andamento. Se o Final Score já foi publicado, a auditoria indica se o integrante tem cédula publicada e preserva o resultado. Após o encerramento, usar a correção de ausências. |
 | PUT /admin/contributions/:id/validate | Administração. Confirma o item de um presente no encontro em curso. O item validado fica preservado. |
-| GET /meetings/:id/lobby | Presente ou administração. Retorna jogo, mês, estado, turno, revisão, participantes, marcas próprias em JSON e resultado publicado. |
-| PUT /meetings/:id/lobby | Administração usa `{action:"start",order:[ids]}`, `{action:"next",revision,member}` ou `{action:"reveal",revision}`. O jogador usa `{action:"draft" ou "done",revision,marks:[…]}` ou `{action:"waive",revision,confirmed:true}`. Em conflito 409, atualizar a sala. Só o rascunho aceita null nas cinco posições. |
+| GET /meetings/:id/lobby | Presente ou administração. Retorna jogo, mês, estado, turno, `startedTurn`, `turnBlocked`, revisão, participantes, marcas próprias em JSON, comentário próprio e resultado publicado. A mesa de recepção pode ser montada por qualquer membro ativo a partir de GET /meetings/:id. |
+| PUT /meetings/:id/lobby | Administração usa `{action:"start",order:[ids]}`, `{action:"next",revision,member}` ou `{action:"reveal",revision}`. Só o jogador da vez pode enviar `{action:"start_turn",revision}`; durante seu turno usa `{action:"draft" ou "done",revision,marks:[…],comment?}` (comentário opcional de até 1000 caracteres) ou `{action:"waive",revision,confirmed:true}`. Após a resolução, o próximo elegível pode iniciar. A administração pode enviar `{action:"block_turn" ou "release_turn" ou "interrupt_turn",revision,reason}`. Interromper devolve o jogador pendente ao fim da fila e preserva seus dados; se estiver sozinho, poderá reiniciar. Cada ação exige revisão atual. Em conflito 409, atualizar a sala. Só o rascunho aceita null nas cinco posições. |
+| GET /admin/meetings/:id/summary | Administração. Contadores de presenças, ausências previstas, contribuições, avaliações concluídas e pendentes e publicação, enquanto o encontro está em andamento. |
 | GET /verdicts/:id | ID de encontro. Retorna null até publicar. Depois inclui jogo, ciclo, encontro, nota, categorias e avaliações completas. |
 | GET /official/:provider/:id | Fichas club e igdb. Retorna os resultados oficiais do jogo, inclusive sem veredito. |
 | GET /hall | Resultados com nota e posição compartilhada nos empates. |

@@ -12,7 +12,7 @@ test("O cron só libera o Lobby com plano gratuito explícito e métricas comple
       run:async()=>{proof=value; reserved=0;},
       first:async()=> {
         if (!sql.includes("INSERT INTO lobby_quota_reservation")) return proof;
-        if (reserved >= 256) return null;
+        if (reserved >= 2048) return null;
         return { reserved: reserved += 8 };
       },
     })})},
@@ -31,8 +31,13 @@ test("O cron só libera o Lobby com plano gratuito explícito e métricas comple
   assert.equal(await readCollectiblesQuota(env),true);
   assert.equal(JSON.parse(proof).reason,"verified");
   assert.equal(calls,2);
-  for (let i=1;i<256;i++) assert.equal(await readLobbyQuota(env),true);
-  assert.equal(reserved,256);
+  for (let i=0;i<20;i++) assert.equal(await readLobbyQuota(env,false),true);
+  for (let minute=0;minute<90;minute++) {
+    const members=await Promise.all(Array.from({length:20},()=>readLobbyQuota(env)));
+    assert.ok(members.every(Boolean), "20 integrantes compartilham a prova e a reserva");
+  }
+  for (let i=1801;i<2048;i++) assert.equal(await readLobbyQuota(env),true);
+  assert.equal(reserved,2048);
   assert.equal(await readLobbyQuota(env),false);
   assert.equal(await readCollectiblesQuota(env),true);
   env.LOBBY_QUOTA_ACCOUNT_ID="b".repeat(32);

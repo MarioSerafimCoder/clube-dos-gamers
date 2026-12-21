@@ -22,7 +22,7 @@ export type Result = {
   score: number | null;
   categories: number[];
   count: number;
-  ballots: { member: string; name: string; marks: number[]; score: number }[];
+  ballots: { member: string; name: string; marks: number[]; score: number; comment?: string }[];
 };
 const format = (n: number | null) => (n === null ? "Sem veredito" : n.toFixed(1).replace(".", ",") + "/10");
 
@@ -46,6 +46,7 @@ export function Verdict({
           </small>
         </div>
       </div>
+      {result.score !== null && <p><a href="#/clube">Registrado no Hall dos Clássicos</a></p>}
       {result.categories.map((value, i) => (
         <div className="score-category" key={i}>
           <div className="row between">{categories[i]} <strong>{format(value)}</strong></div>
@@ -63,6 +64,7 @@ export function Verdict({
               {categories[i]} <strong>{n}/10</strong>
             </div>
           ))}
+          {b.comment && <p className="prose">{b.comment}</p>}
         </details>
       ))}</details>}
     </section>

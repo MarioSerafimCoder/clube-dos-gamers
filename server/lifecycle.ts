@@ -45,6 +45,24 @@ lifecycle.put("/admin/cycles/:id/phase", async (c) => {
   return c.json(updated.results[0]);
 });
 
+lifecycle.get("/admin/meetings/:id/summary", async (c) => {
+  admin(c);
+  const meeting = id.parse(Number(c.req.param("id")));
+  const summary = await stmt(c, `SELECT
+    (SELECT count(*) FROM verified_attendance WHERE meeting=m.id) present,
+    (SELECT count(*) FROM meeting_roster r WHERE r.meeting=m.id AND NOT EXISTS(
+      SELECT 1 FROM verified_attendance v WHERE v.meeting=r.meeting AND v.member=r.member)) absent,
+    (SELECT count(*) FROM contributions WHERE meeting=m.id AND validator IS NOT NULL) contributions,
+    CASE WHEN s.published IS NOT NULL THEN json_array_length(s.ballots)
+      ELSE (SELECT count(*) FROM score_players WHERE meeting=m.id AND state='done') END done,
+    CASE WHEN s.published IS NOT NULL THEN 0
+      ELSE (SELECT count(*) FROM score_players WHERE meeting=m.id AND state IN ('waiting','draft')) END pending,
+    s.published IS NOT NULL published
+    FROM meetings m LEFT JOIN score_sessions s ON s.meeting=m.id WHERE m.id=? AND m.phase='in_progress'`, meeting).first();
+  if (!summary) fail(409, "Encontro indisponível para encerramento.");
+  return c.json(summary);
+});
+
 lifecycle.get("/admin/meetings/:id/absences", async (c) => {
   admin(c);
   const meeting = id.parse(Number(c.req.param("id")));

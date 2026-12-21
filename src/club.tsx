@@ -24,7 +24,7 @@ export function ClubPage() {
   const poll = currentPoll && currentPoll.closes > Date.now() / 1000 ? currentPoll : null;
   const meeting = month.data?.meeting;
   const answered = meeting?.planning ? !!meeting.myAvailability : !!meeting?.myAttendance;
-  const pendingMeeting = meeting && !answered && (meeting.planning || meeting.starts > Date.now() / 1000);
+  const pendingMeeting = meeting && !answered && (meeting.planning || meeting.phase === "scheduled");
   const canNominate = (poll?.myNominations ?? 0) < 3;
   const pendingPoll = poll && poll.closes > Date.now() / 1000 && canNominate;
   const meetingLive = meeting?.phase === "in_progress";
@@ -131,7 +131,7 @@ function MeetingStatus({ meeting }: { meeting: Meeting }) {
       {meeting.myAvailability ? "Disponibilidade registrada" : "Disponibilidade aberta"} · {meeting.slotCount ?? 0} opções de data
     </p> : <>
       <p className="muted">{meetingDate(meeting.starts)} · {meeting.location}</p>
-      <p className="muted">{meeting.phase === "completed" ? "Realizado" : meeting.phase === "in_progress" ? "Em andamento" : past ? "Horário previsto passou" : "Confirmado"}{meeting.myAttendance ? " · Sua resposta: " + attendanceLabels[meeting.myAttendance] : ""}</p>
+      <p className="muted">{meeting.phase === "completed" ? "Realizado" : meeting.phase === "in_progress" ? "Em andamento" : past && meeting.phase === "scheduled" ? "Aguardando início" : "Confirmado"}{meeting.myAttendance ? " · Sua resposta: " + attendanceLabels[meeting.myAttendance] : ""}</p>
     </>}
   </>;
 }

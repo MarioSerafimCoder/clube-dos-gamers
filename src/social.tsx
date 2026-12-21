@@ -18,6 +18,7 @@ const celebrationCue = (event: Celebration): FeedbackCue => event.kind === "achi
 
 export function CelebrationCenter({ onActive, route }: { onActive: (value: boolean) => void; route: string }) {
   const { member, playFeedback, peopleById } = useClub();
+  const meetingOpen = /^\/?encontro\//.test(route);
   const enabled = member.status === "active" && !member.disabled?.includes("journey");
   const query = useQuery<Celebration[]>(enabled ? "/celebrations" : null);
   const [queue, setQueue] = useState<Celebration[]>([]), [active, setActive] = useState<Celebration | null>(null), [retry, setRetry] = useState(0);
@@ -63,7 +64,7 @@ export function CelebrationCenter({ onActive, route }: { onActive: (value: boole
   }, [enabled, member.id]);
   useEffect(() => {
     const event = queue[0];
-    if (!event || active || finishing.current) return;
+    if (meetingOpen || !event || active || finishing.current) return;
     let current = true;
     api<{ claimed: boolean }>("/celebrations/" + event.id + "/claim", "PUT", { client: client.current }).then(({ claimed }) => {
       if (!current) return;
@@ -83,11 +84,11 @@ export function CelebrationCenter({ onActive, route }: { onActive: (value: boole
       window.setTimeout(() => { if (current) { setRetry((value) => value + 1); invalidateQueries("/celebrations"); } }, 5000);
     });
     return () => { current = false; };
-  }, [queue[0]?.id, active?.id, retry]);
+  }, [queue[0]?.id, active?.id, retry, meetingOpen]);
   useEffect(() => {
     if (!active) return;
     if (enteredOn.current !== undefined && enteredOn.current !== route) { finish(active); return; }
-    if (modalOpen) return;
+    if (modalOpen || meetingOpen) return;
     if (!displayed.current.has(active.id)) {
       enteredOn.current = route;
       displayed.current.add(active.id);
@@ -96,7 +97,7 @@ export function CelebrationCenter({ onActive, route }: { onActive: (value: boole
     }
     const timer = window.setTimeout(() => finish(active), 4500);
     return () => window.clearTimeout(timer);
-  }, [active?.id, modalOpen, route]);
+  }, [active?.id, modalOpen, route, meetingOpen]);
 
 
   function finish(event: Celebration) {
@@ -112,7 +113,7 @@ export function CelebrationCenter({ onActive, route }: { onActive: (value: boole
       setRetry(value => value + 1);
     });
   }
-  if (!active || modalOpen || (enteredOn.current !== undefined && enteredOn.current !== route)) return null;
+  if (!active || modalOpen || meetingOpen || (enteredOn.current !== undefined && enteredOn.current !== route)) return null;
   const badge = active.kind === "achievement";
   return <aside className={"celebration-toast celebration-rarity-" + (active.rarity ?? "common")} aria-label="Recompensa">
     <div className="celebration-art" aria-hidden="true">{badge ? <AchievementSprite code={active.ref} size={40} recent /> : <Avatar person={peopleById.get(member.id)} />}</div>

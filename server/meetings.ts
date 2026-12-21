@@ -12,7 +12,7 @@ const syncColumns = `m.phase,m.attendance_revision attendance,c.phase cyclePhase
       (c.phase='awaiting_close' OR (s.meeting IS NOT NULL AND s.published IS NULL
         AND m.closed_at>unixepoch()-86400-1800)) THEN 'closed-in-person'
     WHEN m.phase='in_progress' OR (m.phase='scheduled' AND
-      unixepoch() BETWEEN m.starts-1800 AND m.starts+14400) THEN 'waiting'
+      unixepoch()>=m.starts-1800) THEN 'waiting'
   END poll,
   CASE WHEN m.phase='scheduled' AND m.starts>unixepoch()+1800 THEN m.starts-1800-unixepoch() END startIn`;
 const syncTables = `FROM meetings m LEFT JOIN cycles c ON c.id=m.cycle
@@ -56,7 +56,7 @@ meetings.get("/meetings/:id", async (c) => {
   if (!results[0].results.length)
     return c.json({ error: "Encontro ausente" }, 404);
   const { attendance, cyclePhase, poll, startIn, attendance_revision: _revision, ...meeting } = results[0].results[0];
-  const enabled = c.env.READ_LIMITER && ((await readLobbyQuota(c.env)) ?? lobbySyncVerified(c.env));
+  const enabled = c.env.READ_LIMITER && ((await readLobbyQuota(c.env, false)) ?? lobbySyncVerified(c.env));
   return c.json({
     ...meeting,
     sync: { phase: meeting.phase, attendance, cyclePhase, scoreRevision: meeting.scoreRevision,

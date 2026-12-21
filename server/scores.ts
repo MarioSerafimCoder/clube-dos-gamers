@@ -5,13 +5,18 @@ import { admin, body, fail, list, me, router, stmt } from "./core";
 export const scores = router();
 const member = z.string().min(1).max(80);
 const revision = id;
+const comment = z.string().trim().max(1000).optional();
 const marks = z.array(z.number().int().min(0).max(10).nullable()).length(5);
 const command = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("start"), order: z.array(member) }),
   z.strictObject({ action: z.literal("next"), revision, member }),
+  z.strictObject({ action: z.literal("start_turn"), revision }),
+  z.strictObject({ action: z.literal("block_turn"), revision, reason: note.trim().min(1) }),
+  z.strictObject({ action: z.literal("release_turn"), revision, reason: note.trim().min(1) }),
+  z.strictObject({ action: z.literal("interrupt_turn"), revision, reason: note.trim().min(1) }),
   z.strictObject({ action: z.literal("reveal"), revision }),
-  z.strictObject({ action: z.literal("draft"), revision, marks }),
-  z.strictObject({ action: z.literal("done"), revision, marks }),
+  z.strictObject({ action: z.literal("draft"), revision, marks, comment }),
+  z.strictObject({ action: z.literal("done"), revision, marks, comment }),
   z.strictObject({ action: z.literal("waive"), revision, confirmed: z.literal(true) }),
 ]);
 
@@ -24,7 +29,7 @@ scores.get("/credential/qr", async (c) => {
 scores.post("/admin/credential", async (c) => {
   admin(c);
   const { qr, meeting } = await body(c, z.strictObject({ qr: z.string().uuid(), meeting: id }));
-  const row = await stmt(c, `SELECT u.name,mc.number FROM member_credentials mc
+  const row = await stmt(c, `SELECT u.name,mc.number,p.id member FROM member_credentials mc
     JOIN members p ON p.id=mc.member AND p.status='active' JOIN user u ON u.id=p.id
     JOIN meeting_roster r ON r.member=p.id JOIN meetings m ON m.id=r.meeting
     WHERE mc.qr=? AND m.id=? AND m.phase='in_progress' AND mc.joined<=m.starts
@@ -90,7 +95,7 @@ scores.put("/admin/meetings/:id/revoke", async (c) => {
 const expired = "m.phase='completed' AND m.closed_at<=unixepoch()-86400";
 // Capture original integer marks, feed post, cycle status and awards in one SQLite statement.
 const publish = `UPDATE score_sessions AS s SET published=unixepoch(),revision=revision+1,turn=NULL,
-  ballots=(SELECT json_group_array(json_object('member',p.member,'name',p.name,'marks',json(p.marks)))
+  ballots=(SELECT json_group_array(json_object('member',p.member,'name',p.name,'marks',json(p.marks),'comment',coalesce((SELECT e.comment FROM score_entries e WHERE e.meeting=p.meeting AND e.member=p.member),'')))
     FROM score_players p WHERE p.meeting=s.meeting AND p.state='done'),
   score=(SELECT avg(j.value) FROM score_players p,json_each(p.marks) j WHERE p.meeting=s.meeting AND p.state='done')
   WHERE s.published IS NULL AND EXISTS(SELECT 1 FROM meetings m WHERE m.id=s.meeting AND (`;
@@ -120,7 +125,7 @@ scores.get("/hall", (c) =>
   ),
 );
 
-type Ballot = { member: string; name: string; marks: number[] };
+type Ballot = { member: string; name: string; marks: number[]; comment?: string };
 function result(row: { ballots: string; score: number | null; published: number }) {
   const ballots: Ballot[] = JSON.parse(row.ballots);
   const count = ballots.length;
@@ -149,7 +154,7 @@ scores.get("/meetings/:id/lobby", async (c) => {
     stmt(
       c,
       `SELECT m.phase,m.closed_at,m.cycle,c.phase cyclePhase,c.month,g.title,json_extract(g.details,'$.cover') cover,
-      s.revision,s.turn,s.published,s.score,s.ballots FROM meetings m
+      s.revision,s.turn,s.started_turn startedTurn,s.turn_blocked turnBlocked,s.published,s.score,s.ballots FROM meetings m
       LEFT JOIN cycles c ON c.id=m.cycle LEFT JOIN games g ON g.id=c.game LEFT JOIN score_sessions s ON s.meeting=m.id
       WHERE m.id=?1 AND m.phase IN ('in_progress','completed') AND (?2='admin' OR
         EXISTS(SELECT 1 FROM verified_attendance WHERE meeting=?1 AND member=?3))`,
@@ -162,7 +167,8 @@ scores.get("/meetings/:id/lobby", async (c) => {
       `SELECT v.member,u.name,
       CASE WHEN s.published IS NOT NULL THEN v.mode='player' ELSE p.member IS NOT NULL END player,
       CASE WHEN s.published IS NOT NULL THEN e.state ELSE p.state END state,
-      CASE WHEN v.member=?2 THEN p.marks END marks
+      CASE WHEN v.member=?2 THEN p.marks END marks,
+      CASE WHEN v.member=?2 THEN e.comment END comment
       FROM verified_attendance v JOIN user u ON u.id=v.member JOIN members a ON a.id=v.member
       LEFT JOIN score_players p ON p.meeting=v.meeting AND p.member=v.member
       LEFT JOIN score_entries e ON e.meeting=v.meeting AND e.member=v.member
@@ -227,6 +233,43 @@ scores.put("/meetings/:id/lobby", async (c) => {
       ).first())
     )
       conflict();
+  } else if (input.action === "block_turn" || input.action === "release_turn" || input.action === "interrupt_turn") {
+    admin(c);
+    const interrupt = input.action === "interrupt_turn";
+    const block = input.action === "block_turn";
+    const [audited, changed] = await c.env.DB.batch([
+      stmt(c, `INSERT INTO club_admin_audit(actor,action,subject,detail)
+        SELECT ?3,?4,CAST(s.meeting AS TEXT),json_object('member',s.turn,'reason',?5)
+        FROM score_sessions s JOIN meetings m ON m.id=s.meeting
+        JOIN score_players p ON p.meeting=s.meeting AND p.member=s.turn
+        WHERE s.meeting=?1 AND s.revision=?2 AND s.published IS NULL AND m.phase='in_progress'
+        AND p.state IN ('waiting','draft') AND (?6=1 OR s.turn_blocked<>?7) RETURNING id`,
+        key, input.revision, me(c), "score." + input.action, input.reason, Number(interrupt), Number(block)),
+      stmt(c, `UPDATE score_sessions SET revision=revision+1,
+        turn_blocked=?3,
+        started_turn=CASE WHEN ?4=1 THEN NULL ELSE started_turn END,
+        lineup=CASE WHEN ?4=1 THEN json_insert(
+          (SELECT json_group_array(value) FROM (SELECT value FROM json_each(lineup)
+          WHERE value<>turn ORDER BY key)), '$[#]', turn) ELSE lineup END,
+        turn=CASE WHEN ?4=1 THEN coalesce(
+          (SELECT p.member FROM score_players p LEFT JOIN json_each(lineup) j ON j.value=p.member
+            WHERE p.meeting=?1 AND p.member<>turn AND p.state IN ('waiting','draft')
+            ORDER BY j.key IS NULL,j.key,(SELECT verified_at FROM verified_attendance WHERE meeting=p.meeting AND member=p.member),p.member LIMIT 1), turn) ELSE turn END
+        WHERE meeting=?1 AND revision=?2 AND changes()=1 RETURNING revision`,
+        key, input.revision, Number(block), Number(interrupt)),
+    ]);
+    if (!audited.results.length || !changed.results.length) conflict();
+  } else if (input.action === "start_turn") {
+    const row = await stmt(c, `UPDATE score_sessions SET turn=?3,started_turn=?3,revision=revision+1
+      WHERE meeting=?1 AND revision=?2 AND published IS NULL AND turn_blocked=0
+      AND ((turn=?3 AND started_turn IS NULL) OR (
+        NOT EXISTS(SELECT 1 FROM score_players p WHERE p.meeting=?1 AND p.member=turn AND p.state IN ('waiting','draft'))
+        AND ?3=(SELECT p.member FROM score_players p LEFT JOIN json_each(lineup) j ON j.value=p.member
+          WHERE p.meeting=?1 AND p.state IN ('waiting','draft') ORDER BY j.key IS NULL,j.key,(SELECT verified_at FROM verified_attendance WHERE meeting=p.meeting AND member=p.member),p.member LIMIT 1)))
+      AND EXISTS(SELECT 1 FROM meetings m JOIN score_players p ON p.meeting=m.id
+        WHERE m.id=?1 AND m.phase='in_progress' AND p.member=?3 AND p.state IN ('waiting','draft'))
+      RETURNING revision`, key, input.revision, me(c)).first();
+    if (!row) conflict();
   } else if (input.action === "next") {
     admin(c);
     const row = await stmt(
@@ -235,7 +278,9 @@ scores.put("/meetings/:id/lobby", async (c) => {
       WHERE meeting=?1 AND revision=?2 AND published IS NULL
       AND EXISTS(SELECT 1 FROM meetings WHERE id=?1 AND phase='in_progress')
       AND NOT EXISTS(SELECT 1 FROM score_players WHERE meeting=?1 AND member=score_sessions.turn AND state IN ('waiting','draft'))
-      AND EXISTS(SELECT 1 FROM score_players WHERE meeting=?1 AND member=?3 AND state IN ('waiting','draft'))
+      AND ?3=(SELECT p.member FROM score_players p LEFT JOIN json_each(lineup) j ON j.value=p.member
+        WHERE p.meeting=?1 AND p.state IN ('waiting','draft')
+        ORDER BY j.key IS NULL,j.key,(SELECT verified_at FROM verified_attendance WHERE meeting=p.meeting AND member=p.member),p.member LIMIT 1)
       RETURNING revision`,
       key,
       input.revision,
@@ -253,7 +298,7 @@ scores.put("/meetings/:id/lobby", async (c) => {
         AND EXISTS(SELECT 1 FROM meetings m JOIN score_players p ON p.meeting=m.id
           WHERE m.id=?1 AND p.member=?3 AND p.state<>'waived'
           AND (p.state<>'done' OR ?4='done')
-          AND ((m.phase='in_progress' AND (turn=?3 OR p.state='done'))
+          AND ((m.phase='in_progress' AND ((turn=?3 AND started_turn=?3 AND turn_blocked=0) OR p.state='done'))
             OR (m.phase='completed' AND m.closed_at>unixepoch()-86400))) RETURNING revision`,
         key,
         input.revision,
@@ -262,12 +307,14 @@ scores.put("/meetings/:id/lobby", async (c) => {
       ),
       stmt(
         c,
-        `INSERT INTO score_entries(meeting,member,state,marks) SELECT ?,?,?,? WHERE changes()=1
-        ON CONFLICT(meeting,member) DO UPDATE SET state=excluded.state,marks=excluded.marks`,
+        `INSERT INTO score_entries(meeting,member,state,marks,comment) SELECT ?,?,?,?,coalesce(?,'') WHERE changes()=1
+        ON CONFLICT(meeting,member) DO UPDATE SET state=excluded.state,marks=excluded.marks,comment=coalesce(?,score_entries.comment)`,
         key,
         me(c),
         state,
         JSON.stringify(values),
+        input.action === "waive" ? "" : input.comment ?? null,
+        input.action === "waive" ? "" : input.comment ?? null,
       ),
     ]);
     if (!changed.results.length) conflict();

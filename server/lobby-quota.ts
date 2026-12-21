@@ -197,7 +197,7 @@ export async function readCollectiblesQuota(env:Bindings): Promise<boolean> {
   }
 }
 
-export async function readLobbyQuota(env:Bindings) {
+export async function readLobbyQuota(env:Bindings, reserve = true) {
   if (!env.LOBBY_QUOTA_API_TOKEN) return undefined;
   if (!env.LOBBY_QUOTA_ACCOUNT_ID || !env.LOBBY_QUOTA_API_TOKEN || !env.READ_LIMITER) return false;
   try {
@@ -205,12 +205,13 @@ export async function readLobbyQuota(env:Bindings) {
     const now = Date.now();
     if (proof.account !== env.LOBBY_QUOTA_ACCOUNT_ID || proof.checked > now || proof.until <= now ||
         proof.until > proof.checked + lifetime || dayStart(now) !== dayStart(proof.checked)) return false;
+    if (!reserve) return true;
     const local = permits.get(proof.account);
     if (local?.checked === proof.checked && local.remaining > 0) {
       local.remaining--;
       return true;
     }
-    // 256 starts per proof, amortized in blocks of 8. An unused block expires with the proof.
+    // 2048 starts per proof, amortized in blocks of 8. An unused block expires with the proof.
     const reservation = await env.DB.prepare(`INSERT INTO lobby_quota_reservation(singleton,account,checked,reserved)
       SELECT 1,?1,?2,8 FROM settings WHERE key=?3 AND json_valid(value)
         AND json_extract(value,'$.account')=?1 AND json_extract(value,'$.checked')=?2
@@ -218,7 +219,7 @@ export async function readLobbyQuota(env:Bindings) {
       ON CONFLICT(singleton) DO UPDATE SET account=excluded.account,checked=excluded.checked,
         reserved=CASE WHEN lobby_quota_reservation.account=?1 AND lobby_quota_reservation.checked=?2 THEN reserved+8 ELSE 8 END
       WHERE lobby_quota_reservation.account<>?1 OR lobby_quota_reservation.checked<?2
-        OR (lobby_quota_reservation.checked=?2 AND reserved<=248) RETURNING reserved`)
+        OR (lobby_quota_reservation.checked=?2 AND reserved<=2040) RETURNING reserved`)
       .bind(proof.account, proof.checked, key, now).first();
     if (!reservation || Date.now() >= proof.until) return false;
     const shared = permits.get(proof.account);

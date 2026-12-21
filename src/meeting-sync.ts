@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { exclusiveForeground } from "./foreground-refresh";
 import { useSession } from "./context";
 import type { MeetingSync } from "../shared/meeting-sync";
@@ -12,6 +12,7 @@ export function refreshMeeting(meeting: Pick<MeetingFull, "id" | "cycle">) {
 
 export function useMeetingSync(meeting: MeetingFull | undefined) {
   const { member } = useSession();
+  const [connection, setConnection] = useState<{ status: string; last?: number }>({status: "Aguardando sincronização"});
   const latest = useRef(meeting);
   latest.current = meeting;
   const id = meeting?.id;
@@ -30,7 +31,7 @@ export function useMeetingSync(meeting: MeetingFull | undefined) {
     let resume = false;
     const visible = () => !document.hidden && navigator.onLine;
     const interval = () => {
-      if (current.poll === "live") return 5_000;
+      if (current.poll === "live") return 12_000;
       return current.poll === "closed-in-person" ? 60_000 : 20_000;
     };
     const scheduledOpening = (value: MeetingSync) => value.startIn === null ? null : Date.now() + value.startIn * 1_000 + 250;
@@ -61,6 +62,7 @@ export function useMeetingSync(meeting: MeetingFull | undefined) {
         const scoreChanged = current.scoreRevision !== next.scoreRevision || current.cyclePhase !== next.cyclePhase;
         const recovering = failures > 0;
         failures = 0;
+        setConnection({status:"Conectado",last:Date.now()});
         if (meetingChanged || scoreChanged || recovering) {
           if (meetingChanged || recovering) invalidateQueries(key);
           invalidateQueries(key + "/lobby");
@@ -76,11 +78,12 @@ export function useMeetingSync(meeting: MeetingFull | undefined) {
           stopped = true;
           return;
         }
-        if (error instanceof ApiError && (error.status === 404 || error.code === "lobby_sync_unverified")) {
+        if (error instanceof ApiError && error.status === 404) {
           stopped = true;
           return;
         }
         failures += 1;
+        setConnection(previous => ({...previous,status: error instanceof ApiError && error.status === 503 ? "Sincronização temporariamente indisponível" : "Reconectando…"}));
         if (error instanceof ApiError && error.status === 429) failures = Math.max(4, failures);
       } finally {
         window.clearTimeout(timeout);
@@ -96,6 +99,7 @@ export function useMeetingSync(meeting: MeetingFull | undefined) {
     function restore() {
       window.clearTimeout(timer);
       if (!visible()) {
+        if (!navigator.onLine) setConnection(previous => ({...previous,status:"Sem conexão"}));
         request?.abort();
       } else if (request) {
         resume = request.signal.aborted;
@@ -118,4 +122,5 @@ export function useMeetingSync(meeting: MeetingFull | undefined) {
       window.removeEventListener("offline", restore);
     };
   }, [id, enabled, member.id]);
+  return enabled ? connection : {status:"Atualização manual disponível",last:connection.last};
 }

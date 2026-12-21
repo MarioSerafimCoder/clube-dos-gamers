@@ -98,7 +98,7 @@
 /* Game Boy mobile dock: keep navigation clear of the iOS safe area. */
 @media (max-width: 767px) {
   :root[data-console-theme="gameboy"][data-theme] .bottom-nav {
-    inset: auto max(10px, env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+    inset: auto max(10px, env(safe-area-inset-right)) var(--mobile-nav-bottom) max(10px, env(safe-area-inset-left));
     max-width: 480px;
     margin-inline: auto;
     grid-template-columns: repeat(5, minmax(0, 1fr));

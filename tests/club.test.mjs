@@ -1643,7 +1643,13 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
       await put({action:"reveal",revision},admin,409);
       for(const n of [-1,11,1.5,null]) await put({action:"done",marks:[0,1,2,3,n],revision},member,400);
       const draft=[0,10,null,null,null];
-      await put({action:"draft",marks:draft,revision},member);
+      await put({action:"draft",marks:draft,revision},member,409);
+      await put({action:"start_turn",revision},admin,409);
+      await put({action:"start_turn",revision},member);
+      revision++;
+      await put({action:"start_turn",revision},admin,409);
+      await put({action:"block_turn",revision,reason:"Teste"},member,403);
+      await put({action:"draft",marks:draft,comment:"Comentário privado",revision},member);
       if (scenario==="blocked") {
         await call("/admin/members/"+memberId,"PUT",{status:"blocked"},admin);
         try {
@@ -1652,8 +1658,9 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
           assert.ok(afterBlock.revision > revision);
           assert.ok(!afterBlock.people.some(person=>person.member===memberId));
           await put({action:"next",member:adminId,revision:afterBlock.revision});
-          await put({action:"waive",revision:afterBlock.revision+1,confirmed:true});
-          await put({action:"reveal",revision:afterBlock.revision+2});
+          await put({action:"start_turn",revision:afterBlock.revision+1});
+          await put({action:"waive",revision:afterBlock.revision+2,confirmed:true});
+          await put({action:"reveal",revision:afterBlock.revision+3});
           const {result} = await get();
           assert.equal(result.score,null);
           assert.equal(result.count,0);
@@ -1669,8 +1676,33 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
       assert.deepEqual(JSON.parse((await get(member)).people[0].marks),draft);
       assert.equal((await get()).people[0].marks,null);
       revision=(await get()).revision;
+      assert.equal((await get(member)).people.find(p=>p.member===memberId).comment,"Comentário privado");
+      assert.equal((await get()).people.find(p=>p.member===memberId).comment,null);
+      if (scenario==="live") {
+        await put({action:"interrupt_turn",revision,reason:"Teste"},member,403);
+        await put({action:"block_turn",revision,reason:"Pausa no debate"});
+        revision=(await get()).revision;
+        assert.equal((await get()).turnBlocked,1);
+        await put({action:"done",marks:[0,0,0,0,0],revision},member,409);
+        await put({action:"start_turn",revision},admin,409);
+        await put({action:"release_turn",revision,reason:"Debate retomado"});
+        revision=(await get()).revision;
+        await put({action:"interrupt_turn",revision,reason:"Adiar a fala"});
+        revision=(await get()).revision;
+        assert.equal((await get()).turn,adminId);
+        await put({action:"start_turn",revision},member,409);
+        await put({action:"start_turn",revision},admin);
+        revision=(await get()).revision;
+        await put({action:"interrupt_turn",revision,reason:"Retomar a primeira fala"});
+        revision=(await get()).revision;
+        assert.equal((await get()).turn,memberId);
+        await put({action:"start_turn",revision},member);
+        revision=(await get()).revision;
+        assert.deepEqual(JSON.parse((await get(member)).people.find(p=>p.member===memberId).marks),draft);
+      }
       await put({action:"done",marks:[0,0,0,0,0],revision},member);
-      await put({action:"next",member:adminId,revision:++revision});
+      revision++;
+      if (scenario!=="zero") await put({action:"next",member:adminId,revision});
       if(scenario==="cancel"){
         await phase("cancelled");
         await call(lobby,"GET",undefined,member,403);
@@ -1679,6 +1711,8 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
         assert.equal((await call("/cycles/"+cycle,"GET",undefined,member)).data.phase,"awaiting_meeting");
         return;
       }
+      if (scenario!=="zero") revision++;
+      await put({action:"start_turn",revision});
       const marks=scenario==="zero"?[0,0,0,0,0]:[0,10,5,5,5];
       await put({action:"done",marks,revision:++revision},member);
       revision++;
@@ -1711,6 +1745,7 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
         await Promise.all([put(reveal),put(reveal)]);
         if (scenario==="live") {
           const published = (await get(member)).result;
+          assert.equal(published.ballots.find(b=>b.member===memberId).comment,"Comentário privado");
           await call("/admin"+path+"/revoke","PUT",{member:memberId,reason:"Correção após publicação"},admin);
           assert.equal(await db.prepare("SELECT json_extract(detail,'$.publishedBallot') conflict FROM club_admin_audit WHERE action='meeting.revoke' AND subject=? ORDER BY id DESC LIMIT 1").bind(String(key)).first("conflict"),1);
           await call(path+"/attended","PUT",card,admin);
@@ -1785,7 +1820,15 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     const confirmed = (await call(`/meetings/${plan.id}`, "GET", undefined, member)).data;
     assert.equal(confirmed.planning, 0);
     assert.equal(confirmed.starts, close);
-    assert.ok(await db.prepare("SELECT 1 FROM posts WHERE activity_ref=?").bind(`meeting-confirmed:${plan.id}`).first());
+    const official=await db.prepare("SELECT id,body FROM posts WHERE activity_ref=?").bind(`meeting-confirmed:${plan.id}`).first();
+    assert.match(official.body,/13:00/);
+    await call(`/meetings/${plan.id}`, "PATCH", {
+      title:"Encontro reagendado", starts:slotTimes[1], location:"Nova sede", address:"Rua de teste", maps:null, description:"Nova data",
+    },admin);
+    const after=await db.prepare("SELECT id,body FROM posts WHERE activity_ref=?").bind(`meeting-confirmed:${plan.id}`).all();
+    assert.equal(after.results.length,1);
+    assert.equal(after.results[0].id,official.id);
+    assert.match(after.results[0].body,/20\/\d{2}\/\d{4} às 13:00 em Nova sede/);
   });
   await testClubMaintenance(t, { call, db, admin, member, memberId });
 });

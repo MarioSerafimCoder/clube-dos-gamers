@@ -1,7 +1,9 @@
 import { downloadQR } from "./download-qr";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { api, useQuery } from "./api";
-import { ErrorBox, Icon, Loading, Modal } from "./ui";
+import { ApiError, api, useQuery, type MeetingFull } from "./api";
+import { Avatar, ErrorBox, Icon, Loading, Modal } from "./ui";
+
+import { useClub } from "./context";
 
 const Code = lazy(() => import("qrcode.react").then((m) => ({ default: m.QRCodeSVG })));
 const path = "/credential/qr";
@@ -43,10 +45,16 @@ export function CredentialQR({name, number}: {name: string; number?: number}) {
   );
 }
 
-export function Scan({ meeting, done }: { meeting: number; done: () => void }) {
+export function Scan({ meeting, done, contributions }: { meeting: number; done: () => void; contributions: MeetingFull["contributions"] }) {
+  const { peopleById } = useClub();
   const [open, setOpen] = useState(false);
-  const [card, setCard] = useState<{ qr: string; name: string; number: number }>();
+  const [card, setCard] = useState<{ qr: string; name: string; number: number; member: string }>();
+  const [last, setLast] = useState<string>();
+  const [attempt, setAttempt] = useState(0);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [hint, setHint] = useState("");
+  const seen = useRef(new Set<string>());
   const video = useRef<HTMLVideoElement>(null);
   useEffect(() => {
     if (!open || card) return;
@@ -83,15 +91,30 @@ export function Scan({ meeting, done }: { meeting: number; done: () => void }) {
               canvas.width,
               canvas.height,
             );
-            if (hit) {
-              stream?.getTracks().forEach(track => track.stop());
-              try {
-                const { name, number } = await api<{ name: string; number: number }>("/admin/credential", "POST", { qr: hit.data, meeting });
-                if (!stopped) setCard({ name, number, qr: hit.data });
-              } catch {
-                if (!stopped) setError("QR inválido ou indisponível. Tente novamente ou valide manualmente.");
+            if (hit && !seen.current.has(hit.data)) {
+              if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(hit.data)) {
+                seen.current.add(hit.data);
+                setHint("QR inválido. Aponte para outra carteirinha.");
+              } else {
+                try {
+                  const { name, number, member } = await api<{ name: string; number: number; member: string }>("/admin/credential", "POST", { qr: hit.data, meeting });
+                  if (stopped) return;
+                  stream?.getTracks().forEach(track => track.stop());
+                  setHint("");
+                  setCard({ name, number, member, qr: hit.data });
+                  return;
+                } catch (e) {
+                  if (stopped) return;
+                  if (e instanceof ApiError && (e.status === 400 || e.status === 409)) {
+                    seen.current.add(hit.data);
+                    setHint("Carteirinha já validada ou indisponível. Leia a próxima.");
+                  } else {
+                    setError("Falha na consulta. Tente novamente ou valide manualmente.");
+                    stop();
+                    return;
+                  }
+                }
               }
-              return;
             }
           }
           timer = window.setTimeout(frame, 280);
@@ -104,40 +127,60 @@ export function Scan({ meeting, done }: { meeting: number; done: () => void }) {
     }
     void read();
     return stop;
-  }, [open, card, meeting]);
+  }, [open, card, meeting, attempt]);
   return (
     <>
       <button
-        className="secondary"
+        className="primary meeting-scan-action"
         onClick={() => {
           setError("");
+          setHint("");
+          seen.current.clear();
           setCard(undefined);
           setOpen(true);
         }}
       >
-        Ler QR da carteirinha
+        <Icon name="qr" /> Ler QR da carteirinha
       </button>
       {open && (
         <Modal title="Check-in por QR" close={() => setOpen(false)}>
           <ErrorBox error={error} />
-          {card ? (
+          {hint && <p role="status">{hint}</p>}
+          {card ? (<>
+            <div className="row"><Avatar person={peopleById.get(card.member)} /><strong>{card.name} · #{card.number}</strong></div>
             <button
-              className="primary"
+              className="primary" disabled={busy}
               onClick={async () => {
+                if (busy) return;
+                setBusy(true);
                 try {
                   await api("/meetings/" + meeting + "/attended", "PUT", { qr: card.qr });
-                  setOpen(false);
+                  seen.current.add(card.qr);
+                  setHint("Presença validada. Aponte para a próxima carteirinha.");
+                  setLast(card.member);
+                  setCard(undefined);
+                  setError("");
                   done();
                 } catch (e) {
                   setError((e as Error).message);
-                }
+                } finally { setBusy(false); }
               }}
             >
               Validar presença de {card.name} #{card.number}
             </button>
-          ) : (
+            <button className="secondary" disabled={busy} onClick={() => { seen.current.add(card.qr); setCard(undefined); setError(""); }}>Ler outra carteirinha</button>
+          </>) : (
             !error && <video muted playsInline ref={video} style={{ width: "100%", maxHeight: "50vh" }} />
           )}
+          {!card && last && contributions.filter(c=>c.member===last && !c.validated).map(c=>
+            <div className="list-row" key={c.id}><span>{c.item}</span><button className="secondary" disabled={busy} onClick={async () => {
+              setBusy(true);
+              try { await api("/admin/contributions/"+c.id+"/validate","PUT",{}); done(); }
+              catch(e) { setError((e as Error).message); }
+              finally {setBusy(false);}
+            }}>Validar contribuição</button></div>)}
+          {!card && error && <button className="secondary" onClick={() => {setError("");setHint("");seen.current.clear();setAttempt(n => n+1);}}>Tentar novamente</button>}
+          <button className="text-button" onClick={() => setOpen(false)}>Concluir recepção / validar manualmente</button>
         </Modal>
       )}
     </>

@@ -32,8 +32,10 @@ function MeetingAdministration({ meeting }: { meeting: MeetingFull }) {
   const path = "/admin" + key;
   const completed = meeting.phase === "completed";
   const absences = useQuery<Absence[]>(completed ? path + "/absences" : null);
+  const [manualMember, setManualMember] = useState<string>();
   const [correction, setCorrection] = useState<Absence | null>(null);
   const [transition, setTransition] = useState<string | null>(null);
+  const summary = useQuery<{present:number;absent:number;contributions:number;done:number;pending:number;published:number}>(transition === "completed" ? path + "/summary" : null);
   const done = () => {
     refreshMeeting(meeting);
     invalidateQueries("/admin/absences", path + "/absences");
@@ -46,18 +48,24 @@ function MeetingAdministration({ meeting }: { meeting: MeetingFull }) {
   const live = meeting.phase === "in_progress";
   const canCancel = scheduled || (live && !meeting.scorePublished) || meeting.phase === "planning" || meeting.phase === "postponed";
 
-  return <section className="card">
+  return <section className="card meeting-admin">
     <h2>Administração do encontro</h2>
+    {live && <Scan key={meeting.id} meeting={meeting.id} done={done} contributions={meeting.contributions}/>}
     <div className="club-activity-actions">
       {scheduled && started && <button className="primary" onClick={() => setTransition("in_progress")}>Iniciar encontro</button>}
-      {scheduled && !meeting.attendance.some(a => a.verified) && <button className="secondary" onClick={() => setTransition("postponed")}>Adiar encontro</button>}
       {live && (!meeting.cycle || meeting.scoreRevision) && <button className="primary" onClick={() => setTransition("completed")}>Encerrar encontro</button>}
-      {canCancel && <button className="secondary" onClick={() => setTransition("cancelled")}>Cancelar encontro</button>}
+      {(canCancel || scheduled) && <details><summary>Outras ações</summary>
+        {scheduled && !meeting.attendance.some(a => a.verified) && <button className="secondary" onClick={() => setTransition("postponed")}>Adiar encontro</button>}
+        {canCancel && <button className="secondary" onClick={() => setTransition("cancelled")}>Cancelar encontro</button>}
+      </details>}
       {meeting.phase === "postponed" && <a href="#/admin">Reagendar na administração</a>}
     </div>
-    {live && <Scan key={meeting.id} meeting={meeting.id} done={done}/>}
     {live && <ActionForm label="Validar presença" done={done}
-      submit={data => api(key + "/attended", "PUT", { member: data.get("member") })}>
+      submit={async data => {
+        const selected=String(data.get("member"));
+        await api(key + "/attended","PUT",{member:selected});
+        setManualMember(selected);
+      }}>
       <label>Integrante presente<select name="member" required>
         <option value="">Selecionar integrante</option>
         {people.filter(p => !meeting.attendance.some(a => a.member === p.id && a.verified)).map(p =>
@@ -65,12 +73,17 @@ function MeetingAdministration({ meeting }: { meeting: MeetingFull }) {
       </select></label>
       <small>O progresso registrado no ciclo define quem é jogador.</small>
     </ActionForm>}
-    {live && meeting.attendance.filter(a=>a.verified).map(a=><button className="text-button" key={a.member} onClick={async()=>{
+    {live && manualMember && meeting.attendance.some(a=>a.verified && a.member===manualMember) &&
+      meeting.contributions.filter(c=>c.member===manualMember && !c.validated).map(c=>
+        <div className="list-row" key={c.id}><span>{c.item}</span><button className="secondary" onClick={async()=>{
+          try { await api("/admin/contributions/"+c.id+"/validate","PUT",{}); done(); } catch(e) {notify((e as Error).message);}
+        }}>Validar contribuição</button></div>)}
+    {live && <details><summary>Corrigir presença</summary>{meeting.attendance.filter(a=>a.verified).map(a=><button className="text-button" key={a.member} onClick={async()=>{
       const reason=prompt("Motivo da correção de presença");
       if(!reason?.trim()) return;
       try { await api(path+"/revoke","PUT",{member:a.member,reason}); done(); }
       catch(e){notify((e as Error).message);}
-    }}>Revogar presença · {peopleById.get(a.member)?.name}</button>)}
+    }}>Revogar presença · {peopleById.get(a.member)?.name}</button>)}</details>}
     {completed && <>
       <h3>Presenças e ausências</h3>
       <ErrorBox error={absences.error} retry={absences.retry} />
@@ -84,7 +97,19 @@ function MeetingAdministration({ meeting }: { meeting: MeetingFull }) {
     {transition && <Modal title={meetingLabels[transition as NonNullable<Meeting["phase"]>]} close={() => setTransition(null)}>
       <ActionForm label="Confirmar" done={done}
         submit={data => api(path + "/phase", "PUT", { phase: transition, reason: data.get("reason") })}>
-        {transition === "completed" && <p>{meeting.cycle && !meeting.scorePublished ? "Os jogadores terão até 24 horas para concluir as avaliações pendentes. " : ""}O encerramento registra as ausências dos integrantes elegíveis sem presença validada.</p>}
+        {transition === "completed" && <>
+          <ErrorBox error={summary.error} retry={summary.retry} />
+          {summary.loading && <Loading />}
+          {summary.data && <div className="meeting-counters">
+            <span><strong>{summary.data.present}</strong> Presenças</span>
+            <span><strong>{summary.data.absent}</strong> Ausências previstas</span>
+            <span><strong>{summary.data.contributions}</strong> Contribuições</span>
+            <span><strong>{summary.data.done}</strong> Avaliações concluídas</span>
+            <span><strong>{summary.data.pending}</strong> Avaliações pendentes</span>
+            <span><strong>{summary.data.published ? "Publicado" : "Pendente"}</strong> Final Score</span>
+          </div>}
+          <p>{meeting.cycle && !meeting.scorePublished ? "Os jogadores terão até 24 horas para concluir as avaliações pendentes. " : ""}O encerramento registra as ausências dos integrantes elegíveis sem presença validada.</p>
+        </>}
         <TextArea label="Motivo" name="reason" required />
       </ActionForm>
     </Modal>}
@@ -139,8 +164,9 @@ export function MeetingCard({ meeting: m }: { meeting: Meeting }) {
 }
 export function CyclePicker({ selected }: { selected?: number | null }) {
   const cycles = useQuery<OpenCycle[]>("/cycles/open");
-  return <label>Ciclo do encontro<select name="cycle" defaultValue={selected ?? ""} disabled={!!selected}>
-    <option value="">Encontro sem ciclo</option>
+  return <label>Ciclo do encontro<select key={cycles.data ? "loaded" : "loading"} name="cycle" defaultValue={selected ?? ""} disabled={!!selected}>
+    <option value="">{selected ? "Carregando ciclo…" : "Encontro sem ciclo"}</option>
+    {selected && !cycles.data?.some(c => c.id === selected) && <option value={selected}>Ciclo vinculado</option>}
     {cycles.data?.filter(c => !c.meeting || c.id === selected).map(c =>
       <option key={c.id} value={c.id}>{c.title} · {c.month}</option>)}
   </select><ErrorBox error={cycles.error} retry={cycles.retry} /></label>;
@@ -198,7 +224,7 @@ export function MeetingsPage() {
   const items = query.data
     .filter((m) => {
       if (m.phase === "completed" || m.phase === "historical" || m.phase === "cancelled") return past;
-      if (m.phase === "postponed" || m.phase === "in_progress") return !past;
+      if (m.phase === "postponed" || m.phase === "in_progress" || m.phase === "scheduled") return !past;
       return m.planning ? !past : past ? m.starts < Date.now() / 1000 : m.starts >= Date.now() / 1000;
     })
     .sort((a, b) => (past ? b.starts - a.starts : a.starts - b.starts));
@@ -284,12 +310,13 @@ export function MeetingPage({ id, showAvailability = false }: { id: string; show
     [availabilityOpen, setAvailabilityOpen] = useState(showAvailability),
     [confirmOpen, setConfirmOpen] = useState(false),
     [contribute, setContribute] = useState(false);
-  useMeetingSync(query.data);
+  const connection = useMeetingSync(query.data);
   if (query.loading && !query.data) return <Loading />;
-  if (query.error) return <ErrorBox error={query.error} retry={query.retry} />;
+  if (query.error && !query.data) return <ErrorBox error={query.error} retry={query.retry} />;
   const m = query.data!,
     mine = m.attendance.find((a) => a.member === member.id)?.status,
     planning = Boolean(m.planning),
+    live = m.phase === "in_progress",
     slots = Array.from(new Map(m.slots.map((s) => [s.id, s])).values());
   const available = new Map(slots.map((slot) => [slot.id, m.slots.filter((item) => item.id === slot.id && item.member).length]));
   const maxAvailability = Math.max(0, ...available.values());
@@ -306,11 +333,16 @@ export function MeetingPage({ id, showAvailability = false }: { id: string; show
       setBusy(false);
     }
   }
+  const lobby = ["scheduled","in_progress","completed"].includes(m.phase ?? "") && <>
+    <div className="meeting-connection" role="status">{connection.status}{connection.last && " · " + meetingDate(connection.last / 1000)}</div>
+    <Lobby key={m.id} meeting={m} operations={live && member.role === "admin" ? <MeetingAdministration meeting={m}/> : undefined}/>
+  </>;
   return (
     <>
       <a className="back" href="#/clube">
         ← Central do clube
       </a>
+      {live && lobby}
       <section className="card">
         <div className="row">
           {!planning && <DateBadge starts={m.starts} />}
@@ -320,10 +352,10 @@ export function MeetingPage({ id, showAvailability = false }: { id: string; show
           </div>
         </div>
         {m.cycle && <a href={"#/ciclo/" + m.cycle}>Ver ciclo do encontro</a>}
-        {m.phase && <p className="muted">{meetingLabels[m.phase]}</p>}
+        {m.phase && <p className="muted">{live ? m.scorePublished ? "Revelação do resultado" : m.scoreRevision ? "Debate e Final Score" : m.attendance.some(a => a.verified) ? "Encontro em andamento" : "Recepção e check-in" : meetingLabels[m.phase]}</p>}
         {!planning && <p><Icon name="clock" /> {meetingDate(m.starts)}</p>}
-        {!planning && <><h3>{m.location}</h3><p>{m.address}</p></>}
-        {!planning && m.maps && (
+        {!planning && !live && <><h3>{m.location}</h3><p>{m.address}</p></>}
+        {!planning && !live && m.maps && (
           <a
             className="button secondary"
             href={m.maps}
@@ -333,17 +365,17 @@ export function MeetingPage({ id, showAvailability = false }: { id: string; show
             Como chegar <Icon name="arrow" />
           </a>
         )}
-        {!planning && <p className="prose">{m.description}</p>}
-        {!planning && <button className="text-button" onClick={() => calendar(m)}>
+        {!planning && !live && <p className="prose">{m.description}</p>}
+        {!planning && m.phase !== "completed" && m.phase !== "cancelled" && m.phase !== "historical" && <button className="text-button" onClick={() => calendar(m)}>
           <Icon name="calendar" /> Adicionar ao calendário
         </button>}
-        {slots.length > 0 && m.phase !== "cancelled" && m.phase !== "postponed" && <div className="club-activity-actions">
+        {slots.length > 0 && ["planning","scheduled","in_progress"].includes(m.phase ?? "") && <div className="club-activity-actions">
           <button className={planning ? "primary" : "secondary"} onClick={() => { setError(""); setAvailabilityOpen(true); }}>
             {planning ? "Registrar disponibilidade" : "Ver opções de horário"}
           </button>
           {planning && member.role === "admin" && <button className="secondary" onClick={() => setConfirmOpen(true)}>Confirmar encontro</button>}
         </div>}
-        {!planning && (m.phase === "scheduled" || m.phase === "in_progress") && <><hr />
+        {!planning && (m.phase === "scheduled" || live) && <details open={!live}><summary>Confirmar intenção de comparecer</summary><hr />
         <h2>Podemos contar com você?</h2>
         <div className="choices">
           {[
@@ -363,10 +395,12 @@ export function MeetingPage({ id, showAvailability = false }: { id: string; show
               {n}
             </button>
           ))}
-        </div></>}
+        </div></details>}
+        {live && <details><summary>Local e informações do encontro</summary><h3>{m.location}</h3><p>{m.address}</p><p>{m.description}</p>{m.maps && <a href={m.maps} target="_blank" rel="noreferrer">Como chegar</a>}</details>}
         {!availabilityOpen && <ErrorBox error={error} />}
       </section>
-      {!!m.cycle && (m.phase==="in_progress" || m.phase==="completed") && <Lobby key={m.id} meeting={m}/>}
+      {!live && lobby}
+      {!live && member.role === "admin" && <MeetingAdministration meeting={m} />}
       {!planning && <section className="card">
         <h2>Quem vem</h2>
         {m.attendance.length ? (
@@ -394,8 +428,7 @@ export function MeetingPage({ id, showAvailability = false }: { id: string; show
           <p className="muted">Seja a primeira pessoa a confirmar.</p>
         )}
       </section>}
-      {member.role === "admin" && <MeetingAdministration meeting={m} />}
-      {availabilityOpen && slots.length > 0 && (
+      {availabilityOpen && slots.length > 0 && ["planning","scheduled","in_progress"].includes(m.phase ?? "") && (
         <Modal title="Sua disponibilidade" close={() => { setAvailabilityOpen(false); setError(""); }} className="club-dialog">
           <p className="muted">
             Marque todos os horários em que pode participar.
@@ -428,7 +461,7 @@ export function MeetingPage({ id, showAvailability = false }: { id: string; show
               </small>
             </div>
             {!!c.validated && <small>Validada</small>}
-            {!c.validated && m.phase==="in_progress" && member.role==="admin" && <button className="secondary"
+            {!c.validated && m.phase==="in_progress" && member.role==="admin" && m.attendance.some(a => a.member === c.member && a.verified) && <button className="secondary"
               onClick={()=>change("/admin/contributions/"+c.id+"/validate","PUT",{})}>Validar contribuição</button>}
             {!c.validated && (m.phase === "scheduled" || m.phase === "in_progress") && (c.member === member.id || member.role === "admin") && (
               <button

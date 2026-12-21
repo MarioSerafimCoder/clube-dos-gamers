@@ -14,6 +14,8 @@ No plano Workers Free, a referência consultada informa 100 mil requisições po
 
 O D1 dedicado armazena as fotos privadas comprimidas. O cron de produção roda a cada 15 minutos para manutenção, tarefas de ciclo, entrega de Web Push quando habilitada e verificação de franquia do Player Lobby. Veja as cotas em [Armazenamento](STORAGE.md) e o estado efetivo em [STATE.md](STATE.md).
 
+O Lobby usa a revisão de estado em consultas de leitura leves e busca o conteúdo detalhado apenas se a revisão mudar. Em recepção, intervalo de 20 s; no Final Score, 12 s; na exceção presencial, 60 s, com dispersão de até 1 s, visibilidade da página e backoff após falhas. A prova da franquia permanece vinculada à conta, ao dia UTC e ao cron existente; cada verificação válida permite até 2.048 sincronizações em blocos de oito. A leitura dos detalhes verifica a prova sem consumir reserva. A reserva global, o limite de IP, a verificação agregada de plano e o fail-closed em 503 permanecem obrigatórios. A estimativa de 20 sessões em 18 minutos no intervalo mínimo é 1.800 sincronizações, 225 blocos se plenamente utilizados e 100 consultas de estado por minuto no mesmo IP (teto existente de 240/minuto). Reaberturas ou outras salas consomem o saldo restante e podem receber bloqueio. As mutações de recepção incrementam a revisão existente. Nenhum novo serviço ou recurso Cloudflare foi criado.
+
 A configuração padrão aponta para o banco local. O setup aplica migrations localmente e instala a inicialização administrativa fictícia descrita no [README](../README.md). Em produção, o primeiro cadastro permanece pendente. O exemplo de configuração de produção documenta o domínio e o binding do banco exclusivo.
 
 ## Feed First

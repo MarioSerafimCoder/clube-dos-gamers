@@ -46,10 +46,10 @@ test("central mensal mantém indicações, disponibilidade e administração em 
     await page.goto("/#/jogo/" + games[0].id);
     await expect(page.getByText("Este jogo já foi indicado por outro membro e está participando do próximo sorteio.")).toBeVisible();
     expect(requests).toEqual(["/api/polls/monthly"]);
-    await expect(page.getByText("0/3 indicações utilizadas")).toBeVisible();
+    await expect(page.getByText("0/3 minhas indicações")).toBeVisible();
     await page.goto("/#/clube");
     const next = page.getByRole("region", { name: "Escolha do mês" });
-    await expect(next.getByText(/0\/3 indicações utilizadas/)).toBeVisible();
+    await expect(next.getByText(/Minhas indicações 0\/3/)).toBeVisible();
     await next.getByRole("button", { name: "Indicar um jogo" }).click();
     const nomination = page.getByRole("dialog", { name: "Indicar um jogo" });
     await expect(nomination).toBeVisible();
@@ -57,7 +57,7 @@ test("central mensal mantém indicações, disponibilidade e administração em 
     await nomination.getByLabel("Jogo do catálogo").selectOption(String(games[1].id));
     await nomination.getByRole("button", { name: "Indicar para o próximo mês" }).click();
     await expect(nomination).toHaveCount(0);
-    await expect(next.getByText(/1\/3 indicações utilizadas/)).toBeVisible();
+    await expect(next.getByText(/Minhas indicações 1\/3/)).toBeVisible();
     for (const game of games.slice(2, 4)) {
       await call(page.request, `/polls/${poll.id}/nominations`, "POST", { game: game.id });
     }
@@ -70,14 +70,14 @@ test("central mensal mantém indicações, disponibilidade e administração em 
     await expect(page.getByRole("dialog", {name: "Substituir indicação"}).getByRole("button", {name: games[3].title})).toBeVisible();
     await page.goto("/#/jogo/" + games[4].id);
     await page.reload();
-    await expect(page.getByText("3/3 indicações utilizadas")).toBeVisible();
+    await expect(page.getByText("3/3 minhas indicações")).toBeVisible();
     await page.getByRole("button", { name: "Substituir uma indicação" }).click();
     const replacement = page.getByRole("dialog", { name: "Substituir indicação" });
     await replacement.getByRole("button", { name: games[3].title }).click();
     await expect(page.getByRole("button", { name: "Remover minha indicação" })).toBeVisible();
-    await expect(page.getByText("3/3 indicações utilizadas")).toBeVisible();
+    await expect(page.getByText("3/3 minhas indicações")).toBeVisible();
     await page.getByRole("button", { name: "Remover minha indicação" }).click();
-    await expect(page.getByText("2/3 indicações utilizadas")).toBeVisible();
+    await expect(page.getByText("2/3 minhas indicações")).toBeVisible();
     await page.screenshot({path:testInfo.outputPath("22-jogo-elegivel.png")});
 
     await page.goto("/#/encontros");
@@ -174,7 +174,8 @@ test("central mensal mantém indicações, disponibilidade e administração em 
 });
 
 test("QR, Player Lobby e veredito em dois dispositivos", async ({page,browser}, testInfo)=>{
-  test.setTimeout(155_000);
+  // The expanded flow includes deliberate reload, 12/20 s synchronization and visual captures.
+  test.setTimeout(210_000);
   const width = Number(process.env.CLUB_TEST_WIDTH ?? 320);
   await page.setViewportSize({width,height:844});
   await call(page.request,"/register","POST",{email:"verdict@example.test",name:"Admin Final",password});
@@ -212,10 +213,12 @@ test("QR, Player Lobby e veredito em dois dispositivos", async ({page,browser}, 
       if (pathname === "/api" + path + "/sync") revisionReads++;
     });
     await expect(player.getByText("Confirmado",{exact:true})).toBeVisible();
+    await player.locator(".meeting-table").screenshot({path:testInfo.outputPath("01-mesa-vazia.png")});
     await page.getByRole("button",{name:"Iniciar encontro"}).click();
     await page.getByLabel("Motivo").fill("Abertura");
     await page.getByRole("button",{name:"Confirmar",exact:true}).click();
     await expect(player.getByText(/Apresente sua carteirinha/)).toBeVisible({timeout:26_000});
+    await expect(page.getByRole("button",{name:"Ler QR da carteirinha"})).toBeVisible();
     await page.getByRole("heading",{name:"Administração do encontro"}).scrollIntoViewIfNeeded();
     await page.screenshot({path:testInfo.outputPath("09-checkin.png")});
     const camera = await page.evaluate(async source=>{
@@ -236,6 +239,7 @@ test("QR, Player Lobby e veredito em dois dispositivos", async ({page,browser}, 
     await page.getByText("Ler QR da carteirinha").click();
     if(camera) {
       await page.getByText("Validar presença de Jogador Final").click();
+      await page.getByRole("button",{name:"Concluir recepção / validar manualmente"}).click();
     } else {
       const dialog=page.getByRole("dialog");
       await expect(dialog.getByText(/Câmera indisponível/)).toBeVisible();
@@ -244,12 +248,14 @@ test("QR, Player Lobby e veredito em dois dispositivos", async ({page,browser}, 
       await page.getByRole("button",{name:"Validar presença",exact:true}).click();
     }
     await expect(page.getByText("Jogadores · 1")).toBeVisible();
+    await page.locator(".meeting-table").screenshot({path:testInfo.outputPath("02-mesa-parcial.png")});
     await expect(player.getByText("Aguardando veredito", {exact:true})).toBeVisible({timeout:26_000});
     await player.locator(".player-lobby").scrollIntoViewIfNeeded();
     await player.screenshot({path:testInfo.outputPath("10-lobby-chegada.png")});
     await page.getByLabel("Integrante presente").selectOption(adminId);
     await page.getByRole("button",{name:"Validar presença",exact:true}).click();
     await expect(page.getByText("Jogadores · 2")).toBeVisible();
+    await page.locator(".meeting-table").screenshot({path:testInfo.outputPath("03-mesa-completa.png")});
     const movePlayer = page.getByRole("button", {name:"Subir Jogador Final"});
     if (await movePlayer.isVisible()) await movePlayer.click();
     await page.locator(".player-lobby").scrollIntoViewIfNeeded();
@@ -257,12 +263,23 @@ test("QR, Player Lobby e veredito em dois dispositivos", async ({page,browser}, 
     await page.getByText("Iniciar Final Score").click();
     await expect(page.getByText("Veredito em andamento")).toBeVisible();
     const lobbyStart = Date.now();
+    const startTurn=player.getByRole("button",{name:"Iniciar turno"});
+    await expect(startTurn).toBeVisible({timeout:26000});
+    await expect(page.getByRole("button",{name:"Iniciar turno"})).toHaveCount(0);
+    await player.locator(".player-lobby").screenshot({path:testInfo.outputPath("04-aguardando-turno.png")});
+    await startTurn.click();
+    await expect(page.getByRole("slider")).toHaveCount(0);
     const fields=player.getByRole("slider");
     await expect(fields.first()).toBeVisible({timeout:26_000});
     const lobbyMs = Date.now() - lobbyStart;
     await fields.first().scrollIntoViewIfNeeded();
     await player.screenshot({path:testInfo.outputPath("v4-turno.png"), animations:"disabled"});
     await fields.first().press("Home");
+    await player.getByLabel("Comentário do turno (opcional)").fill("Uma aventura memorável.");
+    await player.reload();
+    await expect(player.getByRole("slider").first()).toHaveAttribute("aria-valuetext", "0 de 10");
+    await expect(player.getByLabel("Comentário do turno (opcional)")).toHaveValue("Uma aventura memorável.");
+    reloads = 0;
     await player.getByText("Salvar rascunho").click();
     await expect(player.getByText("Registro confirmado")).toBeVisible();
     const reopened = await player.context().newPage();
@@ -271,7 +288,7 @@ test("QR, Player Lobby e veredito em dois dispositivos", async ({page,browser}, 
     await fields.nth(1).press("End");
     await reopened.getByRole("slider").nth(2).press("End");
     await reopened.getByText("Salvar rascunho").click();
-    await expect(player.getByRole("alert").filter({hasText:/alteradas em outro dispositivo/})).toBeVisible({timeout:9000});
+    await expect(player.getByRole("alert").filter({hasText:/alteradas em outro dispositivo/})).toBeVisible({timeout:20000});
     await player.getByRole("button",{name:"Manter edição deste dispositivo"}).click();
     await reopened.close();
     for(let i=1;i<5;i++) await fields.nth(i).press("End");
@@ -279,18 +296,21 @@ test("QR, Player Lobby e veredito em dois dispositivos", async ({page,browser}, 
     await expect(player.getByText("Atualizar notas")).toBeVisible();
     await player.screenshot({path:testInfo.outputPath("14-aguardando.png")});
     const nextTurn = page.getByRole("button", { name:"Próximo turno · Admin Final" });
-    await expect(nextTurn).toBeVisible({timeout:9000});
+    await expect(nextTurn).toBeVisible({timeout:20000});
     await nextTurn.scrollIntoViewIfNeeded();
     await page.screenshot({path:testInfo.outputPath("12-conduzir-lobby.png")});
     await nextTurn.click();
     await expect(page.getByText("É a sua vez")).toBeVisible();
+    await page.getByRole("button",{name:"Iniciar turno"}).click();
+    await expect(page.getByRole("slider").first()).toBeVisible();
     page.once("dialog", dialog => dialog.accept());
     await page.getByRole("button",{name:"Renunciar à avaliação"}).click();
-    await expect(page.getByText("Revelar resultado")).toBeVisible({timeout:9000});
+    await expect(page.getByText("Revelar resultado")).toBeVisible({timeout:20000});
     await player.context().setOffline(true);
     const revealStart = Date.now();
     await page.getByText("Revelar resultado").click();
     await expect(page.locator(".score-number")).toHaveText("8,0/10");
+    await page.locator(".score-reveal").screenshot({path:testInfo.outputPath("15-revelacao.png")});
     await player.context().setOffline(false);
     await expect(player.locator(".score-number")).toHaveText("8,0/10",{timeout:25_000});
     console.log("PERF_V4_LOBBY",JSON.stringify({lobbyMs,revealMs:Date.now()-revealStart,width,revisionReads,fullReads}));
@@ -309,6 +329,8 @@ test("QR, Player Lobby e veredito em dois dispositivos", async ({page,browser}, 
     await listener.locator(".player-lobby").scrollIntoViewIfNeeded();
     await listener.screenshot({path:testInfo.outputPath("11-lobby-ouvinte.png")});
     await page.getByRole("button",{name:"Encerrar encontro"}).click();
+    await expect(page.getByRole("dialog").locator(".meeting-counters")).toBeVisible();
+    await page.getByRole("dialog").screenshot({path:testInfo.outputPath("16-resumo-encerramento.png")});
     await page.getByLabel("Motivo").fill("Etapa presencial concluída");
     await page.getByRole("button",{name:"Confirmar",exact:true}).click();
     await expect(player.locator(".player-lobby").getByText("Encontro encerrado")).toBeVisible({timeout:26_000});

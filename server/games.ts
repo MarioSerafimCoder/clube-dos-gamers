@@ -138,10 +138,10 @@ games.get("/club/month", async (c) => {
       (SELECT count(*) FROM availability a JOIN slots s ON s.id=a.slot WHERE s.meeting=m.id) availabilityCount,
       EXISTS(SELECT 1 FROM slots s JOIN availability a ON a.slot=s.id WHERE s.meeting=m.id AND a.member=?) myAvailability,
       (SELECT status FROM attendance WHERE meeting=m.id AND member=?) myAttendance
-      FROM meetings m WHERE m.phase NOT IN ('cancelled','postponed') AND ((m.cycle=(${latestCycle})) OR (m.cycle IS NULL AND ((m.planning=1 AND m.planning_month=strftime('%Y-%m','now','-3 hours'))
+      FROM meetings m WHERE m.phase NOT IN ('cancelled','postponed') AND (m.phase='in_progress' OR (m.cycle=(${latestCycle})) OR (m.cycle IS NULL AND ((m.planning=1 AND m.planning_month=strftime('%Y-%m','now','-3 hours'))
         OR (m.planning=0 AND m.starts>=unixepoch('now','-3 hours','start of month','+3 hours')
           AND m.starts<unixepoch('now','-3 hours','start of month','+1 month','+3 hours')))))
-      ORDER BY m.cycle IS NULL, CASE WHEN m.planning=0 AND m.starts>=unixepoch() THEN 0 WHEN m.planning=1 THEN 1 ELSE 2 END,
+      ORDER BY m.phase<>'in_progress', m.cycle IS NULL, CASE WHEN m.phase='scheduled' THEN 0 WHEN m.planning=1 THEN 1 ELSE 2 END,
         CASE WHEN m.starts<unixepoch() THEN -m.starts ELSE m.starts END,m.id LIMIT 1`, me(c), me(c)),
     stmt(c, `SELECT p.*,g.title winnerTitle, contingency.title contingencyTitle
       FROM polls p LEFT JOIN games g ON g.id=p.winner
