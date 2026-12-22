@@ -1,5 +1,11 @@
 # Estado do Clube dos Gamers
 
+## Nomes na galeria de temas · 22/12/2026
+
+A área das ilustrações da galeria passa a ter 52 px, com 5 px de espaçamento até o nome. Os cartões crescem quando o texto precisa de duas linhas ou do selo “Em uso”. A correção é compartilhada pelas seis aparências e usa apenas CSS, sem novas chamadas, dependências, recursos ou custo adicional.
+
+Validados `pnpm typecheck`, os 98 testes de `pnpm test` e o cenário Chromium da galeria nos seis temas, em claro e escuro, a 320, 390 e 1440 px. O commit `db070cf` foi publicado na main e no Worker dedicado, versão `cab8c3da-5a1d-4008-afd5-dbd8a04fbb78`, após confirmação do proprietário de que verificou as franquias. O domínio oficial respondeu 200, o JavaScript e CSS principais e da galeria coincidiram com o build local e a API de sessão retornou 401 sem autenticação.
+
 ## Atalho de publicações no perfil
 
 A foto da carteirinha retorna às publicações do integrante em qualquer seção que exiba a carteirinha, inclusive com iniciais quando não há foto. Reutiliza a rota do perfil e o cache existente, sem novas consultas, recursos ou dependências. Validados `pnpm typecheck`, os 98 testes de `pnpm test` e quatro cenários Chromium de navegação pelo avatar.
