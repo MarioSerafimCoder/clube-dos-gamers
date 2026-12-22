@@ -4,6 +4,8 @@
 
 A foto da carteirinha retorna às publicações do integrante em qualquer seção que exiba a carteirinha, inclusive com iniciais quando não há foto. Reutiliza a rota do perfil e o cache existente, sem novas consultas, recursos ou dependências. Validados `pnpm typecheck`, os 98 testes de `pnpm test` e quatro cenários Chromium de navegação pelo avatar.
 
+O commit `2f6bbf9` foi publicado na main e no Worker dedicado, versão `329edcca-45a2-481b-b0df-78f3f5c68bef`, com prova de franquia vigente. O domínio oficial e os bundles do perfil responderam 200 e coincidiram com o build local. A API de sessão retornou 401 sem autenticação.
+
 ## Experiência do encontro e votação por turnos
 
 A migration 0051 inclui o início explícito do turno, bloqueio e interrupção administrativa auditada, comentário opcional na cédula e atualização in-place dos comunicados de confirmação em horário de Fortaleza. O servidor usa a revisão e a elegibilidade existentes para garantir um único turno presencial. A exceção de 24 horas, publicação, XP e encerramento do ciclo mantêm as regras do Final Score. O rascunho local é separado por integrante e encontro na sessão do navegador, com resolução de conflito e confirmação do servidor.
