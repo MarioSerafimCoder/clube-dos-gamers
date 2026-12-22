@@ -41,12 +41,14 @@ type CredentialProps = {
   loading: boolean;
   compact?: boolean;
   showProgress: boolean;
+  publicationsHref?: string;
   onEdit?: () => void;
   onSettings?: () => void;
   onXpGuide: () => void;
 };
 
-export function ProfileCredential({ person, bio, progress, loading, compact, showProgress, onEdit, onSettings, onXpGuide }: CredentialProps) {
+export function ProfileCredential({ person, bio, progress, loading, compact, showProgress, publicationsHref, onEdit, onSettings, onXpGuide }: CredentialProps) {
+  const AvatarFrame = publicationsHref ? "a" : "div";
   const credential = progress?.credential;
   const badgeCodes = progress?.badgeCodes ?? [];
   const remaining = Math.max(0, (progress?.badgeCount ?? 0) - badgeCodes.length);
@@ -68,9 +70,9 @@ export function ProfileCredential({ person, bio, progress, loading, compact, sho
         <div className="credential-paper">
           <div className="credential-stripes" aria-hidden="true" />
           <div className="credential-identity">
-            <div className="credential-avatar" style={frame ? { "--credential-avatar-border": frame.color } as CSSProperties : undefined}>
+            <AvatarFrame className="credential-avatar" href={publicationsHref} aria-label={publicationsHref ? `Ver publicações de ${person.name}` : undefined} style={frame ? { "--credential-avatar-border": frame.color } as CSSProperties : undefined}>
               <Avatar person={person} size="large" />
-            </div>
+            </AvatarFrame>
             <div className="credential-info">
               <div className="credential-name">
                 <h1>{person.name}</h1>

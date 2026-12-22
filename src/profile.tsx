@@ -80,6 +80,7 @@ export function ProfilePage({ id, section = "", focus, focusComment }: {
       <ErrorBox error={query.error} retry={query.retry} />
       <ErrorBox error={progress.error} retry={progress.retry} />
       {tab === "saved" ? <h1>Publicações salvas</h1> : <ProfileCredential key={id} person={person} bio={p.bio} progress={progress.data}
+        publicationsHref={"#/perfil/" + id}
         compact={tab !== "posts"} loading={progress.loading} showProgress={!progress.data?.paused}
         onXpGuide={() => setGuideOpen(true)} onEdit={ownProfile ? () => setEdit(true) : undefined}
         onSettings={ownProfile ? () => setSettingsOpen(true) : undefined} />}

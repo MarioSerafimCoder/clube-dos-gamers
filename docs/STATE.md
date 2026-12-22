@@ -1,5 +1,9 @@
 # Estado do Clube dos Gamers
 
+## Atalho de publicações no perfil
+
+A foto da carteirinha retorna às publicações do integrante em qualquer seção que exiba a carteirinha, inclusive com iniciais quando não há foto. Reutiliza a rota do perfil e o cache existente, sem novas consultas, recursos ou dependências. Validados `pnpm typecheck`, os 98 testes de `pnpm test` e quatro cenários Chromium de navegação pelo avatar.
+
 ## Experiência do encontro e votação por turnos
 
 A migration 0051 inclui o início explícito do turno, bloqueio e interrupção administrativa auditada, comentário opcional na cédula e atualização in-place dos comunicados de confirmação em horário de Fortaleza. O servidor usa a revisão e a elegibilidade existentes para garantir um único turno presencial. A exceção de 24 horas, publicação, XP e encerramento do ciclo mantêm as regras do Final Score. O rascunho local é separado por integrante e encontro na sessão do navegador, com resolução de conflito e confirmação do servidor.

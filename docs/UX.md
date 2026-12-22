@@ -10,7 +10,7 @@ As mudanças são de interface e utilizam respostas existentes, cache privado da
 
 ## Navegação revisada em 15/12/2026
 
-O perfil abre em Publicações, com a aba Salvas disponível apenas para a própria conta. Conquistas reúne nível, XP, próxima moldura, destaques, filtros e histórico da conta. Em perfis de outros integrantes, a galeria mostra apenas conquistas já obtidas. Os endereços antigos de Jornada e Salvos redirecionam preservando parâmetros de publicação e comentário. Jogos e encontros mantém o histórico de participação. O perfil conserva a carteirinha completa na abertura e usa um cabeçalho compacto nas seções internas, com acesso ao QR.
+O perfil abre em Publicações, com a aba Salvas disponível apenas para a própria conta. O toque na foto da carteirinha retorna às publicações do integrante. Conquistas reúne nível, XP, próxima moldura, destaques, filtros e histórico da conta. Em perfis de outros integrantes, a galeria mostra apenas conquistas já obtidas. Os endereços antigos de Jornada e Salvos redirecionam preservando parâmetros de publicação e comentário. Jogos e encontros mantém o histórico de participação. O perfil conserva a carteirinha completa na abertura e usa um cabeçalho compacto nas seções internas, com acesso ao QR.
 
 Jogos usa Explorar, Acervo e Escolha do mês. Hall dos Clássicos fica dentro do Acervo do clube. O Clube destaca ações pendentes de presença ou indicação, e a Escolha do mês mantém resultados e demais votações. Se a busca externa falhar, o integrante pode abrir o Acervo do clube e repetir a consulta quando a falha permitir.
 

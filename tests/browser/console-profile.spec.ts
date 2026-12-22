@@ -44,6 +44,11 @@ for (const consoleTheme of ["gameboy", "snes", "playstation", "megadrive"] as co
     await page.locator(".credential-present").click();
     await expect(page.getByRole("img", { name: "QR de presença" })).toBeVisible();
     await page.locator(".credential-dialog").getByRole("button", { name: "Fechar", exact: true }).click();
+    await page.getByRole("navigation", { name: "Seções do perfil" }).getByRole("link", { name: "Acervo" }).click();
+    await expect(page.locator(".profile-credential")).toHaveClass(/profile-credential-compact/);
+    await page.getByRole("link", { name: "Ver publicações de Lia Monteiro" }).click();
+    await expect(page.getByRole("region", { name: "Publicações", exact: true })).toBeVisible();
+    await expect(page.locator(".profile-credential")).not.toHaveClass(/profile-credential-compact/);
     await page.setViewportSize({ width: 1280, height: 900 });
     await expect(page.locator(".side-nav")).toBeVisible();
     await expect(page.locator(".credential-present")).toBeInViewport();
