@@ -64,8 +64,6 @@
 #root .credential-achievements-label svg { width: 14px; height: 14px; }
 #root .credential-info h1 { overflow-wrap: anywhere; line-height: 1.15; }
 #root .credential-help { min-width: 44px; min-height: 44px; }
-#root .theme-choice-art img { height: 52px; }
-#root .theme-choice-name { font-size: 13px; }
 #root .activity-banner { border-inline-start: 3px solid var(--color-primary); border-radius: 8px; }
 #root .activity-banner[data-activity-kind="cycle.finished"], #root .activity-banner[data-activity-kind="catalog.finished"], #root .activity-banner[data-activity-kind="achievement"] { border-inline-start-color: var(--color-success, #16804c); }
 #root .post-footer :is(.post-like,.post-save)[aria-pressed=true] svg path { fill: currentColor; }

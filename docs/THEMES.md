@@ -89,3 +89,5 @@ As mídias são escolhidas pela plataforma do título, sem relação com a apar�
 ## Refinamento de UX/UI · 19/12/2026
 
 Os seis temas compartilham a mídia física da plataforma do jogo, estados de participação e etapa na ficha, quatro abas de perfil em duas colunas, rótulos legíveis, XP restante e áreas de toque. A galeria usa a capa do jogo na prévia real do cartão compacto. O PlayStation claro recebe cartões mais luminosos, e os fundos Game Boy Color e Mega Drive usam texturas discretas. Os ajustes preservam a estrutura e os controles temáticos, com cinco PNGs transparentes locais e sem novas chamadas de API ou operação D1.
+
+Na galeria, cada ilustração tem uma área própria de 52 px e espaçamento de 5 px até o nome. O cartão pode crescer para acomodar nomes em duas linhas e o selo “Em uso”, inclusive a 320 px. O teste `theme-picker-layout.spec.ts` verifica o espaçamento nas seis aparências, nos modos claro e escuro e em três larguras. A correção usa apenas CSS, sem novas consultas, recursos, dependências ou impacto adicional nas franquias compartilhadas.
