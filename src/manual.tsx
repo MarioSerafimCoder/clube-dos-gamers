@@ -3,23 +3,98 @@ import { api } from "./api";
 import { Icon } from "./ui";
 import { compressImage } from "./images";
 import { manualAssets, manualImagePath, manualPackage, type ManualChapter, type ManualDocument, type ManualHistory, type ManualSnapshot } from "../shared/manual";
+import { defaultPdfSettings, paperSizes, pdfDimensions, type PdfSettings } from "./manual-pdf-settings";
+import { chapterSearch, readingMatch } from "./manual-reading";
 import "./manual.css";
 
 type Management = { draft: string | null; published: string | null; publishedAt: number | null; snapshot: ManualSnapshot | null; history: ManualHistory };
 const title = "Manual do Jogador | Clube dos Gamers";
 const date = (time: number) => new Intl.DateTimeFormat("pt-BR", { dateStyle: "medium", timeZone: "America/Fortaleza" }).format(new Date(time * 1000));
-const simplify = (text: string) => text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+const progressKey = "clube-manual-reading-v1";
+function savedChapter() {
+  try { return localStorage.getItem(progressKey) || ""; } catch { return ""; }
+}
+function Highlight({ text, query }: { text: string; query: string }) {
+  const match = readingMatch(text, query);
+  return match ? <>{text.slice(0, match.start)}<mark>{text.slice(match.start, match.end)}</mark>{text.slice(match.end)}</> : <>{text}</>;
+}
+function ThemeIcon({ dark }: { dark: boolean }) {
+  return <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{dark
+    ? <><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M19 5l-1.5 1.5m-11 11L5 19"/></>
+    : <path d="M20.5 14.5A8.7 8.7 0 0 1 9.5 3.5a8.7 8.7 0 1 0 11 11Z"/>}</svg>;
+}
+function withReferences(text: string, snapshot: ManualSnapshot, current: string) {
+  const matches = snapshot.document.chapters.filter(chapter => chapter.slug !== current).flatMap(chapter => {
+    const match = readingMatch(text, `capítulo ${chapter.title}`);
+    return match ? [{ ...match, chapter }] : [];
+  }).sort((a, b) => a.start - b.start);
+  let offset = 0;
+  const parts = [];
+  for (const match of matches) {
+    if (match.start < offset) continue;
+    parts.push(text.slice(offset, match.start), <a key={match.chapter.slug} href={`#/manual/${match.chapter.slug}`}>{text.slice(match.start, match.end)}</a>);
+    offset = match.end;
+  }
+  return <>{parts}{text.slice(offset)}</>;
+}
 
 function ManualImage({ image, revision, eager }: { image: ManualChapter["images"][number]; revision: string; eager: boolean }) {
   return <img className="manual-illustration" src={manualImagePath(revision, image.asset)} alt={image.alt} loading={eager ? "eager" : "lazy"} decoding="async" />;
 }
 
+function PdfDialog({ close, generated }: { close: () => void; generated: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [settings, setSettings] = useState<PdfSettings>({ ...defaultPdfSettings });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => { dialog.current?.showModal(); }, []);
+  async function download() {
+    if (busy) return;
+    setError("");
+    try {
+      pdfDimensions(settings);
+      setBusy(true);
+      const [current, { createManualPdf }, { loadPdfFonts }] = await Promise.all([
+        api<ManualSnapshot>("/manual"), import("./manual-pdf"), import("./manual-pdf-fonts"),
+      ]);
+      const bytes = await createManualPdf(current, settings, undefined, await loadPdfFonts());
+      const url = URL.createObjectURL(new Blob([new Uint8Array(bytes).buffer], { type: "application/pdf" }));
+      const link = document.createElement("a");
+      link.href = url; link.download = `manual-do-jogador-${settings.size.toLowerCase()}.pdf`;
+      document.body.appendChild(link); link.click(); link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+      generated(); close();
+    } catch (e) { setError("Não foi possível gerar o PDF. " + (e as Error).message); }
+    finally { setBusy(false); }
+  }
+  return <dialog ref={dialog} className="manual-pdf-dialog" aria-labelledby="manual-pdf-title" onCancel={event => { event.preventDefault(); if (!busy) close(); }}>
+    <form onSubmit={event => { event.preventDefault(); void download(); }}>
+      <h2 id="manual-pdf-title">Configurar PDF</h2>
+      <p>Baixe uma cópia da edição atual, pronta para impressão.</p>
+      <fieldset disabled={busy}>
+        <label>Formato do papel<select value={settings.size} onChange={event => setSettings({ ...settings, size: event.target.value as PdfSettings["size"] })}>
+          {Object.entries(paperSizes).map(([name, [width, height]]) => <option key={name} value={name}>{name} · {width} × {height} mm</option>)}
+          <option value="Personalizado">Personalizado</option>
+        </select></label>
+        {settings.size === "Personalizado" && <div className="manual-pdf-row">
+          <label>Largura (mm)<input required type="number" min="80" max="420" step="0.1" value={Number.isNaN(settings.width) ? "" : settings.width} onChange={event => setSettings({ ...settings, width: event.target.valueAsNumber })} /></label>
+          <label>Altura (mm)<input required type="number" min="100" max="594" step="0.1" value={Number.isNaN(settings.height) ? "" : settings.height} onChange={event => setSettings({ ...settings, height: event.target.valueAsNumber })} /></label>
+        </div>}
+        <label>Sangria por lado (mm)<input required type="number" min="0" max="10" step="0.5" value={Number.isNaN(settings.bleed) ? "" : settings.bleed} onChange={event => setSettings({ ...settings, bleed: event.target.valueAsNumber })} /></label>
+        <label className="manual-pdf-check"><input type="checkbox" checked={settings.cropMarks} onChange={event => setSettings({ ...settings, cropMarks: event.target.checked })} /> Incluir marcas de corte</label>
+      </fieldset>
+      {error && <p role="alert">{error}</p>}
+      <div className="manual-pdf-actions"><button type="button" className="manual-button" disabled={busy} onClick={close}>Cancelar</button><button type="submit" className="manual-button manual-print" disabled={busy}>{busy ? "Gerando PDF…" : "Baixar PDF"}</button></div>
+    </form>
+  </dialog>;
+}
+
 function Chapter({ chapter, index, snapshot, eager }: { chapter: ManualChapter; index: number; snapshot: ManualSnapshot; eager: boolean }) {
   const chapterNumber = String(index + 1).padStart(2, "0");
   const pictures = chapter.images.map((image, i) => <ManualImage key={image.asset + i} image={image} revision={snapshot.id} eager={eager || index === 0} />);
-  const blocks = chapter.blocks.map((block, i) => <section key={i} className={"manual-block" + (block.emphasis ? " manual-emphasis" : "")}>
+  const blocks = chapter.blocks.map((block, i) => <section key={i} id={`${chapter.slug}-bloco-${i}`} tabIndex={-1} className={"manual-block" + (block.emphasis ? " manual-emphasis" : "")}>
     {block.title && <h3>{block.title}</h3>}
-    {block.text.split("\n").filter(Boolean).map((line, j) => <p key={j}>{line}</p>)}
+    {block.text.split("\n").filter(Boolean).map((line, j) => <p key={j}>{withReferences(line, snapshot, chapter.slug)}</p>)}
   </section>);
   if (chapter.layout === "cover" || chapter.layout === "closing") {
     return <section id={chapter.slug} tabIndex={-1} className={`manual-sheet manual-special manual-${chapter.layout}`} aria-labelledby={`manual-title-${chapter.slug}`}>
@@ -47,10 +122,14 @@ function Reader({ route, canEdit }: { route: string; canEdit: boolean }) {
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
   const [dark, setDark] = useState(false);
-  const [printing, setPrinting] = useState(false);
+  const [pdfOpen, setPdfOpen] = useState(false);
   const [notice, setNotice] = useState("");
   const [expanded, setExpanded] = useState(false);
-  const reader = useRef<HTMLDivElement>(null);
+  const [active, setActive] = useState("");
+  const [progress, setProgress] = useState(0);
+  const [resume, setResume] = useState(savedChapter);
+  const sidebar = useRef<HTMLElement>(null);
+  const searchTarget = useRef("");
   const get = useCallback(async (signal?: AbortSignal) => {
     setError("");
     try { setSnapshot(await api<ManualSnapshot>("/manual", "GET", undefined, signal)); }
@@ -59,30 +138,52 @@ function Reader({ route, canEdit }: { route: string; canEdit: boolean }) {
   useEffect(() => { const controller = new AbortController(); void get(controller.signal); return () => controller.abort(); }, [get]);
   const selected = route.split("/")[2];
   useEffect(() => {
-    if (!snapshot || !selected || printing) return;
-    const target = document.getElementById(selected);
+    if (!snapshot || !selected) return;
+    const target = document.getElementById(searchTarget.current || selected);
+    searchTarget.current = "";
     if (!target) return;
     const frame = requestAnimationFrame(() => { target.scrollIntoView({ block: "start" }); target.focus({ preventScroll: true }); });
     return () => cancelAnimationFrame(frame);
-  }, [snapshot, selected, printing]);
+  }, [snapshot, selected]);
   useEffect(() => { if (!selected) window.scrollTo(0, 0); }, [selected]);
-  const filtered = snapshot?.document.chapters.filter(chapter => simplify([chapter.label, chapter.title, chapter.intro, ...chapter.blocks.flatMap(block => [block.title, block.text])].join(" ")).includes(simplify(query.trim()))) ?? [];
-  async function print() {
-    if (printing) return;
-    setNotice(""); setPrinting(true);
-    try {
-      const current = await api<ManualSnapshot>("/manual");
-      setSnapshot(current);
-      await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-      await document.fonts.ready;
-      const images = Array.from(reader.current?.querySelectorAll<HTMLImageElement>(".manual-illustration,.manual-cover-credit img") ?? []);
-      await Promise.all(images.map(async image => { await image.decode(); if (!image.naturalWidth) throw Error("Imagem ausente"); }));
-      window.print();
-    } catch (e) { setNotice("Não foi possível preparar o PDF completo. " + (e as Error).message); }
-    finally { setPrinting(false); }
-  }
+  useEffect(() => {
+    if (!snapshot) return;
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const chapters = snapshot.document.chapters;
+      let current = chapters[0].slug;
+      for (const chapter of chapters) {
+        const element = document.getElementById(chapter.slug);
+        if (element && element.getBoundingClientRect().top <= 120) current = chapter.slug;
+      }
+      const maximum = document.documentElement.scrollHeight - window.innerHeight;
+      setProgress(maximum > 0 ? Math.min(100, Math.max(0, window.scrollY / maximum * 100)) : 0);
+      setActive(current);
+      if (current !== chapters[0].slug) {
+        try { localStorage.setItem(progressKey, current); } catch { /* Storage is optional. */ }
+        setResume("");
+      }
+    };
+    const schedule = () => { if (!frame) frame = requestAnimationFrame(update); };
+    schedule();
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule);
+    return () => { cancelAnimationFrame(frame); window.removeEventListener("scroll", schedule); window.removeEventListener("resize", schedule); };
+  }, [snapshot]);
+  useEffect(() => {
+    const panel = sidebar.current;
+    const link = panel?.querySelector<HTMLElement>(".manual-toc-link.is-current");
+    if (!panel || !link || getComputedStyle(panel).position !== "sticky") return;
+    const bounds = panel.getBoundingClientRect(), item = link.getBoundingClientRect();
+    if (item.bottom > bounds.bottom) panel.scrollTop += item.bottom - bounds.bottom + 8;
+    else if (item.top < bounds.top) panel.scrollTop -= bounds.top - item.top + 8;
+  }, [active, query]);
+  const filtered = snapshot?.document.chapters.map(chapter => ({ chapter, ...chapterSearch(chapter, query) })).filter(result => result.matches) ?? [];
+  const current = active || selected || snapshot?.document.chapters[0].slug;
+  const resumeChapter = !selected && snapshot?.document.chapters.find(chapter => chapter.slug === resume && chapter.layout !== "cover");
   async function copy() {
-    try { await navigator.clipboard.writeText(location.origin + "/manual" + (selected ? "/" + selected : "")); setNotice("Link copiado."); }
+    try { await navigator.clipboard.writeText(location.origin + "/manual" + (current && current !== snapshot?.document.chapters[0].slug ? "/" + current : "")); setNotice("Link copiado."); }
     catch { setNotice("Copie o endereço do navegador para compartilhar."); }
   }
   return <div id="manual-reader" className={dark ? "manual-reader-dark" : ""}>
@@ -92,27 +193,46 @@ function Reader({ route, canEdit }: { route: string; canEdit: boolean }) {
       <div className="manual-toolbar-actions">
         {canEdit && <a className="manual-button manual-edit-link" href="#/manual/editar">Editar manual</a>}
         <button type="button" className="manual-button manual-copy" onClick={copy}>Copiar link</button>
-        <button type="button" className="manual-button manual-mode" onClick={() => setDark(value => !value)} aria-pressed={dark} aria-label={dark ? "Modo claro" : "Modo escuro"}>{dark ? "Claro" : "Escuro"}</button>
-        <button type="button" className="manual-button manual-print" onClick={print} disabled={!snapshot || printing}>{printing ? "Preparando…" : "Gerar PDF"}</button>
+        <button type="button" className="manual-button manual-mode" onClick={() => setDark(value => !value)} aria-pressed={dark} aria-label={dark ? "Modo claro" : "Modo escuro"} title={dark ? "Modo claro" : "Modo escuro"}><ThemeIcon dark={dark} /></button>
+        <button type="button" className="manual-button manual-print" onClick={() => { setNotice(""); setPdfOpen(true); }} disabled={!snapshot}>Gerar PDF</button>
         <a className="manual-button manual-back" href="#/" aria-label="Voltar ao Clube dos Gamers"><Icon name="home" /></a>
+        <details className="manual-mobile-options"><summary className="manual-button">Opções</summary><div>
+          <button type="button" onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); void copy(); }}>Copiar link</button>
+          {canEdit && <a href="#/manual/editar">Editar manual</a>}
+          <a href="#/">Voltar ao Clube dos Gamers</a>
+        </div></details>
       </div>
+      <div className="manual-progress" aria-hidden="true"><span style={{ width: `${progress}%` }} /></div>
     </header>
+    {pdfOpen && <PdfDialog close={() => setPdfOpen(false)} generated={() => setNotice("PDF gerado. Confira os downloads do navegador.")} />}
     <div className="manual-notice" role="status">{notice}</div>
     {error ? <div className="manual-status" role="alert"><p>{error}</p><button className="manual-button" onClick={() => void get()}>Tentar novamente</button></div> : !snapshot ? <div className="manual-status" role="status">Carregando manual…</div> : <div className="manual-reader-grid">
-      <aside className="manual-sidebar">
+      <aside className="manual-sidebar" ref={sidebar}>
         <div className="manual-sidebar-heading"><p className="manual-sidebar-kicker">{snapshot.document.edition}</p><h2>Sumário</h2>{snapshot.publishedAt && <p className="manual-date">Atualizado em {date(snapshot.publishedAt)}</p>}</div>
         <button className="manual-mobile-toc manual-button" type="button" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>{expanded ? "Fechar sumário" : "Abrir sumário e pesquisa"}</button>
         <button className="manual-mobile-copy manual-button" type="button" onClick={copy}>Copiar link</button>
         <div className={`manual-toc${expanded ? " manual-toc-open" : ""}`}>
           <label className="manual-search">Pesquisar no manual<input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Ex. Final Score" /></label>
           <nav aria-label="Capítulos do manual">
-            {filtered.map(chapter => <a key={chapter.slug} className={"manual-toc-link" + (chapter.slug === (selected || snapshot.document.chapters[0].slug) ? " is-current" : "")} href={`#/manual/${chapter.slug}`} onClick={() => setExpanded(false)}><span>{chapter.label}</span>{chapter.title}</a>)}
+            {filtered.map(({ chapter, snippet, blockIndex }) => <a key={chapter.slug} aria-current={chapter.slug === current ? "location" : undefined} className={"manual-toc-link" + (chapter.slug === current ? " is-current" : "")} href={`#/manual/${chapter.slug}`} onClick={() => {
+              setExpanded(false); setResume("");
+              const target = blockIndex >= 0 ? `${chapter.slug}-bloco-${blockIndex}` : chapter.slug;
+              if (selected === chapter.slug) { const element = document.getElementById(target); element?.scrollIntoView({ block: "start" }); element?.focus({ preventScroll: true }); }
+              else searchTarget.current = target;
+            }}><span><Highlight text={chapter.label} query={query} /></span><strong><Highlight text={chapter.title} query={query} /></strong>{snippet && <small><Highlight text={snippet} query={query} /></small>}</a>)}
             {!filtered.length && <p>Nenhum capítulo encontrado.</p>}
           </nav>
         </div>
       </aside>
-      <main id="main-content" className="manual-content" ref={reader} tabIndex={-1}>
-        {snapshot.document.chapters.map((chapter, index) => <div className="manual-chapter-wrapper" key={chapter.slug}><Chapter chapter={chapter} index={index} snapshot={snapshot} eager={printing} />{index === 0 && <section className="manual-print-index"><h2>Sumário</h2><p>{snapshot.document.edition}</p><ol start={2}>{snapshot.document.chapters.slice(1).map(item => <li key={item.slug}><span>{item.label}</span> {item.title}</li>)}</ol></section>}</div>)}
+      <main id="main-content" className="manual-content" tabIndex={-1}>
+        {resumeChapter && <div className="manual-resume"><span>Continue de onde parou</span><a href={`#/manual/${resumeChapter.slug}`} onClick={() => setResume("")}>{resumeChapter.title} →</a><button type="button" onClick={() => setResume("")} aria-label="Dispensar sugestão">×</button></div>}
+        {snapshot.document.chapters.map((chapter, index, chapters) => <div className="manual-chapter-wrapper" key={chapter.slug}><Chapter chapter={chapter} index={index} snapshot={snapshot} eager={false} />
+          <nav className="manual-chapter-nav" aria-label={`Navegação de ${chapter.title}`}>
+            {index > 0 ? <a href={`#/manual/${chapters[index - 1].slug}`}><small>Anterior</small><strong>← {chapters[index - 1].title}</strong></a> : <span />}
+            {index < chapters.length - 1 && <a href={`#/manual/${chapters[index + 1].slug}`}><small>Próximo capítulo</small><strong>{chapters[index + 1].title} →</strong></a>}
+          </nav>
+        </div>)}
+        <details className="manual-version"><summary>Sobre esta versão</summary><p>{snapshot.document.edition} · Revisão digital {snapshot.id.slice(0, 8)}</p>{snapshot.publishedAt && <p>Atualizado em {date(snapshot.publishedAt)}</p>}{snapshot.summary && <p>{snapshot.summary}</p>}</details>
         <div className="manual-bottom"><a href="#/manual">Voltar ao início do manual</a><a href="#/">Voltar ao Clube dos Gamers</a></div>
       </main>
     </div>}
