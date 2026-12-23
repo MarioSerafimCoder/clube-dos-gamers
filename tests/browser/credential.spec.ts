@@ -14,7 +14,7 @@ test("o QR permanente ocupa a largura do celular e pode ser reimpresso em SVG", 
   for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 640 });
     await page.goto("/#/perfil/" + me.id);
-    await page.getByRole("button", { name: "Apresentar QR da carteirinha" }).click();
+    await page.getByRole("button", { name: "Mostrar QR" }).click();
     const code = page.getByRole("img", { name: "QR de presença" });
     await expect(code).toBeInViewport({ ratio: 1 });
     const { width: qrWidth, height: qrHeight } = (await code.boundingBox())!;

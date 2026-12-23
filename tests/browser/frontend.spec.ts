@@ -622,7 +622,8 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
   await page.setViewportSize({ width: 390, height: 844 });
   const saveApp = page.getByRole("button", { name: "Salvar app", exact: true });
   if (testInfo.project.name === "mobile-webkit") {
-    await page.getByRole("button", {name: "Configurações do perfil"}).click();
+    await page.getByRole("button", { name: "Opções do perfil" }).click();
+    await page.getByRole("dialog", { name: "Opções do perfil" }).getByRole("button", { name: "Configurações" }).click();
     await saveApp.click();
     const instructions = page.getByRole("dialog").filter({ has: page.getByRole("heading", { name: "Salvar app" }) });
     await expect(instructions.getByText("Adicionar à Tela de Início")).toBeVisible();
@@ -630,9 +631,8 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
   } else {
     await expect(saveApp).toHaveCount(0);
   }
-  await page
-    .getByRole("button", { name: "Editar perfil", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Opções do perfil" }).click();
+  await page.getByRole("button", { name: "Editar perfil", exact: true }).click();
   await page.getByLabel("Nickname", { exact: true }).fill("alex-retro");
   await page
     .getByLabel("Biografia", { exact: true })
@@ -646,13 +646,13 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
   await expect(page.locator(".credential-avatar .avatar")).toBeVisible();
   await expect(page.locator(".credential-avatar canvas")).toHaveCount(0);
   await expect(page.getByRole("progressbar", { name: "Experiência neste nível" })).toBeVisible();
-  const [editButton, gear] = await page.locator(".credential-actions button").evaluateAll((buttons) =>
+  const [editButton, gear] = await page.locator(".profile-credential-controls button").evaluateAll((buttons) =>
     buttons.map((button) => button.getBoundingClientRect().toJSON()));
   expect(Math.abs(gear.y - editButton.y)).toBeLessThan(2);
   expect(gear.x).toBeGreaterThan(editButton.right);
   const sections = page.getByRole("navigation", { name: "Seções do perfil" });
-  await expect(sections.locator(".profile-tabs a")).toHaveCount(3);
-  for (const label of ["Publicações", "Acervo", "Conquistas"]) await expect(sections.getByRole("link", {name:label, exact:true})).toBeVisible();
+  await expect(sections.locator("a")).toHaveCount(3);
+  for (const label of ["Publicações", "Acervo", "Histórico"]) await expect(sections.getByRole("link", {name:label, exact:true})).toBeVisible();
   await page.getByRole("button", { name: "Como ganhar XP?" }).click();
   await expect(page.getByRole("dialog", { name: "Como ganhar XP?" })).toContainText("Recompensas no seu nível");
   await page.getByRole("dialog", { name: "Como ganhar XP?" }).getByRole("button", { name: "Fechar", exact: true }).click();
@@ -834,7 +834,10 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
     { id: "megadrive", name: "Mega Drive" },
   ];
   await page.goto("/#/perfil/" + currentMemberId);
-  if (!await page.locator(".theme-entry").isVisible()) await page.getByRole("button", { name: "Configurações do perfil" }).click();
+  if (!await page.locator(".theme-entry").isVisible()) {
+    await page.getByRole("button", { name: "Opções do perfil" }).click();
+    await page.getByRole("dialog", { name: "Opções do perfil" }).getByRole("button", { name: "Configurações" }).click();
+  }
   await expect(page.locator(".theme-entry")).toBeVisible();
   await page.locator(".theme-entry").click();
   await expect(page.getByRole("heading", { name: "Temas" })).toBeVisible();
@@ -885,7 +888,8 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
     await page.screenshot({ path: screenshots + "/theme-" + theme.id + "-feed.png" });
 
     await page.goto("/#/perfil/" + currentMemberId);
-    await page.getByRole("button", { name: "Configurações do perfil" }).click();
+    await page.getByRole("button", { name: "Opções do perfil" }).click();
+    await page.getByRole("dialog", { name: "Opções do perfil" }).getByRole("button", { name: "Configurações" }).click();
     await expect(page.locator(".theme-entry")).toBeVisible();
     await page.screenshot({ path: screenshots + "/theme-" + theme.id + "-profile.png" });
     await expect(page.getByRole("dialog", { name: "Configurações do perfil" }).getByRole("button", { name: /personagem/i })).toHaveCount(0);
@@ -907,7 +911,8 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
     await page.getByRole("button", { name: "Aplicar tema" }).click();
     await expect(page.getByRole("button", { name: "Desfazer" })).toBeVisible();
     await page.goto("/#/perfil/" + currentMemberId);
-    await page.getByRole("button", { name: "Configurações do perfil" }).click();
+    await page.getByRole("button", { name: "Opções do perfil" }).click();
+    await page.getByRole("dialog", { name: "Opções do perfil" }).getByRole("button", { name: "Configurações" }).click();
     await expect(page.locator(".theme-entry")).toBeVisible();
     await expect(page.locator("html")).toHaveAttribute("data-appearance-mode", "dark");
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();

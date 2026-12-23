@@ -1,5 +1,11 @@
 # Estado do Clube dos Gamers
 
+## Perfil compacto · prévia local
+
+A abertura mantém a carteirinha e o QR em um toque, agrupa edição e configurações em Opções do perfil e usa uma linha com Publicações, Acervo e Histórico. Conquistas permanece na carteirinha, inclusive nas seções internas. Salvas fica junto à grade própria e as cartas são acessadas pelo Acervo. O acabamento da carteirinha, os controles de QR e a navegação principal preservam as seis aparências. As rotas, permissões e consultas existentes são reutilizadas. A abertura do perfil não adiciona chamadas. O acesso ao álbum passa pelas consultas já existentes do Acervo quando o cache está frio. Nenhum serviço ou dependência nova, custo adicional autorizado de R$ 0,00. Prévia e validação locais.
+
+Validados `pnpm typecheck`, os 102 testes de `pnpm test` e 23 cenários Chromium de perfil, QR, temas e navegação. O preview usa um D1 local isolado e publicações de demonstração. O botão Mostrar QR ocupa a largura disponível ao lado de Opções, com área de toque de pelo menos 44 px e acabamento do tema. O proprietário confirmou a verificação das franquias gratuitas e autorizou a publicação na main e no Worker dedicado.
+
 ## Correções das auditorias de 23/12/2026 · produção
 
 A migration aditiva 0052 cria o comunicado na criação direta de encontro agendado. Edições, adiamento e cancelamento atualizam o mesmo post, com horário em Fortaleza. O planejamento informa encerramento da enquete ou cancelamento. A autoria de novos comunicados usa a autoridade efetiva. A revisão da recepção inclui detalhes editados e alterações sem efeito conservam a revisão. A Central distingue intenção de comparecimento de check-in e informa quantos integrantes ativos indicaram jogos.

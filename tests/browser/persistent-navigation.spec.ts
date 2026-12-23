@@ -174,9 +174,9 @@ test("o servidor distingue aprovação de filiação e recusa acesso sem sessão
 test("dispensar o diálogo durante troca de aba não reabre o painel ao retornar", async ({ page }) => {
   await fixture(page);
   await page.goto("/#/perfil/navigation-a");
-  const settings = page.getByRole("button", { name: "Configurações do perfil" });
+  const settings = page.getByRole("button", { name: "Opções do perfil" });
   await settings.click();
-  const dialog = page.getByRole("dialog", { name: "Configurações do perfil" });
+  const dialog = page.getByRole("dialog", { name: "Opções do perfil" });
   await dialog.getByRole("button", { name: "Fechar", exact: true }).evaluate((button: HTMLButtonElement) => {
     button.click();
     location.hash = "/";

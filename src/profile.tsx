@@ -33,7 +33,6 @@ const AchievementCollection = lazy(() => import("./achievement-collection").then
 import { ThemeEntry } from "./theme-entry";
 const RetrospectiveSummary = lazy(() => import("./retrospective"));
 const Collection = lazy(() => import("./collection"));
-const CollectibleAlbum = lazy(() => import("./collectible-album"));
 const XpGuide = lazy(() => import("./xp-guide"));
 const Journey = lazy(() => import("./journey"));
 
@@ -59,9 +58,9 @@ export function ProfilePage({ id, section = "", focus, focusComment }: {
     >(tab === "history" ? "/members/" + id + "/meetings" : null, version);
   const [edit, setEdit] = useState(false),
     [guideOpen, setGuideOpen] = useState(false),
-    [install, setInstall] = useState(false), [settingsOpen, setSettingsOpen] = useState(false), [cardsOpen, setCardsOpen] = useState(false);
+    [install, setInstall] = useState(false), [settingsOpen, setSettingsOpen] = useState(false), [optionsOpen, setOptionsOpen] = useState(false);
   useLayoutEffect(() => () => {
-    setSettingsOpen(false); setEdit(false); setGuideOpen(false); setInstall(false); setCardsOpen(false);
+    setSettingsOpen(false); setEdit(false); setGuideOpen(false); setInstall(false); setOptionsOpen(false);
   }, [id, section]);
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
     (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -82,8 +81,8 @@ export function ProfilePage({ id, section = "", focus, focusComment }: {
       {tab === "saved" ? <h1>Publicações salvas</h1> : <ProfileCredential key={id} person={person} bio={p.bio} progress={progress.data}
         publicationsHref={"#/perfil/" + id}
         compact={tab !== "posts"} loading={progress.loading} showProgress={!progress.data?.paused}
-        onXpGuide={() => setGuideOpen(true)} onEdit={ownProfile ? () => setEdit(true) : undefined}
-        onSettings={ownProfile ? () => setSettingsOpen(true) : undefined} />}
+        onXpGuide={() => setGuideOpen(true)} onOptions={ownProfile ? () => setOptionsOpen(true) : undefined}
+        achievementsActive={tab === "achievements"} />}
       {tab === "posts" && (p.favoriteGame || p.favoriteConsole || p.firstConsole || birthday || p.genres?.length || p.games?.length) ? <details className="profile-details"><summary>Preferências e detalhes</summary><div className="profile-facts">
         {p.favoriteGame && (
           <span>
@@ -119,6 +118,12 @@ export function ProfilePage({ id, section = "", focus, focusComment }: {
       {guideOpen && <Suspense fallback={<Loading />}>
         <XpGuide level={ownProfile && progress.data ? progress.data.level : playerLevel(member.xp ?? 0).level} close={() => setGuideOpen(false)} />
       </Suspense>}
+      {optionsOpen && ownProfile && <Modal title="Opções do perfil" close={() => setOptionsOpen(false)}>
+        <div className="profile-option-list">
+          <button className="secondary" type="button" onClick={() => { setOptionsOpen(false); setEdit(true); }}><Icon name="edit" />Editar perfil</button>
+          <button className="secondary" type="button" onClick={() => { setOptionsOpen(false); setSettingsOpen(true); }}><Icon name="gear" />Configurações</button>
+        </div>
+      </Modal>}
       {settingsOpen && ownProfile && <Modal title="Configurações do perfil" close={() => setSettingsOpen(false)}>
         <a className="button secondary" href="#/configuracoes">Configurações da conta</a>
         <ThemeEntry appearance={member.appearance ?? {
@@ -134,28 +139,19 @@ export function ProfilePage({ id, section = "", focus, focusComment }: {
           </button>}
         </div>
       </Modal>}
-      <nav className="profile-navigation" aria-label="Seções do perfil">
-        <div className="tabs profile-tabs">
-          {([["posts", "Publicações", "photo", "Y"], ["collection", "Acervo", "game", "X"], ["achievements", "Conquistas", "trophy", "B"]] as const)
-            .map(([value, label, icon, key]) => <a key={value} aria-current={tab === value || (value === "posts" && tab === "saved") ? "page" : undefined}
-                href={"#/perfil/" + id + (profileSections[value] ? "/" + profileSections[value] : "")}>
-                <Icon name={icon} /><span className="snes-tab-key" aria-hidden="true">{key}</span>{label}
-              </a>)}
-        </div>
-        <a className="profile-history-link" aria-current={tab === "history" ? "page" : undefined}
-          href={"#/perfil/" + id + "/historico"}><Icon name="calendar" className="profile-history-icon" />Jogos e encontros <Icon name="arrow" /></a>
+      <nav className="profile-section-tabs" aria-label="Seções do perfil">
+        {([["posts", "Publicações"], ["collection", "Acervo"], ["history", "Histórico"]] as const)
+          .map(([value, label]) => <a key={value} aria-current={tab === value || (value === "posts" && tab === "saved") ? "page" : undefined}
+            href={"#/perfil/" + id + (profileSections[value] ? "/" + profileSections[value] : "")}>{label}</a>)}
       </nav>
-      {ownProfile && tab === "posts" && <button className="profile-cards-link secondary" type="button" onClick={() => setCardsOpen(true)}><Icon name="trophy" /> Minha coleção de cartas <Icon name="arrow" /></button>}
-      {cardsOpen && <Suspense fallback={<Loading />}><CollectibleAlbum close={() => setCardsOpen(false)} /></Suspense>}
       {tab === "achievements" ? ownProfile ? <Suspense fallback={<Loading />}><Journey key={id} /></Suspense> : <>
           <ErrorBox error={achievements.error} retry={achievements.retry} />
           {achievements.loading && !achievements.data && <Loading label="Carregando conquistas" />}
           {achievements.data && <Suspense fallback={null}><AchievementCollection badges={achievements.data} name={person.name} /></Suspense>}
       </> : tab === "posts" || tab === "saved" ? <section className="profile-publications" aria-label={tab === "saved" ? "Publicações salvas" : "Publicações"}>
-        {ownProfile && <nav className="tabs publication-tabs" aria-label="Publicações do perfil">
-          <a href={"#/perfil/" + id} aria-current={tab === "posts" ? "page" : undefined}>Minhas publicações</a>
-          <a href={"#/perfil/" + id + "/publicacoes/salvas"} aria-current={tab === "saved" ? "page" : undefined}>Salvas</a>
-        </nav>}
+        {ownProfile && tab === "posts" && <div className="profile-publication-tools">
+          <a href={"#/perfil/" + id + "/publicacoes/salvas"}><Icon name="bookmark" />Salvas</a>
+        </div>}
         <Feed grid={tab === "posts"} filter={tab === "saved" ? "saved=1" : "author=" + id} focus={focus} focusComment={focusComment}
           emptyMessage={tab === "saved" ? "Você ainda não salvou publicações." :
             ownProfile ? "Compartilhe uma lembrança ou o que está jogando pelo menu Criar." : "Ainda não há publicações."} />

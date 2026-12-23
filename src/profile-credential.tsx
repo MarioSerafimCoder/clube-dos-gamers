@@ -42,12 +42,12 @@ type CredentialProps = {
   compact?: boolean;
   showProgress: boolean;
   publicationsHref?: string;
-  onEdit?: () => void;
-  onSettings?: () => void;
+  onOptions?: () => void;
+  achievementsActive?: boolean;
   onXpGuide: () => void;
 };
 
-export function ProfileCredential({ person, bio, progress, loading, compact, showProgress, publicationsHref, onEdit, onSettings, onXpGuide }: CredentialProps) {
+export function ProfileCredential({ person, bio, progress, loading, compact, showProgress, publicationsHref, onOptions, achievementsActive, onXpGuide }: CredentialProps) {
   const AvatarFrame = publicationsHref ? "a" : "div";
   const credential = progress?.credential;
   const badgeCodes = progress?.badgeCodes ?? [];
@@ -118,16 +118,13 @@ export function ProfileCredential({ person, bio, progress, loading, compact, sho
               progress ? "Nenhuma conquista desbloqueada." : loading ? "Carregando conquistas…" : "Conquistas indisponíveis."
             }</span>}
           </a>}
+          {compact && <a className="credential-compact-achievements" href={`#/perfil/${person.id}/conquistas`} aria-current={achievementsActive ? "page" : undefined}><Icon name="trophy" />Conquistas <Icon name="arrow" /></a>}
         </div>
       </div>
     </div>
-    {(onEdit || onSettings) && <div className="credential-actions">
-      {onEdit && <button className="secondary" type="button" onClick={onEdit}><Icon name="edit" /><span className="credential-game-key" aria-hidden="true">A</span>Editar perfil</button>}
-      {onSettings && <button className="secondary" type="button" onClick={onSettings} aria-label="Configurações do perfil">
-        <Icon name="gear" />
-        <span className="credential-game-key" aria-hidden="true">B</span>Configurações
-      </button>}
-      <CredentialQR name={person.name} number={credential?.number} />
+    {onOptions && <div className="profile-credential-controls">
+      <div className="credential-actions"><CredentialQR name={person.name} number={credential?.number} shortLabel /></div>
+      <button className="secondary profile-options-button" type="button" onClick={onOptions} aria-label="Opções do perfil" aria-haspopup="dialog"><Icon name="more" /></button>
     </div>}
   </section>;
 }

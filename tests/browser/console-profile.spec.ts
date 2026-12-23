@@ -29,6 +29,16 @@ for (const consoleTheme of ["gameboy", "snes", "playstation", "megadrive"] as co
       await page.emulateMedia({ reducedMotion, colorScheme: dark ? "dark" : "light" });
       await page.setViewportSize({ width, height: 844 });
       await expect(page.locator(".credential-present")).toBeVisible();
+      const sections = page.getByRole("navigation", { name: "Seções do perfil" });
+      await expect(sections.getByRole("link")).toHaveText(["Publicações", "Acervo", "Histórico"]);
+      expect(await sections.getByRole("link").evaluateAll(links => {
+        const top = links[0].getBoundingClientRect().top;
+        return links.every(link => Math.abs(link.getBoundingClientRect().top - top) < 1);
+      })).toBeTruthy();
+      await expect(page.getByRole("button", { name: "Mostrar QR" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Opções do perfil" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Editar perfil" })).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Minha coleção de cartas" })).toHaveCount(0);
       await page.evaluate(() => document.fonts.ready);
       if (consoleTheme === "gameboy") {
         const led = await card.evaluate(el => getComputedStyle(el, "::before").backgroundImage);
@@ -46,6 +56,8 @@ for (const consoleTheme of ["gameboy", "snes", "playstation", "megadrive"] as co
     await page.locator(".credential-dialog").getByRole("button", { name: "Fechar", exact: true }).click();
     await page.getByRole("navigation", { name: "Seções do perfil" }).getByRole("link", { name: "Acervo" }).click();
     await expect(page.locator(".profile-credential")).toHaveClass(/profile-credential-compact/);
+    await expect(page.getByRole("button", { name: "Minha coleção de cartas" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Conquistas", exact: true })).toBeVisible();
     await page.getByRole("link", { name: "Ver publicações de Lia Monteiro" }).click();
     await expect(page.getByRole("region", { name: "Publicações", exact: true })).toBeVisible();
     await expect(page.locator(".profile-credential")).not.toHaveClass(/profile-credential-compact/);

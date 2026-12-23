@@ -109,14 +109,12 @@ test("Mega Drive preserva o conteúdo e aplica o visual aprovado nas cinco área
   for (const [button, symbol] of [[home, "home"], [games, "pad"], [create, "plus"], [profile, "person"]] as const) {
     await expectSymbol(button, symbol);
   }
-  await expectSymbol(page.getByRole("button", { name: "Editar perfil" }), "a");
-  await expectSymbol(page.getByRole("button", { name: "Configurações do perfil" }), "b");
-  await expectSymbol(page.getByRole("button", { name: "Apresentar QR da carteirinha" }), "code");
-  await expectSymbol(page.locator(".profile-tabs").getByRole("link", { name: "Acervo" }), "games");
-  await expectSymbol(page.getByRole("link", { name: "Jogos e encontros" }), "club");
+  await expect(page.getByRole("button", { name: "Opções do perfil" })).toBeVisible();
+  await expectSymbol(page.getByRole("button", { name: "Mostrar QR" }), "code");
+  await expect(page.getByRole("link", { name: "Histórico" })).toBeVisible();
   await expect(page.locator(".credential-achievements-label")).toBeVisible();
   const checkProfileLayout = async () => {
-    const controls = page.locator(".credential-actions > button, .credential-help, .profile-navigation a, .publication-tabs a");
+    const controls = page.locator(".profile-credential-controls button, .credential-help, .profile-section-tabs a, .profile-publication-tools a");
     for (const control of await controls.all()) {
       await expect(control).toBeVisible();
       const size = await control.evaluate(el => ({ width: el.getBoundingClientRect().width, height: el.getBoundingClientRect().height, overflow: el.scrollWidth - el.clientWidth }));
@@ -135,7 +133,7 @@ test("Mega Drive preserva o conteúdo e aplica o visual aprovado nas cinco área
     const tabs = page.getByRole("navigation", { name: "Seções do perfil" });
     expect(await tabs.evaluate(el => {
       const positions = [...el.querySelectorAll("a")].map(link => Math.round(link.getBoundingClientRect().top));
-      return positions[0] === positions[1] && positions[2] === positions[3] && positions[0] < positions[2];
+      return positions.length === 3 && positions.every(position => position === positions[0]);
     })).toBe(true);
   };
   await checkProfileLayout();
@@ -143,7 +141,7 @@ test("Mega Drive preserva o conteúdo e aplica o visual aprovado nas cinco área
   await page.setViewportSize({ width: 390, height: 844 });
   await checkProfileLayout();
   await page.screenshot({ path: testInfo.outputPath("mega-drive-perfil-390.png") });
-  await page.getByRole("button", { name: "Apresentar QR da carteirinha" }).click();
+  await page.getByRole("button", { name: "Mostrar QR" }).click();
   const credential = page.getByRole("dialog", { name: "Sua carteirinha" });
   await expect(credential).toBeVisible();
   await credential.getByRole("button", { name: "Fechar" }).click();
@@ -153,11 +151,11 @@ test("Mega Drive preserva o conteúdo e aplica o visual aprovado nas cinco área
   await expect(page.locator(".workspace")).toHaveCSS("background-color", "rgb(231, 237, 249)");
   await checkProfileLayout();
   await page.screenshot({ path: testInfo.outputPath("mega-drive-perfil-claro.png") });
-  await page.locator(".profile-tabs").getByRole("link", { name: "Acervo" }).click();
+  await page.locator(".profile-section-tabs").getByRole("link", { name: "Acervo" }).click();
   await expect(page.locator(".profile-credential-compact")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Apresentar QR da carteirinha" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Mostrar QR" })).toBeVisible();
   await expect(page.locator(".credential-progress")).toHaveCount(0);
-  await page.locator(".profile-tabs").getByRole("link", { name: "Publicações" }).click();
+  await page.locator(".profile-section-tabs").getByRole("link", { name: "Publicações" }).click();
   await expect(page.locator(".credential-progress")).toBeVisible();
   await expect(profile).toHaveCSS("color", selected);
   await expect(create).toHaveCSS("background-image", /rgb\(184, 0, 16\)/);

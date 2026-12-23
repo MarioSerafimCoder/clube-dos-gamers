@@ -110,7 +110,7 @@ test("Início V4 segue o modo do dispositivo e mantém apenas o jogo e o feed", 
     await expect(credential.locator(".credential-paper")).toHaveCSS("color-scheme", "dark");
     await expect(credential.locator(".credential-stripes")).toBeVisible();
     expect((await avatar.boundingBox())!.x).toBeLessThan((await name.boundingBox())!.x);
-    await expect(credential.getByRole("button", {name:"Apresentar QR da carteirinha"})).toBeVisible();
+    await expect(credential.getByRole("button", {name:"Mostrar QR"})).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     await credential.screenshot({path:testInfo.outputPath(`perfil-arcade-${mode}-${width}.png`)});
   }
@@ -119,7 +119,7 @@ test("Início V4 segue o modo do dispositivo e mantém apenas o jogo e o feed", 
   await expect(credential).toHaveClass(/profile-credential-compact/);
   await expect(name).toBeVisible();
   expect((await avatar.boundingBox())!.x).toBeLessThan((await name.boundingBox())!.x);
-  await expect(credential.getByRole("button", {name:"Apresentar QR da carteirinha"})).toBeVisible();
+  await expect(credential.getByRole("button", {name:"Mostrar QR"})).toBeVisible();
 
   await page.setViewportSize({width:390,height:844});
   await page.emulateMedia({colorScheme:"light",reducedMotion:"reduce"});

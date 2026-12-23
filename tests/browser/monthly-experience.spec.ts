@@ -227,7 +227,7 @@ test("QR, Player Lobby e veredito em dois dispositivos", async ({page,browser}, 
     const meeting=await call(page.request,"/meetings","POST",{title:"Rodada presencial",cycle:cycle.id,starts:Math.floor(Date.now()/1000),location:"Sede",address:"Rua do clube",description:""});
     const path="/meetings/"+meeting.id;
     await player.goto("/#/perfil/"+id);
-    await player.getByText("Apresentar QR da carteirinha").click();
+    await player.getByText("Mostrar QR").click();
     const svg=await player.locator("dialog svg, [role=dialog] svg").filter({has:player.locator("title",{hasText:"QR de presença"})}).first().evaluate(node=>new XMLSerializer().serializeToString(node));
     await player.screenshot({path:testInfo.outputPath("08-credencial.png")});
     for (const participant of [page,player,listener])

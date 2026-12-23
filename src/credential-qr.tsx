@@ -8,13 +8,13 @@ import { useClub } from "./context";
 const Code = lazy(() => import("qrcode.react").then((m) => ({ default: m.QRCodeSVG })));
 const path = "/credential/qr";
 
-export function CredentialQR({name, number}: {name: string; number?: number}) {
+export function CredentialQR({name, number, shortLabel}: {name: string; number?: number; shortLabel?: boolean}) {
   const [open, setOpen] = useState(false);
   const query = useQuery<{ qr: string }>(open ? path : null);
   return (
     <>
       <button className="secondary credential-present" type="button" onClick={() => setOpen(true)}>
-        <Icon name="qr" />Apresentar QR da carteirinha
+        <Icon name="qr" />{shortLabel ? "Mostrar QR" : "Apresentar QR da carteirinha"}
       </button>
       {open && (
         <Modal title="Sua carteirinha" className="credential-dialog" close={() => setOpen(false)}>

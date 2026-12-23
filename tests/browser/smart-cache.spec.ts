@@ -53,6 +53,7 @@ test("cache: perfil confirmado vence GET antigo e propaga identidade sem invalid
   await go(page, "/perfil/navigation-a");
   await expect.poll(() => reads).toBe(1);
   await expect(profile(page).getByRole("heading", { name: "navigation-a", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Opções do perfil" }).click();
   await page.getByRole("button", { name: "Editar perfil", exact: true }).click();
   await page.getByLabel("Nome", { exact: true }).fill("Confirmed name");
   await page.getByLabel("Nickname", { exact: true }).fill("confirmed");

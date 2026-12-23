@@ -236,7 +236,7 @@ test("grade preserva spoilers, abre uma publicação e reverte curtida recusada"
     expect(columns).toBe(3);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     const button = await xpGuide.boundingBox();
-    const edit = await page.getByRole("button", { name: "Editar perfil" }).boundingBox();
+    const edit = await page.getByRole("button", { name: "Opções do perfil" }).boundingBox();
     const xpBar = await meter.boundingBox();
     expect(button!.width).toBeGreaterThanOrEqual(44);
     expect(button!.height).toBeGreaterThanOrEqual(44);

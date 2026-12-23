@@ -97,11 +97,7 @@ test("PlayStation exibe os controles e a seleção azul nos dois modos", async (
   await expect(page.getByRole("heading", { name: "Lia Prado" })).toBeVisible();
   await expectDock();
   expect(await create.evaluate(button => getComputedStyle(button, "::before").content)).toBe("none");
-  for (const [label, key] of [["Editar perfil", "cross"], ["Configurações do perfil", "square"]]) {
-    const button = page.getByRole("button", { name: label, exact: true });
-    await expect(button.locator("svg")).toBeHidden();
-    expect(await button.evaluate(element => getComputedStyle(element, "::before").backgroundImage)).toContain("playstation-key-" + key);
-  }
+  await expect(page.getByRole("button", { name: "Opções do perfil" })).toBeVisible();
   await expect(page.getByRole("progressbar", { name: "Experiência neste nível" })).toBeVisible();
   const screen = page.locator(".credential-paper");
   await expect(screen).toHaveCSS("animation-name", "none");
@@ -115,7 +111,7 @@ test("PlayStation exibe os controles e a seleção azul nos dois modos", async (
       await image.decode();
     }
   });
-  const qr = page.getByRole("button", { name: "Apresentar QR da carteirinha" });
+  const qr = page.getByRole("button", { name: "Mostrar QR" });
   await expect(qr).toHaveCSS("background-image", /ps-profile\/qr/);
   await qr.click();
   await expect(page.getByRole("img", { name: "QR de presença" })).toBeVisible();
@@ -144,7 +140,8 @@ test("PlayStation exibe os controles e a seleção azul nos dois modos", async (
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
   await nav.getByRole("link", { name: "Perfil" }).click();
-  await page.getByRole("button", { name: "Configurações do perfil" }).click();
+  await page.getByRole("button", { name: "Opções do perfil" }).click();
+  await page.getByRole("dialog", { name: "Opções do perfil" }).getByRole("button", { name: "Configurações" }).click();
   await page.locator(".theme-entry").click();
   const preview = page.getByRole("group", { name: "Tela da prévia" });
   await expect(preview).toHaveCSS("background-image", /ps-profile\/dock/);

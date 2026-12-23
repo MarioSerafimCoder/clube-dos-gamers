@@ -104,12 +104,11 @@ test("Super Nintendo aplica os cinco frames às telas do clube", async ({ page }
   const crown = page.locator(".credential-border");
   expect(await crown.evaluate(el => getComputedStyle(el, "::before").backgroundImage)).toContain("/design/snes-profile/carcaca.png");
   await expect(page.locator(".console-stage")).toHaveCSS("background-image", /snes-profile\/panorama/);
-  for (const key of await page.locator(".profile-tabs .snes-tab-key").all()) await expect(key).toBeVisible();
-  await expect(page.locator(".profile-tabs .cg-icon").first()).toBeHidden();
+  await expect(page.locator(".profile-section-tabs a")).toHaveCount(3);
   await expect(page.locator(".credential-present svg")).toBeVisible();
   await expect(page.getByRole("progressbar", { name: "Experiência neste nível" })).toBeVisible();
   await capture("05-perfil");
-  await page.getByRole("button", { name: "Apresentar QR da carteirinha" }).click();
+  await page.getByRole("button", { name: "Mostrar QR" }).click();
   const credential = page.getByRole("dialog", { name: "Sua carteirinha" });
   await expect(credential.getByRole("img", { name: "QR de presença" })).toBeVisible();
   await credential.getByRole("button", { name: "Fechar" }).click();
