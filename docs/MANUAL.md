@@ -1,5 +1,7 @@
 # Manual do Jogador digital
 
+A capa do PDF centraliza a identificação da edição. A data de atualização aparece no sumário quando disponível.
+
 O leitor destaca o capítulo em leitura, acompanha o progresso e oferece retomada por armazenamento local do navegador. A pesquisa ignora acentos, mostra trechos e leva ao bloco encontrado. Os controles de capítulo anterior e próximo e as referências explícitas facilitam a navegação. A área Sobre esta versão apresenta a edição, a revisão publicada, a data e o resumo disponível na revisão atual. O PDF é oferecido no desktop a partir de 921 px. A leitura móvel usa um menu compacto de ações.
 
 Esses recursos não criam tabelas nem consultas para o progresso. A busca e as referências usam o documento já carregado. A exportação continua revalidando a revisão e obtendo as imagens necessárias. Os módulos de PDF e as fontes são carregados somente ao exportar. O impacto adicional se limita à entrega desses arquivos estáticos na infraestrutura existente, sem serviços pagos novos. A publicação exige a verificação das franquias compartilhadas prevista em ZERO_COST_POLICY.md.

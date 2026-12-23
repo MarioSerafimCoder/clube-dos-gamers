@@ -93,7 +93,6 @@ export async function createManualPdf(snapshot: ManualSnapshot, settings: PdfSet
   const brand = typeof document !== "undefined" ? await pdf.embedPng(await readBrand()) : undefined;
   pdf.setTitle("Manual do Jogador | Clube dos Gamers"); pdf.setSubject(snapshot.document.edition);
   const updated = snapshot.publishedAt ? new Intl.DateTimeFormat("pt-BR", { dateStyle: "medium", timeZone: "America/Fortaleza" }).format(new Date(snapshot.publishedAt * 1000)) : "";
-  const revision = snapshot.id.slice(0, 8);
   const images = new Map<string, PDFImage>();
   for (const chapter of snapshot.document.chapters) for (const image of chapter.images) {
     if (!images.has(image.asset)) images.set(image.asset, await pdf.embedJpg(await imageReader(manualImagePath(snapshot.id, image.asset))));
@@ -133,8 +132,10 @@ export async function createManualPdf(snapshot: ManualSnapshot, settings: PdfSet
       const width = Math.min(mm(38), usable * .6), height = width * brand.height / brand.width;
       page.drawImage(brand, { x: d.inset + (d.width - width) / 2, y: d.inset + mm(14), width, height });
     }
-    page.drawText(safeText("CLUBE DOS GAMERS | " + snapshot.document.edition, bold), { x, y: d.inset + mm(4), size: 8, font: bold, color: gold });
-    if (cover) page.drawText(safeText(`Revisão digital ${revision}${updated ? " | " + updated : ""}`, regular), { x, y: d.inset + mm(8), size: 8, font: regular, color: gold });
+    const edition = safeText("CLUBE DOS GAMERS | " + snapshot.document.edition, bold);
+    const editionSize = Math.min(8, usable / bold.widthOfTextAtSize(edition, 1));
+    const editionX = cover ? d.inset + (d.width - bold.widthOfTextAtSize(edition, editionSize)) / 2 : x;
+    page.drawText(edition, { x: editionX, y: d.inset + mm(4), size: editionSize, font: bold, color: gold });
     if (cover) return true;
     if (lines.length) {
       const panelBottom = d.inset + mm(13);
@@ -150,6 +151,10 @@ export async function createManualPdf(snapshot: ManualSnapshot, settings: PdfSet
   tocPages.push(toc);
   const tocHeading = () => { toc.drawText("SUMÁRIO", { x, y: top - 15, size: 22, font: display, color: red }); ty = top - 42; };
   tocHeading();
+  if (updated) {
+    toc.drawText(safeText(`Atualizado em ${updated}`, regular), { x, y: top - 32, size: 9, font: regular, color: ink });
+    ty -= 12;
+  }
   const tocPositions: { page: PDFPage; y: number }[] = [];
   for (const entry of entries) {
     const height = entry.lines.length * 14 + 10;
