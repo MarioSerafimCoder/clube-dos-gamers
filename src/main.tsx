@@ -72,6 +72,8 @@ import "./title-font.css";
 import "./icons.css";
 import "./ux-refinement.css";
 const Admin = lazy(() => import("./admin"));
+const ManualPage = lazy(() => import("./manual"));
+const manualPath = /^\/manual(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)?$/;
 const Onboarding = lazy(() => import("./onboarding"));
 const GameLists = lazy(() => import("./game-lists"));
 const PushSettings = lazy(() => import("./push-settings"));
@@ -219,7 +221,7 @@ function App() {
     version,
   );
   useEffect(() => {
-    if (member?.status !== "active" || routeSection === "" && !homeFeedReady) return;
+    if (member?.status !== "active" || routeSection === "manual" || routeSection === "" && !homeFeedReady) return;
     const schedule = () => { setSocialReady(true); setNoticesReady(true); };
     const requestIdle = (window as Window & { requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number }).requestIdleCallback;
     if (requestIdle) {
@@ -311,7 +313,7 @@ function App() {
   }, []);
   useLayoutEffect(() => {
     if (route === "/") setHomeVisited(true);
-    if (checking || member?.status !== "active") return;
+    if (checking || member?.status !== "active" || manualPath.test(route)) return;
     if (route === "/" && !homeFeedReady) return;
     const target = readNavigation<number>("scroll:" + route) ?? 0;
     let resize: ResizeObserver | undefined;
@@ -511,6 +513,7 @@ function App() {
         </section>
       </main>
     );
+  if (manualPath.test(route)) return <Suspense fallback={<Loading />}><ManualPage key={member.id} route={route} canEdit={member.role === "admin"} /></Suspense>;
   const person = sessionPerson(member),
     parts = route.split("?")[0].split("/").filter(Boolean),
     section = parts[0] ?? "",
@@ -938,6 +941,9 @@ function Auth({ onLogin, resetToken, initialError }: { onLogin: () => Promise<vo
                         "POST",
                         {},
                       );
+                      if (manualPath.test(location.hash.slice(1))) {
+                        try { sessionStorage.setItem("clube-manual-return", location.hash.slice(1)); } catch { /* Optional browser storage. */ }
+                      }
                       location.assign(r.url);
                     } catch (e) {
                       setError((e as Error).message);
@@ -1117,6 +1123,16 @@ function Settings({
     </div>
   );
 }
+// The direct manual URL shares the existing same-origin session and hash router.
+if (manualPath.test(location.pathname)) history.replaceState(history.state, "", "/" + location.search + "#" + location.pathname);
+try {
+  const destination = sessionStorage.getItem("clube-manual-return");
+  if (destination) {
+    sessionStorage.removeItem("clube-manual-return");
+    if (manualPath.test(destination) && (!location.hash || location.hash === "#/"))
+      history.replaceState(history.state, "", location.pathname + location.search + "#" + destination);
+  }
+} catch { /* Optional browser storage. */ }
 createRoot(document.getElementById("root")!).render(performanceEnabled ? <Profiler id="app" onRender={diagnosticCommit}><App /></Profiler> : <App />);
 if ("serviceWorker" in navigator)
   navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" }).catch(() => {});

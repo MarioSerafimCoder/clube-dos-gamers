@@ -30,6 +30,7 @@ import { disabledFeatures, governance, readDisabledFeatures } from "./governance
 import { social } from "./social";
 import { apiFeature } from "../shared/features";
 import { imageLimit, media, purge } from "./images";
+import { manual } from "./manual";
 const app = router().basePath("/api");
 app.use("*", async (c, next) => {
   c.header("Cache-Control", "private, no-store");
@@ -72,7 +73,7 @@ app.use("*", async (c, next) => {
 app.use(
   "*",
   (c, next) => bodyLimit({
-    maxSize: c.req.path === "/api/images" ? imageLimit :
+    maxSize: c.req.path === "/api/images" || c.req.path === "/api/admin/manual/media" ? imageLimit :
       c.req.path === "/api/collectibles/redeem" ? 256 : 98304,
     onError: (c) => c.json({ error: "Corpo muito grande" }, 413),
   })(c, next),
@@ -116,7 +117,7 @@ app.use("*", async (c, next) => {
   if (feature && disabled?.includes(feature)) fail(503, "Este recurso está pausado no clube");
   await next();
 
-  if (/^\/api\/(?:admin\/)?collectibles(?:\/|$)/.test(path)) return;
+  if (/^\/api\/(?:admin\/)?(?:collectibles|manual)(?:\/|$)/.test(path)) return;
   const write = ["PUT", "POST", "PATCH"].includes(c.req.method);
   const progressionAction = write && /^\/api\/(cycles\/\d+\/(progress|rating)|polls\/\d+\/vote|catalog\/games\/\d+\/(state|rating|reviews)|admin\/contributions\/\d+\/validate)$/.test(path);
   const maySendPush = Boolean(c.env.WEB_PUSH_PRIVATE_JWK && (write || path === "/api/notifications"));
@@ -127,7 +128,7 @@ app.use("*", async (c, next) => {
     if (maySendPush && !flags.includes("webPush")) await deliverPush(c);
   })().catch((error) => console.error("Falha em atualização do clube", error.name)));
 });
-for (const module of [feed, games, catalog, collection, collectibles, meetings, members, nominations, lifecycle, scores, media, progression, achievements, onboarding, gameLists, recommendations, push, retrospective, memories, calendar, appearance, governance, social])
+for (const module of [feed, games, catalog, collection, collectibles, meetings, members, nominations, lifecycle, scores, media, manual, progression, achievements, onboarding, gameLists, recommendations, push, retrospective, memories, calendar, appearance, governance, social])
   app.route("/", module);
 app.notFound((c) => c.json({ error: "Rota ausente" }, 404));
 app.onError((err, c) => {

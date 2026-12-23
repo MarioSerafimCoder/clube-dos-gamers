@@ -2,7 +2,7 @@ import { admin, digest, fail, me, router, stmt } from "./core";
 import { splitWebpVariants } from "../shared/image-variants";
 export const media = router();
 // Aceita JPEG de canvas com um quadro baseline ou progressivo e dimensões limitadas.
-function validJpeg(b: Uint8Array) {
+export function validJpeg(b: Uint8Array) {
   if (b[0] !== 255 || b[1] !== 216 || b.at(-2) !== 255 || b.at(-1) !== 217)
     return false;
   let frame = false;
@@ -24,7 +24,7 @@ function validJpeg(b: Uint8Array) {
   return false;
 }
 export const imageLimit = 512 * 1024;
-function validWebp(b: Uint8Array, maxSide = 1920) {
+export function validWebp(b: Uint8Array, maxSide = 1920) {
   if (b.length < 25) return false;
   const view = new DataView(b.buffer, b.byteOffset, b.byteLength);
   const code = (i: number) => String.fromCharCode(...b.subarray(i, i + 4));

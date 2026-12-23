@@ -1,5 +1,7 @@
 # Armazenamento de imagens
 
+As ilustrações privadas do Manual do Jogador têm armazenamento separado, no mesmo D1 dedicado, com teto de 8 MiB e 160 arquivos. São comprimidas, deduplicadas por SHA-256 e vinculadas a revisões imutáveis. A visibilidade exige autorização de integrante ativo e vínculo à revisão publicada, ou administração efetiva. Veja [Manual do Jogador](MANUAL.md).
+
 O D1 dedicado mantém as cotas de 512 KiB por arquivo, 8 MiB por integrante, 64 MiB para o clube e quatro imagens por publicação. O limite de 64 MiB mede os bytes de mídia, com folga para dados e páginas do D1. Antes da migração, a Cloudflare reportou 327.680 bytes para o banco dedicado. No D1 Free, os limites publicados são 500 MB por banco, 5 GB por conta e 2.000.000 bytes por valor ou linha. A vazão ainda depende das franquias compartilhadas do plano. R2 Standard pode cobrar excedentes e não foi ativado.
 
 JPEG prioriza as fotografias. WebP preserva detalhes das screenshots, com tentativa inicial sem perda no Chromium e ajustes de qualidade e resolução do canvas. A imagem é limitada a 1920 px no lado maior. A recomposição remove metadados. O servidor limita o corpo, inspeciona contêiner, dimensões e segmentos permitidos, e entrega apenas o MIME aceito, com autorização de membro ativo, no-store e nosniff. A validação é estrutural. A decodificação do conteúdo ocorre no navegador.

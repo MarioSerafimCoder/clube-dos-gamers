@@ -11,6 +11,7 @@
 | Álbum de cartas | Sem acesso | Sem acesso | Vê versos lançados e as próprias cartas. Resgata uma vez por carta/conta ativa, sem presença ou vínculo | Mesmas regras no álbum |
 | Tiragens, distribuição e QR de cartas | Sem acesso | Sem acesso | Sem acesso | Cadastra, corrige, consulta contagem de titulares e exporta o QR único com auditoria |
 | Governança, diagnóstico e alteração de membros | Sem acesso | Sem acesso | Sem acesso | Conforme autoridade no servidor, com titularidade protegida |
+| Manual do Jogador | Sem acesso | Sem acesso | Lê revisão publicada e imagens vinculadas | Lê, prepara rascunhos, publica e restaura revisões auditadas |
 
 
 As rotas `/api/*` exigem sessão válida, exceto autenticação e configuração pública dos provedores. Integrantes bloqueados não acessam dados do clube. Escritas exigem `Origin` igual ao domínio configurado, recebem limites de corpo e taxa e usam parâmetros SQL vinculados. A rota de capa usa apenas a CDN IGDB com identificador e tamanho validados. Uploads validam estrutura JPEG/WebP, dimensões e tamanho. O service worker não armazena respostas da API.

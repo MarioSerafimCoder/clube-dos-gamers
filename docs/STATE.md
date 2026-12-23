@@ -1,5 +1,13 @@
 # Estado do Clube dos Gamers
 
+## Manual do Jogador digital · 23/12/2026
+
+A Edição 001 V3 de 16 páginas do Figma foi adaptada para leitura web em `/manual`, com texto selecionável, 17 ilustrações privadas, sumário, pesquisa, links por capítulo e modos claro/escuro. O PDF A4 é gerado no dispositivo, com capa, sumário e todos os capítulos da revisão vigente. A administração usa `/manual/editar` para importar, editar, visualizar, salvar rascunhos e publicar revisões auditadas. O contrato está em [Manual do Jogador](MANUAL.md).
+
+A migration aditiva 0053 foi aplicada ao D1 dedicado após confirmação de prova de franquia vigente e registro de bookmark. A edição privada foi importada sem passar pelo repositório público. Conferidos em produção 16 capítulos, 17 imagens vinculadas, 2.996.662 bytes de mídia e ponteiro publicado. O importador executou 157 comandos, 804 leituras e 210 escritas, com banco de 6.615.040 bytes e nenhuma tabela intermediária restante. O Worker existente ainda precisa receber a atualização do leitor.
+
+Sem novo recurso, dependência, serviço, cobrança, cron ou processamento remoto de PDF. O guard reutiliza a prova de plano Free e margens agregadas renovadas pelo cron, com até 1.024 reservas próprias por dia UTC e bloqueio preventivo. A interface é carregada sob demanda. Validação local de referência: `pnpm typecheck`, `pnpm test` (103/103), Chromium com autenticação fictícia, 16 capítulos e 17 imagens, geração de PDF de 17 páginas e verificação de larguras 320, 390 e 430 px. A homologação autenticada de produção e em aparelho físico depende do acesso do integrante.
+
 ## Perfil compacto · produção
 
 A abertura mantém a carteirinha e o QR em um toque, agrupa edição e configurações em Opções do perfil e usa uma linha com Publicações, Acervo e Histórico. Conquistas permanece na carteirinha, inclusive nas seções internas. Salvas fica junto à grade própria e as cartas são acessadas pelo Acervo. O acabamento da carteirinha, os controles de QR e a navegação principal preservam as seis aparências. As rotas, permissões e consultas existentes são reutilizadas. A abertura do perfil não adiciona chamadas. O acesso ao álbum passa pelas consultas já existentes do Acervo quando o cache está frio. Nenhum serviço ou dependência nova, custo adicional autorizado de R$ 0,00.

@@ -73,6 +73,9 @@ writeFileSync(
     (collectibleTest ? "INSERT INTO meetings(id,title,starts,location,address,description,phase) VALUES(980,'Encontro de homologação local',unixepoch(),'Clube','','','scheduled');" : ""),
 );
 exec(["d1", "execute", "DB", "--local", "--file", seed]);
+if (process.env.CLUB_TEST_MANUAL_SEED) {
+  exec(["d1", "execute", "DB", "--local", "--file", resolve(process.env.CLUB_TEST_MANUAL_SEED)]);
+}
 const worker = spawn(
   process.execPath,
   [
