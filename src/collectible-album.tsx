@@ -44,6 +44,10 @@ export default function CollectibleAlbum({ close }: { close: () => void }) {
   const [arrival, setArrival] = useState<CollectedCard>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [blockedDay, setBlockedDay] = useState<number>();
+  const today = Math.floor(Date.now() / 86_400_000);
+  const quotaReached = blockedDay === today || query.data?.remaining === 0;
+  const canRedeem = Boolean(query.data) && !busy && !quotaReached && !query.error;
   const [manual, setManual] = useState("");
   const [showManual, setShowManual] = useState(false);
   const [search, setSearch] = useState("");
@@ -84,7 +88,7 @@ export default function CollectibleAlbum({ close }: { close: () => void }) {
         const inPage = (!before || edition < Number(before)) && (page.next === null || edition >= page.next);
         const cards = inPage ? page.cards.filter(card => card.edition !== edition)
           .concat(result.card).sort((a, b) => b.edition - a.edition) : page.cards;
-        return { ...page, cards, collected: result.collected, released: result.released };
+        return { ...page, cards, collected: result.collected, released: result.released, remaining: result.remaining };
       });
       if (!active.current) return;
       setManual("");
@@ -96,6 +100,7 @@ export default function CollectibleAlbum({ close }: { close: () => void }) {
       }
     } catch (failure) {
       if (!active.current) return;
+      if (failure instanceof ApiError && failure.code === "collectibles_daily_quota_reached") setBlockedDay(today);
       setError(failure instanceof ApiError ? (failure.status === 401 ? "Sessão expirada. Entre novamente para resgatar a carta." : failure.message)
         : "A conexão foi interrompida. Reconecte-se e tente o mesmo código.");
       playFeedback("error");
@@ -133,9 +138,10 @@ export default function CollectibleAlbum({ close }: { close: () => void }) {
     setZoom(false);
   }
   const albumFooter = !reveal && !detail && <div className="collectible-scan-actions">
-    {!scan && <button className="collectible-scan-button" type="button" disabled={busy || !query.data}
+    {quotaReached && <p role="status">Limite diário de cartas alcançado. A cota renova às 21h (Fortaleza). Reabra o álbum após esse horário.</p>}
+    {!scan && <button className="collectible-scan-button" type="button" disabled={!canRedeem}
       onClick={() => { setError(""); setShowManual(false); setScan(true); }}><Icon name="qr" />Escanear QR da carta</button>}
-    <button className="collectible-code-button" type="button" disabled={busy || !query.data} aria-expanded={showManual}
+    <button className="collectible-code-button" type="button" disabled={!canRedeem} aria-expanded={showManual}
       onClick={() => { setScan(false); setShowManual(!showManual); }}>Digitar código manualmente</button>
   </div>;
   return <AlbumArtContext.Provider value={artCache}><Modal retainBody title={detail ? "Detalhes da carta" : "Minha coleção de cartas"} close={detail ? closeDetail : closeAlbum}
@@ -167,7 +173,7 @@ export default function CollectibleAlbum({ close }: { close: () => void }) {
         <label htmlFor="collectible-code">Código da carta</label>
         <input id="collectible-code" ref={input} value={manual} onChange={e => setManual(e.target.value)}
           autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={64} required disabled={busy} />
-        <button className="secondary" disabled={busy || !query.data} type="submit">Resgatar</button>
+        <button className="secondary" disabled={!canRedeem} type="submit">Resgatar</button>
       </form>}
       {error && <ErrorBox error={error} />}
       <ErrorBox error={query.error} retry={query.retry} />

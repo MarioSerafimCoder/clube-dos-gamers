@@ -2,7 +2,7 @@ import { z } from "zod";
 import { readCollectiblesQuota } from "./lobby-quota";
 import { admin, body, fail, freeAttestation, me, router, stmt, type C } from "./core";
 import {
-  collectibleArtPath, collectibleArtUrl, collectiblePrefix, collectibleToken,
+  collectibleArtPath, collectibleArtUrl, collectibleDailyLimit, collectiblePrefix, collectibleToken,
   type Collectible, type CollectedCard, type CollectibleEdition, type CollectibleMetadata,
 } from "../shared/collectibles";
 
@@ -35,7 +35,7 @@ function present(card: Collectible) {
 }
 
 async function verifyQuota(c: C) {
-  const local = c.env.ALLOW_PASSWORD_SIGNUP === "true" && !c.env.LOBBY_QUOTA_ACCOUNT_ID;
+  const local = c.env.ALLOW_PASSWORD_SIGNUP === "true" && !c.env.LOBBY_QUOTA_ACCOUNT_ID && !c.env.LOBBY_QUOTA_API_TOKEN;
   const allowed = local
     ? freeAttestation(c.env.COLLECTIBLES_FREE_VERIFIED_UNTIL, c.env.COLLECTIBLES_FREE_VERIFIED_AT)
     : await readCollectiblesQuota(c.env);
@@ -49,15 +49,16 @@ async function reserve(c: C, units: number) {
   const reservation = await stmt(c, `INSERT INTO collectible_quota(singleton,day,used)
     VALUES(1,unixepoch()/86400,?) ON CONFLICT(singleton) DO UPDATE SET
     used=CASE WHEN day=excluded.day THEN used+excluded.used ELSE excluded.used END,day=excluded.day
-    WHERE excluded.day>day OR (excluded.day=day AND used+excluded.used<=768) RETURNING used`, units).first()
+    WHERE excluded.day>day OR (excluded.day=day AND used+excluded.used<=?) RETURNING used`, units, collectibleDailyLimit).first<{used: number}>()
     .catch(() => {
       console.warn(JSON.stringify({ event: "collectibles_unavailable", reason: "quota_reservation_failed" }));
       return fail(503, "Cartas temporariamente indisponíveis. Tente novamente mais tarde.");
     });
   if (!reservation) {
     console.warn(JSON.stringify({ event: "collectibles_unavailable", reason: "daily_quota_reached" }));
-    fail(429, "Limite diário de cartas alcançado. Tente novamente amanhã.");
+    fail(429, "Limite diário de cartas alcançado. Tente novamente após 21h (Fortaleza).");
   }
+  c.set("collectibleRemaining", collectibleDailyLimit - reservation.used);
 }
 
 collectibles.use(player + "/*", async (c, next) => {
@@ -88,6 +89,7 @@ collectibles.get(player, async c => {
   const extra = editions[pageSize];
   return c.json({
     ...stats.results[0],
+    remaining: c.get("collectibleRemaining"),
     cards: rows.filter(row => row.edition !== extra).map(present),
     next: extra === undefined ? null : editions[pageSize - 1],
   });
@@ -118,7 +120,7 @@ collectibles.post(player + "/redeem", async c => {
   if (!row) fail(404, "Carta não encontrada. Confira o QR Code com a administração.");
   const { firstOfEdition, collected, released, ...card } = row;
   const alreadyOwned = write.meta.changes === 0;
-  return c.json({ card: present(card), alreadyOwned, firstOfEdition: !alreadyOwned && Boolean(firstOfEdition), collected, released });
+  return c.json({ card: present(card), alreadyOwned, firstOfEdition: !alreadyOwned && Boolean(firstOfEdition), collected, released, remaining: c.get("collectibleRemaining") });
 });
 
 const incompatibleArt = () => fail(400, "Use uma arte WebP de até 350 KiB instalada nos arquivos do aplicativo.");

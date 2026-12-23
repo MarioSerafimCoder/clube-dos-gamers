@@ -33,9 +33,12 @@ test("Cartas colecionáveis no Worker e D1 local", async t => {
     success:true, result_info:{page:1,count:1,total_count:1,per_page:25},
     result:[{id:"fixture",state:"Provisioned",price:0,rate_plan:{id:"pages"}}],
   };
+  const baseline = (await subscriptionSnapshot(account,subscriptions)).digest;
   const bindings = {
     ...settings.bindings, LOBBY_QUOTA_ACCOUNT_ID:account, LOBBY_QUOTA_API_TOKEN:"fixture",
-    COLLECTIBLES_FREE_BASELINE:(await subscriptionSnapshot(account,subscriptions)).digest,
+    COLLECTIBLES_FREE_BASELINE:baseline, LOBBY_FREE_BASELINE:baseline,
+    LOBBY_FREE_VERIFIED_AT:new Date(Date.now()-60_000).toISOString(),
+    LOBBY_FREE_VERIFIED_UNTIL:new Date(Date.now()+3_600_000).toISOString(),
   };
   const mf = new Miniflare(convertV4MiniflareOptions({...settings, bindings}));
   t.after(() => mf.dispose());
@@ -80,11 +83,22 @@ test("Cartas colecionáveis no Worker e D1 local", async t => {
 
   await t.test("o cron libera o álbum autenticado sem confirmação manual", async () => {
     await call(album, "GET", a.cookie, undefined, 503);
-    await verifyLobbyQuota({...bindings,DB:db,READ_LIMITER:{}},Date.now(),async url =>
+    const fixtureFetch = async url =>
       Response.json(url.endsWith("/subscriptions") ? subscriptions : {data:{viewer:{accounts:[{
         workers:[{sum:{requests:10}}],d1:[{sum:{rowsRead:100,rowsWritten:5}}],
-      }]}}}));
+      }]}}});
+    await verifyLobbyQuota({...bindings,LOBBY_FREE_BASELINE:undefined,DB:db,READ_LIMITER:{}},Date.now(),fixtureFetch);
     await call(album, "GET", a.cookie);
+    const meeting = (await call("/meetings","POST",admin.cookie,{title:"Ensaio da prova",starts:Math.floor(Date.now()/1000)+600,
+      location:"Sede",address:"Rua",description:"Teste"},201)).value.id;
+    const sync = "/meetings/"+meeting+"/sync";
+    await call(sync,"GET",a.cookie,undefined,503);
+    await verifyLobbyQuota({...bindings,DB:db,READ_LIMITER:{}},Date.now(),fixtureFetch);
+    assert.equal((await call(sync,"GET",a.cookie)).value.poll,"waiting");
+    await call(album,"GET",a.cookie);
+    await sql("UPDATE settings SET value=json_set(value,'$.until',0) WHERE key='lobby_quota_proof'").run();
+    await call(sync,"GET",a.cookie,undefined,503);
+    await call(album,"GET",a.cookie);
   });
 
   await t.test("autorização, emissão de um QR e lançamento automático", async () => {
@@ -117,11 +131,17 @@ test("Cartas colecionáveis no Worker e D1 local", async t => {
     await issue(802);
     assert.notEqual((await exportCards(802)).value[0].qr, original);
   });
-  await t.test("mesmo QR resgatado por mais de cinco integrantes, idempotência concorrente e posse permanente", async () => {
-    const people = [a, b, c, noAttendance, admin, await user("Integrante seis"), await user("Integrante sete")];
+  await t.test("mesmo QR resgatado por vinte integrantes, idempotência concorrente e posse permanente", async () => {
+    const people = [a, b, c, noAttendance, admin];
+    for (let i = 6; i <= 20; i++) people.push(await user("Integrante " + i));
     const results = await Promise.all(people.map(p => redeem(p, original, 200)));
     assert.ok(results.every(r => r.value.alreadyOwned === false));
-    assert.equal(await sql("SELECT count(*) n FROM collectible_claims WHERE edition=801").first("n"), 7);
+    assert.equal(await sql("SELECT count(*) n FROM collectible_claims WHERE edition=801").first("n"), 20);
+    const used = await sql("SELECT used FROM collectible_quota").first("used");
+    const repeated = await Promise.all(people.map(p => redeem(p, original, 200)));
+    assert.ok(repeated.every(r => r.value.alreadyOwned === true));
+    assert.equal(await sql("SELECT used FROM collectible_quota").first("used"), used + 20);
+    assert.equal(await sql("SELECT count(*) n FROM collectible_claims WHERE edition=801").first("n"), 20);
     const prior = await sql("SELECT claimed_at FROM collectible_claims WHERE edition=801 AND member=?", a.id).first("claimed_at");
     const again = await Promise.all([redeem(a, original, 200), redeem(a, original, 200)]);
     assert.ok(again.every(r => r.value.alreadyOwned === true));
@@ -146,12 +166,14 @@ test("Cartas colecionáveis no Worker e D1 local", async t => {
     await redeem(a, original, 403);
     await sql("UPDATE members SET status='active' WHERE id=?", a.id).run();
     assert.equal((await redeem(a, original, 200)).value.alreadyOwned, true);
-    assert.equal((await call(adminPath, "GET", admin.cookie)).value.editions.find(e => e.edition === 801).claimed, 7);
+    assert.equal((await call(adminPath, "GET", admin.cookie)).value.editions.find(e => e.edition === 801).claimed, 20);
   });
   await t.test("proteção de franquia e falha fechada", async () => {
     await sql("UPDATE collectible_quota SET used=767").run();
     const reserve = await Promise.all(Array.from({ length: 3 }, () => call(album, "GET", b.cookie, undefined, null)));
     assert.deepEqual(reserve.map(result => result.status).sort(), [200, 429, 429]);
+    assert.equal(reserve.find(result => result.status === 200).value.remaining, 0);
+    assert.ok(reserve.filter(result => result.status === 429).every(result => result.value.code === "collectibles_daily_quota_reached"));
     await sql("UPDATE collectible_quota SET day=day-1").run();
     await call(album, "GET", b.cookie);
     assert.equal(await sql("SELECT used FROM collectible_quota").first("used"), 1);

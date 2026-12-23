@@ -285,7 +285,8 @@ export function CatalogExplorer() {
         {items.map((game, index) => {
           const personal = online ? states.data?.[game.id] : undefined;
           const platform = options?.platforms.find((platform) => game.platformIds?.includes(platform.id))?.name ?? game.platformOptions?.[0]?.name ?? game.platforms[0];
-          const genre = game.genreOptions?.[0]?.name ?? options?.genres.find((genre) => game.genreIds?.includes(genre.id))?.name ?? game.genres?.[0];
+          const genre = [...new Set(game.genreOptions?.map(option => option.name) ?? game.genres ??
+            options?.genres.filter(option => game.genreIds?.includes(option.id)).map(option => option.name) ?? [])].slice(0, 2).join(" · ");
           const rating = typeof game.externalRating === "number" && Number.isFinite(game.externalRating) && game.externalRating >= 0 && game.externalRating <= 100
             ? (game.externalRating / 10).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : null;
           return <div className="explore-game catalog-game" key={game.id}>
@@ -301,7 +302,7 @@ export function CatalogExplorer() {
                 <strong title={game.title}>{game.title}</strong>
                 <small title={platform}>{game.year ?? "Ano indisponível"}{platform ? " · " + platform : ""}</small>
               </a>
-              {(platform || genre) && <div className="catalog-tags" aria-label="Plataforma e gênero">
+              {(platform || genre) && <div className="catalog-tags" aria-label="Plataforma e gêneros">
                 {platform && <span title={platform}>{platform}</span>}{genre && <span title={genre}>{genre}</span>}
               </div>}
               {(personal?.status || personal?.clubCycle) && <div className="catalog-progress">

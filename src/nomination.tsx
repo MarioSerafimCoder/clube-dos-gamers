@@ -42,7 +42,8 @@ export function NominateGame({ game, compact = false, catalogCard = false, detai
   const query = useMonthlyNominations();
   const poll = details ?? query?.data;
   const options = poll?.options ?? [];
-  const preview = useQuery<NominationStatus>(inspect && game.provider === "igdb" && game.platformIds ? previewPath(game) : null, version);
+  const inspectExternal = inspect && game.provider === "igdb";
+  const preview = useQuery<NominationStatus>(inspectExternal && game.platformIds ? previewPath(game) : null, version);
   const eligibility = preview.data ?? status;
   const normalize = (value?: string) => value?.trim().toLowerCase();
   const match = eligibility?.entry ? options.find(item => item.id === eligibility.entry?.id) : options.find((item) => game.provider === "club" ? item.game === game.id :
@@ -88,6 +89,9 @@ export function NominateGame({ game, compact = false, catalogCard = false, detai
 
   if (!details && query?.error) return compact ? null : <ErrorBox error={query.error} retry={query.retry} />;
   if ((inspect || status) && preview.error) return <ErrorBox error={preview.error} retry={preview.retry} />;
+  if (inspectExternal && !isMine && !eligibility) return preview.loading
+    ? <Loading label="Verificando elegibilidade" />
+    : <small className="muted">Compatibilidade ainda não verificada.</small>;
   if (!isMine && eligibility?.reason && eligibility.reason !== "As indicações estão encerradas.")
     return <div className="nominate-action"><p className="nomination-status">{eligibility.reason}</p>
       {poll && !compact && <small className="muted">{mine.length}/3 minhas indicações</small>}

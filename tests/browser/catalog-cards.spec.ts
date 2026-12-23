@@ -79,7 +79,7 @@ for (const width of [320, 375, 390, 430, 768, 1440]) test(`cards do catálogo: t
   await page.evaluate(() => document.fonts.ready);
   const screenshots = testInfo.project.name ? `.local/screenshots/${testInfo.project.name}` : ".local/screenshots";
   mkdirSync(screenshots, { recursive: true });
-  for (const theme of ["snes", "playstation", "gameboy", "gameboy-color", "megadrive"]) {
+  for (const theme of ["snes", "playstation", "gameboy", "gameboy-color", "megadrive", "modern"]) {
     for (const mode of ["light", "dark"]) {
       await page.evaluate(({ theme, mode }) => {
         document.documentElement.dataset.consoleTheme = theme;
@@ -104,8 +104,14 @@ for (const width of [320, 375, 390, 430, 768, 1440]) test(`cards do catálogo: t
         for (const peer of geometry.filter(peer => peer.y === card.y)) expect(peer.height).toBeCloseTo(card.height, 0);
       }
       const contrasts = await cards.first().evaluate(card => {
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = 1;
+        const ctx = canvas.getContext("2d")!;
         const luminance = (color: string) => {
-          const rgb = color.match(/[\d.]+/g)!.slice(0, 3).map(Number).map(n => {
+          ctx.clearRect(0,0,1,1);
+          ctx.fillStyle = color;
+          ctx.fillRect(0,0,1,1);
+          const rgb = [...ctx.getImageData(0,0,1,1).data].slice(0,3).map(n => {
             const value = n / 255;
             return value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4;
           });
@@ -118,9 +124,13 @@ for (const width of [320, 375, 390, 430, 768, 1440]) test(`cards do catálogo: t
         const surface = getComputedStyle(card).backgroundColor;
         const action = getComputedStyle(card.querySelector(".nominate-action > button")!);
         const tag = getComputedStyle(card.querySelector(".catalog-tags > span")!);
+        // Console themes can use an opaque gradient over a transparent base.
+        // Every rendered color stop must meet the text contrast threshold.
+        const stops = action.backgroundImage.match(/rgba?\([^)]*\)|color\(srgb[^)]*\)/g) ?? [];
+        const backgrounds = stops.length ? stops : [action.backgroundColor];
         return [contrast(getComputedStyle(card.querySelector("strong")!).color, surface),
           contrast(getComputedStyle(card.querySelector("small")!).color, surface),
-          contrast(action.color, action.backgroundColor), contrast(tag.color, tag.backgroundColor)];
+          Math.min(...backgrounds.map(background => contrast(action.color, background))), contrast(tag.color, tag.backgroundColor)];
       });
       for (const contrast of contrasts) expect(contrast).toBeGreaterThanOrEqual(4.5);
     }
@@ -246,9 +256,47 @@ test("similares da ficha mantêm os estilos compartilhados sem o novo layout", a
   await page.goto("/#/jogo/igdb-1");
   const related = page.locator(".related-game-grid .explore-game");
   await expect(related).toHaveCount(1);
-  await expect(related.getByRole("button", { name: "Indicar", exact: true })).toBeVisible();
+  await expect(related.getByRole("link", { name: "Ver elegibilidade" })).toBeVisible();
+  await expect(related.getByRole("button", { name: "Indicar", exact: true })).toHaveCount(0);
   expect(await related.locator(".game-cover").evaluate(element => getComputedStyle(element).borderRadius)).toBe("5px");
   await expect(page.locator(".catalog-game")).toHaveCount(0);
+});
+
+test("gêneros múltiplos e semelhantes fora do recorte verificam elegibilidade antes de indicar", async ({page}) => {
+  await fixture(page);
+  const eligibilityReads: string[] = [];
+  page.on("request", request => {
+    const path = new URL(request.url()).pathname;
+    if (path.endsWith("/nomination")) eligibilityReads.push(path);
+  });
+  const detailed = (game: typeof games[number], extra: Record<string,unknown>) => ({
+    ...game, alternatives:[], artworks:[], screenshots:[], similar:[], themes:[],
+    publishers:[], developers:[], franchises:[], modes:[], maxYear:2006, ...extra,
+  });
+  await page.route(/\/api\/catalog\/games\/\d+\?personal=1/, route => route.fulfill({json:{personal:emptyState}}));
+  await page.route(/\/api\/catalog\/games\/\d+\?metadata=1/, route => {
+    const url = new URL(route.request().url());
+    if (!url.searchParams.has("metadata")) return route.fallback();
+    if (url.pathname.endsWith("/1")) return route.fulfill({json:detailed(games[0],{
+      genres:["Raciocínio","Aventura","RPG"], similar:[{id:2,title:games[1].title,year:2010,platforms:["PC"],cover:games[1].cover}],
+    })});
+    if (url.pathname.endsWith("/2")) return route.fulfill({json:detailed(games[1],{year:2010,platforms:["PC"],platformIds:[6]})});
+    return route.fallback();
+  });
+  await page.route(/\/api\/catalog\/games\/\d+\/nomination\?/, route => route.fulfill({json:{
+    eligible:false,available:false,reason:"Este jogo não pertence às plataformas autorizadas para o sorteio.",entry:null,
+  }}));
+  await page.goto("/#/jogo/igdb-1");
+  const chips = page.locator(".game-detail-chips");
+  await expect(chips.getByText("Raciocínio",{exact:true})).toBeVisible();
+  await expect(chips.getByText("Aventura",{exact:true})).toBeVisible();
+  await expect(chips.getByText("RPG",{exact:true})).toHaveCount(0);
+  const related = page.locator(".related-game-grid .explore-game");
+  await expect(related.getByText("Fora do recorte de exploração")).toBeVisible();
+  expect(eligibilityReads).not.toContain("/api/catalog/games/2/nomination");
+  await related.getByRole("link",{name:"Ver elegibilidade"}).click();
+  await expect(page.getByText("Este jogo não pertence às plataformas autorizadas para o sorteio.")).toBeVisible();
+  await expect(page.getByRole("button",{name:/Indicar para o próximo mês/})).toHaveCount(0);
 });
 
 test("filtros, ordenação, páginas, rolagem e navegação offline reaproveitam o cache", async ({ page, context }) => {

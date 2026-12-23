@@ -641,7 +641,8 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
   expect(Math.abs(gear.y - editButton.y)).toBeLessThan(2);
   expect(gear.x).toBeGreaterThan(editButton.right);
   const sections = page.getByRole("navigation", { name: "Seções do perfil" });
-  await expect(sections.locator(".profile-tabs a")).toHaveText(["Publicações", "Acervo", "Conquistas"]);
+  await expect(sections.locator(".profile-tabs a")).toHaveCount(3);
+  for (const label of ["Publicações", "Acervo", "Conquistas"]) await expect(sections.getByRole("link", {name:label, exact:true})).toBeVisible();
   await page.getByRole("button", { name: "Como ganhar XP?" }).click();
   await expect(page.getByRole("dialog", { name: "Como ganhar XP?" })).toContainText("Recompensas no seu nível");
   await page.getByRole("dialog", { name: "Como ganhar XP?" }).getByRole("button", { name: "Fechar", exact: true }).click();

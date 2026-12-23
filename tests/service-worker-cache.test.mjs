@@ -2,6 +2,23 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { runInNewContext } from "node:vm";
+import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { staticVersion } from "../scripts/version-service-worker.mjs";
+
+test("mudanças em caminhos estáticos fixos rotacionam a versão publicada", async t => {
+  const dir = await mkdtemp(join(tmpdir(),"club-sw-"));
+  t.after(() => rm(dir,{recursive:true,force:true}));
+  await mkdir(join(dir,"assets","collectibles"),{recursive:true});
+  await writeFile(join(dir,"assets","icon.png"),"original");
+  const first = await staticVersion(dir);
+  await writeFile(join(dir,"assets","index-12345678.js"),"bundle");
+  await writeFile(join(dir,"assets","collectibles","private.webp"),"fixture");
+  assert.equal(await staticVersion(dir),first);
+  await writeFile(join(dir,"assets","icon.png"),"alterado");
+  assert.notEqual(await staticVersion(dir),first);
+});
 
 test("Cache do service worker limita as entradas, conserva a leitura quando a escrita falha e reutiliza hashes", async () => {
   const code = await readFile(new URL("../public/sw.js", import.meta.url), "utf8");

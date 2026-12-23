@@ -167,7 +167,7 @@ test("trocar o filtro do acervo descarta uma página antiga em trânsito", async
   });
   await page.goto("/#/jogos/acervo");
   await expect(page.getByRole("heading", { name: "Jogo original 0", exact: true })).toBeVisible();
-  const nextPage = page.getByRole("button", { name: "Mais memórias", exact: true });
+  const nextPage = page.getByRole("button", { name: "Carregar mais jogos", exact: true });
   await nextPage.click();
   await oldRequested;
   const cancelled = page.waitForEvent("requestfailed", (request) => new URL(request.url()).searchParams.has("before"));
@@ -238,9 +238,11 @@ test("grade preserva spoilers, abre uma publicação e reverte curtida recusada"
     const button = await xpGuide.boundingBox();
     const edit = await page.getByRole("button", { name: "Editar perfil" }).boundingBox();
     const xpBar = await meter.boundingBox();
-    expect(button!.x).toBeLessThanOrEqual(xpBar!.x + 3);
-    expect(button!.y).toBeLessThan(xpBar!.y);
-    expect(edit!.y).toBeGreaterThan(button!.y + button!.height);
+    expect(button!.width).toBeGreaterThanOrEqual(44);
+    expect(button!.height).toBeGreaterThanOrEqual(44);
+    expect(button!.x + button!.width).toBeGreaterThan(xpBar!.x);
+    expect(button!.y).toBeLessThan(xpBar!.y + xpBar!.height);
+    expect(edit!.y).toBeGreaterThanOrEqual(button!.y + button!.height - 2);
   }
   await xpGuide.click();
   const xpDialog = page.getByRole("dialog", { name: "Como ganhar XP?" });

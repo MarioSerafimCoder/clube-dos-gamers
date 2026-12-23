@@ -1,5 +1,7 @@
 # Experiência do Clube dos Gamers
 
+Na preparação do Encontro 001, a Central diferencia intenções de comparecimento de presenças validadas, informa a participação nas indicações e oferece o álbum diretamente durante o encontro. O feed identifica e vincula os comunicados oficiais à ficha do encontro. Semelhantes na IGDB encaminham à ficha para verificar elegibilidade. Os estados selecionados de curtida e salvamento conservam as cores rosa e verde aprovadas nos temas, com rótulos acessíveis.
+
 ## Revisão UX/UI de 19/12/2026
 
 O Início usa o cartão compacto com capa, título, plataforma, ano e acesso aos detalhes. O lembrete de confirmação de presença aparece quando há dados recentes em cache. As indicações ficam na central Clube. A ficha move a participação para imediatamente após a identificação e coloca lista, compartilhamento e administração após o conteúdo principal. Etapas numeradas, nota explícita e estado encerrado tornam o estado do jogo mais claro. A ficha exibe capa oficial, ícone pequeno da mídia, cenário horizontal quando cadastrado e uma galeria de até três imagens reais. Os controles mantêm fundos sólidos e divisórias discretas dos temas.

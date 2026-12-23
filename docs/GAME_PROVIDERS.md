@@ -4,6 +4,8 @@
 
 A resolução opcional de mídia e a validação YouTube exigem, respectivamente, os pares CATALOG_FREE_VERIFIED_AT e CATALOG_FREE_VERIFIED_UNTIL, e YOUTUBE_FREE_VERIFIED_AT e YOUTUBE_FREE_VERIFIED_UNTIL. O prazo após a conferência é de até 24 horas. Sem prova válida o catálogo mantém a ficha básica. A consulta ao YouTube continua sujeita às reservas diárias já configuradas.
 
+Cards e fichas apresentam até dois gêneros informados pela IGDB, mantendo todos nos filtros e metadados. Semelhantes fora do recorte são identificados e encaminham à ficha para verificar a compatibilidade com o sorteio, sem consultas individuais na lista. A ficha inclui o ano máximo configurado, armazenado no cache de metadados.
+
 O D1 guarda somente os metadados públicos normalizados. Cada tentativa de resolução recebe uma chave temporária de 30 segundos. A conclusão e a liberação só afetam a tentativa que ainda detém a chave. O resultado confirmado é lido do D1. A camada regional de resultados resolvidos foi retirada para evitar que uma tentativa atrasada publique um valor anterior. O cache de consultas do provedor e o IndexedDB continuam disponíveis.
 
 

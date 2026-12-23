@@ -4,9 +4,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "pnpm themes:check && vite build && wrangler deploy --dry-run --outdir dist-worker",
+    "build": "pnpm themes:check && vite build && node scripts/version-service-worker.mjs && wrangler deploy --dry-run --outdir dist-worker",
     "dev": "wrangler dev --local --ip 127.0.0.1 --port 8787",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.tests.json",
+    "lint": "node scripts/check-source.mjs",
+    "audit:deps": "pnpm audit --audit-level high",
     "test": "pnpm build && node --test tests/*.test.mjs",
     "db:local": "wrangler d1 migrations apply DB --local",
     "setup": "node scripts/setup.mjs",

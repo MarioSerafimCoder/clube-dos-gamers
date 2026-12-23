@@ -1,5 +1,19 @@
 # Estado do Clube dos Gamers
 
+## Correções das auditorias de 23/12/2026 · preparação local
+
+A migration aditiva 0052 cria o comunicado na criação direta de encontro agendado. Edições, adiamento e cancelamento atualizam o mesmo post, com horário em Fortaleza. O planejamento informa encerramento da enquete ou cancelamento. A autoria de novos comunicados usa a autoridade efetiva. A revisão da recepção inclui detalhes editados e alterações sem efeito conservam a revisão. A Central distingue intenção de comparecimento de check-in e informa quantos integrantes ativos indicaram jogos.
+
+O Lobby aceita a prova automática explícita de Workers Free ou atestação específica vinculada ao painel e à lista completa de assinaturas, por até 24 horas. O limite de 2.048 reservas por prova, cron, margem, expiração de 18 minutos/virada UTC, intervalos e atualização manual continuam válidos. O diagnóstico administrativo expõe disponibilidade, prazos da prova, administradores efetivos, cartas, push, recuperação e mídia. O álbum informa a reserva compartilhada restante, mantendo o teto de 768 unidades/dia UTC.
+
+Cards e fichas exibem até dois gêneros. Semelhantes encaminham à ficha para verificar elegibilidade. A regra de XP diária explicita o intervalo verificável pelo servidor. O cache privado do feed passa a valer 24 horas, e a troca de titular elimina rascunhos anteriores. O build gera uma versão dos ativos públicos de caminho fixo para o service worker. A verificação inclui sintaxe JavaScript e auditoria de dependências.
+
+Impacto nas franquias compartilhadas: uma escrita de revisão por edição real, atualização de até dois comunicados e gatilhos de feed associados, e releitura da ficha na mudança. A Central agrega indicações, intenções e check-ins nas consultas existentes. O diagnóstico administrativo sob demanda inclui contadores e uma leitura da prova. Álbum e catálogo reutilizam respostas das consultas existentes. Nenhum cron, banco, serviço ou dependência nova. A liberação do lobby depende da margem existente de 35 mil requisições, 650 mil leituras e 3.500 escritas e da conferência de consumo agregado antes de publicar. A auditoria de dependências utiliza o registro npm público e o CI existente.
+
+Validação local: `pnpm typecheck`, `pnpm lint`, build e 102/102 testes de `pnpm test` aprovados. A auditoria de dependências não encontrou achados moderados, altos ou críticos. A suíte ampla de navegador ainda apresentou falhas em cenários antigos; os fluxos de comunicado, Lobby em dois clientes e scanner tiveram reexecuções aprovadas. O export privado do D1 remoto foi restaurado em SQLite isolado, com integridade e chaves estrangeiras verificadas antes e depois da 0052. O painel confirmou Workers Free; foi registrado bookmark privado do D1 dedicado.
+
+O relatório remoto de 23/12 informa a aplicação de 0051 em 21/12 e a publicação posterior do Worker. Essa informação sucede a pendência histórica na seção da experiência do encontro. Reconferir a lista remota antes de 0052. Data, local, roster, acesso em aparelhos físicos, franquias Cloudflare/Resend/Google e restauração de um export remoto recente dependem da homologação operacional. Ver [checklist do Encontro 001](CHECKLIST-DEPLOY-V4.md#homologação-do-encontro-001).
+
 ## Nomes na galeria de temas · 22/12/2026
 
 A área das ilustrações da galeria passa a ter 52 px, com 5 px de espaçamento até o nome. Os cartões crescem quando o texto precisa de duas linhas ou do selo “Em uso”. A correção é compartilhada pelas seis aparências e usa apenas CSS, sem novas chamadas, dependências, recursos ou custo adicional.

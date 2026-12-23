@@ -17,6 +17,38 @@ async function call(
   return response.json();
 }
 
+test("reagendamento e cancelamento chegam à segunda tela e ao comunicado oficial", async ({ page, browser }) => {
+  test.setTimeout(90_000);
+  const admin = await browser.newContext({baseURL: origin, ignoreHTTPSErrors: https});
+  try {
+    await call(admin.request, "/register", "POST", {email:"meeting-regression@example.test",name:"Admin de ensaio",password});
+    await call(page.request, "/register", "POST", {email:"meeting-participant@example.test",name:"Integrante de ensaio",password});
+    const input = { title:"Encontro de regressão", starts:Math.floor(Date.now()/1000)+600, location:"Sede inicial", address:"Rua inicial", description:"Ensaio" };
+    const {id} = await call(admin.request,"/meetings","POST",input,201);
+    const path = "/meetings/"+id;
+    const posts = async () => (await call(page.request,"/posts?meeting="+id)).items.filter((post: {activityKind?:string})=>post.activityKind==="meeting.confirmed");
+    const original = (await posts())[0];
+    expect(original.body).toContain("foi confirmado");
+    await page.goto("/#/encontro/"+id);
+    await expect(page.getByText("Sede inicial",{exact:true})).toBeVisible();
+    await call(admin.request,path,"PATCH",{...input,starts:input.starts+120,location:"Sede nova"});
+    await expect(page.getByText("Sede nova",{exact:true})).toBeVisible({timeout:27_000});
+    await expect(page.getByText("Sede inicial",{exact:true})).toHaveCount(0);
+    await call(admin.request,"/admin"+path+"/phase","PUT",{phase:"postponed",reason:"Ensaio"});
+    await expect(page.getByText("Adiado",{exact:true})).toBeVisible({timeout:27_000});
+    let announcements = await posts();
+    expect(announcements).toHaveLength(1);
+    expect(announcements[0]).toMatchObject({id:original.id});
+    expect(announcements[0].body).toContain("foi adiado");
+    await call(admin.request,"/admin"+path+"/phase","PUT",{phase:"cancelled",reason:"Ensaio"});
+    announcements = await posts();
+    expect(announcements).toHaveLength(1);
+    expect(announcements[0].body).toContain("foi cancelado");
+  } finally {
+    await admin.close();
+  }
+});
+
 test("central mensal mantém indicações, disponibilidade e administração em seus fluxos", async ({ page, browser }, testInfo) => {
   await page.setViewportSize({ width: 320, height: 844 });
   await call(page.request, "/register", "POST", {

@@ -35,7 +35,7 @@ app.use("*", async (c, next) => {
   c.header("Cache-Control", "private, no-store");
   c.header("X-Content-Type-Options", "nosniff");
   c.header("X-Robots-Tag", "noindex, nofollow, noarchive");
-  const sync = c.req.method === "GET" && isMeetingSync(c.req.path);
+  const sync = isMeetingSync(c.req.path);
   if (sync && !c.env.LOBBY_QUOTA_API_TOKEN && !lobbySyncVerified(c.env))
     return c.json({ error: "Sincronização automática indisponível.", code: "lobby_sync_unverified" }, 503);
   const write = !["GET", "HEAD"].includes(c.req.method);
@@ -83,7 +83,7 @@ app.use("*", async (c, next) => {
   c.set("member", member);
   if (c.req.path !== "/api/me" && member.status !== "active")
     fail(403, "Acesso depende da aprovação");
-  if (isMeetingSync(c.req.path) && (await readLobbyQuota(c.env)) === false)
+  if (isMeetingSync(c.req.path) && !((await readLobbyQuota(c.env)) ?? lobbySyncVerified(c.env)))
     return c.json({ error: "Sincronização automática indisponível.", code: "lobby_sync_unverified" }, 503);
   await next();
 });
@@ -136,6 +136,7 @@ app.onError((err, c) => {
     return c.json({ error: err.message,
       ...(err.status === 403 && err.message === "Acesso depende da aprovação" ? { code: "member_inactive" } : {}),
       ...(err.status === 403 && err.message === "Integrante ausente" ? { code: "member_missing" } : {}),
+      ...(err.status === 429 && err.message.startsWith("Limite diário de cartas") ? { code: "collectibles_daily_quota_reached" } : {}),
     }, err.status);
   if (err instanceof ZodError)
     return c.json(

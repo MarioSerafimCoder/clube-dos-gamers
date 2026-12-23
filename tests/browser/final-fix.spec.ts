@@ -53,11 +53,11 @@ test("FIX-03: paginação do arquivo volta a funcionar após suspensão durante 
   await page.route(/\/api\/archive\?.*before=/, async route => {
     reads++; if(reads===1) await new Promise<void>(resolve=>{release=resolve;}); return route.fallback().catch(()=>{});
   });
-  await page.goto("/#/jogos/acervo"); const more=page.getByRole("button",{name:"Mais memórias",exact:true});
+  await page.goto("/#/jogos/acervo"); const more=page.getByRole("button",{name:"Carregar mais jogos",exact:true});
   await expect(more).toBeEnabled(); await more.click(); await expect.poll(()=>reads).toBe(1);
   await go(page,"/clube"); await expect(page.locator(".club-members-grid:visible")).toBeVisible();
   await go(page,"/jogos/acervo"); await expect(more).toBeEnabled(); await more.click(); await expect.poll(()=>reads).toBe(2);
-  release(); await expect(more).toBeEnabled(); await expect(page.getByText("Navigation game 100",{exact:true}).first()).toBeVisible();
+  release(); await expect(more).toBeEnabled(); await expect(page.getByRole("heading",{name:"Navigation game 100",exact:true})).toBeVisible();
 });
 
 test("FIX-04: curtida/persistência não renovam lista vencida; GET antigo não apaga confirmação", async ({ page }) => {

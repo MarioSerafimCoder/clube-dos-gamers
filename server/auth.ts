@@ -5,13 +5,16 @@ import type { Member } from "../shared/contracts";
 const google = (c: C) =>
   Boolean(c.env.GOOGLE_CLIENT_ID && c.env.GOOGLE_CLIENT_SECRET);
 const recoveryConfigured = (c: C) => Boolean(c.env.RESEND_API_KEY && c.env.RECOVERY_FROM);
-const recovery = (c: C) => {
+export function recoveryDiagnostic(c: C) {
   const { RECOVERY_FREE_VERIFIED_AT: checked, RECOVERY_FREE_VERIFIED_UNTIL: until,
     RECOVERY_DAILY_BUDGET: daily, RECOVERY_PERIOD_BUDGET: period } = c.env;
-  return recoveryConfigured(c) && Boolean(checked) && freeAttestation(until, checked) &&
-    Number.isInteger(Number(daily)) && Number(daily) >= 1 && Number(daily) <= 70 &&
-    Number.isInteger(Number(period)) && Number(period) >= 1 && Number(period) <= 2100;
-};
+  if (!recoveryConfigured(c)) return "recovery_bindings_missing";
+  if (!freeAttestation(until, checked)) return "recovery_free_quota_unverified";
+  if (!Number.isInteger(Number(daily)) || Number(daily) < 1 || Number(daily) > 70 ||
+      !Number.isInteger(Number(period)) || Number(period) < 1 || Number(period) > 2100)
+    return "recovery_budget_unverified";
+}
+const recovery = (c: C) => recoveryDiagnostic(c) === undefined;
 async function reserveRecovery(c: C) {
   if (!recovery(c)) return false;
   // Reserve both rolling budgets before the network call.

@@ -103,7 +103,7 @@ test("Collection preserva filtro, página e scroll ao voltar da ficha e após tr
 test("usePaged retém páginas e a aba selecionada; perfis externos são descartados por identidade", async ({ page }) => {
   await fixture(page);
   await page.goto("/#/jogos/acervo");
-  await page.getByRole("button", { name: "Mais memórias" }).click();
+  await page.getByRole("button", { name: "Carregar mais jogos" }).click();
   await expect(page.locator(".game-tile:visible")).toHaveCount(60);
   await go(page, "/clube");
   await expect(page.locator(".club-members-grid:visible").first()).toBeVisible();

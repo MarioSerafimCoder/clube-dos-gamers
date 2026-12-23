@@ -218,8 +218,8 @@ test("Configurações preserva escolha ao falhar e confirma movimento reduzido",
 
 test("Clube prioriza decisões abertas e mantém respostas acessíveis", async ({ page }) => {
   const now = Math.floor(Date.now() / 1000);
-  const poll = {id: 2, title: "Escolha mensal", closes: now + 7200, myNominations: 0};
-  const meeting = {id: 5, title: "Encontro local", starts: now + 3600, planning: 0, myAttendance: null as string | null};
+  const poll = {id: 2, title: "Escolha mensal", closes: now + 7200, myNominations: 0, nominations: 1, nominatingMembers: 1};
+  const meeting = {id: 5, title: "Encontro local", starts: now + 3600, phase: "scheduled", planning: 0, myAttendance: null as string | null, intentions: 1, checkedIn: 0};
   let finished = false;
   await page.route("**/api/**", async route => {
     const path = new URL(route.request().url()).pathname;
@@ -233,6 +233,8 @@ test("Clube prioriza decisões abertas e mantém respostas acessíveis", async (
   const first = page.locator(".club-activity").first();
   await expect(first.getByRole("link", {name: "Confirmar presença"})).toHaveClass(/primary/);
   const voting = page.locator(".club-activity").filter({ has: page.getByRole("heading", { name: "Escolha do mês" }) });
+  await expect(first.getByText("1 intenção de comparecer")).toBeVisible();
+  await expect(voting.getByText(/1 jogo indicado · 1 integrante/)).toBeVisible();
   meeting.myAttendance = "yes";
   await page.reload();
   await expect(voting.getByRole("button", {name: "Indicar um jogo"})).toHaveClass(/primary/);

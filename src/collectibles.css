@@ -16,7 +16,10 @@
   .collectible-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 .collectible-tile {
+  appearance: none;
+  -webkit-appearance: none;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   justify-self: center;
   gap: 2px;

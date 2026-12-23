@@ -25,7 +25,7 @@ function rememberHot(path: string, data: unknown, until: number, limited?: boole
   }
 }
 const maxBytes = 8_000_000;
-const gamesFields = new Set(("id title year release alternatives platforms platformOptions platformIds genres genreOptions genreIds themes themeOptions themeIds franchises publishers developers modes category parent synopsis storyline source cover coverOriginal coverImageId screenshots artworks similar externalRating externalRatingCount criticRating criticRatingCount combinedRating combinedRatingCount banner images media videos").split(" "));
+const gamesFields = new Set(("id title year maxYear release alternatives platforms platformOptions platformIds genres genreOptions genreIds themes themeOptions themeIds franchises publishers developers modes category parent drawParent synopsis storyline source cover coverOriginal coverImageId screenshots artworks similar externalRating externalRatingCount criticRating criticRatingCount combinedRating combinedRatingCount banner images media videos").split(" "));
 let connection: Promise<IDBDatabase> | undefined;
 function database() {
   return connection ??= new Promise<IDBDatabase>((resolve, reject) => {
@@ -128,16 +128,18 @@ async function saveCatalog(path: string, data: unknown) {
     const usage = tx.objectStore("usage");
     type Totals = { entries: number; bytes: number };
     const [storedTotals, count] = await Promise.all([read<Totals | undefined>(usage.get("totals")), read(store.count())]);
-    const totals = storedTotals && storedTotals.entries === count ? storedTotals : await new Promise<Totals>((resolve, reject) => {
-      const result = { entries: 0, bytes: 0 };
-      const request = store.index("recency").openKeyCursor();
-      request.onsuccess = () => {
-        const cursor = request.result;
-        if (!cursor) { resolve(result); return; }
-        result.entries++; result.bytes += (cursor.key as number[])[1]; cursor.continue();
-      };
-      request.onerror = () => reject(request.error);
-    });
+    // Reconcile only when the saved counter and actual entries disagree.
+    // A single read avoids hundreds of cursor round trips in WebKit.
+    const totals = storedTotals && storedTotals.entries === count ? storedTotals :
+      (await read<Entry[]>(store.getAll())).reduce((result, entry) => {
+        if (!Number.isFinite(entry.bytes) || entry.bytes < 0 || !Number.isFinite(entry.accessed)) {
+          store.delete(entry.key);
+          return result;
+        }
+        result.entries++;
+        result.bytes += entry.bytes;
+        return result;
+      }, { entries: 0, bytes: 0 });
     const values = new Map<string, Entry>();
     const put = (key: string, value: unknown, duration: number, detail = false) => {
       values.set(key, { key, value, accessed: now, until: now + duration, bytes: JSON.stringify(value).length * 2,

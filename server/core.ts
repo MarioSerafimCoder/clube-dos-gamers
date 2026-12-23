@@ -26,6 +26,9 @@ export type Env = {
     LOBBY_SYNC_VERIFIED_UNTIL?: string;
     LOBBY_QUOTA_API_TOKEN?: string;
     LOBBY_QUOTA_ACCOUNT_ID?: string;
+    LOBBY_FREE_BASELINE?: string;
+    LOBBY_FREE_VERIFIED_AT?: string;
+    LOBBY_FREE_VERIFIED_UNTIL?: string;
     COLLECTIBLES_FREE_BASELINE?: string;
     COLLECTIBLES_FREE_VERIFIED_AT?: string;
     COLLECTIBLES_FREE_VERIFIED_UNTIL?: string;
@@ -36,7 +39,7 @@ export type Env = {
     RECOVERY_DAILY_BUDGET?: string;
     RECOVERY_PERIOD_BUDGET?: string;
   };
-  Variables: { member: Member; preferences: Record<string, unknown> };
+  Variables: { member: Member; preferences: Record<string, unknown>; collectibleRemaining: number };
 };
 export type C = Context<Env>;
 export const isMeetingSync = (path: string) => /^\/api\/meetings\/\d+\/sync$/.test(path);
@@ -47,7 +50,8 @@ export function freeAttestation(until: string | undefined, checked?: string, now
 }
 export function lobbySyncVerified(env: Env["Bindings"]) {
   const remaining = Date.parse(env.LOBBY_SYNC_VERIFIED_UNTIL ?? "") - Date.now();
-  return Boolean(env.ALLOW_PASSWORD_SIGNUP === "true" && env.READ_LIMITER && remaining > 0 && remaining <= 86_400_000);
+  return Boolean(env.ALLOW_PASSWORD_SIGNUP === "true" && !env.LOBBY_QUOTA_ACCOUNT_ID &&
+    !env.LOBBY_QUOTA_API_TOKEN && env.READ_LIMITER && remaining > 0 && remaining <= 86_400_000);
 }
 export const router = () => new Hono<Env>();
 export function fail(

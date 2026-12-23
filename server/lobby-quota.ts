@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Env } from "./core";
+import { freeAttestation, lobbySyncVerified, type Env } from "./core.ts";
 
 type Bindings = Env["Bindings"];
 const key = "lobby_quota_proof";
@@ -72,6 +72,10 @@ const query = `query LobbyQuota($id:string!,$start:Time!,$end:Time!) {
   } }
 }`;
 const dayStart = (time:number) => Math.floor(time / 86_400_000) * 86_400_000;
+function baselineLobbyAllowed(env: Bindings, digest: string | undefined, now: number) {
+  return !!digest && digest === env.LOBBY_FREE_BASELINE &&
+    freeAttestation(env.LOBBY_FREE_VERIFIED_UNTIL, env.LOBBY_FREE_VERIFIED_AT, now);
+}
 
 export async function verifyLobbyQuota(env:Bindings, time:number, request = fetch) {
   const { LOBBY_QUOTA_API_TOKEN:token, LOBBY_QUOTA_ACCOUNT_ID:account } = env;
@@ -159,6 +163,10 @@ export async function verifyLobbyQuota(env:Bindings, time:number, request = fetc
       if (defaultPlan) {
         albumUntil = expiry;
         reason = "album_usage_verified";
+        if (baselineLobbyAllowed(env, snapshot?.digest, time)) {
+          until = Math.min(expiry, Date.parse(env.LOBBY_FREE_VERIFIED_UNTIL!));
+          reason = "baseline_verified";
+        }
       } else { until = expiry; reason = "verified"; }
     }
     else reason = "quota_reserve_exceeded";
@@ -179,19 +187,30 @@ async function readQuotaProof(env:Bindings) {
     snapshot:z.object({digest:z.string().regex(/^[0-9a-f]{64}$/)}).optional(),albumUntil:count.optional()})
     .parse(JSON.parse(value ?? "null"));
 }
+type QuotaProof = Awaited<ReturnType<typeof readQuotaProof>>;
+function currentProof(env: Bindings, proof: QuotaProof, now: number) {
+  return proof.account === env.LOBBY_QUOTA_ACCOUNT_ID && proof.checked <= now && dayStart(now) === dayStart(proof.checked);
+}
+function validExpiry(proof: QuotaProof, until: number | undefined, now: number) {
+  return !!until && until > now && until <= proof.checked + lifetime;
+}
+function albumAllowed(env: Bindings, proof: QuotaProof, now: number) {
+  if (!currentProof(env, proof, now)) return false;
+  if (proof.reason === "album_usage_verified" || proof.reason === "baseline_verified")
+    return !!proof.snapshot && proof.snapshot.digest === env.COLLECTIBLES_FREE_BASELINE && validExpiry(proof, proof.albumUntil, now);
+  return proof.reason === "verified" && validExpiry(proof, proof.until, now);
+}
+function lobbyAllowed(env: Bindings, proof: QuotaProof, now: number) {
+  if (!currentProof(env, proof, now) || !validExpiry(proof, proof.until, now)) return false;
+  return proof.reason === "verified" || (proof.reason === "baseline_verified" &&
+    proof.snapshot?.digest === env.COLLECTIBLES_FREE_BASELINE && baselineLobbyAllowed(env, proof.snapshot?.digest, now));
+}
 
 export async function readCollectiblesQuota(env:Bindings): Promise<boolean> {
   if (!env.LOBBY_QUOTA_ACCOUNT_ID || !env.LOBBY_QUOTA_API_TOKEN || !env.READ_LIMITER) return false;
   try {
     const proof = await readQuotaProof(env);
-    const now = Date.now();
-    if (proof.account !== env.LOBBY_QUOTA_ACCOUNT_ID || proof.checked > now ||
-        dayStart(now) !== dayStart(proof.checked)) return false;
-    if (proof.reason === "album_usage_verified") {
-      return !!proof.snapshot && proof.snapshot.digest === env.COLLECTIBLES_FREE_BASELINE &&
-        !!proof.albumUntil && proof.albumUntil > now && proof.albumUntil <= proof.checked + lifetime;
-    }
-    return proof.reason === "verified" && proof.until > now && proof.until <= proof.checked + lifetime;
+    return albumAllowed(env, proof, Date.now());
   } catch {
     return false;
   }
@@ -203,8 +222,7 @@ export async function readLobbyQuota(env:Bindings, reserve = true) {
   try {
     const proof = await readQuotaProof(env);
     const now = Date.now();
-    if (proof.account !== env.LOBBY_QUOTA_ACCOUNT_ID || proof.checked > now || proof.until <= now ||
-        proof.until > proof.checked + lifetime || dayStart(now) !== dayStart(proof.checked)) return false;
+    if (!lobbyAllowed(env, proof, now)) return false;
     if (!reserve) return true;
     const local = permits.get(proof.account);
     if (local?.checked === proof.checked && local.remaining > 0) {
@@ -229,5 +247,30 @@ export async function readLobbyQuota(env:Bindings, reserve = true) {
     return true;
   } catch {
     return false;
+  }
+}
+
+// Only expose operational state, never the account ID, hash or credentials.
+export async function quotaDiagnostics(env: Bindings) {
+  if (!env.READ_LIMITER) return { lobby: false, album: false, reason: "limiter_missing", checked: null, until: null, albumUntil: null };
+  if (!env.LOBBY_QUOTA_API_TOKEN || !env.LOBBY_QUOTA_ACCOUNT_ID) {
+    const local = env.ALLOW_PASSWORD_SIGNUP === "true" && !env.LOBBY_QUOTA_ACCOUNT_ID && !env.LOBBY_QUOTA_API_TOKEN;
+    const lobby = lobbySyncVerified(env);
+    const album = local && freeAttestation(env.COLLECTIBLES_FREE_VERIFIED_UNTIL, env.COLLECTIBLES_FREE_VERIFIED_AT);
+    return { lobby, album, reason: lobby || album ? "local_attestation" : "bindings_missing", checked: null,
+      until: lobby ? Date.parse(env.LOBBY_SYNC_VERIFIED_UNTIL!) : null,
+      albumUntil: album ? Date.parse(env.COLLECTIBLES_FREE_VERIFIED_UNTIL!) : null };
+  }
+  try {
+    const proof = await readQuotaProof(env);
+    const now = Date.now();
+    const lobby = lobbyAllowed(env, proof, now);
+    const album = albumAllowed(env, proof, now);
+    const reason = ["verified", "baseline_verified", "album_usage_verified"].includes(proof.reason ?? "") && !lobby && !album
+      ? "proof_expired_or_invalid" : !lobby && album ? "album_usage_verified" : proof.reason ?? "invalid_proof";
+    return { lobby, album, reason, checked: proof.checked,
+      until: proof.until || null, albumUntil: proof.albumUntil || (proof.reason === "verified" ? proof.until : null) };
+  } catch {
+    return { lobby: false, album: false, reason: "invalid_proof", checked: null, until: null, albumUntil: null };
   }
 }

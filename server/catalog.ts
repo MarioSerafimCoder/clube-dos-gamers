@@ -416,7 +416,7 @@ catalog.get("/catalog/games/:id/nomination", async (c) => {
 });
 catalog.get("/catalog/games/:id", async (c) => {
   const idValue = id.parse(Number(c.req.param("id")));
-  if (c.req.query("metadata") === "1") return c.json(await displayDetail(c, idValue));
+  if (c.req.query("metadata") === "1") return c.json({ ...await displayDetail(c, idValue), maxYear: yearLimit(c) });
   const entry = c.req.query("personal") === "1" ? undefined : await displayDetail(c, idValue);
   const [stateRows, ratings, aggregates, reviews, myReview, experiences, clubCycles] = await c.env.DB.batch<Record<string, unknown>>([
     stmt(c, "SELECT status,wishlist,favorite,updated FROM personal_games WHERE member=? AND provider='igdb' AND external_id=?", me(c), idValue),
@@ -438,6 +438,7 @@ catalog.get("/catalog/games/:id", async (c) => {
   const state = stateRows.results[0], stats = aggregates.results[0];
   return c.json({
     ...entry,
+    maxYear: yearLimit(c),
     personal: { status: state?.status ?? null, wishlist: Boolean(state?.wishlist), favorite: Boolean(state?.favorite), rating: ratings.results[0]?.score ?? null },
     ratingAverage: stats?.average ?? null,
     ratingCount: Number(stats?.count ?? 0),

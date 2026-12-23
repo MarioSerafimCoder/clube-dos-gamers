@@ -429,6 +429,7 @@ export interface GameDetails {
   combinedRatingCount?: number;
 }
 export interface CatalogGame {
+  maxYear?: number;
   coverOriginal?: string;
   coverImageId?: string;
   videos?: import("../shared/catalog-cache").CatalogVideo[];
@@ -500,6 +501,8 @@ export interface Meeting {
   slotCount?: number;
   availabilityCount?: number;
   myAvailability?: number;
+  intentions?: number;
+  checkedIn?: number;
   myAttendance?: "yes" | "maybe" | "no" | null;
 }
 export interface MeetingFull extends Meeting {
@@ -524,6 +527,7 @@ export interface Poll {
   contingencyGame?: number | null;
   nominations?: number;
   myNominations?: number;
+  nominatingMembers?: number;
 }
 export interface Nomination {
   id: number;

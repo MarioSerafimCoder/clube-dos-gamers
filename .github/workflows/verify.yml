@@ -39,6 +39,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm audit:deps
       - name: Tokens dos temas, build local e testes
         run: pnpm test
       - run: node scripts/simulate-progression.mjs
@@ -49,7 +51,7 @@ jobs:
       - name: Player Lobby em hostname de teste
         run: |
           echo '127.0.0.1 clube.test' | sudo tee -a /etc/hosts
-          CLUB_TEST_HOST=clube.test CLUB_TEST_HTTPS=1 pnpm exec playwright test monthly-experience.spec.ts -g 'QR, Player Lobby'
+          CLUB_TEST_HOST=clube.test CLUB_TEST_HTTPS=1 pnpm exec playwright test monthly-experience.spec.ts -g 'QR, Player Lobby|reagendamento e cancelamento'
       - name: Suíte completa de navegador
         if: github.event_name == 'workflow_dispatch' && inputs.browser_suite
         run: |

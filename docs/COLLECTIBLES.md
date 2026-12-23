@@ -29,6 +29,10 @@ Em produção, erros de API, prova vencida, plano ambíguo ou pago e consumo aci
 
 O Worker consulta os endereços de assinatura e métricas diretamente. Usa `redirect: "manual"` nas duas chamadas e rejeita respostas 3xx. Um redirecionamento interrompe a renovação antes que o token possa ser encaminhado a outro destino.
 
+O saldo de unidades observado acompanha listagem e resgate, reaproveitando a escrita de reserva. Ao esgotar a cota, a câmera e entrada manual ficam indisponíveis até reabrir o álbum após a renovação às 21h de Fortaleza. Outros integrantes e artes podem consumir esse saldo entre chamadas. O QR permanece permanente. Uma prova `baseline_verified` permite o Lobby quando houver atestação específica do painel vigente. A prova exclusiva do álbum continua disponível quando a atestação do Lobby vencer.
+
+As artes já carregadas ficam apenas na memória por até dois minutos após fechar o álbum, limitadas a 48 imagens. Reabrir na mesma sessão evita novas leituras para o mesmo caminho versionado. Troca de conta, saída ou perda de autorização descartam as URLs imediatamente.
+
 ## Experiência de revelação e inspeção 3D
 
 A coleção ocupa a tela do celular, com cabeçalho da marca, grade de duas colunas e ações de escanear ou digitar o código no rodapé fixo. As miniaturas ocupam 90% da largura de cada coluna. A proporção vertical de 57,11 × 80,47 mm é preservada nas miniaturas e na inspeção, com a arte inteira visível. A busca por carta, jogo ou número, a organização por jogo e a ordenação operam nas edições da página já carregada, mantendo as imagens existentes na grade. A paginação fica acessível. Cartas bloqueadas exibem o verso e o número da edição. A coleção e o detalhe usam os tokens semânticos da aparência ativa, nos modos claro e escuro. Cabeçalho, rodapé, pesquisa, seleção e botões incorporam os acabamentos dos consoles. A revelação conserva a cena de recompensa 3D.

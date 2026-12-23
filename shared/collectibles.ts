@@ -1,4 +1,5 @@
 export const collectiblePrefix = "CDG-CARD:";
+export const collectibleDailyLimit = 768;
 export const collectibleToken = /^CDG-CARD:([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/;
 export const collectibleArtPath = /^\/assets\/collectibles\/[a-zA-Z0-9_-]+\.webp$/;
 export const collectibleNumber = (n: number) => String(n).padStart(3, "0");
@@ -23,6 +24,7 @@ export type CollectibleAlbumPage = {
   next: number | null;
   released: number;
   collected: number;
+  remaining?: number;
 };
 export type CollectibleClaim = {
   card: CollectedCard;
@@ -30,6 +32,7 @@ export type CollectibleClaim = {
   firstOfEdition: boolean;
   collected: number;
   released: number;
+  remaining?: number;
 };
 export type CollectibleMetadata = { title: string; game: string; front: string; back: string };
 export type CollectibleEditionInput = CollectibleMetadata & { edition: number; existingQrCode?: string };

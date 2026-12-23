@@ -6,10 +6,12 @@ O diretório usa ID, nome, apelido e avatar. O perfil compartilhado mantém os d
 
 Quando uma lista é recolhida ou excluída, o anúncio automático passa a mostrar texto neutro sem título nem link. Curtidas e comentários permanecem. Compartilhar de novo pode criar um novo anúncio, conforme o consentimento atual.
 
-O texto do compositor fica no navegador por até sete dias e é apagado ao publicar, descartar ou sair explicitamente da conta. Uma expiração de sessão permite ao mesmo titular recuperar o texto após voltar a entrar. Rascunhos antigos ganham o prazo na primeira abertura. Fotos e outros anexos só ficam no formulário aberto.
+O texto do compositor fica no navegador por até sete dias e é apagado ao publicar, descartar, sair explicitamente da conta ou entrar com outro titular. Uma expiração de sessão permite ao mesmo titular recuperar o texto após voltar a entrar. Rascunhos antigos ganham o prazo na primeira abertura. Fotos e outros anexos só ficam no formulário aberto. As cópias em IndexedDB do feed expiram após 24 horas, com limpeza na leitura e nas gravações. Em aparelho compartilhado, use a saída explícita ao terminar.
 
 
 Política permanente: aplicativo privado, sem indexação. Escopo exclusivo clubedosgamers.marioserafim.com.br. Nenhuma alteração no portfólio ou blog.
+
+As migrations históricas 0030 e 0035 incluem um identificador pessoal que precede a autoridade vinculada ao ID em 0044. O repositório tem histórico público e o tratamento desse registro histórico exige coordenação específica com o proprietário, preservando a sequência de migrations aplicada.
 
 ## Não indexação
 

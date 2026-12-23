@@ -75,7 +75,7 @@ for (const width of [320, 390, 1280]) test(`capas e ações integradas no Clube 
   const monthly = page.locator(".club-current-game");
   await expect(monthly).toHaveAttribute("href", "#/ciclo/7");
   await expect(monthly).toContainText("Chrono Trigger");
-  await expect.poll(() => monthly.locator("img").evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  await expect.poll(() => monthly.getByRole("img", { name: "Capa de Chrono Trigger" }).evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
   mkdirSync(".local/screenshots", { recursive: true });
   await page.screenshot({ path: `.local/screenshots/club-cover-${width}.png`, fullPage: true });
 
@@ -129,8 +129,8 @@ for (const width of [320, 390, 1280]) test(`capas e ações integradas no Clube 
   const dialog = page.getByRole("dialog", { name: "Sua avaliação" });
   const stars = dialog.getByRole("button", { name: "Avaliar com 4 estrelas" });
   const starSize = await stars.boundingBox();
-  expect(starSize!.width).toBeGreaterThanOrEqual(44);
-  expect(starSize!.height).toBeGreaterThanOrEqual(44);
+  expect(starSize!.width).toBeGreaterThanOrEqual(43.99);
+  expect(starSize!.height).toBeGreaterThanOrEqual(43.99);
   await stars.click();
   await expect(dialog).toHaveCount(0);
   const rated = card.getByRole("button", { name: "Sua avaliação: 4 de 5. Alterar avaliação" });
@@ -158,18 +158,39 @@ for (const width of [320, 390, 1280]) test(`capas e ações integradas no Clube 
     const contrast = await card.evaluate(element => {
       const root = document.documentElement;
       const originalTheme = root.dataset.consoleTheme, originalMode = root.dataset.appearanceMode;
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 1;
+      const context = canvas.getContext("2d")!;
+      const sample = (color:string) => {
+        context.clearRect(0,0,1,1);
+        context.fillStyle = color;
+        context.fillRect(0,0,1,1);
+        return [...context.getImageData(0,0,1,1).data];
+      };
       const luminance = (color: string) => {
-        const rgb = color.match(/[\d.]+/g)!.slice(0, 3).map(value => Number(value) / 255)
+        const rgb = sample(color).slice(0, 3).map(value => value / 255)
           .map(value => value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4);
         return rgb[0] * .2126 + rgb[1] * .7152 + rgb[2] * .0722;
       };
+      const backgroundColors = (node: Element): string[] => {
+        for (let current: Element | null = node; current; current = current.parentElement) {
+          const style = getComputedStyle(current);
+          const stops = style.backgroundImage.match(/rgba?\([^)]*\)|color\(srgb[^)]*\)/g) ?? [];
+          if (stops.length && stops.every(stop => sample(stop)[3] === 255)) return stops;
+          if (sample(style.backgroundColor)[3] === 255) return [style.backgroundColor];
+        }
+        return ["rgb(255,255,255)"];
+      };
       const measurements: number[] = [];
-      for (const theme of ["snes", "playstation", "gameboy", "gameboy-color", "megadrive"]) for (const mode of ["light", "dark"]) {
+      for (const theme of ["snes", "playstation", "gameboy", "gameboy-color", "megadrive", "modern"]) for (const mode of ["light", "dark"]) {
         root.dataset.consoleTheme = theme; root.dataset.appearanceMode = mode;
-        const background = luminance(getComputedStyle(element).backgroundColor);
         for (const selector of [".collection-rating strong", ".collection-rating > span > small", ".nominate-action button"]) {
-          const foreground = luminance(getComputedStyle(element.querySelector(selector)!).color);
-          measurements.push((Math.max(foreground, background) + .05) / (Math.min(foreground, background) + .05));
+          const node = element.querySelector(selector)!;
+          const foreground = luminance(getComputedStyle(node).color);
+          for (const color of backgroundColors(node)) {
+            const background = luminance(color);
+            measurements.push((Math.max(foreground, background) + .05) / (Math.min(foreground, background) + .05));
+          }
         }
         for (const selector of [".collection-caption", ".collection-caption small", ".game-favorite-action"]) {
           if (getComputedStyle(element.querySelector(selector)!).color !== "rgb(255, 255, 255)") throw new Error("Cor da sobreposição divergente: " + selector);

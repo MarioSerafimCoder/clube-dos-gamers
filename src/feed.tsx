@@ -311,9 +311,10 @@ const PostCard = memo(function PostCard({ priority = false, post: p, focusCommen
     "final.score": "Final Score", "cycle.winner": "Jogo do mês escolhido", "catalog.playing": "Começou a jogar", "catalog.finished": "Jogo zerado", "cycle.played": "Jogo do mês iniciado",
     "cycle.finished": "Jogo do mês concluído", achievement: "Conquista desbloqueada", mission: "Missão concluída",
     challenge: "Desafio", level: "Nível novo", list: "Lista compartilhada", meeting: "Presença confirmada", recommendation: "Recomendação de jogo",
+    "meeting.confirmed": "Comunicado oficial do encontro", "meeting.plan": "Planejamento do encontro",
   };
   const activityReference = p.activityRef?.split(":").at(-1);
-  const activityDestination = p.activityKind === "cycle.winner" ? "#/jogos/votacoes" : (p.activityKind === "meeting" || p.activityKind === "final.score") && p.meeting ? "#/encontro/" + p.meeting
+  const activityDestination = p.activityKind === "cycle.winner" ? "#/jogos/votacoes" : ["meeting", "meeting.confirmed", "meeting.plan", "final.score"].includes(p.activityKind ?? "") && p.meeting ? "#/encontro/" + p.meeting
     : p.activityKind === "list" && activityReference ? "#/listas/" + activityReference
         : p.activityKind === "cycle.played" || p.activityKind === "cycle.finished" ? "#/ciclo/" + activityReference
           : ["catalog.playing", "catalog.finished", "recommendation"].includes(p.activityKind ?? "")

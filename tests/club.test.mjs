@@ -175,12 +175,18 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     },
   );
   await t.test("Leitura usa o limitador do Worker e evita escritas no D1", async () => {
-    const headers = { "CF-Connecting-IP": "198.51.100.50" };
     const before = await db.prepare("SELECT coalesce(sum(hits),0) AS hits FROM limits").first("hits");
-    for (let request = 0; request < 240; request++) {
-      await call("/providers", "GET", undefined, "", 200, headers);
+    let headers = { "CF-Connecting-IP": "198.51.100.50" };
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const minute = Math.floor(Date.now()/60000);
+      for (let request = 0; request < 240; request++) await call("/providers", "GET", undefined, "", 200, headers);
+      const result = await call("/providers", "GET", undefined, "", [200,429], headers);
+      if (result.status === 429) break;
+      // The simulator's fixed window can reset during the burst.
+      assert.notEqual(Math.floor(Date.now()/60000),minute, "A requisição excedente precisa ser bloqueada dentro da janela");
+      assert.equal(attempt,0,"A segunda janela também atravessou a virada");
+      headers = { "CF-Connecting-IP": "198.51.100.51" };
     }
-    await call("/providers", "GET", undefined, "", 429, headers);
     assert.equal(await db.prepare("SELECT coalesce(sum(hits),0) AS hits FROM limits").first("hits"), before);
     await call("/auth/request-password-reset", "POST", { email: "ausente@example.test" }, "", 200, headers);
     assert.equal(await db.prepare("SELECT coalesce(sum(hits),0) AS hits FROM limits").first("hits"), before + 1);
@@ -1829,6 +1835,28 @@ test("Fluxos privados do Clube dos Gamers em workerd e D1", async (t) => {
     assert.equal(after.results.length,1);
     assert.equal(after.results[0].id,official.id);
     assert.match(after.results[0].body,/20\/\d{2}\/\d{4} às 13:00 em Nova sede/);
+  });
+  await t.test("comunicado direto, reagendamento e cancelamento mantêm o mesmo post e revisão", async () => {
+    const input = {title:"Encontro de regressão",starts:Math.floor(Date.now()/1000)+600,location:"Sede inicial",address:"Rua",description:"Ensaio"};
+    const {data: created} = await call("/meetings","POST",input,admin,201);
+    const path = "/meetings/"+created.id;
+    const official = () => db.prepare("SELECT id,author,body FROM posts WHERE meeting=? AND activity_kind='meeting.confirmed'").bind(created.id).all();
+    const first = (await official()).results[0];
+    assert.match(first.body,/foi confirmado/);
+    assert.equal((await official()).results.length,1);
+    const before = (await call(path,"GET",undefined,member)).data.sync.attendance;
+    await call(path,"PATCH",{...input,location:"Outra sede",starts:input.starts+60},admin);
+    assert.equal((await call(path,"GET",undefined,member)).data.sync.attendance,before+1);
+    assert.equal((await official()).results[0].id,first.id);
+    await call(path,"PATCH",{...input,location:"Outra sede",starts:input.starts+60},admin);
+    assert.equal((await call(path,"GET",undefined,member)).data.sync.attendance,before+1);
+    for (const phase of ["postponed","cancelled"]) {
+      await call("/admin"+path+"/phase","PUT",{phase,reason:"Ensaio"},admin);
+      const posts = (await official()).results;
+      assert.equal(posts.length,1);
+      assert.equal(posts[0].id,first.id);
+      assert.match(posts[0].body,phase==="postponed"?/foi adiado/:/foi cancelado/);
+    }
   });
   await testClubMaintenance(t, { call, db, admin, member, memberId });
 });

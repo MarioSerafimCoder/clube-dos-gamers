@@ -76,6 +76,7 @@ self.addEventListener("fetch", (event) => {
     request.method !== "GET" ||
     url.origin !== self.location.origin ||
     url.pathname.startsWith("/api/") ||
+    url.pathname.startsWith("/assets/collectibles/") ||
     url.pathname.startsWith("/cdn-cgi/")
   )
     return;

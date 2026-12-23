@@ -36,7 +36,7 @@ async function fixture(page: Page, appearance: Partial<Appearance> = {}) {
   const state = {
     appearance: { ...defaultAppearance, ...appearance },
     page: { cards: [locked, other], collected: 0, released: 2, next: null } as CollectibleAlbumPage,
-    requests: 0, reads: 0, artReads: 0, held: false, release: () => {}, offline: false, alreadyOwned: false, expired: false,
+    requests: 0, reads: 0, artReads: 0, held: false, release: () => {}, offline: false, alreadyOwned: false, expired: false, quotaReached: false,
   };
   await page.route("**/api/**", async route => {
     const { pathname } = new URL(route.request().url());
@@ -57,6 +57,7 @@ async function fixture(page: Page, appearance: Partial<Appearance> = {}) {
       expect(route.request().postDataJSON()).toEqual({ qr });
       if (state.offline) return route.abort("internetdisconnected");
       if (state.expired) return route.fulfill({ status: 401, json: { error: "Entre para continuar" } });
+      if (state.quotaReached) return route.fulfill({ status: 429, json: { error: "Limite diário de cartas alcançado.", code: "collectibles_daily_quota_reached" } });
       if (state.held) await new Promise<void>(resolve => { state.release = resolve; });
       return route.fulfill({ json: { card: owned, alreadyOwned: state.alreadyOwned, firstOfEdition: !state.alreadyOwned, collected: 1, released: 2 } });
     }
@@ -66,6 +67,32 @@ async function fixture(page: Page, appearance: Partial<Appearance> = {}) {
   });
   return state;
 }
+
+test("cota diária do álbum bloqueia câmera e repetição depois de resposta do servidor", async ({page}) => {
+  const state = await fixture(page);
+  state.quotaReached = true;
+  const dialog = await album(page);
+  await manual(page);
+  await expect(dialog.getByText(/A cota renova às 21h/)).toBeVisible();
+  await expect(dialog.getByRole("button",{name:"Escanear QR da carta"})).toBeDisabled();
+  await expect(dialog.getByRole("button",{name:"Digitar código manualmente"})).toBeDisabled();
+  await expect(dialog.getByRole("button",{name:"Resgatar",exact:true})).toBeDisabled();
+  expect(state.requests).toBe(1);
+});
+
+test("reabrir o álbum na mesma sessão reaproveita as artes já carregadas", async ({page}) => {
+  const state = await fixture(page);
+  state.page = {cards:[owned],collected:1,released:1,next:null};
+  const dialog = await album(page);
+  const art = dialog.locator(".collectible-tile img");
+  await expect.poll(() => art.evaluate((image:HTMLImageElement)=>image.complete && image.naturalWidth>0)).toBe(true);
+  expect(state.artReads).toBe(1);
+  await dialog.getByRole("button",{name:"Fechar",exact:true}).click();
+  await expect(dialog).toHaveCount(0);
+  await page.getByRole("button",{name:"Minha coleção de cartas"}).click();
+  await expect.poll(() => art.evaluate((image:HTMLImageElement)=>image.complete && image.naturalWidth>0)).toBe(true);
+  expect(state.artReads).toBe(1);
+});
 
 async function manual(page: Page) {
   await page.getByRole("button", { name: "Digitar código manualmente" }).click();

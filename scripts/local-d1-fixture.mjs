@@ -5,7 +5,7 @@ import { readFile, readdir } from "node:fs/promises";
 export async function applyLocalMigrations(db) {
   for (const file of (await readdir("migrations")).sort()) {
     const sql = await readFile("migrations/" + file, "utf8");
-    const statements = sql.trim().split(/;\r?\n(?=(?:CREATE|INSERT|ALTER|DROP|UPDATE sqlite_sequence|UPDATE member_credentials) )/);
+    const statements = sql.trim().split(/;\r?\n(?=(?:CREATE|INSERT|ALTER|DROP|UPDATE|DELETE) )/);
     await db.batch(statements.map(statement => db.prepare(statement)));
   }
 }

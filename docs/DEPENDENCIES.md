@@ -1,5 +1,7 @@
 # Auditoria e reaproveitamento
 
+Em 23/12/2026, a verificação local do lockfile com `pnpm audit:deps` confirmou zero ocorrências moderadas, altas ou críticas. A auditoria completa sinalizou GHSA-fchq-xxfc-3c5m (baixa), específica do adaptador AWS Lambda do Hono. O Clube usa `app.fetch` no Cloudflare Workers e não importa esse adaptador. Atualizar Hono na próxima rodada isolada, após validar as políticas de instalação e regressões. O CI usa `pnpm lint` para sintaxe JavaScript e `pnpm audit:deps` como gate de severidade alta, além de typecheck. Nenhum pacote ou serviço novo.
+
 Revisão estática em 27/11/2026 usando licenças, árvores, manifests, configurações e amostras de autenticação upstream. A tabela informa o último push registrado na consulta. Os testes locais cobrem a combinação adotada. Os seis projetos completos não foram executados.
 
 | Origem | Licença e atividade | Adequação e decisão |

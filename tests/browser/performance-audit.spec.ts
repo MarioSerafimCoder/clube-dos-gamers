@@ -16,6 +16,16 @@ async function feedFixture(page: Page) {
     json: { reset: false, revision: 20, posts: [], deleted: [], hasMore: false }
   }));
 }
+async function paginate(page: Page) {
+  const more = page.getByRole("button", { name: "Mais conversas do clube" });
+  // The sentinel can load the next page while scrolling toward the button.
+  await more.scrollIntoViewIfNeeded().catch(() => {});
+  if (await cards(page).count() === 10 && await more.isVisible())
+    await more.click({timeout:3000}).catch(async error => {
+      if (await cards(page).count() !== 20) throw error;
+    });
+  await expect(cards(page)).toHaveCount(20);
+}
 
 test("feed warm retains loaded pages and applies deletion; idle tabs stop writing", async ({ page, context }) => {
   await context.addInitScript(() => {
@@ -30,8 +40,7 @@ test("feed warm retains loaded pages and applies deletion; idle tabs stop writin
   await feedFixture(page);
   await page.goto("/");
   await expect(cards(page)).toHaveCount(10);
-  await page.getByText("Mais conversas do clube").click();
-  await expect(cards(page)).toHaveCount(20);
+  await paginate(page);
   await page.waitForTimeout(350);
   await page.route("**/api/posts/updates?*", route => route.fulfill({
     json: { reset: false, revision: 21, posts: [post(21)], deleted: [15], hasMore: false }
@@ -121,8 +130,7 @@ test("valid cached feed can paginate after the initial refresh times out", async
   await page.clock.install();
   await page.clock.fastForward(16000);
   await expect(page.getByText("O feed demorou para responder.")).toBeVisible({ timeout: 20000 });
-  await page.getByText("Mais conversas do clube").click();
-  await expect(cards(page)).toHaveCount(20);
+  await paginate(page);
   release();
 });
 test("an expired session after closing the app purges the old private feed", async ({ page }) => {

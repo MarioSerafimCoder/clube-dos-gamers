@@ -184,7 +184,7 @@
 
 :root[data-console-theme] {
   & .post .icon-button:not(.danger) { color: var(--color-surface-text); }
-  & .post-footer > button:is([aria-pressed="true"], [aria-expanded="true"]) {
+  & .post-footer > button:not(.post-like, .post-save):is([aria-pressed="true"], [aria-expanded="true"]) {
     background: var(--panel-key);
     color: var(--panel-accent);
     box-shadow: var(--panel-edge);

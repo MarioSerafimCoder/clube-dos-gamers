@@ -115,7 +115,7 @@ export function ExternalGamePage({ id }: { id: string }) {
               <p>{game.year ?? "Ano indisponível"}{game.category ? " · " + game.category : ""}</p>
               {(platform || game.genres[0]) && <div className="game-detail-chips">
                 {platform && <span><Icon name="game" width="16" height="16" />{platform}</span>}
-                {game.genres[0] && <span>{game.genres[0]}</span>}
+                {[...new Set(game.genres)].slice(0, 2).map(genre => <span key={genre}>{genre}</span>)}
                 {game.platforms.length > 1 && <button type="button" aria-label={"Ver todas (" + game.platforms.length + ")"} onClick={showTechnicalInfo}>+{game.platforms.length - 1}</button>}
               </div>}
             </div>
@@ -123,7 +123,9 @@ export function ExternalGamePage({ id }: { id: string }) {
         </section>
         {game.synopsis && <section className="card prose game-synopsis"><h2>Sobre o jogo</h2><small className="muted">Texto da IGDB no idioma original</small><p>{game.synopsis.slice(0, 240)}{game.synopsis.length > 240 ? "…" : ""}</p>{(game.synopsis.length > 240 || game.storyline) && <details><summary>Ler mais</summary>{game.synopsis.length > 240 && <p>{game.synopsis.slice(240)}</p>}{game.storyline && <><h3>História</h3><p>{game.storyline}</p></>}</details>}</section>}
         {currentCycle.data && typeof currentCycle.data.title === "string" && (currentCycle.data.externalId === externalId || (currentCycle.data.year === game.year && normalizeCatalogTerm(currentCycle.data.title) === normalizeCatalogTerm(game.title))) && <aside className="game-month-context"><strong>Este é o jogo do mês</strong><p>Seu progresso no Clube: {({new:"Não comecei",playing:"Jogando",tried:"Experimentei",finished:"Zerei",skip:"Não vou participar"} as Record<string,string>)[currentCycle.data.myProgress ?? "new"] ?? "Sem registro"}{currentCycle.data.myRating != null ? " · Nota " + currentCycle.data.myRating + "/5" : " · Sem nota do mês"}</p><a href={"#/ciclo/" + currentCycle.data.id}>Ver participação no jogo do mês →</a></aside>}
-        <section className="card game-nomination"><h2><Icon name="game" /> No Clube</h2><NominateGame inspect game={{ provider: "igdb", id: externalId, title: game.title, year: game.year, platform: game.platforms[0], platformIds: game.platformIds, drawParent: game.drawParent ?? (game.category?.toLowerCase() === "port" ? game.parent?.id : undefined) }} /></section>
+        <section className="card game-nomination"><h2><Icon name="game" /> No Clube</h2>
+          {game.year && game.year > (game.maxYear ?? 2006) && <p className="muted">Fora do recorte de exploração. A elegibilidade para o sorteio depende da compatibilidade.</p>}
+          <NominateGame inspect game={{ provider: "igdb", id: externalId, title: game.title, year: game.year, platform: game.platforms[0], platformIds: game.platformIds, drawParent: game.drawParent ?? (game.category?.toLowerCase() === "port" ? game.parent?.id : undefined) }} /></section>
         {video && <GameVideo key={video.id} video={video} candidates={game.videos} online={online} />}
         <div className="game-action-toolbar">
 
@@ -205,7 +207,11 @@ export function ExternalGamePage({ id }: { id: string }) {
         </details>
         {game.alternatives.length > 0 && <section className="card"><h2>Títulos alternativos</h2><p>{game.alternatives.join(" · ")}</p></section>}
         {gallery.length > 0 && <details className="card game-gallery-section"><summary>Capturas de tela · {gallery.length}</summary><div className="game-gallery-strip">{gallery.map((src, index) => <button key={src} aria-label={"Ampliar captura " + (index + 1)} onClick={() => setGalleryIndex(index)}><img src={src} crossOrigin="anonymous" loading="lazy" alt={"Captura de tela de " + game.title + " · " + (index + 1)} referrerPolicy="no-referrer" /></button>)}</div></details>}
-        {game.similar.length > 0 && <section className="card related-games"><h2>Jogos semelhantes na IGDB</h2><div className="related-game-grid">{game.similar.map((related) => <div className="explore-game" key={related.id}><a className="explore-game-link" href={"#/jogo/igdb-" + related.id} onClick={() => rememberCatalogGame(related)}><div className="explore-cover"><GameCover cover={related.cover} title={related.title} /></div><strong>{related.title}</strong><small>{related.year} · {related.platforms.slice(0, 2).join(" · ")}</small></a><NominateGame game={{ provider: "igdb", id: related.id, title: related.title, year: related.year, platform: related.platforms[0] }} compact /></div>)}</div></section>}
+        {game.similar.length > 0 && <section className="card related-games"><h2>Jogos semelhantes na IGDB</h2><div className="related-game-grid">{game.similar.map((related) => <div className="explore-game" key={related.id}>
+          <a className="explore-game-link" href={"#/jogo/igdb-" + related.id} onClick={() => rememberCatalogGame(related)}><div className="explore-cover"><GameCover cover={related.cover} title={related.title} /></div><strong>{related.title}</strong><small>{related.year} · {related.platforms.slice(0, 2).join(" · ")}</small></a>
+          {related.year > (game.maxYear ?? 2006) && <small className="muted">Fora do recorte de exploração</small>}
+          <a className="text-button" href={"#/jogo/igdb-" + related.id} onClick={() => rememberCatalogGame(related)}>Ver elegibilidade</a>
+        </div>)}</div></section>}
       </article>
       {reviewOpen && <Modal title={review ? "Editar sua resenha" : "Escrever resenha"} close={() => setReviewOpen(false)}><ActionForm label={review ? "Salvar resenha" : "Publicar resenha"} done={() => { setReviewOpen(false); refreshGame(); notify("Resenha salva para o clube"); }} submit={async (form) => {
         const input = { body: form.get("body"), spoiler: form.has("spoiler"), score: form.get("score") ? Number(form.get("score")) : null };

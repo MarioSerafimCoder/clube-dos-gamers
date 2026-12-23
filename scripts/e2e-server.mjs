@@ -69,7 +69,7 @@ writeFileSync(
     "unixepoch('now','-3 hours','start of month','+1 month','+1 day','+3 hours')," +
     "strftime('%Y-%m','now','-3 hours','start of month','+1 month');" +
     "CREATE TRIGGER e2e_active_members AFTER INSERT ON members WHEN (SELECT email FROM user WHERE id=NEW.id) LIKE '%@example.test' BEGIN UPDATE members SET status='active' WHERE id=NEW.id; END;" +
-    "CREATE TRIGGER e2e_administrators AFTER INSERT ON members WHEN (SELECT email FROM user WHERE id=NEW.id) IN ('frontend@example.test','mobile-nav@example.test','monthly@example.test','verdict@example.test','arcade-modern@example.test','performance@example.test','collectibles-admin@example.test') BEGIN UPDATE user SET emailVerified=1 WHERE id=NEW.id; UPDATE members SET role='admin',status='active' WHERE id=NEW.id; END;" +
+    "CREATE TRIGGER e2e_administrators AFTER INSERT ON members WHEN (SELECT email FROM user WHERE id=NEW.id) IN ('frontend@example.test','mobile-nav@example.test','monthly@example.test','verdict@example.test','arcade-modern@example.test','performance@example.test','collectibles-admin@example.test','meeting-regression@example.test','meeting-scanner@example.test','monthly-ui@example.test') BEGIN UPDATE user SET emailVerified=1 WHERE id=NEW.id; UPDATE members SET role='admin',status='active' WHERE id=NEW.id; END;" +
     (collectibleTest ? "INSERT INTO meetings(id,title,starts,location,address,description,phase) VALUES(980,'Encontro de homologação local',unixepoch(),'Clube','','','scheduled');" : ""),
 );
 exec(["d1", "execute", "DB", "--local", "--file", seed]);

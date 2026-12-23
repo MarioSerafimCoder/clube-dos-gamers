@@ -129,14 +129,17 @@ games.get("/cycles/:id/participants", (c) =>
 games.get("/club/month", async (c) => {
   const [cycle, poll, meeting, draw, openCycles] = await c.env.DB.batch<Record<string, unknown>>([
     stmt(c, currentCycle, me(c), me(c)),
-    stmt(c, `SELECT p.*,
-      (SELECT count(*) FROM monthly_entries n WHERE n.poll=p.id) nominations,
-      (SELECT count(*) FROM monthly_entries n WHERE n.poll=p.id AND n.member=?) myNominations
-      FROM polls p WHERE p.id=(${openMonthlyPoll})`, me(c)),
+    stmt(c, `SELECT p.*,count(n.id) nominations,count(DISTINCT n.member) nominatingMembers,
+      coalesce(sum(n.member=?),0) myNominations
+      FROM polls p LEFT JOIN monthly_entries n ON n.poll=p.id
+        AND EXISTS(SELECT 1 FROM members m WHERE m.id=n.member AND m.status='active')
+      WHERE p.id=(${openMonthlyPoll}) GROUP BY p.id`, me(c)),
     stmt(c, `SELECT m.*,
       (SELECT count(*) FROM slots s WHERE s.meeting=m.id) slotCount,
       (SELECT count(*) FROM availability a JOIN slots s ON s.id=a.slot WHERE s.meeting=m.id) availabilityCount,
       EXISTS(SELECT 1 FROM slots s JOIN availability a ON a.slot=s.id WHERE s.meeting=m.id AND a.member=?) myAvailability,
+      (SELECT count(*) FROM attendance a JOIN members p ON p.id=a.member AND p.status='active' WHERE a.meeting=m.id AND a.status='yes') intentions,
+      (SELECT count(*) FROM verified_attendance v JOIN members p ON p.id=v.member AND p.status='active' WHERE v.meeting=m.id) checkedIn,
       (SELECT status FROM attendance WHERE meeting=m.id AND member=?) myAttendance
       FROM meetings m WHERE m.phase NOT IN ('cancelled','postponed') AND (m.phase='in_progress' OR (m.cycle=(${latestCycle})) OR (m.cycle IS NULL AND ((m.planning=1 AND m.planning_month=strftime('%Y-%m','now','-3 hours'))
         OR (m.planning=0 AND m.starts>=unixepoch('now','-3 hours','start of month','+3 hours')

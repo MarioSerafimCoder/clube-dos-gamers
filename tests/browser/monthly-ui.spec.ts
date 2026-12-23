@@ -8,7 +8,7 @@ test("Jogo do mês e ícones aprovados em seis temas, dois modos e telas estreit
   test.setTimeout(240000);
   const headers = { Origin: new URL(baseURL!).origin };
   const signed = await page.request.post("/api/register", { headers, data: {
-    name: "Teste visual mensal", email: "monthly@example.test", password: "senha-local-e2e-123456!",
+    name: "Teste visual mensal", email: "monthly-ui@example.test", password: "senha-local-e2e-123456!",
   } });
   expect(signed.ok()).toBeTruthy();
   const game = await page.request.post("/api/games", { headers, data: {

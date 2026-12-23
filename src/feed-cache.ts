@@ -34,7 +34,7 @@ function limitCachedFeed(value: CachedFeed) {
   return { items: slice.sort((a,b) => (b.pinned ?? 0)-(a.pinned ?? 0)), next: last.created + "." + last.id };
 }
 const maxCachedViews = 8;
-const expiry = 7 * 86400000;
+const expiry = 86400000;
 const memoryViews = new Map<string, { member: string; filter: string; feed: CachedFeed }>();
 const deletedPosts = new Set<number>();
 let mutationVersion = 0;
@@ -277,6 +277,7 @@ function openDatabase() {
 }
 const keyFor = (member: string, filter: string) => member + "\u0000" + (filter || "global");
 export async function readFeedCache(member: string, filter = ""): Promise<CachedFeed | undefined> {
+  if (member !== privateMember()) return;
   const generation = privateGeneration();
   try {
     const db = await openDatabase();

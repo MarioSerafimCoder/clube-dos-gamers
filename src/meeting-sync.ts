@@ -121,6 +121,6 @@ export function useMeetingSync(meeting: MeetingFull | undefined) {
       window.removeEventListener("online", restore);
       window.removeEventListener("offline", restore);
     };
-  }, [id, enabled, member.id]);
+  }, [id, enabled, meeting?.starts, member.id]);
   return enabled ? connection : {status:"Atualização manual disponível",last:connection.last};
 }

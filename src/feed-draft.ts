@@ -1,4 +1,7 @@
-const key = (member: string) => "club-feed-draft:" + member;
+import { onPrivateReset, privateMember } from "./private-session.ts";
+
+const prefix = "club-feed-draft:";
+const key = (member: string) => prefix + member;
 const retention = 7 * 86_400_000;
 
 export function readFeedDraft(member: string): { text: string; operation?: string } {
@@ -26,3 +29,14 @@ export function saveFeedDraft(member: string, text: string, operation?: string) 
 export function clearFeedDraft(member: string) {
   try { localStorage.removeItem(key(member)); } catch { /* Storage is optional. */ }
 }
+
+onPrivateReset((previous, reason) => {
+  try {
+    if (reason === "logout" && previous) clearFeedDraft(previous);
+    if (reason !== "account-change" || !privateMember()) return;
+    const current = key(privateMember()!);
+    for (const stored of Object.keys(localStorage)) {
+      if (stored.startsWith(prefix) && stored !== current) localStorage.removeItem(stored);
+    }
+  } catch { /* Storage is optional. */ }
+});

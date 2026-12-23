@@ -24,12 +24,12 @@ button[aria-pressed="true"] { color: var(--action-selected); }
   border: 1px solid transparent;
   border-radius: 8px;
 }
-.post-footer button.post-like[aria-pressed="true"] {
+:root[data-console-theme] .post-footer button.post-like[aria-pressed="true"] {
   color: #fff;
   background-color: #9f2144;
   border-color: #c44b69;
 }
-.post-footer button.post-save[aria-pressed="true"] {
+:root[data-console-theme] .post-footer button.post-save[aria-pressed="true"] {
   color: #fff;
   background-color: #22623d;
   border-color: #3d9061;
