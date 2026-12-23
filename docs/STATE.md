@@ -1,6 +1,6 @@
 # Estado do Clube dos Gamers
 
-## Correções das auditorias de 23/12/2026 · preparação local
+## Correções das auditorias de 23/12/2026 · produção
 
 A migration aditiva 0052 cria o comunicado na criação direta de encontro agendado. Edições, adiamento e cancelamento atualizam o mesmo post, com horário em Fortaleza. O planejamento informa encerramento da enquete ou cancelamento. A autoria de novos comunicados usa a autoridade efetiva. A revisão da recepção inclui detalhes editados e alterações sem efeito conservam a revisão. A Central distingue intenção de comparecimento de check-in e informa quantos integrantes ativos indicaram jogos.
 
@@ -12,7 +12,9 @@ Impacto nas franquias compartilhadas: uma escrita de revisão por edição real,
 
 Validação local: `pnpm typecheck`, `pnpm lint`, build e 102/102 testes de `pnpm test` aprovados. A auditoria de dependências não encontrou achados moderados, altos ou críticos. A suíte ampla de navegador ainda apresentou falhas em cenários antigos; os fluxos de comunicado, Lobby em dois clientes e scanner tiveram reexecuções aprovadas. O export privado do D1 remoto foi restaurado em SQLite isolado, com integridade e chaves estrangeiras verificadas antes e depois da 0052. O painel confirmou Workers Free; foi registrado bookmark privado do D1 dedicado.
 
-O relatório remoto de 23/12 informa a aplicação de 0051 em 21/12 e a publicação posterior do Worker. Essa informação sucede a pendência histórica na seção da experiência do encontro. Reconferir a lista remota antes de 0052. Data, local, roster, acesso em aparelhos físicos, franquias Cloudflare/Resend/Google e restauração de um export remoto recente dependem da homologação operacional. Ver [checklist do Encontro 001](CHECKLIST-DEPLOY-V4.md#homologação-do-encontro-001).
+Publicados o commit `eb0ef35` e a versão `c5960d93-b285-45be-8904-7c63e5802e7a` do Worker dedicado. Migration 0052 aplicada, fila vazia. O domínio respondeu 200, JavaScript, CSS e service worker coincidiram com o build local, e `/api/me` respondeu 401 `no-store, private` sem sessão. O cron de 15 minutos foi preservado. A confirmação atual do plano Free foi vinculada à prova de assinaturas e terá validade máxima de 24 horas.
+
+O relatório remoto de 23/12 informa a aplicação de 0051 em 21/12 e a publicação posterior do Worker. Essa informação sucede a pendência histórica na seção da experiência do encontro. A lista remota foi reconferida antes da 0052. Data, local, roster, acesso em aparelhos físicos, franquias Resend/Google e testes em dispositivos físicos dependem da homologação operacional. Ver [checklist do Encontro 001](CHECKLIST-DEPLOY-V4.md#homologação-do-encontro-001).
 
 ## Nomes na galeria de temas · 22/12/2026
 
