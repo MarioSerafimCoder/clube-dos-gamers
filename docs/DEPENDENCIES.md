@@ -25,6 +25,8 @@ Produção usa o domínio de envio dedicado `auth.clubedosgamers.marioserafim.co
 
 Para liberar envio após a auditoria P2, confirme o plano e a franquia residual no painel Resend. Configure RECOVERY_FREE_VERIFIED_AT e RECOVERY_FREE_VERIFIED_UNTIL com a janela de até 24 horas e RECOVERY_DAILY_BUDGET e RECOVERY_PERIOD_BUDGET com orçamentos residuais conservadores, considerando outros consumidores. O servidor limita a reserva a 70 envios em 24 horas e 2.100 em 31 dias, sem reusar permissões de tentativas que falharam. Esses tetos não representam saldo confirmado. Se a prova expirar ou o contador falhar, o envio fica indisponível e o usuário pode recorrer à conta Google já vinculada ou à administração pelo canal habitual.
 
+Em 23/12/2026, a consulta ao painel confirmou margem para a reserva conservadora de dez envios em 24 horas e cem em 31 dias. O excedente pago estava desabilitado e o domínio dedicado estava verificado. A prova permanece limitada a 24 horas. [Limites oficiais da Resend](https://resend.com/features/email-api).
+
 
 A Fase 02 carrega `qrcode.react` (ISC) ao apresentar a carteirinha e `jsqr` (Apache-2.0) ao abrir a câmera administrativa. A geração e a leitura são locais. Nenhum quadro da câmera sai do navegador.
 

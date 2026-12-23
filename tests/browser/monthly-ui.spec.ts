@@ -115,7 +115,11 @@ test("Jogo do mês e ícones aprovados em seis temas, dois modos e telas estreit
         expect(box?.height).toBeLessThanOrEqual(30);
         await media.screenshot({ path: `.local/screenshots/monthly-ui/media-${theme}-${mode}-${kind}.png` });
       }
-      if (mediaPreview) { mediaPreview = null; await page.reload(); }
+      if (mediaPreview) {
+        mediaPreview = null;
+        await page.reload();
+        await expect(screen.getByRole("heading", { name: "Chrono Trigger" })).toBeVisible();
+      }
       await page.setViewportSize({ width: 320, height: 740 });
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
       await page.locator(".bottom-nav").getByRole("link", { name: "Perfil" }).click();
@@ -127,8 +131,8 @@ test("Jogo do mês e ícones aprovados em seis temas, dois modos e telas estreit
       }
     }
   }
-  await page.goto("/#/ciclo/" + cycle);
-      await page.reload();
+  await page.goBack();
+  await expect(page.locator(".monthly-game-page").getByRole("heading", { name: "Chrono Trigger" })).toBeVisible();
   await page.getByRole("button", { name: "Compartilhar jogo", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Compartilhar jogo" })).toBeVisible();
   await page.getByRole("button", { name: "Fechar", exact: true }).click();

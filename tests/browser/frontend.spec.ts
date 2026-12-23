@@ -296,7 +296,10 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
   const openComposer = async () => {
     if (testInfo.project.name.includes("webkit")) await quickActionTrigger.evaluate((button) => (button as HTMLButtonElement).click());
     else await quickActionTrigger.click();
-    await page.getByRole("button", { name: /Publicar no feed/ }).click();
+    const sheet = page.getByRole("dialog", { name: "Criar no clube" });
+    await expect(sheet).toBeVisible();
+    await sheet.getByRole("button", { name: /Publicar no feed/ }).click();
+    await expect(page.getByLabel("O que você anda jogando?")).toBeVisible();
   };
   if (testInfo.project.name.includes("webkit"))
     await quickActionTrigger.evaluate((button) => (button as HTMLButtonElement).click());
@@ -336,9 +339,12 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
   await expect(page.getByRole("heading", { name: "Integrantes", exact: true })).toBeVisible();
   await page.goto("/#/");
   await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator(".month-card")).toBeVisible();
   await openComposer();
   await page.getByLabel("O que você anda jogando?").fill("Rascunho local que deve permanecer.");
   await page.getByRole("dialog").getByRole("button", { name: "Fechar" }).click();
+  await expect(page.getByRole("dialog", { name: "Criar no clube" })).toHaveCount(0);
+  await expect(page.getByLabel("O que você anda jogando?")).toHaveCount(0);
   await openComposer();
   await expect(page.getByLabel("O que você anda jogando?")).toHaveValue("Rascunho local que deve permanecer.");
   await page.getByLabel("O que você anda jogando?").fill("Rascunho local para descartar.");
@@ -413,10 +419,14 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
   await expect(page.locator(".comment-reply")).toContainText("Resposta em conversa.");
   await page.locator(".comments").screenshot({ path: screenshots + "/social-comments-390.png", animations: "disabled" });
   await page.locator(".comments-heading").getByRole("button", { name: "Fechar comentários" }).click();
+  await expect(page.locator(".comments-backdrop")).toHaveCount(0);
+  await expect(page.locator(".comments-heading")).toHaveCount(0);
   const publishedPost = page.locator("article.post:visible").filter({
     hasText: "O melhor da partida é ter uma história para compartilhar.",
   });
-  await publishedPost.getByRole("img", { name: "Foto 1 da publicação" }).click();
+  const photoButton = publishedPost.getByRole("button", { name: "Ampliar foto 1" });
+  if (testInfo.project.use.hasTouch) await photoButton.tap();
+  else await photoButton.click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.getByRole("button", { name: "Fechar", exact: true }).click();
   await page.evaluate(() => window.scrollTo({ top: 220, behavior: "instant" }));
@@ -777,7 +787,7 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
     await expect(page.getByRole("heading", { name: "Integrantes" })).toBeVisible();
     if (width === 320) {
       await page.goto("/#/ciclo/" + homeCycle!.id);
-      await expect(page.locator(".game-detail h1")).toHaveText(homeCycle!.title);
+      await expect(page.locator(".monthly-game-page").getByRole("heading", { level: 1 })).toHaveText(homeCycle!.title);
       await expect(page.getByLabel("Seu progresso")).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
       await page.goto("/#/clube");

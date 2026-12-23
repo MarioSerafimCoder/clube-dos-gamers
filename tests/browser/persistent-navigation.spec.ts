@@ -113,12 +113,14 @@ test("usePaged retém páginas e a aba selecionada; perfis externos são descart
   await go(page, "/perfil/other-a");
   await expect(page.getByRole("heading", { name: "other-a", exact: true })).toBeVisible();
   await page.evaluate(() => window.scrollTo(0, 200));
+  const savedScroll = await page.evaluate(() => window.scrollY);
+  expect(savedScroll).toBeGreaterThan(0);
   await go(page, "/perfil/other-b");
   await expect(page.getByRole("heading", { name: "other-b", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "other-a", exact: true })).toHaveCount(0);
   await page.goBack();
   await expect(page.getByRole("heading", { name: "other-a", exact: true })).toBeVisible();
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(200);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(savedScroll);
   expect(await page.locator("[data-retained-section]").count()).toBeLessThanOrEqual(3);
 });
 
