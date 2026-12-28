@@ -2,6 +2,8 @@
 
 ## Editor de publicações em etapas
 
+Publicado no Worker `90d8eeeb-adb3-4769-b404-1721525050e8` com o código de `d5ccf2e`. O domínio serviu os arquivos do editor e do build verificados após a propagação.
+
 O compositor local organiza a publicação em Galeria, Edição e Finalização. A galeria abre o seletor de arquivos do dispositivo e aceita até quatro fotos. Na edição é possível girar e restaurar fotos localmente. A finalização reúne legenda, jogo, link, menções e spoiler. Publicações sem foto seguem diretamente para a finalização. O envio de mídia ocorre ao publicar e reutiliza a API existente. O seletor do navegador depende das opções oferecidas pelo dispositivo. A homologação em aparelho físico permanece pendente.
 
 ## Identidade móvel do Mega Drive e PlayStation · publicado
