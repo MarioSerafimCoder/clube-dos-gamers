@@ -2,13 +2,19 @@ import { defineConfig, devices } from "@playwright/test";
 const diagnostic = process.env.CLUB_TEST_DIAGNOSTICS === "1";
 const instrumented = ["**/image-optimization.spec.ts", "**/smart-prefetch.spec.ts"];
 const https = process.env.CLUB_TEST_HTTPS === "1";
+const mobileFocus = process.env.CLUB_MOBILE === "ambos";
 const baseURL = `${https ? "https" : "http"}://${process.env.CLUB_TEST_HOST ?? "127.0.0.1"}:${process.env.CLUB_TEST_PORT ?? "8788"}`;
 export default defineConfig({
   testDir: "./tests/browser",
   ...(diagnostic ? { testMatch: instrumented } : { testIgnore: instrumented }),
   fullyParallel: false,
   workers: 1,
-  ...(process.env.CLUB_MOBILE === "webkit" ? {
+  ...(mobileFocus ? {
+    projects: [
+      { name: "mobile-chromium", use: { ...devices["Pixel 7"], browserName: "chromium" } },
+      { name: "mobile-webkit", use: { ...devices["iPhone 13"], browserName: "webkit" } },
+    ],
+  } : process.env.CLUB_MOBILE === "webkit" ? {
     projects: [{ name: "mobile-webkit", use: { ...devices["iPhone 13"], browserName: "webkit" } }],
   } : process.env.CLUB_MOBILE === "chromium" ? {
     projects: [{ name: "mobile-chromium", use: { ...devices["Pixel 7"], browserName: "chromium" } }],

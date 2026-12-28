@@ -1,5 +1,11 @@
 # Estado do Clube dos Gamers
 
+## Recorte por gesto · alteração local
+
+Na edição da publicação, a foto ocupa uma moldura fixa e pode ser arrastada diretamente. Dois dedos ajustam o zoom. Há controles de zoom, proporção e teclado para alternativas acessíveis. Avançar gera o recorte mostrado e Voltar preserva o enquadramento de cada foto. A mudança reutiliza o processamento local existente e não acrescenta serviços ou dependências.
+
+A pesquisa considerou [react-easy-crop](https://github.com/ValentinH/react-easy-crop), com licença MIT e opção de ocultar a grade, e [image-cropper](https://github.com/origin-space/image-cropper), com suporte a gestos. A implementação mantém a integração existente e evita adicionar uma biblioteca para este fluxo. Homologação em aparelho físico permanece pendente.
+
 ## Editor de publicações em etapas
 
 Publicado no Worker `4cbb69e9-fee2-4f1b-9fae-d2b574df6d2d` com o código `1a16fea`. Typecheck, lint, 149 testes locais e oito cenários em Chromium e WebKit móveis aprovados.
