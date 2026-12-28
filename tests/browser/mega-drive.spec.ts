@@ -1,3 +1,4 @@
+import { openCreate } from "../fixtures/composer";
 import { expect, test, type Locator } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { defaultAppearance } from "../../shared/appearance";
@@ -138,19 +139,16 @@ test("Mega Drive preserva o conteúdo e aplica o visual aprovado nas cinco área
   await expect(games).toHaveCSS("color", selected);
   await expectSymbol(games, "pad");
 
-  await create.click();
-  const actions = page.getByRole("dialog", { name: "Criar no clube" });
+  const composer = await openCreate(page, () => create.click());
   await expect(create).toHaveAttribute("aria-expanded", "true");
-  await actions.getByRole("button", { name: /Publicar no feed/ }).click();
-  const composer = page.getByRole("dialog", { name: "Nova publicação" });
-  await composer.getByRole("button", { name: "Continuar sem foto" }).click();
+  await composer.getByRole("button", { name: "Avançar" }).click();
   await expect(composer.locator("textarea")).toHaveCSS("background-color", "rgb(10, 19, 40)");
   await composer.getByLabel("O que você anda jogando?").fill("Teste visual local.");
   await page.setViewportSize({ width: 320, height: 740 });
-  const publish = await composer.getByRole("button", { name: "Publicar", exact: true }).boundingBox();
+  const publish = await composer.getByRole("button", { name: "Compartilhar", exact: true }).boundingBox();
   const close = composer.getByRole("button", { name: "Fechar", exact: true });
   const closeBounds = await close.boundingBox();
-  expect(publish!.x + publish!.width).toBeLessThan(closeBounds!.x);
+  expect(publish!.width).toBeGreaterThan(100);
   expect(closeBounds!.x + closeBounds!.width).toBeLessThanOrEqual(320);
   await close.click();
 

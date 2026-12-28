@@ -1,3 +1,4 @@
+import { openCreate } from "../fixtures/composer";
 import { mkdir } from "node:fs/promises";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { consoleThemes, defaultAppearance, type Appearance } from "../../shared/appearance";
@@ -317,8 +318,7 @@ test("recompensa recebida enquanto um modal está aberto é exibida e confirmada
   });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/#/");
-  await page.getByRole("button", { name: "Criar", exact: true }).click();
-  const modal = page.getByRole("dialog", { name: "Criar no clube" });
+  const modal = await openCreate(page);
   await expect(modal).toBeVisible();
   const claimed = page.waitForResponse("**/api/celebrations/1/claim");
   release();

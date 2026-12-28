@@ -1,3 +1,4 @@
+import { openCreate } from "../fixtures/composer";
 import { expect, test } from "@playwright/test";
 import { defaultAppearance } from "../../shared/appearance";
 
@@ -70,24 +71,18 @@ test("Super Nintendo aplica os cinco frames às telas do clube", async ({ page }
   await expect(nav.getByRole("link", { name: "Início" }).locator("svg")).toHaveCSS("color", inactive);
   await capture("02-jogos");
 
-  await nav.getByRole("button", { name: "Criar" }).click();
-  const actions = page.getByRole("dialog", { name: "Criar no clube" });
-  await expect(actions).toBeVisible();
-  await expect(actions.getByRole("button", { name: /Compartilhar foto/ })).toBeVisible();
-  await expect(actions.getByRole("link", { name: /Avaliar jogo/ })).toBeVisible();
+  const composer = await openCreate(page, () => nav.getByRole("button", { name: "Criar" }).click());
   await expect(page.locator(".bottom-nav .nav-publish svg")).toHaveCSS("color", createInk);
-  await actions.getByRole("button", { name: /Publicar no feed/ }).click();
-  const composer = page.getByRole("dialog", { name: "Nova publicação" });
   await expect(composer).toBeVisible();
-  await composer.getByRole("button", { name: "Continuar sem foto" }).click();
+  await composer.getByRole("button", { name: "Avançar" }).click();
   await composer.getByLabel("O que você anda jogando?").fill("Teste visual local.");
-  await expect(composer.getByRole("button", { name: "Publicar", exact: true })).toHaveCSS("background-image", /linear-gradient/);
+  await expect(composer.getByRole("button", { name: "Compartilhar", exact: true })).toHaveCSS("background-image", /linear-gradient/);
   await capture("03-criar");
   await page.setViewportSize({ width: 320, height: 700 });
-  const publish = await composer.getByRole("button", { name: "Publicar", exact: true }).boundingBox();
+  const publish = await composer.getByRole("button", { name: "Compartilhar", exact: true }).boundingBox();
   const close = composer.getByRole("button", { name: "Fechar", exact: true });
   const closeBounds = await close.boundingBox();
-  expect(publish!.x + publish!.width).toBeLessThan(closeBounds!.x);
+  expect(publish!.width).toBeGreaterThan(100);
   expect(closeBounds!.x + closeBounds!.width).toBeLessThanOrEqual(320);
   await close.click();
   await page.setViewportSize({ width: 390, height: 844 });

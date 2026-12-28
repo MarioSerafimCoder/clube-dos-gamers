@@ -1,3 +1,4 @@
+import { openCreate } from "../fixtures/composer";
 import { readFile } from "node:fs/promises";
 import { test, expect } from "@playwright/test";
 
@@ -124,8 +125,7 @@ test("Início V4 segue o modo do dispositivo e mantém apenas o jogo e o feed", 
   await page.setViewportSize({width:390,height:844});
   await page.emulateMedia({colorScheme:"light",reducedMotion:"reduce"});
   const mobile = page.getByRole("navigation", {name:"Navegação principal móvel"});
-  await mobile.getByRole("button", {name:"Criar",exact:true}).click();
-  await page.getByRole("button", {name:/Publicar no feed/}).click();
+  await openCreate(page, () => mobile.getByRole("button", {name:"Criar",exact:true}).click());
   await expect(page.getByRole("dialog", {name:"Nova publicação"})).toBeVisible();
   await page.screenshot({path:testInfo.outputPath("21-publicacao.png")});
 });

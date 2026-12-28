@@ -1,3 +1,4 @@
+import { openCreate } from "../fixtures/composer";
 import { readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { expect, test, type Locator } from "@playwright/test";
@@ -154,12 +155,7 @@ test("PlayStation exibe os controles e a seleção azul nos dois modos", async (
   if (browserName === "webkit") await create.focus();
   else await page.keyboard.press("Tab");
   await expectFocusRing(create);
-  await page.keyboard.press("Space");
-  const menu = page.getByRole("dialog", { name: "Criar no clube" });
-  await expect(menu.getByRole("button", { name: /Publicar no feed/ })).toBeInViewport();
-  await expect(menu.getByRole("button", { name: /Publicar no feed/ })).toHaveCSS("background-image", /ps-profile\/rail/);
-  await expect(menu.getByRole("button", { name: /Compartilhar foto/ })).toBeInViewport();
-  await expect(menu.getByRole("link", { name: /Avaliar jogo/ })).toBeInViewport();
+  const menu = await openCreate(page, () => page.keyboard.press("Space"));
   const close = menu.getByRole("button", { name: "Fechar" });
   await expect(close).toHaveCSS("background-image", /playstation-key-circle/);
   await expect(close.locator("svg")).toHaveCSS("visibility", "hidden");
@@ -167,17 +163,16 @@ test("PlayStation exibe os controles e a seleção azul nos dois modos", async (
   await expect(menu).toBeHidden();
   await expect(create).toBeFocused();
   expect((await nav.boundingBox())!.x).toBeGreaterThan(0);
-  await create.click();
-  await menu.getByRole("button", { name: /Publicar no feed/ }).click();
-  const composer = page.getByRole("dialog", { name: "Nova publicação" });
-  await composer.getByRole("button", { name: "Continuar sem foto" }).click();
+  const composer = await openCreate(page, () => create.click());
+  await composer.getByRole("button", { name: "Avançar" }).click();
   await composer.getByLabel("O que você anda jogando?").fill("Teste visual local.");
-  const publish = composer.getByRole("button", { name: "Publicar", exact: true });
+  const publish = composer.getByRole("button", { name: "Compartilhar", exact: true });
   const composerClose = composer.getByRole("button", { name: "Fechar", exact: true });
   await expect(publish).toHaveCSS("background-image", /ps-profile\/qr/);
   await expect(composerClose).toHaveCSS("background-image", /playstation-key-circle/);
   const [publishBounds, closeBounds] = await Promise.all([publish.boundingBox(), composerClose.boundingBox()]);
-  expect(publishBounds!.x + publishBounds!.width).toBeLessThan(closeBounds!.x);
+  expect(publishBounds!.width).toBeGreaterThan(100);
+  expect(closeBounds).not.toBeNull();
   await composerClose.click();
 
   await nav.getByRole("link", { name: "Perfil" }).click();

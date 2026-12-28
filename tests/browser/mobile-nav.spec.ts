@@ -1,3 +1,4 @@
+import { openCreate } from "../fixtures/composer";
 import { test, expect } from "@playwright/test";
 import { consoleThemes, defaultAppearance } from "../../shared/appearance";
 
@@ -69,8 +70,8 @@ test("a navegação inferior continua tocável depois de rolar a home no navegad
   console.log("mobile bottom nav hit-test", JSON.stringify(hit));
   expect(hit.navPosition).toBe("fixed");
   expect(hit.hit).toMatch(/nav-publish|<svg|<use/);
-  await page.mouse.click(hit.button[0] + hit.button[2] / 2, hit.button[1] + hit.button[3] / 2);
-  await expect(page.getByRole("dialog").getByRole("heading", { name: "Criar no clube" })).toBeVisible();
+  await openCreate(page, () => page.mouse.click(hit.button[0] + hit.button[2] / 2, hit.button[1] + hit.button[3] / 2));
+  await expect(page.getByRole("dialog").getByRole("heading", { name: "Nova publicação" })).toBeVisible();
   await expect(page.getByRole("link", { name: /Criar desafio/ })).toHaveCount(0);
   await page.getByRole("dialog").getByRole("button", { name: "Fechar", exact: true }).click();
   await navigation.getByRole("link", { name: "Perfil", exact: true }).click();
@@ -152,8 +153,7 @@ test("a barra flutua em todos os temas e a carteirinha Color mantém suas açõe
   await expect(qr.getByRole("img", { name: "QR de presença" })).toBeVisible();
   await qr.getByRole("button", { name: "Fechar", exact: true }).click();
 
-  await nav.getByRole("button", { name: "Criar", exact: true }).click();
-  const create = page.getByRole("dialog", { name: "Criar no clube" });
+  const create = await openCreate(page, () => nav.getByRole("button", { name: "Criar", exact: true }).click());
   await expect(create).toBeVisible();
   const gap = await create.evaluate(element => innerHeight - element.getBoundingClientRect().bottom);
   expect(gap).toBeGreaterThanOrEqual(8);

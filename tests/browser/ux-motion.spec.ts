@@ -1,3 +1,4 @@
+import { openCreate } from "../fixtures/composer";
 import { test, expect } from "@playwright/test";
 
 test.use({ serviceWorkers: "block", viewport: { width: 390, height: 844 } });
@@ -27,9 +28,8 @@ test("Publicar acompanha o envio lento, impede repetição e recupera após falh
     return requests === 1 ? route.fulfill({ status: 503, json: { error: "Falha simulada" } }) :
       route.fulfill({ status: 201, json: { id: 1 } });
   });
-  await page.locator(".bottom-nav .nav-publish").click();
-  await page.getByRole("button", { name: /Publicar no feed/ }).click();
-  await page.getByRole("button", { name: "Continuar sem foto" }).click();
+  await openCreate(page, () => page.locator(".bottom-nav .nav-publish").click());
+  await page.getByRole("button", { name: "Avançar" }).click();
   const submit = page.locator(".composer-publish");
   const body = page.locator(".composer-form textarea");
   await expect(submit).toBeDisabled();
@@ -48,13 +48,13 @@ test("Publicar acompanha o envio lento, impede repetição e recupera após falh
   expect(requests).toBe(2);
 });
 
-test("menu restaura foco e rolagem, comentários acompanham o gesto só no cabeçalho", async ({ page }) => {
+test("compositor restaura foco e rolagem, comentários acompanham o gesto só no cabeçalho", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   const create = page.locator(".bottom-nav .nav-publish");
   await page.evaluate(() => { document.body.style.minHeight = "220vh"; scrollTo(0, 120); });
   await create.focus();
-  await create.click();
-  const menu = page.locator(".quick-actions-dialog");
+  await openCreate(page, () => create.click());
+  const menu = page.locator(".composer-dialog");
   await expect(menu).toHaveCSS("animation-name", "panel-in");
   await page.keyboard.press("Escape");
   await expect(menu).toHaveCount(0);
@@ -71,7 +71,7 @@ test("menu restaura foco e rolagem, comentários acompanham o gesto só no cabe�
   await page.mouse.up();
   await expect(comments).toHaveCount(0);
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await create.click();
+  await openCreate(page, () => create.click());
   await expect(menu).toHaveCSS("animation-name", "none");
   await page.keyboard.press("Escape");
   await expect(menu).toHaveCount(0);

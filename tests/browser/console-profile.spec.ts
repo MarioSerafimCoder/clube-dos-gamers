@@ -1,3 +1,4 @@
+import { openCreate } from "../fixtures/composer";
 import { expect, test } from "@playwright/test";
 import { defaultAppearance } from "../../shared/appearance";
 
@@ -85,11 +86,9 @@ test("Menu suspenso continua disponível nas seis aparências", async ({ page, b
     const nav = page.locator(".bottom-nav");
     await expect(nav).toHaveCSS("position", "fixed");
     const create = nav.getByRole("button", { name: "Criar" });
-    await create.click();
-    const menu = page.getByRole("dialog", { name: "Criar no clube" });
-    await expect(menu.getByRole("button", { name: /Publicar no feed/ })).toBeInViewport();
-    await expect(menu.getByRole("button", { name: /Compartilhar foto/ })).toBeInViewport();
-    await expect(menu.getByRole("link", { name: /Avaliar jogo/ })).toBeInViewport();
+    const menu = await openCreate(page, () => create.click());
+    await expect(menu.getByLabel("Adicionar fotos")).toHaveCount(1);
+    await expect(menu.getByRole("button", { name: "Avançar" })).toBeInViewport();
     await menu.getByRole("button", { name: "Fechar", exact: true }).click();
     await expect(menu).toBeHidden();
     await expect(create).toBeFocused();

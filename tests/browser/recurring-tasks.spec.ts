@@ -1,3 +1,4 @@
+import { openCreate } from "../fixtures/composer";
 import { expect, test, type Page } from "@playwright/test";
 
 test.use({ serviceWorkers: "block" });
@@ -162,24 +163,16 @@ test("Compartilhar foto preserva o rascunho no cancelamento e no erro de envio",
     return route.fulfill({json: path === "/api/cycles/current" ? null : []});
   });
   await page.goto("/");
-  const create = page.getByRole("button", {name: "Criar", exact: true});
-  await create.click();
-  const action = page.getByRole("button", {name: /Compartilhar foto/});
-  const select = async () => {
-    const chooser = page.waitForEvent("filechooser");
-    await action.click();
-    return await chooser;
-  };
-  const cancelled = await select();
-  await cancelled.element().dispatchEvent("cancel");
-  await expect(action).toBeVisible();
-  await (await select()).setFiles(["tests/fixtures/gameplay.png", "tests/fixtures/photo.jpg"]);
+  const cancelled = await openCreate(page);
+  await expect(cancelled.getByText("Selecionar fotos")).toBeVisible();
+  await cancelled.getByRole("button", { name: "Fechar" }).click();
+  await openCreate(page, undefined, ["tests/fixtures/gameplay.png", "tests/fixtures/photo.jpg"]);
   await page.getByRole("button", {name: "Editar foto 2"}).click();
   await page.getByRole("button", {name: "Remover foto 2"}).click();
   await expect(page.getByRole("button", {name: "Editar foto 2"})).toHaveCount(0);
   await page.getByRole("button", {name: "Avançar"}).click();
   await expect(page.getByLabel("O que você anda jogando?")).toHaveValue("Legenda anterior");
-  const publish = page.getByRole("button", {name: "Publicar", exact:true}).last();
+  const publish = page.getByRole("button", {name: "Compartilhar", exact:true}).last();
   await publish.click();
   await expect(page.getByText("Envio indisponível")).toBeVisible();
   await expect(page.getByAltText("Prévia da publicação")).toBeVisible();

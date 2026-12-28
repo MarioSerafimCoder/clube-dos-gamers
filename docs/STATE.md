@@ -2,9 +2,9 @@
 
 ## Editor de publicações em etapas
 
-Publicado no Worker `90d8eeeb-adb3-4769-b404-1721525050e8` com o código de `d5ccf2e`. O domínio serviu os arquivos do editor e do build verificados após a propagação.
+O botão Criar abre diretamente o seletor de imagens do dispositivo. Ao escolher fotos, a edição abre com recorte livre ou em proporções quadrada, paisagem e retrato, ajuste de posição e zoom, rotação e restauração local. Cancelar o seletor mantém a galeria do compositor disponível, inclusive para publicar apenas texto. Voltar da finalização preserva a edição e os campos preenchidos. Avançar permanece em destaque nas etapas iniciais e Compartilhar ocupa o botão maior na finalização. O envio continua usando a API de mídia existente somente ao compartilhar, sem novos serviços ou dependências. O navegador e o dispositivo determinam a aparência do seletor nativo.
 
-O compositor local organiza a publicação em Galeria, Edição e Finalização. A galeria abre o seletor de arquivos do dispositivo e aceita até quatro fotos. Na edição é possível girar e restaurar fotos localmente. A finalização reúne legenda, jogo, link, menções e spoiler. Publicações sem foto seguem diretamente para a finalização. O envio de mídia ocorre ao publicar e reutiliza a API existente. O seletor do navegador depende das opções oferecidas pelo dispositivo. A homologação em aparelho físico permanece pendente.
+O compositor aceita até quatro fotos. A finalização reúne legenda, jogo, link, menções e spoiler. Publicações sem foto seguem diretamente para a finalização. A homologação em aparelho físico permanece pendente.
 
 ## Identidade móvel do Mega Drive e PlayStation · publicado
 

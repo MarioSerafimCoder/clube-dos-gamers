@@ -1,3 +1,4 @@
+import { openCreate } from "../fixtures/composer";
 import { test, expect } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 test("Fluxos do clube, APIs reais e oito larguras", async ({
@@ -294,46 +295,17 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
   await page.setViewportSize({ width: 390, height: 844 });
   const quickActionTrigger = page.getByRole("button", { name: "Criar", exact: true });
   const openComposer = async () => {
-    if (testInfo.project.name.includes("webkit")) await quickActionTrigger.evaluate((button) => (button as HTMLButtonElement).click());
-    else await quickActionTrigger.click();
-    const sheet = page.getByRole("dialog", { name: "Criar no clube" });
-    await expect(sheet).toBeVisible();
-    await sheet.getByRole("button", { name: /Publicar no feed/ }).click();
-    await page.getByRole("button", { name: "Continuar sem foto" }).click();
-    await expect(page.getByLabel("O que você anda jogando?")).toBeVisible();
+    const composer = await openCreate(page, () => testInfo.project.name.includes("webkit")
+      ? quickActionTrigger.evaluate((button) => (button as HTMLButtonElement).click())
+      : quickActionTrigger.click());
+    await expect(composer).toBeVisible();
+    await composer.getByRole("button", { name: "Avançar" }).click();
+    await expect(composer.getByLabel("O que você anda jogando?")).toBeVisible();
   };
-  if (testInfo.project.name.includes("webkit"))
-    await quickActionTrigger.evaluate((button) => (button as HTMLButtonElement).click());
-  else await quickActionTrigger.click();
-  await expect(page.getByRole("dialog").getByRole("heading", { name: "Criar no clube" })).toBeVisible();
+  await openComposer();
   await page.screenshot({ path: screenshots + "/quick-actions-390.png", fullPage: true });
-  const createSheet = page.getByRole("dialog", { name: "Criar no clube" });
-  await expect(createSheet.locator(".quick-action")).toHaveCount(3);
-  await expect(createSheet.getByText("Registrar jogo")).toHaveCount(0);
-  const actionRows = await createSheet.locator(".quick-action").evaluateAll((rows) => rows.map((row) => {
-    const box = row.getBoundingClientRect(), copy = row.querySelector("span")!.getBoundingClientRect();
-    return [box.height, copy.x - box.x, getComputedStyle(row).textAlign];
-  }));
-  const heights = actionRows.map(([height]) => height as number), copyOffsets = actionRows.map(([, offset]) => offset as number);
-  expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(2);
-  expect(Math.max(...copyOffsets) - Math.min(...copyOffsets)).toBeLessThanOrEqual(1);
-  expect(actionRows.every(([, , alignment]) => alignment === actionRows[0][2])).toBeTruthy();
-  await createSheet.getByRole("button", { name: "Fechar" }).click();
-  await expect(createSheet).toHaveCount(0);
-  await quickActionTrigger.evaluate((button) => (button as HTMLButtonElement).click());
-  const handle = (await createSheet.locator(".modal-swipe-header h2").boundingBox())!;
-  await page.mouse.move(handle.x + 4, handle.y + 4);
-  await page.mouse.down();
-  await page.mouse.move(handle.x + 4, handle.y + 68, { steps: 5 });
-  await page.mouse.up();
-  await expect(createSheet).toHaveCount(0);
-  await quickActionTrigger.evaluate((button) => (button as HTMLButtonElement).click());
-  await expect(createSheet).toBeVisible();
-  await page.mouse.click(20, 60);
-  await expect(createSheet).toHaveCount(0);
-  await quickActionTrigger.evaluate((button) => (button as HTMLButtonElement).click());
-  await expect(page.getByRole("link", { name: /Criar desafio/ })).toHaveCount(0);
-  await page.getByRole("dialog").getByRole("button", { name: "Fechar" }).click();
+  await page.getByRole("dialog", { name: "Nova publicação" }).getByRole("button", { name: "Fechar" }).click();
+  await expect(page.getByRole("dialog", { name: "Nova publicação" })).toHaveCount(0);
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto("/#/clube");
   await expect(page.getByRole("heading", { name: "Clube", exact: true })).toBeVisible();
@@ -344,7 +316,7 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
   await openComposer();
   await page.getByLabel("O que você anda jogando?").fill("Rascunho local que deve permanecer.");
   await page.getByRole("dialog").getByRole("button", { name: "Fechar" }).click();
-  await expect(page.getByRole("dialog", { name: "Criar no clube" })).toHaveCount(0);
+  await expect(page.getByRole("dialog", { name: "Nova publicação" })).toHaveCount(0);
   await expect(page.getByLabel("O que você anda jogando?")).toHaveCount(0);
   await openComposer();
   await expect(page.getByLabel("O que você anda jogando?")).toHaveValue("Rascunho local que deve permanecer.");
@@ -352,15 +324,12 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
   await page.getByRole("button", { name: "Descartar rascunho" }).click();
   await expect(page.getByRole("dialog").last().getByRole("heading", { name: "Descartar rascunho?" })).toBeVisible();
   await page.getByRole("dialog").last().getByRole("button", { name: "Descartar", exact: true }).click();
-  await quickActionTrigger.click();
-  const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: /Compartilhar foto/ }).click();
-  await (await chooser).setFiles(["tests/fixtures/gameplay.png", "tests/fixtures/photo.jpg"]);
+  await openCreate(page, () => quickActionTrigger.click(), ["tests/fixtures/gameplay.png", "tests/fixtures/photo.jpg"]);
   await expect(page.getByRole("button", { name: "Editar foto 2" })).toBeVisible();
   await page.getByRole("button", { name: "Avançar" }).click();
   await page.getByLabel("O que você anda jogando?").fill("O melhor da partida é ter uma história para compartilhar.");
   await page
-    .getByRole("button", { name: "Publicar", exact: true })
+    .getByRole("button", { name: "Compartilhar", exact: true })
     .last()
     .click();
   await expect(
@@ -551,7 +520,7 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
   const shareMenu = page.getByRole("dialog", { name: "Compartilhar jogo" });
   await expect(shareMenu.getByRole("button", { name: "Copiar link" })).toBeVisible();
   await shareMenu.getByRole("button", { name: "Publicar no feed" }).click();
-  await page.getByRole("button", { name: "Continuar sem foto" }).click();
+  await page.getByRole("button", { name: "Avançar" }).click();
   await expect(page.getByRole("dialog", { name: "Nova publicação" }).getByText("Jogo retrô fictício", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Fechar", exact: true }).last().click();
   await page.getByRole("button", { name: "Escrever resenha" }).click();

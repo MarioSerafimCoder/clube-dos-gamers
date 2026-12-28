@@ -40,7 +40,7 @@ test("FIX-02: uma confirmação compartilhada atualiza perfil oculto, Home e som
   await page.getByRole("button", { name: "Avançar" }).click();
   await page.getByRole("button", { name: "Avançar" }).click();
   await page.locator('textarea[name="body"]').fill("Final fix publication 99");
-  await page.getByRole("button",{name:"Publicar",exact:true}).first().click();
+  await page.getByRole("button",{name:"Compartilhar",exact:true}).first().click();
   await expect(page.getByRole("dialog",{name:"Nova publicação"})).not.toBeVisible();
   await go(page,"/perfil/navigation-a"); await expect(profile(page).locator(".profile-post-tile")).toHaveCount(17);
   await profile(page).locator(".profile-post-tile").first().click(); await expect(page.locator(".profile-post-dialog .post-body")).toHaveText("Final fix publication 99");

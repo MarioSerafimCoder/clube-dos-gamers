@@ -40,7 +40,6 @@ import {
   Field,
   Icon,
   Loading,
-  Modal,
 } from "./ui";
 import { ThemeEntry } from "./theme-entry";
 import { Home } from "./home-widgets";
@@ -115,7 +114,6 @@ function App() {
     [sessionError, setSessionError] = useState(""),
     [oauthError, setOauthError] = useState(""),
     [route, setRoute] = useState(location.hash.slice(1) || "/"),
-    [quickActions, setQuickActions] = useState(false),
     [homeFeedReady, setHomeFeedReady] = useState(false),
     [homeVisited, setHomeVisited] = useState(location.hash === "" || location.hash === "#/"),
     [socialReady, setSocialReady] = useState(false),
@@ -129,6 +127,7 @@ function App() {
     [toast, setToast] = useState<{ message: string; achievement?: string; cue?: FeedbackCue } | null>(null),
     [loggingOut, setLoggingOut] = useState(false);
   const displayedRoute = useRef(route);
+  const publicationPicker = useRef<HTMLInputElement>(null);
   useLayoutEffect(() => {
     const cleanup = enterRoute(displayedRoute.current, route);
     displayedRoute.current = route;
@@ -547,8 +546,11 @@ function App() {
             key={href}
             className="nav-publish"
             aria-haspopup="dialog"
-            aria-expanded={quickActions}
-            onClick={event => { event.currentTarget.focus({ preventScroll: true }); setQuickActions(true); }}
+            aria-expanded={composer !== null}
+            onClick={() => {
+              setComposer({});
+              publicationPicker.current?.click();
+            }}
           >
             <Icon name={icon} />
             <span>{label}</span>
@@ -759,9 +761,20 @@ function App() {
         </div>
       </div>
       {navigation(true)}
-      {quickActions && <QuickActions close={() => setQuickActions(false)} compose={(files) => { setQuickActions(false); setComposer({files}); }} />}
+      <input hidden ref={publicationPicker} type="file" accept="image/*" multiple
+        aria-label="Selecionar fotos para publicação" onChange={event => {
+          const files = Array.from(event.currentTarget.files ?? []);
+          event.currentTarget.value = "";
+          if (!files.length) return;
+          if (files.length > 4 || files.some(file => !file.type.startsWith("image/") || file.size > 12 * 1024 * 1024)) {
+            setComposer({});
+            setToast({ message: "Escolha até quatro imagens de 12 MiB cada.", cue: "error" });
+            return;
+          }
+          setComposer({ files });
+        }} />
       {composer && (
-        <Suspense fallback={null}><Composer meeting={composer.meeting} game={composer.game} initialFiles={composer.files} close={() => setComposer(null)} /></Suspense>
+        <Suspense fallback={null}><Composer key={composer.files ? "selected-files" : "gallery"} meeting={composer.meeting} game={composer.game} initialFiles={composer.files} close={() => setComposer(null)} /></Suspense>
       )}
       {toast && !celebrating && (
         <div key={toast.message} data-reward={toast.cue === "celebrate" || toast.cue === "level"} className={toast.cue === "max-level" ? "toast max-level-toast" : "toast"} role="status">
@@ -778,17 +791,6 @@ function App() {
       )}
     </Session.Provider></Club.Provider>
   );
-}
-function QuickActions({ close, compose }: { close: () => void; compose: (files?: File[]) => void }) {
-  const picker = useRef<HTMLInputElement>(null);
-  return <Modal title="Criar no clube" close={close} className="quick-actions-dialog" swipeToClose>
-    <div className="quick-actions-grid">
-      <button className="quick-action" onClick={() => compose()}><Icon name="plus" /><span><strong>Publicar no feed</strong><small>Compartilhe uma ideia ou conquista</small></span></button>
-      <button className="quick-action" onClick={() => picker.current?.click()}><Icon name="photo" /><span><strong>Compartilhar foto</strong><small>Adicione fotos e uma legenda</small></span></button>
-      <input hidden ref={picker} type="file" accept="image/*" multiple onChange={event => compose(Array.from(event.currentTarget.files ?? []))} />
-      <a className="quick-action" href="#/jogos/explorar" onClick={close}><Icon name="check" /><span><strong>Avaliar jogo</strong><small>Encontre o jogo e abra sua ficha</small></span></a>
-    </div>
-  </Modal>;
 }
 function Auth({ onLogin, resetToken, initialError }: { onLogin: () => Promise<void>; resetToken?: string; initialError?: string }) {
   const [mode, setMode] = useState("login"),
