@@ -23,6 +23,7 @@ test("A criação de publicação reabre com o rascunho após navegar", async ({
     const sheet = page.getByRole("dialog", { name: "Criar no clube" });
     await expect(sheet).toBeVisible();
     await sheet.getByRole("button", { name: /Publicar no feed/ }).click();
+    await page.getByRole("button", { name: "Continuar sem foto" }).click();
     await expect(page.getByLabel("O que você anda jogando?")).toBeVisible();
   };
 

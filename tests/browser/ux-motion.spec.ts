@@ -29,13 +29,14 @@ test("Publicar acompanha o envio lento, impede repetição e recupera após falh
   });
   await page.locator(".bottom-nav .nav-publish").click();
   await page.getByRole("button", { name: /Publicar no feed/ }).click();
+  await page.getByRole("button", { name: "Continuar sem foto" }).click();
   const submit = page.locator(".composer-publish");
-  await expect(submit).toBeDisabled();
   const body = page.locator(".composer-form textarea");
+  await expect(submit).toBeDisabled();
   await body.fill("Teste de interação");
   await submit.evaluate((button: HTMLButtonElement) => { button.click(); button.click(); button.form!.requestSubmit(); });
   await expect(submit).toHaveAttribute("aria-busy", "true");
-  await expect(body).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Voltar" })).toBeDisabled();
   await page.keyboard.press("Escape");
   await expect(page.locator(".composer-dialog")).toBeVisible();
   await expect.poll(() => requests).toBe(1);

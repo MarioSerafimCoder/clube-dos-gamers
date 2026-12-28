@@ -1,5 +1,13 @@
 # Estado do Clube dos Gamers
 
+## Editor de publicações em etapas
+
+O compositor local organiza a publicação em Galeria, Edição e Finalização. A galeria abre o seletor de arquivos do dispositivo e aceita até quatro fotos. Na edição é possível girar e restaurar fotos localmente. A finalização reúne legenda, jogo, link, menções e spoiler. Publicações sem foto seguem diretamente para a finalização. O envio de mídia ocorre ao publicar e reutiliza a API existente. O seletor do navegador depende das opções oferecidas pelo dispositivo. A homologação em aparelho físico permanece pendente.
+
+## Identidade móvel do Mega Drive e PlayStation · publicado
+
+O Mega Drive reserva espaço para a arte 16-BIT acima das cinco teclas da navegação móvel. A barra mantém 84 px e alvos de pelo menos 44 × 44 px. O Clube usa o ícone temático, a ficha do mês tem friso grafite e a grade foi atenuada atrás do conteúdo. O PlayStation ganha um aro de tampa mais visível, anel de foco em duas camadas e acabamento de visor em Jogos. A alteração usa CSS e ativos existentes. Worker `6fce2e90-5d7f-4df8-97c1-d91c5083b26b` ativo no domínio oficial. A verificação pública confirmou os arquivos do build, a diretiva de não indexação e API de sessão protegida. [Contrato dos temas](THEMES.md)
+
 ## Manual do Jogador digital · 23/12/2026
 
 Correção de 28/12/2026 do diálogo de exportação. A reserva da largura de rolagem e do espaço do aviso de resultado estabiliza o leitor durante a geração. O foco retorna ao controle de exportação. As regras de impressão ficam restritas ao manual. O PDF direto mantém A5 e 3 mm de sangria por padrão, formatos configuráveis, marcas de corte opcionais e fontes incorporadas. Por solicitação do proprietário, o arquivo inclui capa e capítulos sem sumário. A leitura online conserva o sumário. Typecheck, lint, build e 138 testes aprovados localmente.

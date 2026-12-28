@@ -10,6 +10,10 @@ As cinco ilustrações fornecidas pelo clube foram recortadas em WebP transparen
 
 ## Identidades e paletas
 
+Na navegação móvel do Mega Drive, a arte com a inscrição 16-BIT ocupa uma faixa acima dos cinco controles. A altura da barra continua em 84 px e os controles preservam áreas de toque de pelo menos 44 × 44 px. O atalho Clube usa o símbolo temático, a seleção também sublinha o rótulo e a ficha do mês ganha um friso inspirado no encaixe do cartucho. O fundo atenua a grade atrás do conteúdo principal.
+
+No PlayStation móvel, o aro da tampa do CD ocupa uma área maior dentro do cabeçalho, os controles usam foco claro com contorno escuro e Jogos reaproveita o acabamento de visor. Os temas preservam os rótulos e as ações atuais. A atualização reutiliza CSS e ativos locais e mantém as regras do desktop.
+
 | ID | Console | Paleta principal |
 |---|---|---|
 | `snes` | Super Nintendo | `#201A34`, `#35294D`, `#643CB0`, `#DEDBE6` |

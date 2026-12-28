@@ -1,24 +1,27 @@
 import { expect, test, type Locator } from "@playwright/test";
+import { randomUUID } from "node:crypto";
 import { defaultAppearance } from "../../shared/appearance";
 
 test.use({ serviceWorkers: "block" });
 
-test("Mega Drive preserva o conteúdo e aplica o visual aprovado nas cinco áreas", async ({ page }, testInfo) => {
+test("Mega Drive preserva o conteúdo e aplica o visual aprovado nas cinco áreas", async ({ page, baseURL }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
-  const headers = { Origin: "http://127.0.0.1:" + (process.env.CLUB_TEST_PORT ?? "8788") };
+  const origin = new URL(baseURL!).origin;
+  await page.route(url => url.origin !== origin, route => route.abort("blockedbyclient"));
+  const headers = { Origin: origin };
   const register = await page.request.post("/api/register", {
-    headers,
-    data: { email: "mega-drive@example.test", name: "Lia Monteiro de Almeida e Sá", password: "senha-local-e2e-123456!" },
+    headers, maxRedirects: 0,
+    data: { email: `mega-drive-${randomUUID()}@example.test`, name: "Lia Monteiro de Almeida e Sá", password: "senha-local-e2e-123456!" },
   });
   expect(register.ok()).toBeTruthy();
   const appearance = await page.request.put("/api/appearance", {
-    headers,
+    headers, maxRedirects: 0,
     data: { ...defaultAppearance, consoleTheme: "megadrive" },
   });
   expect(appearance.ok()).toBeTruthy();
   const post = await page.request.post("/api/posts", {
-    headers,
+    headers, maxRedirects: 0,
     data: { body: "Voltei pra fase 3 e finalmente passei sem perder vida.", spoiler: false, images: [] },
   });
   expect(post.ok()).toBeTruthy();
@@ -32,6 +35,7 @@ test("Mega Drive preserva o conteúdo e aplica o visual aprovado nas cinco área
   const selected = "rgb(255, 219, 99)";
   const home = nav.getByRole("link", { name: "Início" });
   const create = nav.getByRole("button", { name: "Criar" });
+  const club = nav.getByRole("link", { name: "Clube" });
   const expectSymbol = async (button: Locator, symbol: string) => {
     await expect(button.locator("svg:visible")).toHaveCount(0);
     const before = await button.evaluate(element => {
@@ -40,6 +44,53 @@ test("Mega Drive preserva o conteúdo e aplica o visual aprovado nas cinco área
     });
     expect(before.image).toContain(`md-profile/${symbol}.webp`);
     expect(before.content).toBe('""');
+  };
+  const checkDock = async () => {
+    await expectSymbol(club, "club");
+    const dock = (await nav.boundingBox())!;
+    expect(dock.height).toBe(84);
+    const deck = await nav.evaluate(element => {
+      const style = getComputedStyle(element, "::before");
+      return {
+        content: style.content,
+        image: style.backgroundImage,
+        size: style.backgroundSize,
+        position: style.backgroundPosition,
+        pointerEvents: style.pointerEvents,
+        height: parseFloat(style.height),
+        top: parseFloat(style.top) + parseFloat(getComputedStyle(element).borderTopWidth),
+      };
+    });
+    expect(deck.content).toBe('""');
+    expect(deck.image).toContain("/md-profile/deck.webp");
+    expect(deck.size).toMatch(/ 100%$/);
+    expect(deck.position).toBe("50% 0%");
+    expect(deck.pointerEvents).toBe("none");
+    expect(deck.height).toBeGreaterThan(0);
+    expect(deck.top).toBeGreaterThanOrEqual(0);
+    const deckBottom = dock.y + deck.top + deck.height;
+    const controls = nav.locator(":scope > :is(a, button)");
+    await expect(controls).toHaveCount(5);
+    for (const control of await controls.all()) {
+      const label = control.locator("span").first();
+      await expect(label).toBeVisible();
+      const bounds = (await control.boundingBox())!;
+      expect(bounds.width).toBeGreaterThanOrEqual(44);
+      expect(bounds.height).toBeGreaterThanOrEqual(44);
+      expect(bounds.x).toBeGreaterThanOrEqual(dock.x);
+      expect(bounds.x + bounds.width).toBeLessThanOrEqual(dock.x + dock.width);
+      expect(bounds.y).toBeGreaterThanOrEqual(deckBottom);
+      expect(bounds.y + bounds.height).toBeLessThanOrEqual(dock.y + dock.height);
+      expect(await label.evaluate(element => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        const text = range.getBoundingClientRect();
+        const target = element.parentElement!.getBoundingClientRect();
+        return text.width > 0 && text.left >= target.left && text.right <= target.right;
+      })).toBe(true);
+    }
+    await expect(nav.locator("[aria-current='page'] > span").first()).toHaveCSS("text-decoration-line", "underline");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   };
   const game = page.locator(".month-card.compact");
   const details = game.getByRole("link", { name: /Ver detalhes/ });
@@ -63,12 +114,21 @@ test("Mega Drive preserva o conteúdo e aplica o visual aprovado nas cinco área
   await expect(home).toHaveCSS("color", selected);
   await expectSymbol(home, "home");
   await expectSymbol(create, "plus");
+  await checkDock();
+  await page.evaluate(async () => {
+    for (const file of ["deck.webp", "club.webp"]) {
+      const image = new Image();
+      image.src = "/design/console/md-profile/" + file;
+      await image.decode();
+    }
+  });
   const header = page.locator(".topbar");
   await expect(header).toHaveCSS("background-image", /md-profile\/vent/);
   expect((await header.boundingBox())!.height).toBeGreaterThanOrEqual(64);
   await expect(header.locator(".brand-logo")).toHaveCSS("opacity", "1");
   expect(await header.evaluate(el => getComputedStyle(el, "::before").backgroundImage)).toContain("megadrive.png");
   expect(await game.evaluate(card => getComputedStyle(card, "::before").backgroundImage)).toContain("/design/mega-drive-grid.svg");
+  expect(await game.evaluate(card => getComputedStyle(card, "::before").boxShadow)).toContain("rgb(40, 43, 52)");
   await expectDetailsWithinFrame();
   await page.screenshot({ path: testInfo.outputPath("mega-drive-inicio-escuro.png") });
 
@@ -83,7 +143,9 @@ test("Mega Drive preserva o conteúdo e aplica o visual aprovado nas cinco área
   await expect(create).toHaveAttribute("aria-expanded", "true");
   await actions.getByRole("button", { name: /Publicar no feed/ }).click();
   const composer = page.getByRole("dialog", { name: "Nova publicação" });
+  await composer.getByRole("button", { name: "Continuar sem foto" }).click();
   await expect(composer.locator("textarea")).toHaveCSS("background-color", "rgb(10, 19, 40)");
+  await composer.getByLabel("O que você anda jogando?").fill("Teste visual local.");
   await page.setViewportSize({ width: 320, height: 740 });
   const publish = await composer.getByRole("button", { name: "Publicar", exact: true }).boundingBox();
   const close = composer.getByRole("button", { name: "Fechar", exact: true });
@@ -92,11 +154,10 @@ test("Mega Drive preserva o conteúdo e aplica o visual aprovado nas cinco área
   expect(closeBounds!.x + closeBounds!.width).toBeLessThanOrEqual(320);
   await close.click();
 
-  const club = nav.getByRole("link", { name: "Clube" });
   await club.click();
   await expect(page.getByRole("region", { name: "Encontro do mês" })).toBeVisible();
   await expect(club).toHaveCSS("color", selected);
-  await expect(club.locator("svg")).toBeVisible();
+  await expectSymbol(club, "club");
 
   const profile = nav.getByRole("link", { name: "Perfil" });
   await profile.click();
@@ -104,7 +165,6 @@ test("Mega Drive preserva o conteúdo e aplica o visual aprovado nas cinco área
   await expect(page.locator(".credential-paper")).toHaveCSS("background-image", /linear-gradient/);
   await expect(profile).toHaveAttribute("aria-current", "page");
   await expect(profile).toHaveCSS("color", selected);
-  await expect(nav).toHaveCSS("background-image", /md-profile\/deck\.webp/);
   await expect(page.locator(".credential-border")).toHaveCSS("background-image", /md-profile\/panel\.webp/);
   for (const [button, symbol] of [[home, "home"], [games, "pad"], [create, "plus"], [profile, "person"]] as const) {
     await expectSymbol(button, symbol);
@@ -114,6 +174,7 @@ test("Mega Drive preserva o conteúdo e aplica o visual aprovado nas cinco área
   await expect(page.getByRole("link", { name: "Histórico" })).toBeVisible();
   await expect(page.locator(".credential-achievements-label")).toBeVisible();
   const checkProfileLayout = async () => {
+    await checkDock();
     const controls = page.locator(".profile-credential-controls button, .credential-help, .profile-section-tabs a, .profile-publication-tools a");
     for (const control of await controls.all()) {
       await expect(control).toBeVisible();
@@ -122,8 +183,6 @@ test("Mega Drive preserva o conteúdo e aplica o visual aprovado nas cinco área
       expect(size.height).toBeGreaterThanOrEqual(44);
       expect(size.overflow).toBeLessThanOrEqual(1);
     }
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    expect((await nav.boundingBox())!.height).toBeLessThanOrEqual(86);
     const progress = page.locator(".credential-progress");
     await expect(progress).toBeVisible();
     expect(await progress.evaluate(el => {
@@ -149,6 +208,10 @@ test("Mega Drive preserva o conteúdo e aplica o visual aprovado nas cinco área
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
   await expect(root).toHaveAttribute("data-appearance-mode", "light");
   await expect(page.locator(".workspace")).toHaveCSS("background-color", "rgb(231, 237, 249)");
+  await page.setViewportSize({ width: 320, height: 740 });
+  await checkProfileLayout();
+  await page.screenshot({ path: testInfo.outputPath("mega-drive-perfil-claro-320.png") });
+  await page.setViewportSize({ width: 390, height: 844 });
   await checkProfileLayout();
   await page.screenshot({ path: testInfo.outputPath("mega-drive-perfil-claro.png") });
   await page.locator(".profile-section-tabs").getByRole("link", { name: "Acervo" }).click();
@@ -161,7 +224,7 @@ test("Mega Drive preserva o conteúdo e aplica o visual aprovado nas cinco área
   await expect(create).toHaveCSS("background-image", /rgb\(184, 0, 16\)/);
   await home.click();
   await expect(game.getByRole("heading")).toHaveText("Horizonte de Aço");
-  await expect(nav).toHaveCSS("background-image", /md-profile\/deck\.webp/);
+  await checkDock();
   await expectSymbol(home, "home");
   await expectDetailsWithinFrame();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

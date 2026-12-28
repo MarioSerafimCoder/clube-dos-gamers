@@ -177,8 +177,14 @@
   :root[data-console-theme="playstation"][data-appearance-mode="light"] .workspace {
     background: linear-gradient(#e4e0e7c9, #e4e0e7c9), var(--ps-surface-grain) repeat #e4e0e7;
   }
-  :root[data-console-theme="megadrive"] #root .bottom-nav > a:nth-child(4)::before { content: none; }
-  :root[data-console-theme="megadrive"] #root .bottom-nav > a:nth-child(4) > svg { display: block; width: 26px; height: 22px; }
+  :root[data-theme][data-console-theme="playstation"] :is(
+    .workspace[data-profile-route] :is(.credential-actions button.secondary, .profile-navigation a, .publication-tabs a),
+    .bottom-nav :is(a, .nav-publish)
+  ):not(.danger):focus-visible {
+    outline: 2px solid #fdfaff;
+    outline-offset: -4px;
+    box-shadow: inset 0 0 0 6px #1c1826;
+  }
 }
 
 /* Monthly feature: real artwork occupies the upper surface; controls remain on solid theme panels. */

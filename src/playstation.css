@@ -425,13 +425,13 @@
       z-index: -1;
       inset: env(safe-area-inset-top) auto auto 50%;
       translate: -50% 0;
-      width: min(31vw, 127px);
-      height: 17px;
-      border: 1px solid #746b7c;
+      width: min(57vw, 236px);
+      height: 20px;
+      border: 1px solid #928a9a;
       border-top: 0;
       border-radius: 0 0 52% 52% / 0 0 100% 100%;
-      background: var(--ps-metal-grain), linear-gradient(#676170, #47414f);
-      box-shadow: 0 2px 3px #131019;
+      background: var(--ps-metal-grain), linear-gradient(#85808b, #5e5765);
+      box-shadow: inset 0 -2px #4a434f, inset 0 -4px #a29aa9, 0 2px 0 #17131d;
       pointer-events: none;
     }
 
@@ -458,8 +458,9 @@
       box-shadow: none;
     }
     & :is(.workspace, dialog) :is(.primary, .cream, .secondary, .tabs > a, .tabs > button):not(.danger):focus-visible {
-      outline: 2px solid #80b6fa;
+      outline: 2px solid #fdfaff;
       outline-offset: -4px;
+      box-shadow: inset 0 0 0 6px #1c1826;
     }
     & :is(.workspace, dialog) :is(.primary, .cream, .secondary, .tabs > a, .tabs > button):not(.danger, :disabled):active {
       filter: brightness(.85);
@@ -469,6 +470,17 @@
       border: 1px solid var(--color-border);
       border-radius: 9px;
       box-shadow: inset 0 1px #e0d9ea66, 0 2px 3px #1713204a;
+    }
+    & .workspace :is(.catalog-unavailable, .game-explorer .explorer-heading) {
+      padding: 12px;
+      border: 1px solid var(--color-border);
+      border-radius: 13px;
+      background: linear-gradient(#789cd5, #789cd5) center bottom 4px / 76% 1px no-repeat, var(--color-surface);
+      box-shadow: inset 0 0 0 3px #363646, inset 0 0 0 4px #87869b, 0 2px 3px #1713204a;
+    }
+    & .workspace .games-tabs > a[aria-current="page"]:not(.danger) {
+      text-decoration: underline;
+      text-underline-offset: 3px;
     }
     & :is(.month-card, .month-empty).compact {
       --text: #f6f4ff;

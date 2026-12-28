@@ -228,23 +228,33 @@
 @media (max-width: 767px) {
   :root[data-theme][data-console-theme="megadrive"] {
     --md-dock: 84px;
+    --md-dock-deck: 34px;
     --mobile-nav-clearance: calc(var(--mobile-nav-bottom) + var(--md-dock) + 12px);
     --md-lines: repeating-linear-gradient(#0002 0 1px, transparent 1px 3px);
     --md-button: linear-gradient(#303b59, #161b30);
-    --md-blue: linear-gradient(#205bd0, #002bc4 74%, #00197a);
+    --md-blue: linear-gradient(#184eaf, #002bc4 74%, #00197a);
     --md-surface: #101012 url("/design/console/md-profile/grain.webp");
     --md-grid: #568bff18;
+    --md-cartridge-rim: inset 0 0 0 3px #282b34, inset 0 5px #525660, inset 0 7px #131620;
 
     &[data-appearance-mode="light"] {
       --md-grid: #2454ba12;
     }
 
     & .workspace {
+      --md-grid-wash: color-mix(in srgb, var(--color-background) 80%, transparent);
       min-height: 100dvh;
       background-image:
+        linear-gradient(90deg, transparent, var(--md-grid-wash) 18% 82%, transparent),
         linear-gradient(var(--md-grid) 1px, transparent 1px),
         linear-gradient(90deg, var(--md-grid) 1px, transparent 1px);
-      background-size: 9px 9px;
+      background-size: 100% 100%, 9px 9px, 9px 9px;
+    }
+
+    & .home-route .month-card.compact::before,
+    & .home-route .month-empty.compact {
+      border-color: #596173;
+      box-shadow: var(--md-cartridge-rim);
     }
 
     & .topbar {
@@ -290,14 +300,21 @@
       border-radius: 12px;
       box-shadow: inset 0 1px #516da2, inset 0 -3px #162447, 0 4px 12px #0008;
       height: var(--md-dock);
-      padding: 24px 6px 5px;
+      padding: var(--md-dock-deck) 6px 4px;
       align-items: end;
-      background: linear-gradient(transparent 24px, #0a1020 24px),
-        url("/design/console/md-profile/deck.webp") center top / 96% auto no-repeat, #090e18;
+      background: #090e18;
+    }
+    & .bottom-nav::before {
+      content: "";
+      position: absolute;
+      inset: 0 0 auto;
+      height: var(--md-dock-deck);
+      background: url("/design/console/md-profile/deck.webp") center top / min(96%, 400px) 100% no-repeat;
+      pointer-events: none;
     }
     & .bottom-nav > :is(a, .nav-publish) {
       min-width: 44px;
-      min-height: 52px;
+      min-height: 44px;
       height: 100%;
       gap: 3px;
       padding: 3px 1px;
@@ -311,6 +328,10 @@
       color: var(--md-yellow);
       background: var(--md-lines), var(--md-blue);
       box-shadow: inset 0 0 0 2px #568bff;
+    }
+    & .bottom-nav > a[aria-current="page"] > span:not(.theme-navigation-gif) {
+      text-decoration: underline;
+      text-underline-offset: 2px;
     }
     & .bottom-nav > .nav-publish {
       background: var(--md-lines), linear-gradient(#b80010, #780008);

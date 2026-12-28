@@ -79,6 +79,8 @@ test("Super Nintendo aplica os cinco frames às telas do clube", async ({ page }
   await actions.getByRole("button", { name: /Publicar no feed/ }).click();
   const composer = page.getByRole("dialog", { name: "Nova publicação" });
   await expect(composer).toBeVisible();
+  await composer.getByRole("button", { name: "Continuar sem foto" }).click();
+  await composer.getByLabel("O que você anda jogando?").fill("Teste visual local.");
   await expect(composer.getByRole("button", { name: "Publicar", exact: true })).toHaveCSS("background-image", /linear-gradient/);
   await capture("03-criar");
   await page.setViewportSize({ width: 320, height: 700 });

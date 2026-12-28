@@ -299,6 +299,7 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
     const sheet = page.getByRole("dialog", { name: "Criar no clube" });
     await expect(sheet).toBeVisible();
     await sheet.getByRole("button", { name: /Publicar no feed/ }).click();
+    await page.getByRole("button", { name: "Continuar sem foto" }).click();
     await expect(page.getByLabel("O que você anda jogando?")).toBeVisible();
   };
   if (testInfo.project.name.includes("webkit"))
@@ -355,7 +356,8 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
   const chooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: /Compartilhar foto/ }).click();
   await (await chooser).setFiles(["tests/fixtures/gameplay.png", "tests/fixtures/photo.jpg"]);
-  await expect(page.getByAltText("Prévia 2")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Editar foto 2" })).toBeVisible();
+  await page.getByRole("button", { name: "Avançar" }).click();
   await page.getByLabel("O que você anda jogando?").fill("O melhor da partida é ter uma história para compartilhar.");
   await page
     .getByRole("button", { name: "Publicar", exact: true })
@@ -549,6 +551,7 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
   const shareMenu = page.getByRole("dialog", { name: "Compartilhar jogo" });
   await expect(shareMenu.getByRole("button", { name: "Copiar link" })).toBeVisible();
   await shareMenu.getByRole("button", { name: "Publicar no feed" }).click();
+  await page.getByRole("button", { name: "Continuar sem foto" }).click();
   await expect(page.getByRole("dialog", { name: "Nova publicação" }).getByText("Jogo retrô fictício", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Fechar", exact: true }).last().click();
   await page.getByRole("button", { name: "Escrever resenha" }).click();
