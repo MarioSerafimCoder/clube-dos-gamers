@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "./api";
 import { Icon } from "./ui";
 import { compressImage } from "./images";
+import { usePanel } from "./motion";
 import { manualAssets, manualImagePath, manualPackage, type ManualChapter, type ManualDocument, type ManualHistory, type ManualSnapshot } from "../shared/manual";
 import { defaultPdfSettings, paperSizes, pdfDimensions, type PdfSettings } from "./manual-pdf-settings";
 import { chapterSearch, readingMatch } from "./manual-reading";
@@ -42,12 +43,16 @@ function ManualImage({ image, revision, eager }: { image: ManualChapter["images"
   return <img className="manual-illustration" src={manualImagePath(revision, image.asset)} alt={image.alt} loading={eager ? "eager" : "lazy"} decoding="async" />;
 }
 
-function PdfDialog({ close, generated }: { close: () => void; generated: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null);
+function PdfDialog({ close, generated, opener }: { close: () => void; generated: () => void; opener: HTMLButtonElement }) {
+  const { ref: dialog } = usePanel<HTMLDialogElement>(close);
+  useEffect(() => () => {
+    requestAnimationFrame(() => {
+      if (opener.isConnected && !document.querySelector("dialog[open]")) opener.focus({ preventScroll: true });
+    });
+  }, [opener]);
   const [settings, setSettings] = useState<PdfSettings>({ ...defaultPdfSettings });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  useEffect(() => { dialog.current?.showModal(); }, []);
   async function download() {
     if (busy) return;
     setError("");
@@ -58,11 +63,14 @@ function PdfDialog({ close, generated }: { close: () => void; generated: () => v
         api<ManualSnapshot>("/manual"), import("./manual-pdf"), import("./manual-pdf-fonts"),
       ]);
       const bytes = await createManualPdf(current, settings, undefined, await loadPdfFonts());
+      const panel = dialog.current;
+      if (!panel?.open) return;
       const url = URL.createObjectURL(new Blob([new Uint8Array(bytes).buffer], { type: "application/pdf" }));
       const link = document.createElement("a");
       link.href = url; link.download = `manual-do-jogador-${settings.size.toLowerCase()}.pdf`;
-      document.body.appendChild(link); link.click(); link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+      link.hidden = true;
+      try { panel.appendChild(link); link.click(); }
+      finally { link.remove(); window.setTimeout(() => URL.revokeObjectURL(url), 60000); }
       generated(); close();
     } catch (e) { setError("Não foi possível gerar o PDF. " + (e as Error).message); }
     finally { setBusy(false); }
@@ -122,7 +130,7 @@ function Reader({ route, canEdit }: { route: string; canEdit: boolean }) {
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
   const [dark, setDark] = useState(false);
-  const [pdfOpen, setPdfOpen] = useState(false);
+  const [pdfOpener, setPdfOpener] = useState<HTMLButtonElement | null>(null);
   const [notice, setNotice] = useState("");
   const [expanded, setExpanded] = useState(false);
   const [active, setActive] = useState("");
@@ -194,7 +202,7 @@ function Reader({ route, canEdit }: { route: string; canEdit: boolean }) {
         {canEdit && <a className="manual-button manual-edit-link" href="#/manual/editar">Editar manual</a>}
         <button type="button" className="manual-button manual-copy" onClick={copy}>Copiar link</button>
         <button type="button" className="manual-button manual-mode" onClick={() => setDark(value => !value)} aria-pressed={dark} aria-label={dark ? "Modo claro" : "Modo escuro"} title={dark ? "Modo claro" : "Modo escuro"}><ThemeIcon dark={dark} /></button>
-        <button type="button" className="manual-button manual-print" onClick={() => { setNotice(""); setPdfOpen(true); }} disabled={!snapshot}>Gerar PDF</button>
+        <button type="button" className="manual-button manual-print" onClick={event => { setNotice(""); setPdfOpener(event.currentTarget); }} disabled={!snapshot}>Gerar PDF</button>
         <a className="manual-button manual-back" href="#/" aria-label="Voltar ao Clube dos Gamers"><Icon name="home" /></a>
         <details className="manual-mobile-options"><summary className="manual-button">Opções</summary><div>
           <button type="button" onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); void copy(); }}>Copiar link</button>
@@ -204,7 +212,7 @@ function Reader({ route, canEdit }: { route: string; canEdit: boolean }) {
       </div>
       <div className="manual-progress" aria-hidden="true"><span style={{ width: `${progress}%` }} /></div>
     </header>
-    {pdfOpen && <PdfDialog close={() => setPdfOpen(false)} generated={() => setNotice("PDF gerado. Confira os downloads do navegador.")} />}
+    {pdfOpener && <PdfDialog opener={pdfOpener} close={() => setPdfOpener(null)} generated={() => setNotice("PDF gerado. Confira os downloads do navegador.")} />}
     <div className="manual-notice" role="status">{notice}</div>
     {error ? <div className="manual-status" role="alert"><p>{error}</p><button className="manual-button" onClick={() => void get()}>Tentar novamente</button></div> : !snapshot ? <div className="manual-status" role="status">Carregando manual…</div> : <div className="manual-reader-grid">
       <aside className="manual-sidebar" ref={sidebar}>

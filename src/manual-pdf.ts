@@ -136,6 +136,11 @@ export async function createManualPdf(snapshot: ManualSnapshot, settings: PdfSet
     const editionSize = Math.min(8, usable / bold.widthOfTextAtSize(edition, 1));
     const editionX = cover ? d.inset + (d.width - bold.widthOfTextAtSize(edition, editionSize)) / 2 : x;
     page.drawText(edition, { x: editionX, y: d.inset + mm(4), size: editionSize, font: bold, color: gold });
+    if (cover && updated) {
+      const updatedText = safeText(`Atualizado em ${updated}`, regular);
+      const updatedSize = Math.min(8, usable / regular.widthOfTextAtSize(updatedText, 1));
+      page.drawText(updatedText, { x: d.inset + (d.width - regular.widthOfTextAtSize(updatedText, updatedSize)) / 2, y: d.inset + mm(8), size: updatedSize, font: regular, color: white });
+    }
     if (cover) return true;
     if (lines.length) {
       const panelBottom = d.inset + mm(13);
@@ -145,33 +150,13 @@ export async function createManualPdf(snapshot: ManualSnapshot, settings: PdfSet
     return true;
   };
   special(snapshot.document.chapters[0], true);
-  const entries = snapshot.document.chapters.slice(1).map(chapter => ({ chapter, lines: wrap(chapter.title, regular, 11, usable - mm(15)), page: 0 }));
-  const tocPages: PDFPage[] = [];
-  let toc = newPage(paper), ty = top;
-  tocPages.push(toc);
-  const tocHeading = () => { toc.drawText("SUMÁRIO", { x, y: top - 15, size: 22, font: display, color: red }); ty = top - 42; };
-  tocHeading();
-  if (updated) {
-    toc.drawText(safeText(`Atualizado em ${updated}`, regular), { x, y: top - 32, size: 9, font: regular, color: ink });
-    ty -= 12;
-  }
-  const tocPositions: { page: PDFPage; y: number }[] = [];
-  for (const entry of entries) {
-    const height = entry.lines.length * 14 + 10;
-    if (ty - height < bottom) { toc = newPage(paper); tocPages.push(toc); tocHeading(); }
-    tocPositions.push({ page: toc, y: ty });
-    for (const line of entry.lines) { toc.drawText(line, { x, y: ty, size: 11, font: regular, color: ink }); ty -= 14; }
-    ty -= 10;
-  }
-  const contentPages: PDFPage[] = [];
-  for (const entry of entries) {
-    const chapter = entry.chapter;
-    entry.page = pdf.getPageCount() + 1;
+  const contentPages = new Set<PDFPage>();
+  for (const chapter of snapshot.document.chapters.slice(1)) {
     if (chapter.layout === "closing" && special(chapter, false)) continue;
     const bg = chapter.theme === "dark" ? ink : chapter.theme === "red" ? red : paper;
     const fg = chapter.theme === "paper" ? ink : white, accent = chapter.theme === "paper" ? red : gold;
     let page: PDFPage, y: number;
-    const next = () => { page = newPage(bg); contentPages.push(page); y = top; };
+    const next = () => { page = newPage(bg); contentPages.add(page); y = top; };
     next();
     const text = (value: string, font: PDFFont, size: number, color: ReturnType<typeof rgb>, leading: number) => {
       for (const line of wrap(value, font, size, usable)) {
@@ -212,16 +197,10 @@ export async function createManualPdf(snapshot: ManualSnapshot, settings: PdfSet
       text(block.text, regular, 10, fg, 13); y! -= 5;
     }
   }
-  entries.forEach((entry, index) => {
-    const pos = tocPositions[index];
-    pos.page.drawText(String(entry.page), { x: x + usable - mm(10), y: pos.y, size: 10, font: bold, color: red });
-  });
-  const numbered = new Set([...tocPages, ...contentPages]);
   pdf.getPages().forEach((page, index) => {
-    if (!numbered.has(page)) return;
-    const isContent = contentPages.includes(page);
+    if (!contentPages.has(page)) return;
     // Keep the footer legible on dark chapter backgrounds.
-    const color = isContent ? rgb(.55, .50, .45) : red;
+    const color = rgb(.55, .50, .45);
     page.drawText("CLUBE DOS GAMERS", { x, y: d.inset + mm(5), size: 7, font: bold, color });
     page.drawText(String(index + 1), { x: x + usable - mm(8), y: d.inset + mm(5), size: 8, font: bold, color });
   });

@@ -2,7 +2,9 @@
 
 ## Manual do Jogador digital · 23/12/2026
 
-A Edição 001 V3 de 16 páginas do Figma foi adaptada para leitura web em `/manual`, com texto selecionável, 17 ilustrações privadas, sumário, pesquisa, links por capítulo e modos claro/escuro. O PDF A4 é gerado no dispositivo, com capa, sumário e todos os capítulos da revisão vigente. A administração usa `/manual/editar` para importar, editar, visualizar, salvar rascunhos e publicar revisões auditadas. O contrato está em [Manual do Jogador](MANUAL.md).
+Correção de 28/12/2026 do diálogo de exportação. A reserva da largura de rolagem e do espaço do aviso de resultado estabiliza o leitor durante a geração. O foco retorna ao controle de exportação. As regras de impressão ficam restritas ao manual. O PDF direto mantém A5 e 3 mm de sangria por padrão, formatos configuráveis, marcas de corte opcionais e fontes incorporadas. Por solicitação do proprietário, o arquivo inclui capa e capítulos sem sumário. A leitura online conserva o sumário. Typecheck, lint, build e 138 testes aprovados localmente.
+
+A Edição 001 V3 de 16 páginas do Figma foi adaptada para leitura web em `/manual`, com texto selecionável, 17 ilustrações privadas, sumário, pesquisa, links por capítulo e modos claro/escuro. O PDF é gerado no dispositivo, com capa e todos os capítulos da revisão vigente. A administração usa `/manual/editar` para importar, editar, visualizar, salvar rascunhos e publicar revisões auditadas. O contrato está em [Manual do Jogador](MANUAL.md).
 
 A migration aditiva 0053 foi aplicada ao D1 dedicado após confirmação de prova de franquia vigente e registro de bookmark. A edição privada foi importada sem passar pelo repositório público. Conferidos em produção 16 capítulos, 17 imagens vinculadas, 2.996.662 bytes de mídia e ponteiro publicado. O importador executou 157 comandos, 804 leituras e 210 escritas, com banco de 6.615.040 bytes e nenhuma tabela intermediária restante. O Worker existente ainda precisa receber a atualização do leitor.
 
