@@ -2,6 +2,8 @@
 
 ## Editor de publicações em etapas
 
+Publicado no Worker `4cbb69e9-fee2-4f1b-9fae-d2b574df6d2d` com o código `1a16fea`. Typecheck, lint, 149 testes locais e oito cenários em Chromium e WebKit móveis aprovados.
+
 O botão Criar abre diretamente o seletor de imagens do dispositivo. Ao escolher fotos, a edição abre com recorte livre ou em proporções quadrada, paisagem e retrato, ajuste de posição e zoom, rotação e restauração local. Cancelar o seletor mantém a galeria do compositor disponível, inclusive para publicar apenas texto. Voltar da finalização preserva a edição e os campos preenchidos. Avançar permanece em destaque nas etapas iniciais e Compartilhar ocupa o botão maior na finalização. O envio continua usando a API de mídia existente somente ao compartilhar, sem novos serviços ou dependências. O navegador e o dispositivo determinam a aparência do seletor nativo.
 
 O compositor aceita até quatro fotos. A finalização reúne legenda, jogo, link, menções e spoiler. Publicações sem foto seguem diretamente para a finalização. A homologação em aparelho físico permanece pendente.
