@@ -1,8 +1,8 @@
 # Estado do Clube dos Gamers
 
-## Fotos do feed sem clique
+## Fotos do feed sem clique · publicado
 
-As fotos do feed deixaram de abrir a ampliação e de reagir ao toque duplo. O carrossel horizontal e o botão Curtir permanecem disponíveis em todos os temas. A alteração usa os ativos existentes e reduz a possibilidade de carregamentos adicionais.
+As fotos do feed deixaram de abrir a ampliação e de reagir ao toque duplo. O carrossel horizontal e o botão Curtir permanecem disponíveis em todos os temas. A alteração usa os ativos existentes e reduz a possibilidade de carregamentos adicionais. Commit b3bfaec publicado no Worker de versão de8941ab-f560-4f98-88eb-e84a1ad3c084. Página e ativos principais conferidos no domínio. Lint, typecheck, 156 testes e dois cenários móveis passaram.
 
 
 ## Versão móvel · fases 1 a 4 · publicada
