@@ -1,10 +1,10 @@
 # Estado do Clube dos Gamers
 
-## Versão móvel · fases 1 a 4
+## Versão móvel · fases 1 a 4 · publicada
 
 As quatro fases da UX móvel usam componentes compartilhados pelos temas. Os testes móveis foram executados no Arcade Moderno em Chromium e WebKit. A suíte local passou 156/156, com typecheck e lint aprovados. Não houve homologação física.
 
-O proprietário confirmou a checagem de consumo para esta publicação. O escopo mantém o Worker, o D1 e os ativos existentes, sem novos serviços, migrations ou upgrades. A consulta contextual de comentários pode ler o comentário e seu contexto junto da página existente. Os controles de consumo permanecem ativos.
+O commit de implementação bc9b472 foi enviado à main e publicado no Worker dedicado, versão b41530d7-12ba-42f8-8cb9-50591cc7a89b. A página oficial respondeu 200 e os três ativos principais conferiram com o build local. O proprietário confirmou a checagem de consumo para esta publicação. O escopo mantém o Worker, o D1 e os ativos existentes, sem novos serviços, migrations ou upgrades. A consulta contextual de comentários pode ler o comentário e seu contexto junto da página existente. Os controles de consumo permanecem ativos.
 
 
 ## Fase 4 da UX móvel · alteração local
