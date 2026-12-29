@@ -1479,8 +1479,16 @@ dialog::backdrop {
     font-size: 10px;
   }
   .post-footer {
-    gap: 18px;
+    flex-wrap: wrap;
+    gap: 8px;
     margin-top: 14px;
+  }
+  .post-footer > button {
+    flex: 0 0 auto;
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
+    padding-inline: 8px;
   }
   .post-footer .text-button span {
     display: none;

@@ -15,6 +15,12 @@ Esta política se aplica a todo código, automação, integração, build e publ
 - Antes de adicionar qualquer integração, registrar plano, unidade faturada, franquia e comportamento do excedente; medir baseline agregado; identificar cada caminho de chamada; incluir testes isolados para limite, concorrência, falha de contador, 429, timeout, retentativa, renovação e ausência de fallback pago.
 - Nunca registrar nem versionar tokens, chaves, saldos, faturas, dados pessoais, payloads privados ou informações de pagamento. Não enviar campanhas nem chamadas faturáveis em testes.
 
+## Reaproveitamento na conversa
+
+- Faça a verificação manual de custo zero uma vez por conversa e dia local para o mesmo plano, conta, recursos e escopo de uso. Reaproveite a comprovação oficial e do painel já obtida ou a confirmação expressa do proprietário de que as conferiu. Registre apenas data, escopo, origem da confirmação e validade, sem dados privados.
+- Consulte novamente se mudar o plano, a conta, os recursos, os preços, a carga prevista ou a validade da prova, ou se houver alerta, falha de medição ou dúvida relevante. Ao virar o dia ou iniciar outra conversa, confira a validade antes de reutilizar a evidência.
+- O reaproveitamento evita consultas manuais repetidas. Os limites de consumo, as provas automáticas com prazo próprio e o bloqueio preventivo continuam ativos. Uma confirmação anterior não autoriza excedentes nem serviços pagos.
+
 ## Recursos compartilhados
 
 Cloudflare Workers Free documenta franquia diária com bloqueio do excedente enquanto a conta permanecer no plano Free; no plano Paid o excedente pode ser cobrado. D1 e KV têm limites diários por conta/namespace que devem ser verificados antes de qualquer aumento de carga. R2 é um produto separado: a franquia Standard inclui 10 GB-mês de armazenamento, 1 milhão de operações Classe A e 10 milhões Classe B; excedentes podem ser cobrados. Workers AI no plano Free interrompe chamadas ao atingir 10.000 neurônios/dia; não tratar estimativas locais como teto do provedor. Observability deve continuar na configuração já aprovada; não ativar traces ou persistência adicional sem necessidade verificada.

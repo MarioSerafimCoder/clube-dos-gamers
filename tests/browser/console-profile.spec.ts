@@ -39,7 +39,7 @@ for (const consoleTheme of ["gameboy", "snes", "playstation", "megadrive"] as co
       await expect(page.getByRole("button", { name: "Mostrar QR" })).toBeVisible();
       await expect(page.getByRole("button", { name: "Opções do perfil" })).toBeVisible();
       await expect(page.getByRole("button", { name: "Editar perfil" })).toHaveCount(0);
-      await expect(page.getByRole("button", { name: "Minha coleção de cartas" })).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Cartas", exact: true })).toHaveCount(0);
       await page.evaluate(() => document.fonts.ready);
       if (consoleTheme === "gameboy") {
         const led = await card.evaluate(el => getComputedStyle(el, "::before").backgroundImage);
@@ -57,7 +57,7 @@ for (const consoleTheme of ["gameboy", "snes", "playstation", "megadrive"] as co
     await page.locator(".credential-dialog").getByRole("button", { name: "Fechar", exact: true }).click();
     await page.getByRole("navigation", { name: "Seções do perfil" }).getByRole("link", { name: "Acervo" }).click();
     await expect(page.locator(".profile-credential")).toHaveClass(/profile-credential-compact/);
-    await expect(page.getByRole("button", { name: "Minha coleção de cartas" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Cartas", exact: true })).toBeVisible();
     await expect(page.getByRole("link", { name: "Conquistas", exact: true })).toBeVisible();
     await page.getByRole("link", { name: "Ver publicações de Lia Monteiro" }).click();
     await expect(page.getByRole("region", { name: "Publicações", exact: true })).toBeVisible();
@@ -88,7 +88,7 @@ test("Menu suspenso continua disponível nas seis aparências", async ({ page, b
     const create = nav.getByRole("button", { name: "Criar" });
     const menu = await openCreate(page, () => create.click());
     await expect(menu.getByLabel("Adicionar fotos")).toHaveCount(1);
-    await expect(menu.getByRole("button", { name: "Avançar" })).toBeInViewport();
+    await expect(menu.getByRole("button", { name: "Escrever sem foto" })).toBeInViewport();
     await menu.getByRole("button", { name: "Fechar", exact: true }).click();
     await expect(menu).toBeHidden();
     await expect(create).toBeFocused();

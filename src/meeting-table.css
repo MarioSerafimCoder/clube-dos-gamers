@@ -30,6 +30,7 @@
 .wood-table .table-controller { background-image: url("/design/meeting/controller.png"); background-size: 36px 36px; }
 .player-lobby textarea { width: 100%; resize: vertical; min-height: 80px; }
 .player-lobby .turn-admin { padding-block: .75rem; }
+.player-lobby > :is(.credential-present,.lobby-start-turn) { width:100%; min-height:48px; margin-block:.35rem; }
 @media (prefers-reduced-motion:no-preference) {
   .table-seat[data-present=true] .avatar { animation: seat-enter .35s steps(4) both; }
   .table-seat[data-speaking=true] .seat-avatar { animation: seat-speak 1.5s steps(2) infinite; }

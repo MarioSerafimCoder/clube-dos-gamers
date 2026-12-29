@@ -18,6 +18,7 @@ import {
   type Poll,
 } from "./api";
 import { useClub } from "./context";
+import { GameReturn } from "./game-return";
 import { usePaged } from "./paged";
 import {
   ActionForm,
@@ -55,7 +56,7 @@ export function GamesPage({ tab = "explorar" }: { tab?: string }) {
         <a href="#/jogos/votacoes" aria-current={tab === "votacoes" ? "page" : undefined}>Escolha do mês</a>
       </nav>
       {(tab === "explorar" || tab === "catalogo" || tab === "recomendacoes") && <div className="row journal-actions">
-        <a className="button secondary" href={"#/perfil/" + member.id + "/acervo"}>Minha coleção</a>
+        <a className="button secondary" href={"#/perfil/" + member.id + "/acervo"}>Meus jogos</a>
         <a className="button secondary" href="#/jogos/recomendacoes" aria-current={tab === "recomendacoes" ? "page" : undefined}>Para você</a>
       </div>}
       {tab === "votacoes" ? (
@@ -67,7 +68,7 @@ export function GamesPage({ tab = "explorar" }: { tab?: string }) {
           <CurrentGame />
           <Hall/>
           <section className="card">
-            <h2>Estante do clube</h2><a href="#/listas">Listas de jogos</a>
+            <h2>Estante do clube</h2><a href="#/listas">Listas</a>
             <ActionForm
               key={filterReset}
               label="Filtrar acervo"
@@ -102,8 +103,8 @@ export function GamesPage({ tab = "explorar" }: { tab?: string }) {
               ))}
             </div></MonthlyNominations>
           )}
-          {!archive.loading && !archive.data.length && (
-            <Empty>Nenhum jogo neste filtro.</Empty>
+          {!archive.loading && !archive.error && !archive.data.length && (
+            <Empty action={<a className="button secondary" href="#/jogos/explorar">Explorar jogos</a>}>Nenhum jogo neste filtro.</Empty>
           )}
           {archive.more && (
             <button
@@ -193,7 +194,7 @@ function LocalGamePage({
     }
   };
   if (query.loading && !query.data) return <Loading />;
-  if (query.error && !query.data) return <ErrorBox error={query.error} retry={query.retry} />;
+  if (query.error && !query.data) return <><GameReturn /><ErrorBox error={query.error} retry={query.retry} /></>;
   const g = query.data!;
   if (!cycle && g.externalId) return <Suspense fallback={<Loading />}><ExternalGamePage key={g.externalId} id={String(g.externalId)} /></Suspense>;
   const d = json<GameDetails>(g.details, {}),
@@ -207,9 +208,7 @@ function LocalGamePage({
   const progressIcons = { new: "bookmark", playing: "game", tried: "dpad", finished: "flag", skip: "close" } as const;
   return (
     <div className={cycle ? "monthly-game-page" : undefined}>
-      <a className="back" href="#/jogos">
-        ← Todos os jogos
-      </a>
+      <GameReturn />
       {cycle ? <section className="card monthly-hero">
         {scenes[0] && <div className="monthly-landscape" key={scenes[0]}><img src={scenes[0]} alt="" referrerPolicy="no-referrer" decoding="async" onError={event => { event.currentTarget.parentElement!.hidden = true; }} /></div>}
         <header className="monthly-label"><span>Jogo do mês</span><time dateTime={g.month}>{formatCycleMonth(g.month)}</time></header>
@@ -326,8 +325,12 @@ function LocalGamePage({
 export function Polls() {
   const { version } = useClub(),
     polls = usePaged<Poll>("/polls", version);
+  const now = Date.now() / 1000;
+  const isOpen = (poll: Poll) => poll.opens <= now && poll.closes > now;
   const monthly = polls.data.filter((poll) => poll.month);
   const decisions = polls.data.filter((poll) => !poll.month);
+  const openDecisions = decisions.filter(isOpen);
+  const otherDecisions = decisions.filter(poll => !isOpen(poll));
   return (
     <>
       <h2>Escolha do mês</h2>
@@ -335,14 +338,19 @@ export function Polls() {
       {polls.loading && !polls.data.length ? (
         <Loading />
       ) : (
-        monthly.map((p) => <PollCard key={p.id} poll={p} />)
+        monthly.filter(isOpen).map((p) => <PollCard key={p.id} poll={p} />)
       )}
+      {openDecisions.length > 0 && <section aria-label="Outras votações abertas">
+        <h2>Outras votações abertas</h2>
+        {openDecisions.map((p) => <PollCard key={p.id} poll={p} />)}
+      </section>}
+      {monthly.filter(poll => !isOpen(poll)).map((p) => <PollCard key={p.id} poll={p} />)}
       {!polls.loading && !polls.error && !monthly.length && (
         <Empty>As próximas escolhas do clube aparecerão aqui.</Empty>
       )}
-      {decisions.length > 0 && <section aria-label="Outras votações">
+      {otherDecisions.length > 0 && <section aria-label="Outras votações">
         <h2>Outras votações</h2>
-        {decisions.map((p) => <PollCard key={p.id} poll={p} />)}
+        {otherDecisions.map((p) => <PollCard key={p.id} poll={p} />)}
       </section>}
       {polls.more && (
         <button

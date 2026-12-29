@@ -57,7 +57,7 @@ export function ClubPage() {
         <div className="club-activity-actions">
           {meeting && <a className={"button " + (meetingFirst ? "primary" : "secondary")} href={"#/encontro/" + meeting.id +
             (meeting.planning ? "?disponibilidade=1" : "")}>
-            {meetingLive ? "Acompanhar encontro" : answered ? "Ver minha resposta" : meeting.planning ? "Escolher datas" : !meeting.myAttendance && meeting.starts > Date.now() / 1000 ? "Confirmar presença" : "Ver encontro"}
+            {meetingLive ? "Acompanhar encontro" : answered ? "Ver minha resposta" : meeting.planning ? "Escolher datas" : !meeting.myAttendance && meeting.starts > Date.now() / 1000 ? "Confirmar intenção" : "Ver encontro"}
           </a>}
           {!meeting && member.role === "admin" && <button className="primary" onClick={() => setPlanner(true)}>Propor datas</button>}
           {meetingLive && <button className="secondary" onClick={() => setAlbumOpen(true)}>Minha coleção de cartas</button>}
@@ -138,7 +138,7 @@ function MeetingStatus({ meeting }: { meeting: Meeting }) {
       {meeting.myAvailability ? "Disponibilidade registrada" : "Disponibilidade aberta"} · {meeting.slotCount ?? 0} opções de data
     </p> : <>
       <p className="muted">{meetingDate(meeting.starts)} · {meeting.location}</p>
-      <p className="muted">{meeting.phase === "completed" ? "Realizado" : meeting.phase === "in_progress" ? "Em andamento" : past && meeting.phase === "scheduled" ? "Aguardando início" : "Confirmado"}{meeting.myAttendance ? " · Sua resposta: " + attendanceLabels[meeting.myAttendance] : ""}</p>
+      <p className="muted">{meeting.phase === "completed" || meeting.phase === "historical" ? "Encontro realizado" : meeting.phase === "in_progress" ? "Encontro em andamento" : meeting.phase === "cancelled" ? "Encontro cancelado" : meeting.phase === "postponed" ? "Encontro adiado" : past && meeting.phase === "scheduled" ? "Encontro confirmado · aguardando início" : "Encontro confirmado"}{meeting.myAttendance ? " · Sua intenção: " + attendanceLabels[meeting.myAttendance] : ""}</p>
     </>}
   </>;
 }

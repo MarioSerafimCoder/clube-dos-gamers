@@ -1,0 +1,80 @@
+import { expect, test } from "@playwright/test";
+import { randomUUID } from "node:crypto";
+import { uniqueTestEmail } from "../fixtures/identity";
+
+test.use({ serviceWorkers: "block", viewport: { width: 360, height: 740 }, hasTouch: true });
+
+test("Arcade Moderno · responder, remover menção e excluir sem deixar cópia local", async ({ page, baseURL }) => {
+  const origin = new URL(baseURL!).origin;
+  expect(new URL(origin).hostname).toBe("127.0.0.1");
+  await page.route(url => url.origin !== origin, route => route.abort());
+  const post = async (path: string, data: unknown) => {
+    const result = await page.request.post("/api/" + path, { headers: { Origin: origin }, data });
+    expect(result.ok(), path).toBeTruthy();
+    return result.json();
+  };
+  await post("register", { name: "Pessoa teste", email: uniqueTestEmail("reply@example.test"), password: randomUUID() + "!" });
+  const { id } = await post("posts", { body: "Conversa de teste", link: null, game: null, spoiler: false, mentions: [], images: [] });
+  const path = "posts/" + id + "/comments";
+  let parent = 0;
+  for (let i = 1; i <= 7; i++) parent = (await post(path, { body: "Mensagem de teste " + i })).id;
+  await page.route("**/api/members", route => route.fulfill({ json: [
+    { id: "ana", name: "Ana Lima", profile: "{}" }, { id: "bia", name: "Bia", profile: "{}" },
+  ] }));
+  await page.goto("/");
+  await expect(page.locator("html")).toHaveAttribute("data-console-theme", "modern");
+  const opener = page.locator("#post-" + id).getByRole("button", { name: "7 Comentários" });
+  await opener.tap();
+  const panel = page.getByRole("region", { name: "Comentários" });
+  await panel.locator("#comment-" + parent).getByText("Responder", { exact: true }).tap();
+  const input = panel.getByLabel("Seu comentário");
+  await expect(input).toBeFocused();
+  await expect(input).toBeInViewport({ ratio: 1 });
+  await expect(panel.getByText(/Respondendo a/)).toBeInViewport();
+  const send = panel.locator("form").getByRole("button", { name: "Responder" });
+  await expect(send).toBeInViewport({ ratio: 1 });
+  await input.fill("@Ana");
+  await panel.getByText("@Ana Lima", { exact: true }).tap();
+  await input.fill("@Ana Lima @Bi");
+  await panel.getByText("@Bia", { exact: true }).tap();
+  await input.fill("Oi @Ana Lima @Bia ");
+  await input.fill("Oi @Ana Lima");
+  const response = page.waitForResponse(r => r.url().endsWith("/api/" + path) && r.request().method() === "POST");
+  await send.tap();
+  const saved = await response;
+  expect(saved.request().postDataJSON()).toMatchObject({ parent, mentions: ["ana"] });
+  const reply = panel.locator("#comment-" + (await saved.json()).id);
+  await expect(reply).toContainText("Oi @Ana Lima");
+  await reply.getByText("Excluir comentário", { exact: true }).tap();
+  await page.getByRole("dialog").getByRole("button", { name: "Excluir comentário" }).tap();
+  await expect(reply).toHaveCount(0);
+  await expect(opener).toBeVisible();
+  await panel.getByRole("button", { name: "Fechar comentários" }).tap();
+  await expect(panel).toHaveCount(0);
+  await expect(page.locator(".comments-backdrop, dialog[open]")).toHaveCount(0);
+  await expect(opener).toHaveAttribute("aria-expanded", "false");
+  await opener.evaluate(async button => {
+    await Promise.allSettled(document.getAnimations().filter(a => a.effect?.getTiming().iterations !== Infinity).map(a => a.finished));
+    button.scrollIntoView({ block: "center", behavior: "instant" });
+  });
+  await opener.tap();
+  await expect(opener).toHaveAttribute("aria-expanded", "true");
+  await expect(panel.locator(".comment")).toHaveCount(7);
+  await expect(reply).toHaveCount(0);
+  await input.fill("@Ana");
+  await panel.getByText("@Ana Lima", { exact: true }).tap();
+  await input.fill("Texto sem menção");
+  const neutral = page.waitForRequest(r => r.url().endsWith("/api/" + path) && r.method() === "POST");
+  await panel.getByRole("button", { name: "Comentar", exact: true }).tap();
+  expect((await neutral).postDataJSON().mentions).toEqual([]);
+  await expect(panel.getByText("Texto sem menção")).toBeVisible();
+  await input.fill("@Ana");
+  await panel.getByText("@Ana Lima", { exact: true }).tap();
+  await input.fill("@Ana Lima @Ana Lima ");
+  await input.evaluate((field: HTMLTextAreaElement) => field.setSelectionRange(0, 10));
+  await input.press("Backspace");
+  await expect(input).toHaveValue("@Ana Lima ");
+  const duplicate = page.waitForRequest(r => r.url().endsWith("/api/" + path) && r.method() === "POST");
+  await panel.getByRole("button", { name: "Comentar", exact: true }).tap();
+  expect((await duplicate).postDataJSON().mentions).toEqual([]);
+});

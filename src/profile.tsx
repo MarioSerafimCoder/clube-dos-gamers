@@ -42,7 +42,7 @@ export function ProfilePage({ id, section = "", focus, focusComment }: {
   id: string; section?: string; focus?: number; focusComment?: number;
 }) {
   if (performanceEnabled) useDiagnosticLifecycle("profile");
-  const { version, member, notify } = useClub();
+  const { version, member, notify, compose } = useClub();
   const ownProfile = id === member.id;
   const tab = Object.entries(profileSections).find(([key, path]) => path === section &&
     (ownProfile || key !== "saved"))?.[0] ?? "posts";
@@ -58,9 +58,9 @@ export function ProfilePage({ id, section = "", focus, focusComment }: {
     >(tab === "history" ? "/members/" + id + "/meetings" : null, version);
   const [edit, setEdit] = useState(false),
     [guideOpen, setGuideOpen] = useState(false),
-    [install, setInstall] = useState(false), [settingsOpen, setSettingsOpen] = useState(false), [optionsOpen, setOptionsOpen] = useState(false);
+    [install, setInstall] = useState(false), [optionsOpen, setOptionsOpen] = useState(false);
   useLayoutEffect(() => () => {
-    setSettingsOpen(false); setEdit(false); setGuideOpen(false); setInstall(false); setOptionsOpen(false);
+    setEdit(false); setGuideOpen(false); setInstall(false); setOptionsOpen(false);
   }, [id, section]);
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
     (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -121,20 +121,15 @@ export function ProfilePage({ id, section = "", focus, focusComment }: {
       {optionsOpen && ownProfile && <Modal title="Opções do perfil" close={() => setOptionsOpen(false)}>
         <div className="profile-option-list">
           <button className="secondary" type="button" onClick={() => { setOptionsOpen(false); setEdit(true); }}><Icon name="edit" />Editar perfil</button>
-          <button className="secondary" type="button" onClick={() => { setOptionsOpen(false); setSettingsOpen(true); }}><Icon name="gear" />Configurações</button>
-        </div>
-      </Modal>}
-      {settingsOpen && ownProfile && <Modal title="Configurações do perfil" close={() => setSettingsOpen(false)}>
-        <a className="button secondary" href="#/configuracoes">Configurações da conta</a>
-        <ThemeEntry appearance={member.appearance ?? {
-          theme: "retro", consoleTheme: null, mode: "dark", reducedMotion: false, sound: false, volume: 30, haptic: false,
-        }} memberId={member.id} />
-        <div className="profile-actions">
-          {member.role === "admin" && <a className="secondary" href="#/admin"><Icon name="shield" />Administração</a>}
-          {android && !standalone && <a className="secondary profile-install" href="/downloads/clube-dos-gamers.apk" download="clube-dos-gamers.apk">
+          <a className="button secondary" href="#/configuracoes" onClick={() => setOptionsOpen(false)}><Icon name="gear" />Configurações da conta</a>
+          <ThemeEntry appearance={member.appearance ?? {
+            theme: "retro", consoleTheme: null, mode: "dark", reducedMotion: false, sound: false, volume: 30, haptic: false,
+          }} memberId={member.id} onNavigate={() => setOptionsOpen(false)} />
+          {member.role === "admin" && <a className="button secondary" href="#/admin" onClick={() => setOptionsOpen(false)}><Icon name="shield" />Administração</a>}
+          {android && !standalone && <a className="button secondary profile-install" href="/downloads/clube-dos-gamers.apk" download="clube-dos-gamers.apk">
             <Icon name="plus" />Baixar app Android
           </a>}
-          {ios && !standalone && <button type="button" className="secondary profile-install" onClick={() => { setSettingsOpen(false); setInstall(true); }}>
+          {ios && !standalone && <button type="button" className="secondary profile-install" onClick={() => { setOptionsOpen(false); setInstall(true); }}>
             <Icon name="plus" />Salvar app
           </button>}
         </div>
@@ -153,8 +148,9 @@ export function ProfilePage({ id, section = "", focus, focusComment }: {
           <a href={"#/perfil/" + id + "/publicacoes/salvas"}><Icon name="bookmark" />Salvas</a>
         </div>}
         <Feed grid={tab === "posts"} filter={tab === "saved" ? "saved=1" : "author=" + id} focus={focus} focusComment={focusComment}
+          onEmptyAction={ownProfile && tab === "posts" ? () => compose() : undefined}
           emptyMessage={tab === "saved" ? "Você ainda não salvou publicações." :
-            ownProfile ? "Compartilhe uma lembrança ou o que está jogando pelo menu Criar." : "Ainda não há publicações."} />
+            ownProfile ? "Compartilhe uma lembrança ou conte o que está jogando." : "Ainda não há publicações."} />
       </section> : tab === "collection" ? <Suspense fallback={<Loading />}><Collection memberId={id} /></Suspense> : (
         <>
           <h2>Jogos e encontros</h2>

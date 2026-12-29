@@ -24,6 +24,7 @@ const meetingLabels: Record<NonNullable<Meeting["phase"]>, string> = {
   in_progress: "Em andamento", completed: "Encerrado", postponed: "Adiado", cancelled: "Cancelado",
 };
 const absenceLabels = { present: "Presença validada", absent: "Ausência", excused: "Ausência justificada", excluded: "Dispensado da contagem" };
+const intentionLabels: Record<string, string> = { yes: "Vou", maybe: "Talvez", no: "Não vou" };
 type Absence = { member: string; name: string; result: keyof typeof absenceLabels; total: number };
 
 function MeetingAdministration({ meeting }: { meeting: MeetingFull }) {
@@ -50,7 +51,6 @@ function MeetingAdministration({ meeting }: { meeting: MeetingFull }) {
 
   return <section className="card meeting-admin">
     <h2>Administração do encontro</h2>
-    {live && <Scan key={meeting.id} meeting={meeting.id} done={done} contributions={meeting.contributions}/>}
     <div className="club-activity-actions">
       {scheduled && started && <button className="primary" onClick={() => setTransition("in_progress")}>Iniciar encontro</button>}
       {live && (!meeting.cycle || meeting.scoreRevision) && <button className="primary" onClick={() => setTransition("completed")}>Encerrar encontro</button>}
@@ -314,7 +314,8 @@ export function MeetingPage({ id, showAvailability = false }: { id: string; show
   if (query.loading && !query.data) return <Loading />;
   if (query.error && !query.data) return <ErrorBox error={query.error} retry={query.retry} />;
   const m = query.data!,
-    mine = m.attendance.find((a) => a.member === member.id)?.status,
+    myAttendance = m.attendance.find((a) => a.member === member.id),
+    mine = myAttendance?.status,
     planning = Boolean(m.planning),
     live = m.phase === "in_progress",
     slots = Array.from(new Map(m.slots.map((s) => [s.id, s])).values());
@@ -335,7 +336,13 @@ export function MeetingPage({ id, showAvailability = false }: { id: string; show
   }
   const lobby = ["scheduled","in_progress","completed"].includes(m.phase ?? "") && <>
     <div className="meeting-connection" role="status">{connection.status}{connection.last && " · " + meetingDate(connection.last / 1000)}</div>
-    <Lobby key={m.id} meeting={m} operations={live && member.role === "admin" ? <MeetingAdministration meeting={m}/> : undefined}/>
+    <Lobby key={m.id} meeting={m}
+      reception={live && member.role === "admin" ? <Scan key={m.id} meeting={m.id} contributions={m.contributions} done={() => {
+        refreshMeeting(m);
+        invalidateQueries("/admin/absences", "/admin/meetings/" + m.id + "/absences");
+        notify("Encontro atualizado");
+      }} /> : undefined}
+      operations={live && member.role === "admin" ? <MeetingAdministration meeting={m}/> : undefined}/>
   </>;
   return (
     <>
@@ -375,8 +382,9 @@ export function MeetingPage({ id, showAvailability = false }: { id: string; show
           </button>
           {planning && member.role === "admin" && <button className="secondary" onClick={() => setConfirmOpen(true)}>Confirmar encontro</button>}
         </div>}
-        {!planning && (m.phase === "scheduled" || live) && <details open={!live}><summary>Confirmar intenção de comparecer</summary><hr />
+        {!planning && (m.phase === "scheduled" || live) && <details open={!live}><summary>{mine ? "Sua intenção: " + intentionLabels[mine] : "Confirmar intenção de comparecer"}</summary><hr />
         <h2>Podemos contar com você?</h2>
+        <p className="muted">Sua resposta informa a intenção de comparecer. A presença é validada durante o encontro.</p>
         <div className="choices">
           {[
             ["yes", "Vou"],
@@ -410,17 +418,7 @@ export function MeetingPage({ id, showAvailability = false }: { id: string; show
                 <Avatar person={peopleById.get(a.member)} />
                 {peopleById.get(a.member)?.name ?? "Integrante"}
               </a>
-              <span className="badge">
-                {
-                  (
-                    {
-                      yes: "Confirmado",
-                      maybe: "Talvez",
-                      no: "Não vai",
-                    } as Record<string, string>
-                  )[a.status ?? ""]
-                }
-              </span>
+              {a.status && <span className="badge">Intenção: {intentionLabels[a.status]}</span>}
               {!!a.verified && <small>Presença validada{a.mode && (a.mode === "player" ? " · Jogador" : " · Ouvinte")}</small>}
             </div>
           ))

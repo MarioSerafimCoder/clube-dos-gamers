@@ -31,18 +31,19 @@ export default function Collection({ memberId }: { memberId: string }) {
   const lists = useQuery<{ items: GameList[]; next: number | null }>("/game-lists" + (listFilter.size ? "?" + listFilter : ""));
   return <>
     <div className="row between collection-heading">
-      <h2>{own ? "Minha coleção" : "Listas compartilhadas"}</h2>
-      {own && <a className="text-button" href="#/listas">Listas de jogos</a>}
+      <h2>{own ? "Meus jogos" : "Listas compartilhadas"}</h2>
+      {own && <a className="text-button" href="#/listas">Listas</a>}
     </div>
     {own && <>
-      <button className="secondary" onClick={() => setCardsOpen(true)}>Minha coleção de cartas</button>
+      <button className="secondary" onClick={() => setCardsOpen(true)}>Cartas</button>
       {cardsOpen && <Suspense fallback={<Loading />}><CollectibleAlbum close={() => setCardsOpen(false)} /></Suspense>}
       <div className="tabs collection-filters" role="group" aria-label="Filtros do acervo">{Object.entries(filters).map(([value, label]) => <button key={value} aria-pressed={filter === value} onClick={() => { setFilter(value); setPages([]); }}>{label}{first.data?.counts ? " " + (first.data.counts[value] ?? 0) : ""}</button>)}</div>
-      <ErrorBox error={query.error ?? first.error} retry={query.retry} />{query.loading && <Loading />}
+      {!showFirst && <ErrorBox error={first.error && "Todos: " + first.error} retry={first.retry} />}
+      <ErrorBox error={query.error} retry={query.retry} />{query.loading && <Loading />}
       <MonthlyNominations><div className="game-grid collection-grid">{query.data?.items.map((game) => <CollectionCard key={game.provider + ":" + game.id} game={game}
         known={first.data?.items.find(item => item.provider === game.provider && item.id === game.id)} />)}</div></MonthlyNominations>
-      {!query.loading && !query.error && !first.error && !query.data?.items.length &&
-        <Empty>{filter === "all" ? "Seu acervo está vazio." : "Nenhum jogo neste filtro."}</Empty>}
+      {!query.loading && !query.error && query.data && !query.data.items.length &&
+        <Empty action={<a className="button secondary" href="#/jogos/explorar">Explorar jogos</a>}>{filter === "all" ? "Seus jogos aparecerão aqui." : "Nenhum jogo neste filtro."}</Empty>}
       <div className="row between">{pages.length > 0 && <button onClick={() => setPages((values) => values.slice(0, -1))}>Anterior</button>}{query.data?.next && <button onClick={() => setPages((values) => [...values, query.data!.next!])}>Próximos jogos</button>}</div>
     </>}
     <ErrorBox error={lists.error} retry={lists.retry} />

@@ -164,7 +164,7 @@ test("PlayStation exibe os controles e a seleção azul nos dois modos", async (
   await expect(create).toBeFocused();
   expect((await nav.boundingBox())!.x).toBeGreaterThan(0);
   const composer = await openCreate(page, () => create.click());
-  await composer.getByRole("button", { name: "Avançar" }).click();
+  await composer.getByRole("button", { name: "Escrever sem foto" }).click();
   await composer.getByLabel("O que você anda jogando?").fill("Teste visual local.");
   const publish = composer.getByRole("button", { name: "Compartilhar", exact: true });
   const composerClose = composer.getByRole("button", { name: "Fechar", exact: true });
@@ -226,7 +226,6 @@ test("PlayStation exibe os controles e a seleção azul nos dois modos", async (
 
   await nav.getByRole("link", { name: "Perfil" }).click();
   await page.getByRole("button", { name: "Opções do perfil" }).click();
-  await page.getByRole("dialog", { name: "Opções do perfil" }).getByRole("button", { name: "Configurações" }).click();
   await page.locator(".theme-entry").click();
   const preview = page.getByRole("group", { name: "Tela da prévia" });
   await expect(preview).toHaveCSS("background-image", /ps-profile\/dock/);

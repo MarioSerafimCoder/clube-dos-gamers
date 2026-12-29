@@ -108,7 +108,8 @@
 #root .profile-options-button { width: 44px; height: 44px; min-height: 44px; padding: 0; justify-content: center; }
 #root .profile-options-button svg { width: 22px; height: 22px; }
 #root .profile-option-list { display: grid; gap: 8px; }
-#root .profile-option-list button { justify-content: start; min-height: 44px; gap: 10px; }
+#root .profile-option-list :is(button, .button) { justify-content: start; min-height: 44px; gap: 10px; }
+#root .profile-option-list .theme-entry { margin: 0; }
 #root .credential-compact-achievements {
   display: inline-flex;
   align-items: center;

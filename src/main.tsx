@@ -115,7 +115,7 @@ function App() {
     [oauthError, setOauthError] = useState(""),
     [route, setRoute] = useState(location.hash.slice(1) || "/"),
     [homeFeedReady, setHomeFeedReady] = useState(false),
-    [homeVisited, setHomeVisited] = useState(location.hash === "" || location.hash === "#/"),
+    [homeVisited, setHomeVisited] = useState(false),
     [socialReady, setSocialReady] = useState(false),
     [noticesReady, setNoticesReady] = useState(false),
     [version, setVersion] = useState(0),
@@ -128,6 +128,50 @@ function App() {
     [loggingOut, setLoggingOut] = useState(false);
   const displayedRoute = useRef(route);
   const publicationPicker = useRef<HTMLInputElement>(null);
+  const composerBack = useRef<(() => boolean) | null>(null);
+  const composerHistory = useRef<string | null>(null);
+  const composerOpener = useRef<HTMLElement | null>(null);
+  const restoreComposerFocus = useCallback(() => {
+    const opener = composerOpener.current;
+    composerOpener.current = null;
+    requestAnimationFrame(() => {
+      if (opener?.isConnected && opener.getClientRects().length) opener.focus({ preventScroll: true });
+    });
+  }, []);
+  const registerComposerBack = useCallback((handler: (() => boolean) | null) => {
+    composerBack.current = handler;
+  }, []);
+  const composerOpen = composer !== null;
+  useLayoutEffect(() => {
+    if (!composerOpen || !member || composerHistory.current) return;
+    const key = crypto.randomUUID();
+    composerHistory.current = key;
+    history.pushState({ ...history.state, clubComposer: key }, "", location.href);
+  }, [composerOpen, member?.id]);
+  const closeComposer = useCallback(() => {
+    const key = composerHistory.current;
+    composerHistory.current = null;
+    setComposer(null);
+    restoreComposerFocus();
+    if (key && history.state?.clubComposer === key) history.back();
+  }, [restoreComposerFocus]);
+  useEffect(() => {
+    const back = () => {
+      const key = composerHistory.current;
+      if (!key || history.state?.clubComposer === key) return;
+      // The editor owns one history entry. Internal steps consume Back
+      // without changing the screen beneath it.
+      if ((location.hash.slice(1) || "/") === activeRoute.current && composerBack.current?.()) {
+        history.pushState({ ...history.state, clubComposer: key }, "", location.href);
+        return;
+      }
+      composerHistory.current = null;
+      setComposer(null);
+      if ((location.hash.slice(1) || "/") === activeRoute.current) restoreComposerFocus();
+    };
+    window.addEventListener("popstate", back);
+    return () => window.removeEventListener("popstate", back);
+  }, [restoreComposerFocus]);
   useLayoutEffect(() => {
     const cleanup = enterRoute(displayedRoute.current, route);
     displayedRoute.current = route;
@@ -155,8 +199,10 @@ function App() {
     else clearActiveAppearance();
     applyAppearance("guest", defaultAppearance);
     setMember(null); setChecking(false); setSessionError("");
+    composerHistory.current = null;
+    composerOpener.current = null;
     setComposer(null); setToast(null); setAppearanceOverride(undefined);
-    setHomeFeedReady(false); setHomeVisited(!location.hash || location.hash === "#/"); setNoticesReady(false); setSocialReady(false);
+    setHomeFeedReady(false); setHomeVisited(false); setNoticesReady(false); setSocialReady(false);
     if ("serviceWorker" in navigator) navigator.serviceWorker.controller?.postMessage({ type: "LOGOUT" });
   }), []);
   const [appearanceOverride, setAppearanceOverride] = useState<{ id: string; settings: Appearance }>();
@@ -286,6 +332,18 @@ function App() {
   }, []);
   useEffect(() => {
     void check();
+    let detailEntry: { from: string; to: string; member: string; time: number } | undefined;
+    const rememberEntry = (event: MouseEvent) => {
+      const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[href]") : null;
+      const owner = privateMember();
+      if (!link || link.hasAttribute("data-game-return") || !owner || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey ||
+          link.target && link.target !== "_self") return;
+      const url = new URL(link.href);
+      const to = url.hash.slice(1);
+      if (url.origin !== location.origin || url.pathname !== location.pathname ||
+          !/^\/(?:jogo|ciclo)\/[^/?]+/.test(to) || to === activeRoute.current) return;
+      detailEntry = { from: activeRoute.current, to, member: owner, time: Date.now() };
+    };
     const change = () => {
       const previous = activeRoute.current;
       let next = location.hash.slice(1) || "/";
@@ -295,6 +353,11 @@ function App() {
         history.replaceState(history.state, "", location.pathname + location.search + "#/");
       }
       const owner = privateMember();
+      if (detailEntry && owner === detailEntry.member && previous === detailEntry.from && next === detailEntry.to &&
+          Date.now() - detailEntry.time < 2000) {
+        history.replaceState({ ...history.state, clubGameEntry: { from: previous, to: next, member: owner } }, "", location.href);
+      }
+      detailEntry = undefined;
       const previousSlot = owner && retainedSection(previous, owner);
       if (previousSlot) rememberNavigation("destination:" + previousSlot, previous);
       if (!catalogRoute(previous)) rememberNavigation("scroll:" + previous, window.scrollY);
@@ -306,14 +369,18 @@ function App() {
       if (!catalogRoute(route)) rememberNavigation("scroll:" + route, window.scrollY);
     };
     window.addEventListener("hashchange", change);
+    document.addEventListener("click", rememberEntry, true);
     // Capture the latest position before the navigation snapshot is written on pagehide.
     window.addEventListener("pagehide", savePosition, true);
-    return () => { window.removeEventListener("hashchange", change); window.removeEventListener("pagehide", savePosition, true); };
+    return () => { window.removeEventListener("hashchange", change); window.removeEventListener("pagehide", savePosition, true); document.removeEventListener("click", rememberEntry, true); };
   }, []);
   useLayoutEffect(() => {
-    if (route === "/") setHomeVisited(true);
     if (checking || member?.status !== "active" || manualPath.test(route)) return;
-    if (route === "/" && !homeFeedReady) return;
+    if (!routeSection) {
+      setHomeVisited(true);
+      // A deep link positions its own post. Restoring the route scroll would race it.
+      if (!homeFeedReady || new URLSearchParams(route.split("?")[1]).has("post")) return;
+    }
     const target = readNavigation<number>("scroll:" + route) ?? 0;
     let resize: ResizeObserver | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -338,7 +405,7 @@ function App() {
     window.addEventListener("pointerdown", stop, { once: true });
     window.addEventListener("wheel", stop, { once: true });
     return () => { cancelAnimationFrame(frame); stop(); window.removeEventListener("pointerdown", stop); window.removeEventListener("wheel", stop); };
-  }, [route, homeFeedReady, checking, member?.id, member?.status]);
+  }, [route, routeSection, homeFeedReady, checking, member?.id, member?.status]);
   useEffect(() => {
     if (!toast || celebrating) return;
     const timer = setTimeout(() => setToast(null), 4500);
@@ -396,7 +463,8 @@ function App() {
     const destination = (target: EventTarget | null) => {
       const link = target instanceof Element ? target.closest<HTMLAnchorElement>("a[href]") : null;
       const href = link?.getAttribute("href");
-      const name: MainScreen | undefined = href === "#/perfil/" + member.id ? "profile"
+      const name: MainScreen | undefined = link?.matches('[aria-current="page"]') ? undefined
+        : href === "#/perfil/" + member.id ? "profile"
         : href === "#/jogos" || href?.startsWith("#/jogos/") ? "games" : href === "#/clube" ? "club" : undefined;
       return { link, name };
     };
@@ -466,8 +534,10 @@ function App() {
       setLoggingOut(false);
     }
   }
-  const compose = useCallback((meeting?: number, game?: SharedGame) =>
-    setComposer({ meeting, game }), []);
+  const compose = useCallback((meeting?: number, game?: SharedGame) => {
+    composerOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setComposer({ meeting, game });
+  }, []);
   const sessionValue = useMemo(() => member ? { member, notify, playFeedback } : null, [member, notify, playFeedback]);
   const clubValue = useMemo(() => member ? ({
     member, people: directory.data ?? [], peopleById, games: gameOptions.items, gameOptions, version, refresh, notify, playFeedback, compose, updateAppearance,
@@ -522,7 +592,11 @@ function App() {
   const feature = pageFeature(route);
   const paused = feature && member.disabled?.includes(feature);
   const profileRoute = section === "perfil" && parts[2] !== "temas" && !paused;
+  const currentTab = ["clube", "encontros", "encontro", "calendario", "memorias"].includes(section) ? "clube"
+    : ["jogo", "ciclo"].includes(section) ? "jogos"
+    : section === "perfil" ? "perfil/" + member.id : section;
   const navigationHref = (href: string) => {
+    if (href === currentTab) return "#/" + href;
     const destination = "/" + href, slot = retainedSection(destination, member.id);
     return "#" + (slot ? readNavigation<string>("destination:" + slot) ?? destination : destination);
   };
@@ -547,7 +621,9 @@ function App() {
             className="nav-publish"
             aria-haspopup="dialog"
             aria-expanded={composer !== null}
-            onClick={() => {
+            onClick={event => {
+              composerOpener.current = event.currentTarget;
+              event.currentTarget.focus({ preventScroll: true });
               setComposer({});
               publicationPicker.current?.click();
             }}
@@ -560,20 +636,13 @@ function App() {
           <a
             key={href}
             href={navigationHref(href)}
-            aria-current={
-              (
-                href === ""
-                  ? section === ""
-                  : href === "clube"
-                    ? ["clube", "encontros", "encontro", "calendario", "memorias"].includes(section)
-                    : section === href.split("/")[0] ||
-                    (section === "ciclo" && href === "jogos") ||
-                    (section === "jogo" && href === "jogos") ||
-                    (section === "encontro" && href === "encontros")
-              )
-                ? "page"
-                : undefined
-            }
+            aria-current={href === currentTab ? "page" : undefined}
+            onClick={event => {
+              if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+              if (route !== "/" + href && !(href === "jogos" && catalogRoute(route))) return;
+              event.preventDefault();
+              window.scrollTo(0, 0);
+            }}
           >
             <Icon name={icon} />
             <span>{label}</span>
@@ -688,9 +757,9 @@ function App() {
             </div>
           </header>
           <div className={"content-grid " + (section ? "single-page" : "home-grid")}>
-            {homeVisited && <main id={section ? undefined : "main-content"} tabIndex={-1} className="route-content home-route" hidden={!!section}>
+            {(!section || homeVisited) && <main id={section ? undefined : "main-content"} tabIndex={-1} className="route-content home-route" hidden={!!section}>
               <Home active={!section} visibleHeadings={appearance.consoleTheme === "megadrive"} focus={focus} focusComment={focusComment}
-                onCompose={() => setComposer({})} onReady={() => setHomeFeedReady(true)} />
+                onCompose={() => compose()} onReady={() => setHomeFeedReady(true)} />
             </main>}
             <PersistentSections route={route} member={member.id} paused={!!paused}
               onClickCapture={event => { if (event.target instanceof Element && event.target.closest(".tabs a, .tabs button")) playFeedback("select"); }}
@@ -774,7 +843,7 @@ function App() {
           setComposer({ files });
         }} />
       {composer && (
-        <Suspense fallback={null}><Composer key={composer.files ? "selected-files" : "gallery"} meeting={composer.meeting} game={composer.game} initialFiles={composer.files} close={() => setComposer(null)} /></Suspense>
+        <Suspense fallback={null}><Composer key={composer.files ? "selected-files" : "gallery"} meeting={composer.meeting} game={composer.game} initialFiles={composer.files} registerBack={registerComposerBack} close={closeComposer} /></Suspense>
       )}
       {toast && !celebrating && (
         <div key={toast.message} data-reward={toast.cue === "celebrate" || toast.cue === "level"} className={toast.cue === "max-level" ? "toast max-level-toast" : "toast"} role="status">

@@ -141,7 +141,7 @@ export function PollCard({ poll: p }: { poll: Poll }) {
             )}
         </div>
       ))}
-      {!results.loading && !results.data?.options.length && (
+      {!results.loading && !results.error && results.data && !results.data.options.length && (
         <p className="muted">
           Ainda estamos esperando as primeiras indicações.
         </p>

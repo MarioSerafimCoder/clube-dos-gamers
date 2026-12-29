@@ -32,7 +32,7 @@ test("Publicação de texto percorre galeria e finalização", async ({ page, ba
   });
   await expect(steps.locator('[aria-current="step"]')).toHaveText("Galeria");
   await expect(steps.getByRole("listitem")).toHaveText(["Galeria", "Edição", "Finalização"]);
-  await dialog.getByRole("button", { name: "Avançar" }).click();
+  await dialog.getByRole("button", { name: "Escrever sem foto" }).click();
   await expect(steps.locator('[aria-current="step"]')).toHaveText("Finalização");
   const body = dialog.getByLabel("O que você anda jogando?");
   await body.fill(text);
@@ -41,7 +41,7 @@ test("Publicação de texto percorre galeria e finalização", async ({ page, ba
   expect(writes).toEqual([]);
   await dialog.getByRole("button", { name: "Voltar" }).click();
   await expect(steps.locator('[aria-current="step"]')).toHaveText("Galeria");
-  await dialog.getByRole("button", { name: "Avançar" }).click();
+  await dialog.getByRole("button", { name: "Escrever sem foto" }).click();
   await expect(body).toHaveValue(text);
   await expect(dialog.getByLabel("Link (opcional)")).toHaveValue("https://example.test/jogo");
   await dialog.getByRole("button", { name: "Link", exact: true }).click();

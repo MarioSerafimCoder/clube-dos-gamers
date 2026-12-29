@@ -1,5 +1,27 @@
 # Experiência do Clube dos Gamers
 
+## Descoberta de funções no celular
+
+Opções do perfil oferece acesso direto à edição, às configurações da conta e aos temas, com as ações de administração e instalação condicionadas ao perfil e ao dispositivo. A aba Acervo reúne Meus jogos, Cartas e Listas. Jogos distingue Meus jogos do Acervo do clube.
+
+Os estados vazios das publicações próprias, do acervo e das memórias oferecem uma ação contextual para iniciar uma publicação, explorar jogos ou consultar os encontros. Os controles frequentes do feed, dos comentários e das notificações usam alvos de toque de pelo menos 44 px no celular.
+
+## Navegação e conversas no celular
+
+Ao mudar de área pela barra principal, a última subseção fica disponível no retorno. Tocar na aba ativa leva à raiz da área. Na raiz, outro toque sobe ao topo e respeita a preferência de movimento reduzido. Criar continua abrindo o editor.
+
+Links de publicações funcionam mesmo na primeira abertura do feed. Quando o destino inclui um comentário, o painel abre na conversa e destaca a mensagem. Se ela estiver fora da primeira página, a consulta inclui também o contexto necessário. A paginação continua a partir da página regular. Uma mensagem removida recebe um aviso de indisponibilidade.
+
+No celular, o histórico da conversa rola separado do campo de escrita. Responder foca o campo e identifica o destinatário. Somente menções selecionadas que continuam no texto acompanham o envio. Depois da confirmação da exclusão, o comentário e suas respostas saem da tela, inclusive das cópias temporárias.
+
+## Criação, fichas e encontros
+
+Criar mantém o seletor de fotos e oferece Escrever sem foto quando a galeria está vazia. Voltar percorre as etapas do editor antes de retornar à tela de origem, preservando o rascunho durante a edição. O formulário valida os dados antes de enviar imagens e apresenta orientações em português.
+
+O retorno da ficha de jogo recupera a origem quando a ficha foi aberta por uma ligação interna. O acesso direto apresenta o destino padrão Jogos. No Player Lobby, os controles de check-in e início de turno aparecem antes das mesas, conforme a etapa do encontro e as permissões do integrante. Os rótulos distinguem confirmação do evento, intenção individual e presença validada.
+
+A retentativa do acervo pessoal recupera a consulta que falhou. A indicação permite repetir a página de jogos indisponível, e mensagens de encerramento e vazio dependem de uma resposta válida. Votações abertas aparecem antes do histórico.
+
 Na preparação do Encontro 001, a Central diferencia intenções de comparecimento de presenças validadas, informa a participação nas indicações e oferece o álbum diretamente durante o encontro. O feed identifica e vincula os comunicados oficiais à ficha do encontro. Semelhantes na IGDB encaminham à ficha para verificar elegibilidade. Os estados selecionados de curtida e salvamento conservam as cores rosa e verde aprovadas nos temas, com rótulos acessíveis.
 
 ## Revisão UX/UI de 19/12/2026

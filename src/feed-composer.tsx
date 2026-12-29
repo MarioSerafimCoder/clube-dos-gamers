@@ -1,5 +1,5 @@
-import { lazy, Suspense, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
-import { post as postSchema } from "../shared/contracts";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { note, post as postSchema, url as linkSchema } from "../shared/contracts";
 import { api, type Game } from "./api";
 import { useClub, type SharedGame } from "./context";
 import { ActionForm, Field, Icon, Modal, TextArea } from "./ui";
@@ -53,11 +53,13 @@ export function Composer({
   initialFiles,
   meeting,
   game,
+  registerBack,
 }: {
   initialFiles?: File[];
   close: () => void;
   meeting?: number;
   game?: SharedGame;
+  registerBack?: (handler: (() => boolean) | null) => void;
 }) {
   const { games, people, member, notify } = useClub();
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
@@ -69,6 +71,9 @@ export function Composer({
     [showMentions, setShowMentions] = useState(false), [showSpoiler, setShowSpoiler] = useState(false),
     [discardOpen, setDiscardOpen] = useState(false), [catalogOpen, setCatalogOpen] = useState(false);
   const [selectedGame, selectGame] = useState<Game | null>(null);
+  const [mentions, setMentions] = useState<string[]>([]);
+  const [spoiler, setSpoiler] = useState(false);
+  const [linkTouched, setLinkTouched] = useState(false);
   const [step, setStep] = useState<"gallery" | "edit" | "finish">(initialFiles?.length ? "edit" : "gallery");
   const [activeImage, setActiveImage] = useState(0), [editing, setEditing] = useState(false), [imageError, setImageError] = useState("");
   const [crops, setCrops] = useState<CropSettings[]>(() => (initialFiles ?? []).map(() => ({ ...initialCrop })));
@@ -100,6 +105,18 @@ export function Composer({
       stepHeading.current?.focus();
     }
   }, [step]);
+  const goBack = useCallback(() => {
+    if (busy || editing) return true;
+    if (discardOpen) { setDiscardOpen(false); return true; }
+    if (step === "gallery") return false;
+    setImageError("");
+    setStep(step === "finish" && files.length ? "edit" : "gallery");
+    return true;
+  }, [step, files.length, discardOpen, busy, editing]);
+  useEffect(() => {
+    registerBack?.(goBack);
+    return () => registerBack?.(null);
+  }, [registerBack, goBack]);
   function addFiles(incoming: File[]) {
     if (incoming.length + files.length > 4) {
       setImageError("Escolha até quatro fotos.");
@@ -237,6 +254,11 @@ export function Composer({
       setImageError("Não foi possível girar a foto. Tente outra imagem.");
     } finally { setEditing(false); }
   }
+  const bodyError = note.safeParse(draft).success ? "" : "O texto pode ter até 3.000 caracteres.";
+  const linkError = showLink && link.trim() && !linkSchema.safeParse(link.trim()).success
+    ? "Informe um endereço completo iniciado por http:// ou https://, com até 1.500 caracteres." : "";
+  const mentionsError = showMentions && (mentions.length > 10 || mentions.some(id => id.length > 80))
+    ? "Escolha até dez integrantes." : "";
   const disabled = !draft.trim() && !files.length && !(showLink && link.trim());
   const sending = uploadProgress !== null && uploadProgress < 1 ? Math.floor(uploadProgress * 100) + "%" : "Enviando…";
   const bounds = cropBounds(crop, imageSize.width, imageSize.height);
@@ -273,7 +295,7 @@ export function Composer({
           if (publishFiles.length > 4) throw Error("Escolha até quatro imagens");
           const input = {
             body: String(d.get("body") ?? ""),
-            link: d.get("link") || null,
+            link: String(d.get("link") ?? "").trim() || null,
             game: game?.provider === "club" ? game.id : Number(d.get("game")) || null,
             externalGame: game?.provider === "igdb" ? { provider: "igdb" as const, id: game.id } : undefined,
             meeting,
@@ -281,8 +303,13 @@ export function Composer({
             mentions: d.getAll("mentions").map(String),
             images: [] as number[],
           };
-          if (!input.body && !input.link && !files.length)
-            throw Error("Escreva algo ou adicione uma foto");
+          // Validate all publication fields before sending any media. The real image IDs
+          // are assigned by the upload endpoint only after this local check succeeds.
+          const validation = postSchema.safeParse({ ...input, images: publishFiles.map((_, index) => index + 1) });
+          if (!validation.success) {
+            setLinkTouched(true);
+            throw Error("Revise os detalhes da publicação antes de compartilhar.");
+          }
           try {
             const fields = JSON.stringify(input);
             if (!submission.current || submission.current.fields !== fields || submission.current.files !== publishFiles) {
@@ -325,6 +352,7 @@ export function Composer({
           </h3>
           {step === "gallery" && <section className="composer-gallery" aria-label="Galeria">
             <p className="muted">Adicione até quatro fotos do dispositivo ou continue com texto.</p>
+            {draft.trim() && <p className="composer-hint">Seu rascunho de texto será retomado ao continuar.</p>}
             <label className="composer-picker">
               <Icon name="photo" /><strong>Selecionar fotos</strong><span>Até 12 MiB por foto</span>
               <input aria-label="Adicionar fotos" type="file" accept="image/*" multiple disabled={files.length >= 4}
@@ -398,16 +426,24 @@ export function Composer({
                 : <img src={outputPreviews?.urls[0] ?? previews[0]} alt="Prévia da publicação" />}
               <span>{previews.length} {previews.length === 1 ? "foto selecionada" : "fotos selecionadas"}</span>
             </div>}
-            <TextArea label="O que você anda jogando?" name="body" defaultValue={draft}
+            <TextArea label="O que você anda jogando?" name="body" value={draft} aria-invalid={Boolean(bodyError)}
+              aria-describedby={bodyError ? "composer-body-error" : "composer-body-limit"}
               onChange={event => { setDraft(event.currentTarget.value); saveFeedDraft(member.id, event.currentTarget.value); }}
               placeholder="Uma descoberta, uma lembrança, aquela fase impossível…" />
+            <small id="composer-body-limit" className="composer-hint">{draft.length.toLocaleString("pt-BR")} de 3.000 caracteres</small>
+            {bodyError && <p id="composer-body-error" role="alert" className="composer-error">{bodyError}</p>}
             <div className="composer-toolbar" aria-label="Adicionar à publicação">
               {!game && <button type="button" className="composer-tool" aria-pressed={showGame} onClick={() => setShowGame(value => !value)}><Icon name="game" /><span>Jogo</span></button>}
               <button type="button" className="composer-tool" aria-pressed={showLink} onClick={() => setShowLink(value => !value)}><Icon name="link" /><span>Link</span></button>
               <button type="button" className="composer-tool" aria-pressed={showMentions} onClick={() => setShowMentions(value => !value)}><Icon name="people" /><span>Mencionar</span></button>
               <button type="button" className="composer-tool" aria-pressed={showSpoiler} onClick={() => setShowSpoiler(value => !value)}><Icon name="more" /><span>Spoiler</span></button>
             </div>
-            {showLink && <Field label="Link (opcional)" name="link" type="url" value={link} onChange={event => setLink(event.currentTarget.value)} placeholder="https://" />}
+            {showLink && <>
+              <Field label="Link (opcional)" name="link" type="text" inputMode="url" autoCapitalize="none" value={link}
+                aria-invalid={Boolean(linkError && linkTouched)} aria-describedby={linkError && linkTouched ? "composer-link-error" : undefined}
+                onBlur={() => setLinkTouched(true)} onChange={event => setLink(event.currentTarget.value)} placeholder="https://" />
+              {linkError && linkTouched && <p id="composer-link-error" role="alert" className="composer-error">{linkError}</p>}
+            </>}
             {showGame && <><label>
               Jogo relacionado
               <select name="game" value={selectedGame?.id ?? ""} onChange={event => selectGame(games.find(g => g.id === Number(event.target.value)) ?? null)}>
@@ -420,15 +456,22 @@ export function Composer({
             <details onToggle={event => setCatalogOpen(event.currentTarget.open)}><summary>Buscar jogo na IGDB</summary>{catalogOpen && <Suspense fallback={<span className="muted">Carregando busca…</span>}><CatalogSearch onImport={selectGame} /></Suspense>}</details></>}
             {game && <p className="muted small">Jogo relacionado <strong>{game.title}</strong></p>}
             {showMentions && <details open><summary>Mencionar integrantes</summary>
-              {people.filter(p => p.id !== member.id).map(p => <label className="check" key={p.id}><input type="checkbox" name="mentions" value={p.id} />{p.name}</label>)}
+              <small id="composer-mentions-limit" className="composer-hint">{mentions.length} de 10 integrantes</small>
+              {people.filter(p => p.id !== member.id).map(p => <label className="check" key={p.id}><input type="checkbox" name="mentions" value={p.id}
+                checked={mentions.includes(p.id)} aria-describedby={mentionsError ? "composer-mentions-error" : "composer-mentions-limit"}
+                onChange={event => {
+                  const checked = event.currentTarget.checked;
+                  setMentions(current => checked ? [...current, p.id] : current.filter(id => id !== p.id));
+                }} />{p.name}</label>)}
+              {mentionsError && <p id="composer-mentions-error" role="alert" className="composer-error">{mentionsError}</p>}
             </details>}
-            {showSpoiler && <label className="check"><input type="checkbox" name="spoiler" /> Contém spoilers — ocultar até a pessoa revelar</label>}
+            {showSpoiler && <label className="check"><input type="checkbox" name="spoiler" checked={spoiler} onChange={event => setSpoiler(event.currentTarget.checked)} /> Contém spoilers — ocultar até a pessoa revelar</label>}
           </section>
           {imageError && <p role="alert" className="composer-error">{imageError}</p>}
           {uploadProgress !== null && <label>Enviando imagens <progress value={uploadProgress} max={1} /></label>}
           <div className="composer-step-actions">
-            {step !== "gallery" && <button type="button" className="secondary" onClick={() => { setImageError(""); setStep(step === "finish" && files.length ? "edit" : "gallery"); }}>Voltar</button>}
-            {step === "gallery" && <button type="button" className="primary" onClick={() => { setActiveImage(0); setStep(files.length ? "edit" : "finish"); }}>Avançar</button>}
+            {step !== "gallery" && <button type="button" className="secondary" onClick={goBack}>Voltar</button>}
+            {step === "gallery" && <button type="button" className="primary" onClick={() => { setActiveImage(0); setStep(files.length ? "edit" : "finish"); }}>{files.length ? "Avançar" : "Escrever sem foto"}</button>}
             {step === "edit" && <button type="button" className="primary" disabled={editing} onClick={() => void advanceWithCrops()}>Avançar</button>}
             {step === "finish" && <button type="submit" className="primary composer-publish" disabled={busy || disabled} aria-busy={busy}>{busy ? sending : "Compartilhar"}</button>}
           </div>

@@ -310,7 +310,7 @@ test("o acervo mantém favorito e avaliação após recarregar", async ({ page }
   page.on("request", request => {
     if (new URL(request.url()).pathname === "/api/game-lists") listReads.push(request.url());
   });
-  await page.getByRole("link", { name: "Listas de jogos", exact: true }).click();
+  await page.getByRole("link", { name: "Listas", exact: true }).click();
   await expect(page.getByText("Nenhuma lista nesta seção.")).toBeVisible();
   expect(listReads).toHaveLength(0);
 });

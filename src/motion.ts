@@ -6,33 +6,49 @@ export const scrollMotion = () => reducedMotion() ? "instant" : "smooth";
 
 export function enterRoute(previous: string, next: string) {
   const main = document.getElementById("main-content");
-  if (!main || reducedMotion() || previous === next) return;
+  if (!main) return;
+  delete main.dataset.entry;
+  if (reducedMotion() || previous === next) return;
   const detail = /^\/(jogo|ciclo|encontro|configuracoes|notificacoes|admin)(\/|$)|\/temas$|[?&]post=/;
   main.dataset.entry = detail.test(next) ? "detail" : detail.test(previous) ? "back" : "tab";
+  let active = true;
   const clear = (event: AnimationEvent) => {
     if (event.target === main && event.animationName.startsWith("route-")) cleanup();
   };
   function cleanup() {
-    if (!main) return;
+    if (!active || !main) return;
+    active = false;
     main.removeEventListener("animationend", clear);
     main.removeEventListener("animationcancel", clear);
     delete main.dataset.entry;
   }
-  main.addEventListener("animationend", clear);
-  main.addEventListener("animationcancel", clear);
+  // The browser also reports when the style suppresses an animation entirely.
+  if (main.getAnimations) {
+    const entry = main.getAnimations().find(a => "animationName" in a &&
+      typeof a.animationName === "string" && a.animationName.startsWith("route-"));
+    if (entry) entry.finished.then(cleanup, cleanup);
+    else cleanup();
+  } else if (getComputedStyle(main).animationName === "none") cleanup();
+  else {
+    main.addEventListener("animationend", clear);
+    main.addEventListener("animationcancel", clear);
+  }
   return cleanup;
 }
 
 // Keep the real panel mounted until its exit ends. Cancellation (including
 // a change of motion preference) must never leave the controls locked.
 export function dismissPanel(node: HTMLElement | null, close: () => void) {
+  if (node?.dataset.leaving) return;
   if (!node || reducedMotion()) return close();
-  if (node.dataset.leaving) return;
   node.dataset.leaving = "true";
+  node.inert = true;
   const exit = node.getAnimations?.().find(a => "animationName" in a && a.animationName === "panel-out");
   const finish = () => {
     if (!node.isConnected || !node.dataset.leaving) return;
     delete node.dataset.leaving;
+    node.inert = false;
+    node.style.removeProperty("translate");
     close();
   };
   if (exit) exit.finished.then(finish, finish);
@@ -56,6 +72,10 @@ export function usePanel<T extends HTMLElement>(close: () => void) {
       // dismissal now so the retained screen cannot reopen a stale dialog.
       const leaving = !!panel.dataset.leaving;
       delete panel.dataset.leaving;
+      delete panel.dataset.dragging;
+      swipe.current = null;
+      panel.inert = false;
+      panel.style.removeProperty("translate");
       if (leaving) close();
       if (panel instanceof HTMLDialogElement) {
         panel.close();
@@ -77,7 +97,8 @@ export function usePanel<T extends HTMLElement>(close: () => void) {
   };
   const drag = {
     onPointerDown(event: PointerEvent<HTMLElement>) {
-      if (!event.isPrimary || event.button !== 0 || (event.target as Element).closest("button, a, input")) return;
+      if (!event.isPrimary || event.button !== 0 || ref.current?.dataset.leaving ||
+          (event.target as Element).closest("button, a, input, select, textarea, summary")) return;
       if (ref.current) ref.current.dataset.dragging = "true";
       swipe.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
       event.currentTarget.setPointerCapture(event.pointerId);

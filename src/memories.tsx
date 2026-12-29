@@ -111,7 +111,10 @@ export default function MemoriesPage({ selected }: { selected?: string }) {
     </Modal>}
     <ErrorBox error={options.error} retry={options.retry} /><ErrorBox error={page.error} retry={page.retry} /><ErrorBox error={album.error} retry={album.retry} />
     {page.loading && <Loading />}
-    {!page.error && !page.loading && !items.length && <Empty icon="photo">{filters ? "Nenhuma foto corresponde aos filtros." : "As fotos publicadas no feed ou em encontros aparecem aqui."}</Empty>}
+    {!page.error && !page.loading && page.data && !items.length && <Empty icon="photo" action={filters ? undefined :
+      selected ? <a className="button secondary" href="#/memorias">Ver galeria</a> :
+        <a className="button secondary" href="#/encontros">Ver encontros</a>}>
+      {filters ? "Nenhuma foto corresponde aos filtros." : "As fotos publicadas no feed ou em encontros aparecem aqui."}</Empty>}
     {[...groups].map(([label, entries]) => <section key={label} aria-label={label || "Fotografias do álbum"}>
       {label && <h3>{label}</h3>}
       <div className="memory-grid">

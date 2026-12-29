@@ -29,7 +29,7 @@ async function capture(page: Page, name: string) {
 }
 async function album(page: Page) {
   await page.goto("/#/perfil/cards-qa/acervo");
-  await page.getByRole("button", { name: "Minha coleção de cartas" }).click();
+  await page.getByRole("button", { name: "Cartas", exact: true }).click();
   return page.getByRole("dialog", { name: "Minha coleção de cartas" });
 }
 async function fixture(page: Page, appearance: Partial<Appearance> = {}) {
@@ -89,7 +89,7 @@ test("reabrir o álbum na mesma sessão reaproveita as artes já carregadas", as
   expect(state.artReads).toBe(1);
   await dialog.getByRole("button",{name:"Fechar",exact:true}).click();
   await expect(dialog).toHaveCount(0);
-  await page.getByRole("button",{name:"Minha coleção de cartas"}).click();
+  await page.getByRole("button",{name:"Cartas", exact:true}).click();
   await expect.poll(() => art.evaluate((image:HTMLImageElement)=>image.complete && image.naturalWidth>0)).toBe(true);
   expect(state.artReads).toBe(1);
 });
@@ -162,7 +162,7 @@ test("álbum vazio e bloqueado em 320, 390 e 430 px nos temas existentes", async
   for (const appearance of variants) {
     state.appearance = { ...defaultAppearance, ...appearance };
     await page.reload();
-    await page.getByRole("button", { name: "Minha coleção de cartas" }).click();
+    await page.getByRole("button", { name: "Cartas", exact: true }).click();
     await expect(page.getByText("Bloqueada", { exact: true })).toHaveCount(2);
     for (const width of [320, 390, 430]) {
       await page.setViewportSize({ width, height: 844 });
@@ -257,7 +257,7 @@ test("coleção e detalhe acompanham as seis identidades em claro e escuro", asy
       await page.setViewportSize({ width: 390, height: 844 });
       await page.goto("/#/perfil/cards-qa/acervo");
       await page.reload();
-      await page.getByRole("button", { name: "Minha coleção de cartas" }).click();
+      await page.getByRole("button", { name: "Cartas", exact: true }).click();
       const dialog = page.getByRole("dialog", { name: "Minha coleção de cartas" });
       await expect(page.locator("html")).toHaveAttribute("data-console-theme", consoleTheme ?? "modern");
       await expect(page.locator("html")).toHaveAttribute("data-appearance-mode", mode);
@@ -471,7 +471,7 @@ test("perspectiva autorizada continua ativa após recarregar e respeita moviment
   await expect(page.getByText("1 de 2 edições colecionadas")).toBeVisible();
   state.page = { ...state.page, cards: [owned, other], collected: 1 };
   await page.reload();
-  await page.getByRole("button", { name: "Minha coleção de cartas" }).click();
+  await page.getByRole("button", { name: "Cartas", exact: true }).click();
   await page.getByRole("button", { name: /Luma/ }).click();
   await expect(card).toBeVisible();
   await expect(page.getByRole("button", { name: motionButton })).toHaveCount(0);
@@ -497,7 +497,7 @@ test("arrastar inclina sem virar e o toque breve vira com sensor recusado", asyn
   await page.getByRole("button", { name: motionButton }).click();
   await expect(page.getByRole("button", { name: motionButton })).toHaveCount(0);
   await page.reload();
-  await page.getByRole("button", { name: "Minha coleção de cartas" }).click();
+  await page.getByRole("button", { name: "Cartas", exact: true }).click();
   await page.getByRole("button", { name: /Luma/ }).click();
   const card = page.getByRole("button", { name: /da carta Luma/ });
   await expect(card).toBeVisible();
@@ -555,7 +555,7 @@ test("resgate atualiza também a página de edições anteriores em memória ap�
   await older.click();
   await expect(dialog.getByText("Edição 087")).toBeVisible();
   await dialog.getByLabel("Fechar", { exact: true }).click();
-  await page.getByRole("button", { name: "Minha coleção de cartas" }).click();
+  await page.getByRole("button", { name: "Cartas", exact: true }).click();
   await manual(page);
   await dialog.getByRole("button", { name: "Guardar no álbum" }).click();
   await expect(dialog.locator("button.collectible-tile")).toHaveCount(0);
@@ -624,7 +624,7 @@ test("administração real do D1 local emite, exporta, resgata e mantém a carta
   const profile = "/#/perfil/" + id;
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto(profile + "/acervo");
-  const open = page.getByRole("button", { name: "Minha coleção de cartas" });
+  const open = page.getByRole("button", { name: "Cartas", exact: true });
   await open.click();
   await expect(page.locator(".collectible-locked")).toHaveCount(1);
   await page.getByRole("button", { name: "Digitar código manualmente" }).click();

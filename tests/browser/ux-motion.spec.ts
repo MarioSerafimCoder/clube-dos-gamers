@@ -29,7 +29,7 @@ test("Publicar acompanha o envio lento, impede repetição e recupera após falh
       route.fulfill({ status: 201, json: { id: 1 } });
   });
   await openCreate(page, () => page.locator(".bottom-nav .nav-publish").click());
-  await page.getByRole("button", { name: "Avançar" }).click();
+  await page.getByRole("button", { name: "Escrever sem foto" }).click();
   const submit = page.locator(".composer-publish");
   const body = page.locator(".composer-form textarea");
   await expect(submit).toBeDisabled();

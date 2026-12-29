@@ -1,5 +1,27 @@
 # Estado do Clube dos Gamers
 
+## Versão móvel · fases 1 a 4
+
+As quatro fases da UX móvel usam componentes compartilhados pelos temas. Os testes móveis foram executados no Arcade Moderno em Chromium e WebKit. A suíte local passou 156/156, com typecheck e lint aprovados. Não houve homologação física.
+
+O proprietário confirmou a checagem de consumo para esta publicação. O escopo mantém o Worker, o D1 e os ativos existentes, sem novos serviços, migrations ou upgrades. A consulta contextual de comentários pode ler o comentário e seu contexto junto da página existente. Os controles de consumo permanecem ativos.
+
+
+## Fase 4 da UX móvel · alteração local
+
+As transições compartilhadas preservam a posição dos controles no celular. O feedback de toque, o movimento reduzido e a restauração de foco ao fechar comentários foram refinados para todos os temas. Os testes móveis ficaram restritos ao Arcade Moderno.
+
+Lint, typecheck e 156 testes locais passaram. Os 12 cenários móveis em Chromium e WebKit passaram, um deles após reteste. O ensaio no iPhone foi interrompido a pedido do proprietário e não constitui homologação física. Sem publicação ou novos serviços. O escopo reutiliza os recursos existentes e não acrescenta consumo remoto.
+
+
+## Descoberta de funções e alvos de toque · alteração local
+
+A terceira fase da auditoria móvel simplifica as opções do perfil, distingue o acervo do clube dos jogos pessoais e oferece ações nos estados vazios. Os controles frequentes de publicações, comentários, reações e filtros de notificações têm alvos de toque ampliados. As alterações são compartilhadas pelos temas e reutilizam os fluxos e serviços existentes.
+
+## Fluxos móveis de criação, retorno e encontro · alteração local
+
+A segunda fase da auditoria móvel oferece escrita sem foto, validação de campos antes do envio de imagens e retorno entre as etapas do editor pelo histórico. As fichas do catálogo recuperam a origem de navegação interna. O Player Lobby apresenta check-in e início de turno antes das mesas. As retentativas de acervo e indicação recuperam a consulta afetada, e as votações abertas precedem o histórico carregado. As mudanças são compartilhadas pelas aparências e reaproveitam as APIs existentes.
+
 ## Recorte por gesto · alteração local
 
 Na edição da publicação, a foto ocupa uma moldura fixa e pode ser arrastada diretamente. Dois dedos ajustam o zoom. Há controles de zoom, proporção e teclado para alternativas acessíveis. Avançar gera o recorte mostrado e Voltar preserva o enquadramento de cada foto. A mudança reutiliza o processamento local existente e não acrescenta serviços ou dependências.

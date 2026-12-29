@@ -226,7 +226,7 @@ test("Clube prioriza decisões abertas e mantém respostas acessíveis", async (
   });
   await page.goto("/#/clube");
   const first = page.locator(".club-activity").first();
-  await expect(first.getByRole("link", {name: "Confirmar presença"})).toHaveClass(/primary/);
+  await expect(first.getByRole("link", {name: "Confirmar intenção"})).toHaveClass(/primary/);
   const voting = page.locator(".club-activity").filter({ has: page.getByRole("heading", { name: "Escolha do mês" }) });
   await expect(first.getByText("1 intenção de comparecer")).toBeVisible();
   await expect(voting.getByText(/1 jogo indicado · 1 integrante/)).toBeVisible();

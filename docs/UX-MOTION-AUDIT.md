@@ -1,5 +1,11 @@
 # Clube dos Gamers — auditoria de movimento e interação
 
+## Refinamento móvel da fase 4
+
+As transições móveis preservam a posição dos alvos durante a mudança de rota. O feedback dos controles usa os estados visuais de seleção e envio, com movimento reduzido respeitado tanto pelo sistema quanto pelas preferências do clube. Fechar a conversa devolve o foco ao botão de comentários quando ele permanece na tela.
+
+Na homologação física, conferir primeiro a navegação com gesto Voltar, a abertura e o fechamento da conversa, a escrita com o teclado virtual, a pressão rápida nos botões de curtir e salvar e a abertura da carteirinha. Fazer a mesma verificação com movimento reduzido, depois com a PWA instalada. Registrar o modelo do aparelho e a versão do navegador.
+
 14/12/2026 · Base conferida em origin/main, 8dcd13b7. Prioridade para telas de celular.
 
 ## Impacto e limites

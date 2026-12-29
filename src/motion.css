@@ -11,10 +11,26 @@
 }
 
 button, .button, summary, .tabs a, .bottom-nav a, .side-nav a {
-  transition: transform var(--motion-press) var(--motion-ease), opacity var(--motion-quick), border-color var(--motion-quick);
+  transition: transform var(--motion-press) var(--motion-ease), opacity var(--motion-quick), border-color var(--motion-quick), filter var(--motion-press);
 }
-:where(button:enabled, .button, summary, .tabs a, .bottom-nav a, .side-nav a):active {
-  transform: scale(.97);
+@media (min-width: 768px) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  :where(:root:not([data-reduced-motion="true"])) :where(button:enabled, .button, summary, .tabs a, .bottom-nav a, .side-nav a):active {
+    transform: scale(.97);
+  }
+}
+@media (max-width: 767px), (pointer: coarse) {
+  :where(button:enabled, .button, summary, .tabs a, .bottom-nav a, .side-nav a):active {
+    filter: brightness(.9);
+  }
+  /* Preserve the painted and interactive bounds during the themed key press. */
+  :is(.profile-actions button, .profile-achievement-button, .credential-actions button):active {
+    transform: none !important;
+  }
+  :is(.secondary, .primary, .tabs a, .bottom-nav a, .nav-publish, .profile-history-link,
+      .credential-actions button, .profile-navigation a, .publication-tabs a, .quick-action):active {
+    translate: none !important;
+  }
+  :root[data-console-theme] { --response: appear !important; }
 }
 button:disabled { cursor: not-allowed; opacity: .55; }
 button[aria-busy="true"], form[aria-busy="true"] > .primary { cursor: progress; opacity: .78; }
@@ -34,6 +50,11 @@ progress::-webkit-progress-value { transition: width var(--motion-normal) var(--
 main[data-entry] { animation: route-tab var(--motion-navigation) var(--motion-ease); }
 main[data-entry="detail"] { animation-name: route-detail; }
 main[data-entry="back"] { animation-name: route-back; }
+@media (max-width: 767px), (pointer: coarse) {
+  main[data-entry], main[data-entry="detail"], main[data-entry="back"] {
+    animation: route-tab var(--motion-quick) var(--motion-ease);
+  }
+}
 :is(.side-nav,.bottom-nav) a[aria-current="page"] svg { animation: unlock var(--motion-pulse) var(--motion-ease); }
 :is(.side-nav,.bottom-nav) a[aria-current="page"] span,
 .tabs :is([aria-current="page"],[aria-pressed="true"],[aria-selected="true"]) {
@@ -42,8 +63,11 @@ main[data-entry="back"] { animation-name: route-back; }
   animation: appear var(--motion-navigation) ease-out;
 }
 details[open] > :not(summary) { animation: rise var(--motion-quick) var(--motion-ease); }
-@keyframes panel-in { from { opacity: .5; transform: translateY(16px); } }
-@keyframes panel-out { to { opacity: 0; transform: translateY(20px); } }
+@media (max-width: 767px), (pointer: coarse) {
+  details[open] > :not(summary) { animation-name: appear; }
+}
+@keyframes panel-in { from { opacity: .8; } }
+@keyframes panel-out { to { opacity: 0; } }
 dialog[open], .comments { transition: translate var(--motion-normal) var(--motion-ease); animation: panel-in var(--motion-panel) var(--motion-ease); }
 dialog[data-dragging], .comments[data-dragging] { transition: none; }
 dialog[open][data-leaving], .comments[data-leaving] {

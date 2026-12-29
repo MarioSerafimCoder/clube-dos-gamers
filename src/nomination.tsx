@@ -127,20 +127,23 @@ export function NominationPicker({ details, close }: { details?: PollDetails; cl
   const { version, member } = useClub();
   const query = useMonthlyNominations();
   const poll = details ?? query?.data;
+  const open = !!poll && poll.status === "open" && poll.opens <= Date.now() / 1000 && poll.closes > Date.now() / 1000;
   const [catalogOpen, setCatalogOpen] = useState(false);
   const [selected, setSelected] = useState<Game | null>(null);
-  const games = useGameOptions(Boolean(poll), version);
+  const games = useGameOptions(open, version);
   const options = games.items;
   const nomineeId = selected?.id ?? "";
-  const saved = useQuery<import("../shared/collection").CollectionPage>(poll && !member.disabled?.includes("personal") ? "/collection?filter=want&counts=0" : null);
+  const saved = useQuery<import("../shared/collection").CollectionPage>(open && !member.disabled?.includes("personal") ? "/collection?filter=want&counts=0" : null);
   const mine = poll?.options.filter(option => option.member === member.id) ?? [];
   return <Modal title={mine.length >= 3 ? "Gerenciar minhas 3 indicações" : "Indicar um jogo"} close={close} className="club-dialog">
-    <ErrorBox error={query?.error} retry={query?.retry} />
+    {!details && <ErrorBox error={query?.error} retry={query?.retry} />}
     <ErrorBox error={games.error} retry={games.retry} />
-    {!poll && query?.loading ? <Loading /> : !poll ? <p>As indicações estão encerradas.</p> : <>
+    {!details && query?.error && !open ? null : !poll && query?.loading ? <Loading /> : !open ? <p>As indicações estão encerradas.</p> : <>
       {mine.length > 0 && <><h3>Minhas indicações</h3><ul>{mine.map(option => <li key={option.id} className="list-row nomination-preview"><GameCover title={option.title} cover={json<GameDetails>(option.details, {}).cover} allowProxy={false} /><span>{option.title}</span><NominateGame game={{ provider: "club", id: option.game }} details={poll} compact /></li>)}</ul>
         {mine.length >= 3 && <p>Escolha um novo jogo para substituir uma indicação.</p>}</>}
+      <ErrorBox error={saved.error} retry={saved.retry} />
       {!!saved.data?.items.length && <details><summary>Indicar do meu Quero jogar</summary>{saved.data.items.map((game) => <div className="list-row nomination-preview" key={game.id}><GameCover title={game.title} cover={game.cover ?? undefined} allowProxy={false} /><span>{game.title}</span><NominateGame game={{ provider: game.provider, id: game.id, title: game.title }} details={details} compact onSaved={close} /></div>)}</details>}
+      {games.loading && !options.length && <Loading label="Carregando jogos" />}
       <label>Jogo do catálogo
         <select value={nomineeId} onChange={(event) => setSelected(options.find((game) => game.id === Number(event.target.value)) ?? null)}>
           <option value="">Escolher um jogo</option>

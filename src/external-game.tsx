@@ -3,6 +3,7 @@ import { GameResult } from "./verdict";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { api, invalidateQueries, useQuery, type CatalogGame, type Cycle } from "./api";
 import { useClub } from "./context";
+import { GameReturn } from "./game-return";
 import { ActionForm, ErrorBox, GameCover, Icon, Loading, Modal, TextArea } from "./ui";
 import { rememberCatalogGame, useCatalogOnline, useCatalogQuery } from "./catalog-cache";
 import { normalizeCatalogTerm } from "../shared/catalog-cache";
@@ -64,7 +65,7 @@ export function ExternalGamePage({ id }: { id: string }) {
   if (!path) return <ErrorBox error="Identificador de jogo inválido." />;
   if (query.loading && !game) return <Loading />;
   if (query.error && !game) return <>
-    <a className="back" href="#/jogos">← Explorar jogos</a>
+    <GameReturn fallback="Explorar jogos" />
     <ErrorBox error={query.error} retry={query.retry} />
   </>;
   if (!game) return <Loading />;
@@ -106,7 +107,7 @@ export function ExternalGamePage({ id }: { id: string }) {
         <section className="external-game-hero">
           <GameLandscape key={artworks.join("|")} landscape={artworks} cover={game.cover} />
           <div className="hero-shade" aria-hidden="true" />
-          <a className="game-detail-back" href="#/jogos" aria-label="Explorar jogos"><Icon name="arrow" width="20" height="20" /></a>
+          <GameReturn className="game-detail-back" fallback="Explorar jogos"><Icon name="arrow" width="20" height="20" /></GameReturn>
           <div className="hero-info">
             <div className="external-cover"><GameCover cover={game.cover} fallbackCover={artworks[0]} title={game.title} priority /></div>
             <div className="game-detail-heading">

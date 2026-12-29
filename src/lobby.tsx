@@ -46,7 +46,7 @@ const labels = {
   waived: "Renúncia confirmada",
 };
 
-export function Lobby({ meeting: m, operations }: { meeting: MeetingFull; operations?: ReactNode }) {
+export function Lobby({ meeting: m, reception, operations }: { meeting: MeetingFull; reception?: ReactNode; operations?: ReactNode }) {
   const { member, notify } = useClub();
   const admin = member.role === "admin",
     present = m.attendance.some((a) => a.member === member.id && a.verified);
@@ -77,17 +77,26 @@ export function Lobby({ meeting: m, operations }: { meeting: MeetingFull; operat
   if (!m.cycle || m.phase === "scheduled" || (!admin && !present)) {
     return <section className="card player-lobby">
       <h2 className="lobby-title"><Icon name="game" /> Player Lobby</h2>
-      <MeetingTable meeting={m} />
-      {operations}
+      <small className="eyebrow">{m.title}</small>
+      {present && <p className="score-status">Presença validada</p>}
       {!present && m.phase !== "completed" && !admin && <>
+        <p className="score-status">{m.phase === "scheduled" ? "Encontro confirmado" : "Check-in pendente"}</p>
         <p>{m.phase === "scheduled" ? "A recepção começa quando o encontro for iniciado." : "Apresente sua carteirinha à administração."}</p>
         <CredentialQR name={member.name ?? "Integrante"} />
       </>}
+      {reception}
       <button className="secondary" onClick={refresh}>{present || admin ? "Atualizar sala" : "Consultar check-in"}</button>
+      <MeetingTable meeting={m} />
+      {operations}
       {!!m.scorePublished && <RecordView meeting={m.id} />}
     </section>;
   }
-  if (!room) return q.error ? <><ErrorBox error={q.error} retry={refresh} />{operations}</> : <Loading />;
+  if (!room) return q.error ? <section className="card player-lobby">
+    <h2 className="lobby-title"><Icon name="game" /> Player Lobby</h2>
+    {present && <p className="score-status">Presença validada</p>}
+    {reception}
+    <ErrorBox error={q.error} retry={refresh} />{operations}
+  </section> : <Loading />;
   const me = room.people.find((p) => p.member === member.id);
   const players = room.people
     .filter((p) => p.player)
@@ -138,12 +147,6 @@ export function Lobby({ meeting: m, operations }: { meeting: MeetingFull; operat
               ? "Veredito em andamento"
               : "Aguardando veredito"}
       </h3>
-      {!canVote && table}
-      {!canVote && !room.revision && operations}
-      <button className="secondary" onClick={refresh} disabled={busy}>
-        Atualizar sala
-      </button>
-      <ErrorBox error={error || q.error} retry={refresh} />
       {grace && !!room.revision && !room.result && (
         expired ? <p>Prazo encerrado. Aguardando a publicação do resultado.</p> : <p>
           Etapa presencial encerrada. Conclua até{" "}
@@ -157,13 +160,17 @@ export function Lobby({ meeting: m, operations }: { meeting: MeetingFull; operat
         {!grace && current && <span>{room.turnBlocked ? "Turno bloqueado pela administração" : room.startedTurn === current.member ? "Debate em andamento" : "Aguardando início do turno"}{next && " · Próximo: " + next.name}</span>}
         {!!players.length && <progress max={players.length} value={players.length - waiting.length} aria-label="Avaliações resolvidas" />}
       </div>}
-      {!!room.revision && !room.result && !expired && me?.player && me.state !== "waived" && <>
-        {!grace && me === availableTurn && !room.turnBlocked && room.startedTurn !== me.member &&
-          <button className="primary" disabled={busy || updating} onClick={() => send("start_turn")}>Iniciar turno</button>}
-        {canVote &&
-          <Ballot key={m.id + ":" + me.member} meeting={m.id} person={me} busy={busy || updating} send={send} />}
-      </>}
-      {canVote && table}
+      {!!room.revision && !room.result && !expired && me?.player && me.state !== "waived" &&
+        !grace && me === availableTurn && !room.turnBlocked && room.startedTurn !== me.member &&
+          <button className="primary lobby-start-turn" disabled={busy || updating} onClick={() => send("start_turn")}>Iniciar turno</button>}
+      {reception}
+      <ErrorBox error={error || q.error} retry={refresh} />
+      {canVote && me && <Ballot key={m.id + ":" + me.member} meeting={m.id} person={me} busy={busy || updating} send={send} />}
+      <button className="secondary" onClick={refresh} disabled={busy}>
+        Atualizar sala
+      </button>
+      {table}
+      {!room.revision && operations}
       {admin && current && !grace && !room.result && <details className="turn-admin">
         <summary>Conduzir turno</summary>
         <div className="club-activity-actions">
@@ -390,8 +397,8 @@ function MeetingTable({ meeting, players = [], turn, started }: {
       {seats.length>0 && <progress max={seats.length} value={present.length} aria-label="Presenças validadas" />}
     </div>
     <div className="meeting-counters">
-      <span><strong>{seats.filter(a => a.status === "yes").length}</strong> Confirmados</span>
-      <span><strong>{present.length}</strong> Presentes</span>
+      <span><strong>{seats.filter(a => a.status === "yes").length}</strong> Intenções de comparecer</span>
+      <span><strong>{present.length}</strong> Presenças validadas</span>
       <span><strong>{present.filter(a => a.mode === "player").length}</strong> Jogadores</span>
       <span><strong>{present.filter(a => a.mode === "listener").length}</strong> Ouvintes</span>
       <span><strong>{meeting.contributions.filter(c => c.validated).length}</strong> Recebidos</span>

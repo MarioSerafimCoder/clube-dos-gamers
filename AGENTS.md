@@ -10,6 +10,8 @@ Dados do clube são privados. Toda consulta do clube passa por autorização de 
 
 Nenhuma implementação futura poderá introduzir serviços pagos, recargas automáticas, dependências faturáveis, upgrades ou consumo financeiro adicional sem autorização expressa do proprietário. Qualquer nova funcionalidade deve declarar antes o impacto nas franquias compartilhadas e demonstrar compatibilidade com ZERO_COST_POLICY.md. Operações opcionais devem falhar fechadas quando a franquia gratuita não estiver comprovada.
 
+Reaproveite a verificação manual de custo zero na mesma conversa e no mesmo dia local para o mesmo escopo. Consulte novamente diante de mudança relevante, alerta ou evidência vencida, conforme ZERO_COST_POLICY.md. Preserve os controles automáticos de consumo.
+
 ## Equipe Codex
 
 A sessão principal atua como Tech Lead. Classifique cada demanda e siga o [protocolo de delegação](docs/CODEX_TEAM.md). Em tarefa simples, acione só o especialista responsável se a delegação for útil. Em tarefa intermediária, acrescente QA quando o risco justificar. Em tarefa complexa, planeje e delegue em paralelo as frentes independentes. Em tarefa crítica, delegue uma revisão independente e reúna testes, avaliação de riscos e plano de rollback. Use os agentes nativos em `.codex/agents/` e atribua um responsável por arquivo durante a execução paralela.

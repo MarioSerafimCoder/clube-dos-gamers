@@ -136,8 +136,43 @@ function Gallery({ images, priority = false, onLike }: { images: number[]; prior
     </>
   );
 }
+type CommentMention = { id: string; start: number; token: string };
+
+// Keep the selected occurrence, not every matching display name in the text.
+function updateMentions(mentions: CommentMention[], previous: string, next: string, caret: number) {
+  let start = 0, suffix = 0;
+  // With identical names on both sides of a deletion, the caret disambiguates the occurrence.
+  while (start < caret && start < previous.length && previous[start] === next[start]) start++;
+  while (suffix < Math.min(previous.length, next.length) - start &&
+    previous.at(-1 - suffix) === next.at(-1 - suffix)) suffix++;
+  return mentions.flatMap(mention => {
+    const end = mention.start + mention.token.length;
+    const offset = end <= start ? mention.start :
+      mention.start >= previous.length - suffix ? mention.start + next.length - previous.length : -1;
+    if (offset < 0 || (offset && !/\s/u.test(next[offset - 1])) ||
+      /[\p{L}\p{N}_-]/u.test(next[offset + mention.token.length] ?? "")) return [];
+    return [{ ...mention, start: offset }];
+  });
+}
+
 function Comments({ postId, focusComment, onClose, onCommentCount }: { postId: number; focusComment?: number; onClose: () => void; onCommentCount: (count: number) => void }) {
   const { ref, drag, dismiss } = usePanel<HTMLDivElement>(onClose);
+  useLayoutEffect(() => {
+    const viewport = window.visualViewport, panel = ref.current;
+    if (!viewport || !panel) return;
+    const resize = () => {
+      const inset = Math.max(0, innerHeight - viewport.height - viewport.offsetTop);
+      panel.style.setProperty("--keyboard-inset", viewport.scale === 1 ? inset + "px" : "0px");
+      panel.style.setProperty("--conversation-height", viewport.scale === 1 ? viewport.height + "px" : "100dvh");
+    };
+    resize();
+    viewport.addEventListener("resize", resize);
+    viewport.addEventListener("scroll", resize);
+    return () => {
+      viewport.removeEventListener("resize", resize);
+      viewport.removeEventListener("scroll", resize);
+    };
+  }, [ref]);
   useEffect(() => {
     const Watcher = (window as Window & { CloseWatcher?: new () => EventTarget & { destroy(): void } }).CloseWatcher;
     const watcher = Watcher ? new Watcher() : undefined;
@@ -159,8 +194,9 @@ function Comments({ postId, focusComment, onClose, onCommentCount }: { postId: n
     [posting, setPosting] = useState(false),
     [commentText, setCommentText] = useState(""),
     [mentionSearch, setMentionSearch] = useState<string | null>(null),
-    [mentionIds, setMentionIds] = useState<string[]>([]);
-  const query = useQuery<Comment[]>("/posts/" + postId + "/comments", version),
+    [mentions, setMentions] = useState<CommentMention[]>([]),
+    [deleted, setDeleted] = useState<Set<number>>(() => new Set());
+  const query = useQuery<Comment[]>("/posts/" + postId + "/comments" + (focusComment ? "?focus=" + focusComment : ""), version),
     directory = useQuery<Person[]>(mentionSearch !== null && !clubPeople.length ? "/members" : null, version),
     people = clubPeople.length ? clubPeople : directory.data ?? [];
   const submission = useRef<{ text: string; id: string } | null>(null);
@@ -169,23 +205,26 @@ function Comments({ postId, focusComment, onClose, onCommentCount }: { postId: n
     ...drafts.filter((draft) => !query.data?.some((item) => item.id === draft.id)),
     ...(query.data ?? []),
     ...older.filter((c) => !query.data?.some((n) => n.id === c.id)),
-  ];
+  ].filter(item => !deleted.has(item.id) && !deleted.has(item.parent ?? 0));
   const hasFocusedComment = comments.some((comment) => comment.id === focusComment);
   useEffect(() => {
     if (focusComment && hasFocusedComment)
-      document.getElementById("comment-" + focusComment)?.scrollIntoView({ behavior: scrollMotion(), block: "center" });
+      ref.current?.querySelector('[aria-current="true"]')?.scrollIntoView({ behavior: scrollMotion(), block: "center" });
   }, [focusComment, hasFocusedComment]);
   const roots = comments.filter((comment) => !comment.parent);
   const candidates = mentionSearch === null ? [] : people.filter((person) => person.id !== member.id &&
     (person.nickname ?? person.name).toLocaleLowerCase("pt-BR").startsWith(mentionSearch.toLocaleLowerCase("pt-BR"))).slice(0, 5);
-  const renderComment = (comment: Comment, nested = false) => <div className={"comment" + (nested ? " comment-reply" : "")} aria-busy={comment.id < 0} key={comment.id} id={"comment-" + comment.id}>
+  const renderComment = (comment: Comment, nested = false) => <div className={"comment" + (nested ? " comment-reply" : "")} aria-current={comment.id === focusComment || undefined} aria-busy={comment.id < 0} key={comment.id} id={"comment-" + comment.id}>
     <Avatar person={{ id: comment.author, name: comment.authorName ?? "Integrante", nickname: comment.authorNickname ?? null,
       profile: "{}", avatar: comment.authorAvatar ?? null, cover: null }} />
     <div>
       <strong className="member-display-name">{comment.authorName ?? "Integrante"}</strong>
       <p>{comment.body}</p>
       <small>{comment.id < 0 ? "Enviando…" : date(comment.created)}</small>
-      {comment.id > 0 && !nested && <button className="text-button" onClick={() => setReplyTo(comment)}>Responder</button>}
+      {comment.id > 0 && !nested && <button className="text-button" disabled={posting} onClick={() => {
+        setReplyTo(comment);
+        ref.current?.querySelector<HTMLTextAreaElement>(".comment-editor textarea")?.focus();
+      }}>Responder</button>}
       {comment.id > 0 && (comment.author === member.id || member.role === "admin") && <button className="text-button" onClick={() => setEdit(comment)}>Editar comentário</button>}
       {comment.id > 0 && (comment.author === member.id || member.role === "admin") && <button className="text-button" onClick={() => setRemove(comment)}>Excluir comentário</button>}
       <button className="text-button comment-share" aria-label="Compartilhar comentário" onClick={() => {
@@ -206,24 +245,30 @@ function Comments({ postId, focusComment, onClose, onCommentCount }: { postId: n
   </div>;
   return <div ref={ref} tabIndex={-1} className="comments" role="region" aria-label="Comentários">
     <header className="comments-heading" {...drag}><h3>Conversa</h3><button type="button" className="icon-button" aria-label="Fechar comentários" onClick={dismiss}><Icon name="close" /></button></header>
+    <div className="comment-list">
     <ErrorBox error={query.error} retry={query.retry} />
     {query.loading && <Loading />}
+    {focusComment && query.data && !hasFocusedComment && <p role="status">Este comentário não está mais disponível.</p>}
     {roots.map((root) => <section className="comment-thread" key={root.id}>
       {renderComment(root)}
       {comments.filter((comment) => comment.parent === root.id).map((reply) => renderComment(reply, true))}
     </section>)}
-    {(query.data?.length === 30 || older.length > 0) && before !== 0 && <button className="secondary" disabled={loading} onClick={async () => {
+    {((query.data?.length ?? 0) >= 30 || older.length > 0) && before !== 0 && <button className="secondary" disabled={loading} onClick={async () => {
       setLoading(true);
       try {
-        const tail = comments.at(-1), page = await api<Comment[]>("/posts/" + postId + "/comments?before=" + (before ?? tail?.id));
+        // Context rows for an old notification follow the regular 30 rows.
+        const page = await api<Comment[]>("/posts/" + postId + "/comments?before=" + (before ?? query.data?.[29]?.id));
         setOlder((current) => [...current, ...page]); setBefore(page.length === 30 ? page.at(-1)!.id : 0);
       } catch (failure) { setError((failure as Error).message); } finally { setLoading(false); }
     }}>Comentários anteriores</button>}
     <ErrorBox error={error} />
+    </div>
+    <div className="comment-editor">
     {replyTo && <p className="muted replying-to">Respondendo a {replyTo.authorName ?? "um integrante"} <button className="text-button" type="button" onClick={() => setReplyTo(null)}>Cancelar</button></p>}
-    <ActionForm onBusy={setPosting} label={replyTo ? "Responder" : "Comentar"} done={() => { invalidateQueries("/posts/" + postId + "/comments"); setCommentText(""); setMentionIds([]); setMentionSearch(null); setReplyTo(null); }} submit={async (data) => {
+    <ActionForm onBusy={setPosting} label={replyTo ? "Responder" : "Comentar"} done={() => { invalidateQueries("/posts/" + postId + "/comments"); setCommentText(""); setMentions([]); setMentionSearch(null); setReplyTo(null); }} submit={async (data) => {
       const temporary = -Date.now();
       const draft: Comment = { id: temporary, author: member.id, authorName: member.name, body: String(data.get("body")), created: Date.now() / 1000, parent: replyTo?.id ?? null, myReaction: null, reactionCounts: {}, reactionMembers: [] };
+      const mentionIds = [...new Set(mentions.filter(m => draft.body.startsWith(m.token, m.start)).map(m => m.id))];
       const signature = JSON.stringify([draft.body, draft.parent, mentionIds]);
       if (submission.current?.text !== signature) submission.current = { text: signature, id: crypto.randomUUID() };
       setDrafts((items) => [...items, draft]); setCommentText("");
@@ -235,28 +280,46 @@ function Comments({ postId, focusComment, onClose, onCommentCount }: { postId: n
       } catch (failure) { setDrafts((items) => items.filter((item) => item.id !== temporary)); setCommentText(draft.body); throw failure; }
     }}>
       <TextArea label="Seu comentário" readOnly={posting} name="body" required rows={2} value={commentText} onChange={(event) => {
-        const value = event.currentTarget.value; setCommentText(value);
+        const { value, selectionStart } = event.currentTarget;
+        setCommentText(value);
+        setMentions(current => updateMentions(current, commentText, value, selectionStart));
         const match = value.match(/(?:^|\s)@([\w-]*)$/u); setMentionSearch(match ? match[1] : null);
       }} />
       {candidates.length > 0 && <div className="mention-suggestions" role="listbox" aria-label="Integrantes para mencionar">
         {candidates.map((person) => <button type="button" key={person.id} onClick={() => {
-          setCommentText((value) => value.replace(/@[\w-]*$/u, "@" + (person.nickname ?? person.name) + " "));
-          setMentionIds((ids) => ids.includes(person.id) ? ids : [...ids, person.id]); setMentionSearch(null);
+          const start = commentText.lastIndexOf("@"), token = "@" + (person.nickname ?? person.name);
+          setCommentText(commentText.slice(0, start) + token + " ");
+          setMentions(current => [...current, { id: person.id, token, start }]);
+          setMentionSearch(null);
         }}>@{person.nickname ?? person.name}</button>)}
       </div>}
     </ActionForm>
+    </div>
     {edit && <Modal title="Editar comentário" close={() => setEdit(null)}><ActionForm done={() => { setEdit(null); invalidateQueries("/posts/" + postId + "/comments"); }} submit={(data) => api("/comments/" + edit.id, "PATCH", { body: data.get("body") })}>
       <TextArea label="Comentário" name="body" required defaultValue={edit.body} />
     </ActionForm></Modal>}
     {remove && <Modal title="Excluir comentário?" close={() => setRemove(null)}><p>O comentário e suas respostas serão removidos da conversa.</p><ActionForm label="Excluir comentário" done={() => { setRemove(null); invalidateQueries("/posts/" + postId + "/comments"); }} submit={async () => {
-      const result = await api<{ comments: number }>("/comments/" + remove.id, "DELETE"); onCommentCount(result.comments);
+      const result = await api<{ comments: number }>("/comments/" + remove.id, "DELETE");
+      setDeleted(current => new Set(current).add(remove.id));
+      setDrafts(items => items.filter(item => item.id !== remove.id && item.parent !== remove.id));
+      setReplyTo(current => current?.id === remove.id ? null : current);
+      onCommentCount(result.comments);
     }} /></Modal>}
   </div>;
 }
 const PostCard = memo(function PostCard({ priority = false, post: p, focusComment, onChange, onDelete }: { priority?: boolean; post: FeedPost; focusComment?: number; onChange: (id: number, patch: Partial<FeedPost>) => void; onDelete: (id: number) => void }) {
   const { member, notify, playFeedback } = useSession();
+  const commentTrigger = useRef<HTMLButtonElement>(null);
+  const finishComments = () => {
+    setComments(false);
+    requestAnimationFrame(() => {
+      const opener = commentTrigger.current;
+      if (opener?.isConnected && opener.getClientRects().length && !opener.closest("[hidden], [inert]"))
+        opener.focus({ preventScroll: true });
+    });
+  };
   const closeComments = (button: HTMLElement) =>
-    dismissPanel(button.closest("article")?.querySelector(".comments") ?? null, () => setComments(false));
+    dismissPanel(button.closest("article")?.querySelector(".comments") ?? null, finishComments);
   const [sharing, setSharing] = useState(false);
   const [comments, setComments] = useState(Boolean(focusComment)),
     [spoilerOpen, setSpoilerOpen] = useState(false),
@@ -268,6 +331,7 @@ const PostCard = memo(function PostCard({ priority = false, post: p, focusCommen
     [optimistic, setOptimistic] = useState<{ liked: boolean; count: number } | null>(null),
     [saved, setSaved] = useState(Boolean(p.savedByMe));
   const liked = optimistic?.liked ?? p.likedByMe;
+  useEffect(() => { setComments(Boolean(focusComment)); }, [focusComment]);
   const count = optimistic?.count ?? p.likes;
   useEffect(() => { setOptimistic(null); }, [p.likedByMe, p.likes]);
   useEffect(() => { setSaved(Boolean(p.savedByMe)); }, [p.savedByMe]);
@@ -455,6 +519,7 @@ const PostCard = memo(function PostCard({ priority = false, post: p, focusCommen
         </button>
         <button
           className="text-button"
+          ref={commentTrigger}
           onClick={event => { event.currentTarget.focus({ preventScroll: true }); if (comments) closeComments(event.currentTarget); else setComments(true); }}
           aria-label={p.comments + " Comentários"}
           aria-expanded={comments}
@@ -489,7 +554,7 @@ const PostCard = memo(function PostCard({ priority = false, post: p, focusCommen
         </button>
       </footer>
       <ErrorBox error={error} />
-      {comments && <><button type="button" className="comments-backdrop" aria-label="Fechar comentários" onClick={event => closeComments(event.currentTarget)} /><Comments postId={p.id} focusComment={focusComment} onClose={() => setComments(false)} onCommentCount={(comments) => { patchFeedViews(member.id, p.id, { comments }); onChange(p.id, { comments }); }} /></>}
+      {comments && <><button type="button" className="comments-backdrop" aria-label="Fechar comentários" onClick={event => closeComments(event.currentTarget)} /><Comments postId={p.id} focusComment={focusComment} onClose={finishComments} onCommentCount={(comments) => { patchFeedViews(member.id, p.id, { comments }); onChange(p.id, { comments }); }} /></>}
       {edit && (
         <Modal title={p.isReview ? "Editar resenha" : "Editar publicação"} close={() => setEdit(false)}>
           <ActionForm
@@ -858,11 +923,12 @@ function FeedView({ emptyMessage, onEmptyAction, grid = false, active = true, fi
   const focusInTimeline = !!focus && items.some((post) => post.id === focus);
   useEffect(() => {
     if (!focus || !ready) { setTarget(undefined); return; }
-    if (focusInTimeline) {
-      setTarget(undefined);
+    if (focusInTimeline || target?.id === focus) {
+      if (focusInTimeline && target) setTarget(undefined);
       const frame = requestAnimationFrame(() => document.getElementById("post-" + focus)?.scrollIntoView());
       return () => cancelAnimationFrame(frame);
     }
+    setTarget(undefined);
     let active = true;
     void api<FeedPost>("/posts/" + focus).then((post) => {
       if (active) { setTarget(post); setError(""); }
@@ -872,7 +938,7 @@ function FeedView({ emptyMessage, onEmptyAction, grid = false, active = true, fi
       else setError(failure instanceof ApiError && failure.status === 404 ? "Esta publicação foi removida ou está indisponível." : (failure as Error).message);
     });
     return () => { active = false; };
-  }, [focus, ready, focusInTimeline, clearForUnauthorized]);
+  }, [focus, ready, focusInTimeline, target?.id === focus, clearForUnauthorized]);
 
   const loadMore = useCallback(async () => {
     const cursor = nextRef.current, owner = activeController.current, signal = owner?.signal;
@@ -933,7 +999,7 @@ function FeedView({ emptyMessage, onEmptyAction, grid = false, active = true, fi
     {loading && !ready && <div className="feed-skeletons" role="status" aria-label="Carregando publicações">
       {[0, 1].map((index) => <article className="feed-skeleton" key={index}><div className="feed-skeleton-author"><span className="skeleton-block avatar" /><span className="feed-skeleton-lines"><i /><i /></span></div><i className="feed-skeleton-line" /><i className="feed-skeleton-line short" />{index === 0 && <span className="feed-skeleton-media" />}<div className="feed-skeleton-footer"><i /><i /></div></article>)}
     </div>}
-    {target && <section className="focused-post" aria-label="Publicação solicitada"><p className="muted small">Publicação aberta por link</p><PostCard post={target} focusComment={focusComment} onChange={updatePost} onDelete={removePost} /></section>}
+    {target && target.id === focus && !focusInTimeline && <section className="focused-post" aria-label="Publicação solicitada"><p className="muted small">Publicação aberta por link</p><PostCard key={target.id} post={target} focusComment={focusComment} onChange={updatePost} onDelete={removePost} /></section>}
     {ready && !loading && !hasVisiblePosts && !target && <Empty icon="comment"
       action={onEmptyAction && <button type="button" className="primary" onClick={onEmptyAction}>Criar publicação</button>}>
       {emptyMessage ?? "Ainda não há publicações."}

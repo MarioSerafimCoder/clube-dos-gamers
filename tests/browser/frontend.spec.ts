@@ -299,7 +299,7 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
       ? quickActionTrigger.evaluate((button) => (button as HTMLButtonElement).click())
       : quickActionTrigger.click());
     await expect(composer).toBeVisible();
-    await composer.getByRole("button", { name: "Avançar" }).click();
+    await composer.getByRole("button", { name: "Escrever sem foto" }).click();
     await expect(composer.getByLabel("O que você anda jogando?")).toBeVisible();
   };
   await openComposer();
@@ -520,7 +520,7 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
   const shareMenu = page.getByRole("dialog", { name: "Compartilhar jogo" });
   await expect(shareMenu.getByRole("button", { name: "Copiar link" })).toBeVisible();
   await shareMenu.getByRole("button", { name: "Publicar no feed" }).click();
-  await page.getByRole("button", { name: "Avançar" }).click();
+  await page.getByRole("button", { name: "Escrever sem foto" }).click();
   await expect(page.getByRole("dialog", { name: "Nova publicação" }).getByText("Jogo retrô fictício", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Fechar", exact: true }).last().click();
   await page.getByRole("button", { name: "Escrever resenha" }).click();
@@ -595,7 +595,6 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
   const saveApp = page.getByRole("button", { name: "Salvar app", exact: true });
   if (testInfo.project.name === "mobile-webkit") {
     await page.getByRole("button", { name: "Opções do perfil" }).click();
-    await page.getByRole("dialog", { name: "Opções do perfil" }).getByRole("button", { name: "Configurações" }).click();
     await saveApp.click();
     const instructions = page.getByRole("dialog").filter({ has: page.getByRole("heading", { name: "Salvar app" }) });
     await expect(instructions.getByText("Adicionar à Tela de Início")).toBeVisible();
@@ -808,7 +807,6 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
   await page.goto("/#/perfil/" + currentMemberId);
   if (!await page.locator(".theme-entry").isVisible()) {
     await page.getByRole("button", { name: "Opções do perfil" }).click();
-    await page.getByRole("dialog", { name: "Opções do perfil" }).getByRole("button", { name: "Configurações" }).click();
   }
   await expect(page.locator(".theme-entry")).toBeVisible();
   await page.locator(".theme-entry").click();
@@ -861,11 +859,10 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
 
     await page.goto("/#/perfil/" + currentMemberId);
     await page.getByRole("button", { name: "Opções do perfil" }).click();
-    await page.getByRole("dialog", { name: "Opções do perfil" }).getByRole("button", { name: "Configurações" }).click();
     await expect(page.locator(".theme-entry")).toBeVisible();
     await page.screenshot({ path: screenshots + "/theme-" + theme.id + "-profile.png" });
-    await expect(page.getByRole("dialog", { name: "Configurações do perfil" }).getByRole("button", { name: /personagem/i })).toHaveCount(0);
-    await page.getByRole("dialog", { name: "Configurações do perfil" }).getByRole("button", { name: "Fechar", exact: true }).click();
+    await expect(page.getByRole("dialog", { name: "Opções do perfil" }).getByRole("button", { name: /personagem/i })).toHaveCount(0);
+    await page.getByRole("dialog", { name: "Opções do perfil" }).getByRole("button", { name: "Fechar", exact: true }).click();
 
     await page.goto("/#/perfil/" + currentMemberId + "/jornada");
     await expect(page.getByRole("heading", { name: "Suas conquistas" })).toBeVisible();
@@ -884,7 +881,6 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
     await expect(page.getByRole("button", { name: "Desfazer" })).toBeVisible();
     await page.goto("/#/perfil/" + currentMemberId);
     await page.getByRole("button", { name: "Opções do perfil" }).click();
-    await page.getByRole("dialog", { name: "Opções do perfil" }).getByRole("button", { name: "Configurações" }).click();
     await expect(page.locator(".theme-entry")).toBeVisible();
     await expect(page.locator("html")).toHaveAttribute("data-appearance-mode", "dark");
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();

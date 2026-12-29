@@ -76,8 +76,7 @@ test("a navegação inferior continua tocável depois de rolar a home no navegad
   await page.getByRole("dialog").getByRole("button", { name: "Fechar", exact: true }).click();
   await navigation.getByRole("link", { name: "Perfil", exact: true }).click();
   await page.getByRole("button", { name: "Opções do perfil" }).click();
-  await page.getByRole("dialog", { name: "Opções do perfil" }).getByRole("button", { name: "Configurações" }).click();
-  const profileSettings = page.getByRole("dialog", { name: "Configurações do perfil" });
+  const profileSettings = page.getByRole("dialog", { name: "Opções do perfil" });
   await expect(profileSettings).toBeVisible();
   const isAndroid = await page.evaluate(() => /Android/i.test(navigator.userAgent));
   await expect(profileSettings.getByRole("link", { name: "Baixar app Android" })).toHaveCount(isAndroid ? 1 : 0);
@@ -144,8 +143,7 @@ test("a barra flutua em todos os temas e a carteirinha Color mantém suas açõe
   await expect(card.locator(".credential-paper")).toHaveCSS("background-image", /linear-gradient/);
   await expect(card.getByRole("button", { name: "Opções do perfil" })).toBeVisible();
   await page.getByRole("button", { name: "Opções do perfil" }).click();
-  await page.getByRole("dialog", { name: "Opções do perfil" }).getByRole("button", { name: "Configurações" }).click();
-  const settings = page.getByRole("dialog", { name: "Configurações do perfil" });
+  const settings = page.getByRole("dialog", { name: "Opções do perfil" });
   await expect(settings).toBeVisible();
   await settings.getByRole("button", { name: "Fechar", exact: true }).click();
   await card.getByRole("button", { name: "Mostrar QR" }).click();

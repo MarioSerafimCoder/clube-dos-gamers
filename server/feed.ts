@@ -312,16 +312,32 @@ async function like(c: Parameters<typeof me>[0], likedByMe: boolean) {
 feed.put("/posts/:id/like", (c) => like(c, true));
 feed.delete("/posts/:id/like", (c) => like(c, false));
 feed.get("/posts/:id/comments", async (c) => {
+  const postId = c.req.param("id");
+  const cursor = before(c);
+  const focus = z.coerce.number().int().positive().optional().safeParse(c.req.query("focus"));
+  if (!focus.success) fail(400, "Comentário inválido");
+  const selection = focus.data === undefined ? "" : `(
+       WITH page AS (
+         SELECT id FROM comments WHERE post=? AND id<? ORDER BY id DESC LIMIT 30
+       ), target AS (
+         SELECT id,parent FROM comments WHERE post=? AND id=?
+       ), extras AS (
+         SELECT id FROM target UNION SELECT parent FROM target WHERE parent IS NOT NULL
+         EXCEPT SELECT id FROM page
+       )
+       SELECT id,0 extra FROM page UNION ALL SELECT id,1 FROM extras
+     ) selected CROSS JOIN`;
   const { results } = await stmt(
     c,
     `SELECT c.id,c.post,c.author,c.body,c.created,c.parent,u.name authorName,m.nickname authorNickname,m.avatar authorAvatar,
       (SELECT kind FROM comment_reactions WHERE comment=c.id AND member=?) myReaction,
       (SELECT json_group_object(kind,total) FROM (SELECT kind,count(*) total FROM comment_reactions WHERE comment=c.id GROUP BY kind)) reactionCounts,
       (SELECT json_group_array(json_object('kind',r.kind,'name',coalesce(json_extract(m.profile,'$.name'),u.name),'member',m.id)) FROM comment_reactions r JOIN members m ON m.id=r.member JOIN user u ON u.id=m.id WHERE r.comment=c.id) reactionMembers
-      FROM comments c JOIN members m ON m.id=c.author JOIN user u ON u.id=m.id WHERE c.post=? AND c.id<? ORDER BY c.id DESC LIMIT 30`,
+      FROM ${selection} comments c
+      JOIN members m ON m.id=c.author JOIN user u ON u.id=m.id
+      WHERE c.post=? AND ${selection ? "c.id=selected.id ORDER BY selected.extra,c.id DESC" : "c.id<? ORDER BY c.id DESC LIMIT 30"}`,
     me(c),
-    c.req.param("id"),
-    before(c),
+    ...(selection ? [postId, cursor, postId, focus.data, postId] : [postId, cursor]),
   ).all<Record<string, unknown>>();
   return c.json(results.map((comment) => ({
     ...comment,

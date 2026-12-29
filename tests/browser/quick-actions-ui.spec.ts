@@ -21,7 +21,7 @@ test("A criação de publicação reabre com o rascunho após navegar", async ({
 
   const openComposer = async () => {
     await openCreate(page);
-    await page.getByRole("button", { name: "Avançar" }).click();
+    await page.getByRole("button", { name: "Escrever sem foto" }).click();
     await expect(page.getByLabel("O que você anda jogando?")).toBeVisible();
   };
 

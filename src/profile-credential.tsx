@@ -124,7 +124,10 @@ export function ProfileCredential({ person, bio, progress, loading, compact, sho
     </div>
     {onOptions && <div className="profile-credential-controls">
       <div className="credential-actions"><CredentialQR name={person.name} number={credential?.number} shortLabel /></div>
-      <button className="secondary profile-options-button" type="button" onClick={onOptions} aria-label="Opções do perfil" aria-haspopup="dialog"><Icon name="more" /></button>
+      <button className="secondary profile-options-button" type="button" onClick={event => {
+        event.currentTarget.focus({ preventScroll: true });
+        onOptions();
+      }} aria-label="Opções do perfil" aria-haspopup="dialog"><Icon name="more" /></button>
     </div>}
   </section>;
 }

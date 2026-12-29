@@ -141,7 +141,7 @@ test("Mega Drive preserva o conteúdo e aplica o visual aprovado nas cinco área
 
   const composer = await openCreate(page, () => create.click());
   await expect(create).toHaveAttribute("aria-expanded", "true");
-  await composer.getByRole("button", { name: "Avançar" }).click();
+  await composer.getByRole("button", { name: "Escrever sem foto" }).click();
   await expect(composer.locator("textarea")).toHaveCSS("background-color", "rgb(10, 19, 40)");
   await composer.getByLabel("O que você anda jogando?").fill("Teste visual local.");
   await page.setViewportSize({ width: 320, height: 740 });

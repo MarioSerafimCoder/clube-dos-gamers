@@ -45,7 +45,7 @@ Todas as operações exigem prova vigente da franquia, reserva diária atômica 
 | DELETE /posts/:id | Autor ou administrador. Remove conteúdo associado. |
 | PUT /posts/:id/pin | Administrador envia `{pinned:boolean}`. |
 | PUT ou DELETE /posts/:id/like | Curtir ou retirar curtida de forma idempotente. Retorna `{changes,likes,likedByMe}`. |
-| GET ou POST /posts/:id/comments | Lista até 30, aceita before. Para comentar, envie `{body}`. |
+| GET ou POST /posts/:id/comments | GET lista até 30 em ordem decrescente de ID e aceita `before`. Com `focus=ID` (inteiro positivo), anexa ao fim o comentário e seu pai da mesma publicação que faltarem na página, sem duplicatas, até 32 itens. Foco inexistente ou de outro post mantém a página. Para paginar, use o ID do 30º item em `before`, sem `focus`. Para comentar, envie `{body}`. |
 | PATCH ou DELETE /comments/:id | Autor edita com `{body}`. Autor ou administrador exclui. |
 | POST /images | Enviar bytes JPEG ou WebP, no máximo 512 KiB. Usar compressImage em src/images.ts. Retorna `{id}`, HTTP 201. |
 | GET /images/:id | Bytes JPEG ou WebP. Rascunho visível ao dono. Imagem vinculada visível aos integrantes ativos. A autorização é checada também em respostas 304; mídia usa ETag e `private, max-age=0, must-revalidate`. |

@@ -111,7 +111,7 @@ for (const width of [320, 390, 1280]) test(`capas e ações integradas no Clube 
   expect(catalogReads).toEqual([]);
   await expect(cards.getByRole("button", { name: "Adicionar a uma lista" })).toHaveCount(0);
   await expect(cards.getByRole("button", { name: /compartilhar/i })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "Listas de jogos", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Listas", exact: true })).toBeVisible();
   const card = cards.first();
   const favoriteButton = card.getByRole("button", { name: "Favoritar jogo" });
   await favoriteButton.click();
