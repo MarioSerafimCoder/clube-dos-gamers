@@ -21,7 +21,7 @@ for (const fallback of [false,true]) test("FIX-01: carrossel respeita recorte ho
   await page.goto("/"); const carousel = page.locator(".post-carousel"); await carousel.scrollIntoViewIfNeeded();
   await expect.poll(() => reads.length).toBe(1); expect(reads).toEqual([1]);
   await expect(carousel.locator("img").nth(1)).not.toHaveAttribute("src");
-  await carousel.locator("button").nth(1).scrollIntoViewIfNeeded();
+  await carousel.locator(".post-photo").nth(1).scrollIntoViewIfNeeded();
   await expect.poll(() => reads.includes(2)).toBe(true); expect(reads.includes(3)).toBe(false);
   await carousel.evaluate(node => { node.scrollLeft = 0; }); await expect(carousel.locator("img").first()).toHaveAttribute("src","/api/images/1");
   expect(reads.filter(id=>id===1)).toHaveLength(1);

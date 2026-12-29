@@ -1,5 +1,10 @@
 # Experiência do Clube dos Gamers
 
+## Fotos nas publicações
+
+As fotos do feed são exibidas sem ação de clique ou toque. Publicações com várias fotos mantêm a navegação horizontal. Curtidas continuam disponíveis no botão da publicação.
+
+
 ## Descoberta de funções no celular
 
 Opções do perfil oferece acesso direto à edição, às configurações da conta e aos temas, com as ações de administração e instalação condicionadas ao perfil e ao dispositivo. A aba Acervo reúne Meus jogos, Cartas e Listas. Jogos distingue Meus jogos do Acervo do clube.

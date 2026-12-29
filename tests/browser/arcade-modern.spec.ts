@@ -44,7 +44,8 @@ test("Início V4 segue o modo do dispositivo e mantém apenas o jogo e o feed", 
   await expect(home.locator(".month-card.compact")).toContainText("Aventura V4");
   await expect(home.locator("article.post").first()).toContainText("Foto e conversa do clube");
   const visibleMs = Date.now() - started;
-  await expect(home.getByRole("button",{name:"Ampliar foto 1"}).first()).toBeVisible();
+  await expect(home.getByAltText("Foto 1 da publicação").first()).toBeVisible();
+  await expect(home.getByRole("button",{name:/Ampliar foto/})).toHaveCount(0);
   await expect(home.getByText("Ampliar foto", { exact: true })).toHaveCount(0);
   await expect(home.locator(".gallery-controls")).toHaveCount(0);
   const closeReward = page.getByRole("button",{name:"Fechar celebração"});

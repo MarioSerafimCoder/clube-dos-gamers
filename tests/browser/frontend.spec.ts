@@ -395,11 +395,11 @@ test("Fluxos do clube, APIs reais e oito larguras", async ({
   const publishedPost = page.locator("article.post:visible").filter({
     hasText: "O melhor da partida é ter uma história para compartilhar.",
   });
-  const photoButton = publishedPost.getByRole("button", { name: "Ampliar foto 1" });
-  if (testInfo.project.use.hasTouch) await photoButton.tap();
-  else await photoButton.click();
-  await expect(page.getByRole("dialog")).toBeVisible();
-  await page.getByRole("button", { name: "Fechar", exact: true }).click();
+  const photo = publishedPost.getByAltText("Foto 1 da publicação");
+  if (testInfo.project.use.hasTouch) await photo.tap();
+  else await photo.click();
+  await expect(publishedPost.getByRole("button", { name: /Ampliar foto/ })).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.evaluate(() => window.scrollTo({ top: 220, behavior: "instant" }));
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(220);
   const homeScroll = await page.evaluate(() => window.scrollY);

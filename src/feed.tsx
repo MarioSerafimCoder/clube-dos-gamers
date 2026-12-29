@@ -41,101 +41,29 @@ interface Comment {
 function ProfileThumbnail({ id }: { id: number }) {
   return <ViewportImage src={imageUrl(id, "thumb")} alt="Fotografia da publicação" />;
 }
-function Gallery({ images, priority = false, onLike }: { images: number[]; priority?: boolean; onLike?: () => void }) {
-  const lastTap = useRef<{ image: number; timer: number } | null>(null);
-  useEffect(() => () => window.clearTimeout(lastTap.current?.timer), []);
-  const [pulse, setPulse] = useState(0);
+function Gallery({ images, priority = false }: { images: number[]; priority?: boolean }) {
   const [position, setPosition] = useState(0);
-  const [active, setActive] = useState<number | null>(null);
-  const swipeStart = useRef<React.Touch | null>(null);
   return (
     <>
-      <div className="post-carousel" onScroll={({ currentTarget }) => {
-        const { scrollLeft, clientWidth } = currentTarget;
-        if (clientWidth) setPosition(Math.max(0, Math.min(images.length - 1, Math.round(scrollLeft / clientWidth))));
-      }}>
+      <div className="post-carousel" role={images.length > 1 ? "region" : undefined}
+        aria-label={images.length > 1 ? "Fotos da publicação" : undefined}
+        tabIndex={images.length > 1 ? 0 : undefined}
+        onScroll={({ currentTarget }) => {
+          const { scrollLeft, clientWidth } = currentTarget;
+          if (clientWidth) setPosition(Math.max(0, Math.min(images.length - 1, Math.round(scrollLeft / clientWidth))));
+        }}>
         {images.map((id, i) => (
-          <button
-            className="image-button"
-            key={id}
-            aria-label={"Ampliar foto " + (i + 1)}
-            onClick={(event) => {
-              const previous = lastTap.current;
-              window.clearTimeout(previous?.timer);
-              lastTap.current = null;
-              if (!event.detail || !onLike) {
-                setActive(i);
-              } else if (previous?.image === id) {
-                onLike();
-                setPulse(Date.now());
-              } else {
-                // A second tap likes the photo before the lightbox opens.
-                const timer = window.setTimeout(() => {
-                  lastTap.current = null;
-                  setActive(i);
-                }, 280);
-                lastTap.current = { image: id, timer };
-              }
-            }}
-          >
-            <ViewportImage
-              src={imageUrl(id)}
-              priority={priority && i === 0}
-              alt={"Foto " + (i + 1) + " da publicação"}
-            />
-          </button>
+          <div className="post-photo" key={id}>
+            <ViewportImage src={imageUrl(id)} priority={priority && i === 0}
+              alt={"Foto " + (i + 1) + " da publicação"} />
+          </div>
         ))}
       </div>
       {images.length > 1 && <small className="gallery-controls" aria-live="polite">{position + 1} / {images.length}</small>}
-      {pulse > 0 && <span key={pulse} className="photo-like-pulse" aria-hidden="true">♥</span>}
-      {active !== null && (
-        <Modal
-          title={"Foto " + (active + 1) + " de " + images.length}
-          close={() => setActive(null)}
-        >
-          <div
-            className="lightbox"
-            onTouchStart={(e) => { swipeStart.current = e.touches.length === 1 ? e.touches[0] : null; }}
-            onTouchCancel={() => { swipeStart.current = null; }}
-            onTouchEnd={(e) => {
-              const start = swipeStart.current;
-              swipeStart.current = null;
-              if (!start || e.touches.length || images.length < 2) return;
-              const end = e.changedTouches[0];
-              const delta = end.clientX - start.clientX;
-              if (Math.abs(delta) > Math.max(40, Math.abs(end.clientY - start.clientY)))
-                setActive(
-                  (active + (delta > 0 ? -1 : 1) + images.length) %
-                    images.length,
-                );
-            }}
-          >
-            <img
-              src={imageUrl(images[active])}
-              alt={"Foto " + (active + 1) + " ampliada"}
-            />
-          </div>
-          {images.length > 1 && <div className="row between">
-            <button
-              className="secondary"
-              onClick={() =>
-                setActive((active - 1 + images.length) % images.length)
-              }
-            >
-              Anterior
-            </button>
-            <button
-              className="secondary"
-              onClick={() => setActive((active + 1) % images.length)}
-            >
-              Próxima
-            </button>
-          </div>}
-        </Modal>
-      )}
     </>
   );
 }
+
 type CommentMention = { id: string; start: number; token: string };
 
 // Keep the selected occurrence, not every matching display name in the text.
@@ -404,7 +332,7 @@ const PostCard = memo(function PostCard({ priority = false, post: p, focusCommen
           <Icon name="arrow" />
         </a>
       )}
-      {p.images.length > 0 && <Gallery key={p.images.join(",")} priority={priority} images={p.images} onLike={() => { if (!liked) void like(); }} />}
+      {p.images.length > 0 && <Gallery key={p.images.join(",")} priority={priority} images={p.images} />}
     </>
   );
   return (

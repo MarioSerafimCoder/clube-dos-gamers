@@ -51,10 +51,9 @@ button[aria-pressed="true"] { color: var(--action-selected); }
 .profile-post-dialog { width: min(680px, 100%); }
 .post { position: relative; border-inline: 0; box-shadow: none; }
 .post-carousel { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
-.post-carousel .image-button { flex: 0 0 100%; min-width: 0; width: 100%; aspect-ratio: 1; scroll-snap-align: center; touch-action: manipulation; padding: 0; border: 0; border-radius: 0; }
+.post-carousel .post-photo { flex: 0 0 100%; min-width: 0; width: 100%; aspect-ratio: 1; scroll-snap-align: center; }
 .post-carousel img { height: 100%; width: 100%; object-fit: cover; }
 .gallery-controls { display: block; text-align: center; padding-top: 6px; color: var(--muted); }
-.photo-like-pulse { position: absolute; left: 50%; top: 45%; font-size: 80px; color: white; filter: drop-shadow(0 2px 5px #0008); pointer-events: none; animation: photo-heart 240ms ease-out forwards; }
 .game-progress-options { display: flex; flex-wrap: wrap; gap: 8px; }
 .game-progress-options strong { flex-basis: 100%; }
 .game-progress-options button { font-family: var(--font); background: transparent; border: 1px solid transparent; }
@@ -99,7 +98,6 @@ button[aria-pressed="true"] { color: var(--action-selected); }
 }
 .card summary { font-weight: 600; min-height: 44px; cursor: pointer; }
 .profile-card, .personal-game-card { border-color: transparent; }
-@keyframes photo-heart { from { opacity: 0; transform: translate(-50%,-50%) scale(.6); } 40% { opacity: 1; } to { opacity: 0; transform: translate(-50%,-50%) scale(1.2); } }
 @media (max-width: 600px) { dialog.club-dialog, dialog.filter-dialog { margin: auto 0 0; width: 100%; max-width: none; border-radius: 16px 16px 0 0; } }
 
 .tabs.profile-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }

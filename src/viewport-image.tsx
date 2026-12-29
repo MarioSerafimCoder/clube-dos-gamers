@@ -83,7 +83,7 @@ export function ViewportImage({ src, alt, priority = false, edge = 192 }: { src:
   useLayoutEffect(() => {
     const node = image.current;
     if (admitted || !node) return;
-    const target = node.closest(".image-button, .profile-post-tile") ?? node;
+    const target = node.closest(".post-photo, .profile-post-tile") ?? node;
     return observeViewport(target, () => setAdmitted(true));
   }, [admitted]);
   useLayoutEffect(() => {

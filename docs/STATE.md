@@ -1,5 +1,10 @@
 # Estado do Clube dos Gamers
 
+## Fotos do feed sem clique
+
+As fotos do feed deixaram de abrir a ampliação e de reagir ao toque duplo. O carrossel horizontal e o botão Curtir permanecem disponíveis em todos os temas. A alteração usa os ativos existentes e reduz a possibilidade de carregamentos adicionais.
+
+
 ## Versão móvel · fases 1 a 4 · publicada
 
 As quatro fases da UX móvel usam componentes compartilhados pelos temas. Os testes móveis foram executados no Arcade Moderno em Chromium e WebKit. A suíte local passou 156/156, com typecheck e lint aprovados. Não houve homologação física.
