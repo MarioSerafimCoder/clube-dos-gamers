@@ -1,8 +1,8 @@
 # Estado do Clube dos Gamers
 
-## Curtida por toque duplo nas fotos
+## Curtida por toque duplo nas fotos · publicado
 
-O toque duplo nas fotos do feed curte uma publicação ainda não curtida. O toque simples continua sem abrir a foto. O carrossel e o botão de curtida permanecem disponíveis em todos os temas. A ação reutiliza a operação existente, sem novos serviços ou recursos.
+O toque duplo nas fotos do feed curte uma publicação ainda não curtida. O toque simples continua sem abrir a foto. O carrossel e o botão de curtida permanecem disponíveis em todos os temas. A ação reutiliza a operação existente, sem novos serviços ou recursos. Commit bb8908c publicado no Worker acf1a1e3-3c02-4bcb-b467-9ce68186d765. Página e ativos conferidos. Lint, typecheck, 156 testes e dois cenários móveis passaram.
 
 
 ## Versão móvel · fases 1 a 4 · publicada
