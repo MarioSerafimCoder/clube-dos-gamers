@@ -41,21 +41,61 @@ interface Comment {
 function ProfileThumbnail({ id }: { id: number }) {
   return <ViewportImage src={imageUrl(id, "thumb")} alt="Fotografia da publicação" />;
 }
-function Gallery({ images, priority = false }: { images: number[]; priority?: boolean }) {
+function Gallery({ images, priority = false, onLike }: { images: number[]; priority?: boolean; onLike?: () => void }) {
   const [position, setPosition] = useState(0);
+  const [pulse, setPulse] = useState<{ id: number; time: number } | null>(null);
+  const down = useRef<{ x: number; y: number; id: number } | null>(null);
+  const lastTap = useRef<{ x: number; y: number; id: number; time: number } | null>(null);
+  const lastTouch = useRef(-Infinity);
+  const celebrate = (id: number) => {
+    if (!onLike) return;
+    onLike();
+    setPulse({ id, time: performance.now() });
+  };
   return (
     <>
       <div className="post-carousel" role={images.length > 1 ? "region" : undefined}
         aria-label={images.length > 1 ? "Fotos da publicação" : undefined}
         tabIndex={images.length > 1 ? 0 : undefined}
+        onDragStart={event => event.preventDefault()}
+        onPointerDown={event => {
+          if (event.pointerType === "mouse") return;
+          lastTouch.current = performance.now();
+          if (!event.isPrimary || event.button !== 0) { down.current = null; lastTap.current = null; return; }
+          const photo = (event.target as Element).closest<HTMLElement>(".post-photo");
+          if (photo) down.current = { x: event.clientX, y: event.clientY, id: Number(photo.dataset.photo) };
+        }}
+        onPointerCancel={() => { down.current = null; lastTap.current = null; }}
+        onPointerUp={event => {
+          if (event.pointerType === "mouse" || !event.isPrimary) return;
+          const start = down.current;
+          down.current = null;
+          if (!start || Math.hypot(event.clientX - start.x, event.clientY - start.y) > 12) {
+            lastTap.current = null; return;
+          }
+          const now = performance.now(), previous = lastTap.current;
+          if (previous && previous.id === start.id && now - previous.time <= 320 &&
+              Math.hypot(event.clientX - previous.x, event.clientY - previous.y) <= 32) {
+            lastTap.current = null;
+            celebrate(start.id);
+          } else lastTap.current = { x: event.clientX, y: event.clientY, id: start.id, time: now };
+        }}
+        onDoubleClick={event => {
+          event.preventDefault();
+          if (performance.now() - lastTouch.current < 800) return;
+          const photo = (event.target as Element).closest<HTMLElement>(".post-photo");
+          if (photo) celebrate(Number(photo.dataset.photo));
+        }}
         onScroll={({ currentTarget }) => {
+          down.current = null; lastTap.current = null;
           const { scrollLeft, clientWidth } = currentTarget;
           if (clientWidth) setPosition(Math.max(0, Math.min(images.length - 1, Math.round(scrollLeft / clientWidth))));
         }}>
         {images.map((id, i) => (
-          <div className="post-photo" key={id}>
+          <div className="post-photo" data-photo={id} key={id}>
             <ViewportImage src={imageUrl(id)} priority={priority && i === 0}
               alt={"Foto " + (i + 1) + " da publicação"} />
+            {pulse?.id === id && <span key={pulse.time} className="photo-like-pulse" aria-hidden="true">♥</span>}
           </div>
         ))}
       </div>
@@ -332,7 +372,7 @@ const PostCard = memo(function PostCard({ priority = false, post: p, focusCommen
           <Icon name="arrow" />
         </a>
       )}
-      {p.images.length > 0 && <Gallery key={p.images.join(",")} priority={priority} images={p.images} />}
+      {p.images.length > 0 && <Gallery key={p.images.join(",")} priority={priority} images={p.images} onLike={!liked && !busy ? () => void like() : undefined} />}
     </>
   );
   return (

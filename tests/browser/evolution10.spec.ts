@@ -261,8 +261,6 @@ test("grade preserva spoilers, abre uma publicação e reverte curtida recusada"
   await expect(like).toHaveAttribute("aria-pressed", "false");
   fail = false;
   await dialog.locator(".post-carousel img").first().dblclick();
-  await expect(dialog.getByRole("button", { name: "0 Curtidas", exact: true })).toHaveAttribute("aria-pressed", "false");
-  await dialog.getByRole("button", { name: "0 Curtidas", exact: true }).click();
   await expect(dialog.getByRole("button", { name: "1 Curtidas", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(dialog.getByRole("button", { name: "1 Curtidas", exact: true })).toBeEnabled();
   await dialog.getByRole("button", { name: "Próxima publicação" }).click();

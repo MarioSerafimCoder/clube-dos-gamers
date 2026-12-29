@@ -1,8 +1,8 @@
 # Estado do Clube dos Gamers
 
-## Fotos do feed sem clique · publicado
+## Curtida por toque duplo nas fotos
 
-As fotos do feed deixaram de abrir a ampliação e de reagir ao toque duplo. O carrossel horizontal e o botão Curtir permanecem disponíveis em todos os temas. A alteração usa os ativos existentes e reduz a possibilidade de carregamentos adicionais. Commit b3bfaec publicado no Worker de versão de8941ab-f560-4f98-88eb-e84a1ad3c084. Página e ativos principais conferidos no domínio. Lint, typecheck, 156 testes e dois cenários móveis passaram.
+O toque duplo nas fotos do feed curte uma publicação ainda não curtida. O toque simples continua sem abrir a foto. O carrossel e o botão de curtida permanecem disponíveis em todos os temas. A ação reutiliza a operação existente, sem novos serviços ou recursos.
 
 
 ## Versão móvel · fases 1 a 4 · publicada

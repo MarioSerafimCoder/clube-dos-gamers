@@ -2,7 +2,7 @@
 
 ## Fotos nas publicações
 
-As fotos do feed são exibidas sem ação de clique ou toque. Publicações com várias fotos mantêm a navegação horizontal. Curtidas continuam disponíveis no botão da publicação.
+O toque simples nas fotos do feed não abre a ampliação. O toque duplo curte a publicação quando ela ainda não foi curtida. Publicações com várias fotos mantêm a navegação horizontal. O botão de curtida continua disponível.
 
 
 ## Descoberta de funções no celular

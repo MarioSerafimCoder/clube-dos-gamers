@@ -51,8 +51,8 @@ button[aria-pressed="true"] { color: var(--action-selected); }
 .profile-post-dialog { width: min(680px, 100%); }
 .post { position: relative; border-inline: 0; box-shadow: none; }
 .post-carousel { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
-.post-carousel .post-photo { flex: 0 0 100%; min-width: 0; width: 100%; aspect-ratio: 1; scroll-snap-align: center; }
-.post-carousel img { height: 100%; width: 100%; object-fit: cover; }
+.post-carousel .post-photo { position: relative; touch-action: manipulation; user-select: none; -webkit-user-select: none; flex: 0 0 100%; min-width: 0; width: 100%; aspect-ratio: 1; scroll-snap-align: center; }
+.post-carousel img { -webkit-user-drag: none; height: 100%; width: 100%; object-fit: cover; }
 .gallery-controls { display: block; text-align: center; padding-top: 6px; color: var(--muted); }
 .game-progress-options { display: flex; flex-wrap: wrap; gap: 8px; }
 .game-progress-options strong { flex-basis: 100%; }
@@ -145,3 +145,8 @@ button[aria-pressed="true"] { color: var(--action-selected); }
 .tabs.profile-tabs button { flex-direction: column; height: auto; min-height: 48px; gap: 3px; }
 .tabs.profile-tabs button span { font-size: clamp(10px, 2.8vw, 13px); }
 html:has(.home-grid) { overscroll-behavior-y: contain; }
+
+.photo-like-pulse { position: absolute; left: 50%; top: 50%; font-size: 72px; color: white; filter: drop-shadow(0 2px 5px #0008); pointer-events: none; animation: photo-heart 240ms ease-out forwards; }
+@keyframes photo-heart { from { opacity: 0; transform: translate(-50%,-50%) scale(.6); } 40% { opacity: 1; } to { opacity: 0; transform: translate(-50%,-50%) scale(1.2); } }
+@media (prefers-reduced-motion: reduce) { .photo-like-pulse { display: none; } }
+:root[data-reduced-motion="true"] .photo-like-pulse { display: none; }
